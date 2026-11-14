@@ -825,6 +825,11 @@ def api_my_shift():
         wk = [r for r in _wellness_staff_rows((datetime.now() - timedelta(days=7)).isoformat(timespec="seconds")) if r["staff"] in names]
         today = datetime.now().date().isoformat()
         out["wellness"] = {"today": sum(1 for r in wk if (r["at"] or "").startswith(today)), "week": len(wk), "recent": wk[:5]}
+    try:
+        out["handoff"] = _handoff_view()
+    except Exception as e:
+        logger.warning(f"[HANDOFF] could not load notes: {e}")
+        out["handoff"] = None
     resp = jsonify(out)
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -845,6 +850,126 @@ def api_my_shift_task(task_id):
     if left == 0 and t["done"]:
         log_activity("shift_tasks_done", "arena", f"{me['worker']['name']} finished all their shift tasks")
     return jsonify({"success": True, "task": t, "tasks_left": left})
+
+
+# ---- Handoff notes: the outgoing worker leaves notes for the next shift ----
+
+HANDOFF_KEEP = {"24h": 24, "resolved": None}
+
+
+def _handoff_me():
+    du = session.get("dashboard_user") or {}
+    uid = du.get("id")
+    name = du.get("display_name") or du.get("username") or ("Admin" if session.get("legacy_login") else "Staff")
+    link = auth_db.get_worker_link(uid) if uid else None
+    return uid, name, (link or {}).get("discord_id")
+
+
+def _handoff_can_manage():
+    return _is_full_access_user() or has_perm("page.shift_workers")
+
+
+def _handoff_view():
+    uid, _name, _did = _handoff_me()
+    active, resolved = shift_track_db.list_handoff()
+    avatars = {str(w.get("id") or w.get("discord_id")): w.get("avatar_url") for w in (load_json_file(LIONSHIFT_WORKERS, []) or []) if isinstance(w, dict)}
+    manage = _handoff_can_manage()
+
+    def view(n):
+        d = {k: n[k] for k in ("id", "text", "category", "important", "author_name", "created_at", "expires_at",
+                               "resolved_at", "resolved_by", "resolve_note")}
+        d["important"] = bool(n["important"])
+        d["author_avatar"] = avatars.get(str(n.get("author_did") or ""))
+        d["mine"] = bool(uid and n.get("author_user") == uid)
+        d["can_delete"] = d["mine"] or manage
+        d["seen_by_me"] = any(x["user_id"] == uid for x in n["seen"]) if uid else True
+        d["seen_by"] = [{"name": x["user_name"], "avatar": avatars.get(str(x.get("user_did") or "")), "at": x["seen_at"]}
+                        for x in n["seen"] if not (n.get("author_user") and x["user_id"] == n["author_user"])]
+        return d
+    a = [view(n) for n in active]
+    return {"active": a, "resolved": [view(n) for n in resolved], "unseen": sum(1 for n in a if not n["seen_by_me"])}
+
+
+def _handoff_reply(code=200, **extra):
+    return jsonify(dict({"success": code < 400, "handoff": _handoff_view()}, **extra)), code
+
+
+@app.route('/api/handoff', methods=['POST'])
+@api_auth_required
+@api_perm_required('arena.webclock')
+def api_handoff_add():
+    d = request.get_json(silent=True) or {}
+    text = _clean_str(d.get("text"), 500)
+    if not text:
+        return jsonify({"success": False, "error": "Write the note first."}), 400
+    keep = d.get("keep") if d.get("keep") in HANDOFF_KEEP else "resolved"
+    uid, name, did = _handoff_me()
+    nid = shift_track_db.add_handoff(text, d.get("category"), bool(d.get("important")), uid, name, did, HANDOFF_KEEP[keep])
+    log_activity("handoff_note", "arena", f"{name} left a handoff note: {text[:120]}")
+    try:
+        arena_db.log_staff_action(name, "handoff_note", (d.get("category") or "general"), f"Handoff note #{nid}: {text}")
+    except Exception:
+        pass
+    return _handoff_reply(201, id=nid)
+
+
+@app.route('/api/handoff/<int:nid>/seen', methods=['POST'])
+@api_auth_required
+@api_perm_required('arena.webclock')
+def api_handoff_seen(nid):
+    if not shift_track_db.get_handoff(nid):
+        return jsonify({"success": False, "error": "That note is gone."}), 404
+    uid, name, did = _handoff_me()
+    if uid:
+        shift_track_db.mark_handoff_seen(nid, uid, name, did)
+    return _handoff_reply()
+
+
+@app.route('/api/handoff/<int:nid>/resolve', methods=['POST'])
+@api_auth_required
+@api_perm_required('arena.webclock')
+def api_handoff_resolve(nid):
+    n = shift_track_db.get_handoff(nid)
+    if not n:
+        return jsonify({"success": False, "error": "That note is gone."}), 404
+    uid, name, did = _handoff_me()
+    note = _clean_str((request.get_json(silent=True) or {}).get("note"), 200)
+    if not shift_track_db.resolve_handoff(nid, name, note):
+        return jsonify({"success": False, "error": "Someone already resolved it."}), 409
+    if uid:
+        shift_track_db.mark_handoff_seen(nid, uid, name, did)
+    log_activity("handoff_resolved", "arena", f"{name} resolved handoff note #{nid}" + (f": {note}" if note else ""))
+    try:
+        arena_db.log_staff_action(name, "handoff_resolved", n.get("category") or "general", f"Resolved handoff note #{nid}: {n['text']}" + (f" ({note})" if note else ""))
+    except Exception:
+        pass
+    return _handoff_reply()
+
+
+@app.route('/api/handoff/<int:nid>/reopen', methods=['POST'])
+@api_auth_required
+@api_perm_required('arena.webclock')
+def api_handoff_reopen(nid):
+    if not shift_track_db.reopen_handoff(nid):
+        return jsonify({"success": False, "error": "That note is gone."}), 404
+    _uid, name, _did = _handoff_me()
+    log_activity("handoff_reopened", "arena", f"{name} reopened handoff note #{nid}")
+    return _handoff_reply()
+
+
+@app.route('/api/handoff/<int:nid>', methods=['DELETE'])
+@api_auth_required
+@api_perm_required('arena.webclock')
+def api_handoff_delete(nid):
+    n = shift_track_db.get_handoff(nid)
+    if not n:
+        return jsonify({"success": False, "error": "That note is gone."}), 404
+    uid, name, _did = _handoff_me()
+    if not ((uid and n.get("author_user") == uid) or _handoff_can_manage()):
+        return jsonify({"success": False, "error": "Only the person who wrote it, or a director, can delete a note."}), 403
+    shift_track_db.delete_handoff(nid)
+    log_activity("handoff_deleted", "arena", f"{name} deleted handoff note #{nid}: {n['text'][:120]}")
+    return _handoff_reply()
 
 
 @app.route('/lionshift/student-workers')

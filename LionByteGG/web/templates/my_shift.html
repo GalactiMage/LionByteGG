@@ -27,7 +27,7 @@
 .ms-state.on { color:var(--ms-ok-l); border-color:rgba(47,182,124,.45); background:rgba(47,182,124,.09); }
 .ms-state.on .d { background:var(--ms-ok); box-shadow:0 0 0 0 rgba(47,182,124,.6); animation:msPulse 2s infinite; }
 @keyframes msPulse { 70% { box-shadow:0 0 0 8px rgba(47,182,124,0); } 100% { box-shadow:0 0 0 0 rgba(47,182,124,0); } }
-.ms-btn { display:inline-flex; align-items:center; justify-content:center; gap:10px; border:0; border-radius:13px; padding:14px 22px; font:700 15px/1 inherit; cursor:pointer; text-decoration:none; transition:filter .15s, transform .15s; white-space:nowrap; }
+.ms-btn { display:inline-flex; align-items:center; justify-content:center; gap:10px; border:0; border-radius:13px; padding:14px 22px; font:700 15px/1 'Inter', system-ui, sans-serif; cursor:pointer; text-decoration:none; transition:filter .15s, transform .15s; white-space:nowrap; }
 .ms-btn:hover { filter:brightness(1.07); transform:translateY(-1px); }
 .ms-btn.in { color:#04222a; background:linear-gradient(135deg,#67e8f9,#22d3ee); box-shadow:0 14px 30px -14px rgba(34,211,238,.9); }
 .ms-btn.out { color:#2a1803; background:linear-gradient(135deg,#fcd34d,#f59e0b); box-shadow:0 14px 30px -14px rgba(245,158,11,.9); }
@@ -110,6 +110,91 @@
 .ms-note h3 { margin:0 0 6px; font-size:17px; }
 .ms-note p { margin:0; font-size:13.5px; line-height:1.6; color:var(--text-secondary, #a0a0ab); }
 
+
+/* Handoff notes */
+.ho { margin-bottom:16px; overflow:hidden; }
+.ho-h { display:flex; align-items:center; gap:13px; padding:16px 20px; border-bottom:1px solid var(--border, #24242b);
+  background:linear-gradient(90deg, rgba(124,108,242,.10), transparent 60%); flex-wrap:wrap; }
+.ho-ic { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; flex-shrink:0; font-size:16px; color:#c9c2ff; background:rgba(124,108,242,.18); }
+.ho-h h3 { margin:0; font-size:16px; font-weight:750; display:flex; align-items:center; gap:9px; color:var(--text-primary, #ededf0); }
+.ho-h small { display:block; font-size:12.5px; color:var(--text-muted, #6b6b76); margin-top:2px; }
+.ho-new { font-size:11.5px; font-weight:800; padding:3px 9px; border-radius:999px; color:#1a1205; background:#e0a13a; letter-spacing:.02em; }
+.ho-h .r { margin-left:auto; display:flex; gap:8px; align-items:center; }
+.ho-btn { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 13px; border-radius:9px; border:1px solid var(--border-light, #2f2f38);
+  background:var(--surface-light, #18181d); color:var(--text-primary, #ededf0); font:600 12.5px/1 'Inter', system-ui, sans-serif; cursor:pointer; white-space:nowrap; transition:border-color .15s, filter .15s; }
+.ho-btn:hover { border-color:rgba(124,108,242,.6); }
+.ho-btn.pri { border-color:transparent; color:#fff; background:linear-gradient(180deg,#8a7cf5,#6f5fe8); }
+.ho-btn.pri:hover { filter:brightness(1.07); }
+.ho-btn.ok { color:#5fd39f; border-color:rgba(47,182,124,.4); background:rgba(47,182,124,.08); }
+.ho-btn.ic { width:34px; padding:0; justify-content:center; color:var(--text-muted, #6b6b76); }
+.ho-btn.ic:hover { color:#f2877f; border-color:rgba(229,83,75,.45); }
+.ho-btn:disabled { opacity:.55; cursor:wait; }
+.ho-nudge { display:flex; align-items:center; gap:10px; margin:14px 20px 0; padding:11px 14px; border-radius:12px; font-size:13px; color:var(--text-secondary, #a0a0ab);
+  border:1px dashed rgba(124,108,242,.45); background:rgba(124,108,242,.06); cursor:pointer; }
+.ho-nudge i { color:#a99ff7; }
+.ho-nudge b { color:var(--text-primary, #ededf0); }
+.ho-compose { margin:14px 20px 4px; padding:14px; border-radius:14px; border:1px solid rgba(124,108,242,.4); background:var(--surface-light, #18181d); animation:hoIn .2s ease; }
+@keyframes hoIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+.ho-compose textarea { width:100%; min-height:78px; resize:vertical; border:1px solid var(--border-light, #2f2f38); border-radius:11px; padding:12px 13px;
+  background:var(--background-secondary, #111115); color:var(--text-primary, #ededf0); font:14px/1.5 'Inter', system-ui, sans-serif; outline:none; transition:border-color .15s, box-shadow .15s; }
+.ho-compose textarea:focus { border-color:rgba(124,108,242,.75); box-shadow:0 0 0 4px rgba(124,108,242,.14); }
+.ho-cats { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
+.ho-cat { display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 12px; border-radius:999px; border:1px solid var(--border-light, #2f2f38);
+  background:transparent; color:var(--text-secondary, #a0a0ab); font:600 12.5px/1 'Inter', system-ui, sans-serif; cursor:pointer; }
+.ho-cat i { color:var(--c); font-size:12px; }
+.ho-cat.on { color:var(--text-primary, #fff); border-color:var(--c); background:color-mix(in srgb, var(--c) 14%, transparent); }
+.ho-row2 { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; margin-top:12px; }
+.ho-imp { display:inline-flex; align-items:center; gap:9px; font-size:13px; color:var(--text-secondary, #a0a0ab); cursor:pointer; user-select:none; }
+.ho-imp input { appearance:none; -webkit-appearance:none; width:34px; height:20px; border-radius:99px; background:var(--border-light, #2f2f38); position:relative; cursor:pointer; transition:background .15s; }
+.ho-imp input::after { content:''; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#fff; transition:transform .15s; }
+.ho-imp input:checked { background:#e5534b; }
+.ho-imp input:checked::after { transform:translateX(14px); }
+.ho-keep { height:32px; border-radius:9px; border:1px solid var(--border-light, #2f2f38); background:var(--background-secondary, #111115); color:var(--text-primary, #ededf0); padding:0 9px; font:12.5px 'Inter', system-ui, sans-serif; }
+.ho-count { margin-left:auto; font-size:11.5px; color:var(--text-muted, #6b6b76); font-variant-numeric:tabular-nums; }
+.ho-list { padding:8px 20px 16px; }
+.ho-note { position:relative; display:flex; gap:13px; padding:14px 14px 13px 16px; border-radius:14px; margin-top:9px; border:1px solid var(--border, #24242b);
+  background:var(--surface-light, #18181d); overflow:hidden; transition:border-color .2s, background .2s; }
+.ho-note::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--c); }
+.ho-note.unseen { border-color:color-mix(in srgb, var(--c) 55%, transparent); background:linear-gradient(135deg, color-mix(in srgb, var(--c) 10%, transparent), transparent 70%), var(--surface-light, #18181d); }
+.ho-note.imp { --c:#e5534b !important; }
+.ho-nic { width:34px; height:34px; border-radius:10px; flex-shrink:0; display:grid; place-items:center; font-size:14px; color:var(--c); background:color-mix(in srgb, var(--c) 15%, transparent); }
+.ho-body { flex:1; min-width:0; }
+.ho-text { font-size:14.5px; line-height:1.5; color:var(--text-primary, #ededf0); white-space:pre-wrap; word-wrap:break-word; }
+.ho-tags { display:inline-flex; gap:6px; margin-left:6px; vertical-align:2px; }
+.ho-tag { font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:2px 7px; border-radius:6px; }
+.ho-tag.new { background:#e0a13a; color:#1a1205; }
+.ho-tag.imp { background:rgba(229,83,75,.16); color:#f2877f; }
+.ho-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-top:8px; font-size:12px; color:var(--text-muted, #6b6b76); }
+.ho-who { display:inline-flex; align-items:center; gap:7px; color:var(--text-secondary, #a0a0ab); font-weight:600; }
+.ho-av { width:22px; height:22px; border-radius:7px; overflow:hidden; display:inline-grid; place-items:center; font-size:10.5px; font-weight:800; color:#c9c2ff; background:rgba(124,108,242,.2); flex-shrink:0; }
+.ho-av img { width:100%; height:100%; object-fit:cover; }
+.ho-seen { display:inline-flex; align-items:center; gap:7px; }
+.ho-stack { display:inline-flex; }
+.ho-stack .ho-av { width:20px; height:20px; border-radius:50%; border:2px solid var(--surface-light, #18181d); margin-left:-6px; font-size:9.5px; }
+.ho-stack .ho-av:first-child { margin-left:0; }
+.ho-acts { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0; }
+.ho-acts .row { display:flex; gap:6px; }
+.ho-resolve { display:flex; gap:6px; margin-top:10px; }
+.ho-resolve input { flex:1; min-width:0; height:34px; border-radius:9px; border:1px solid var(--border-light, #2f2f38); background:var(--background-secondary, #111115); color:var(--text-primary, #ededf0); padding:0 11px; font:13px 'Inter', system-ui, sans-serif; outline:none; }
+.ho-resolve input:focus { border-color:rgba(47,182,124,.6); }
+.ho-empty { display:flex; align-items:center; gap:14px; padding:16px; margin-top:9px; border-radius:14px; border:1px dashed var(--border-light, #2f2f38); color:var(--text-secondary, #a0a0ab); font-size:13.5px; }
+.ho-empty i { width:38px; height:38px; border-radius:11px; display:grid; place-items:center; color:#5fd39f; background:rgba(47,182,124,.12); flex-shrink:0; }
+.ho-empty b { display:block; color:var(--text-primary, #ededf0); font-size:14px; }
+.ho-past { margin-top:12px; }
+.ho-past summary { cursor:pointer; list-style:none; font-size:12.5px; font-weight:700; color:var(--text-muted, #6b6b76); display:inline-flex; align-items:center; gap:7px; user-select:none; }
+.ho-past summary::-webkit-details-marker { display:none; }
+.ho-past summary i { transition:transform .2s; font-size:10px; }
+.ho-past[open] summary i { transform:rotate(90deg); }
+.ho-note.done { opacity:.68; }
+.ho-note.done .ho-text { text-decoration:line-through; text-decoration-color:rgba(255,255,255,.25); }
+@media (max-width:640px) {
+  .ho-h, .ho-list { padding-left:15px; padding-right:15px; }
+  .ho-h .r { margin-left:0; width:100%; }
+  .ho-h .r .ho-btn.pri { flex:1; justify-content:center; height:40px; }
+  .ho-compose, .ho-nudge { margin-left:15px; margin-right:15px; }
+  .ho-note { flex-wrap:wrap; }
+  .ho-acts { width:100%; flex-direction:row; justify-content:flex-end; }
+}
 
 /* Team schedule widget */
 .ms-col { display:flex; flex-direction:column; gap:16px; min-width:0; }
@@ -289,6 +374,109 @@
   }
 
 
+
+  // ---- Handoff notes (outgoing shift -> next shift) ----
+  const HO_CAT = { general: ['General', 'fa-message', '#94a3b8'], pc: ['PC / hardware', 'fa-desktop', '#22d3ee'],
+                   equipment: ['Equipment', 'fa-headset', '#f59e0b'], event: ['Event', 'fa-calendar-day', '#a78bfa'], heads_up: ['Heads-up', 'fa-bullhorn', '#f472b6'] };
+  const HO = { open: false, cat: 'general', imp: false, keep: 'resolved', text: '', busy: false, resolving: null, resolveText: '' };
+  const agoTxt = d => { if (!d) return ''; const s = (Date.now() - d) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); };
+  const hoAv = (name, url) => `<span class="ho-av">${url ? `<img src="${esc(url)}" alt="">` : esc((name || '?')[0])}</span>`;
+  function hoNote(n, done) {
+    const c = HO_CAT[n.category] || HO_CAT.general;
+    const created = parse(n.created_at), exp = parse(n.expires_at);
+    const seen = n.seen_by || [];
+    const seenTxt = seen.length ? seen.slice(0, 2).map(x => x.name.split(' ')[0]).join(', ') + (seen.length > 2 ? ` +${seen.length - 2}` : '') : '';
+    const keepTxt = done ? '' : exp ? (exp > Date.now() ? `Clears in ${dur(exp - Date.now())}` : 'Clearing') : 'Until resolved';
+    const resolvedTxt = done ? `Resolved by ${esc(n.resolved_by || 'staff')} · ${esc(agoTxt(parse(n.resolved_at)))}${n.resolve_note ? ' · “' + esc(n.resolve_note) + '”' : ''}` : '';
+    const acts = done
+      ? `<div class="row"><button class="ho-btn" data-ho="reopen" data-id="${n.id}"><i class="fas fa-rotate-left"></i> Reopen</button></div>`
+      : `<div class="row">${!n.seen_by_me ? `<button class="ho-btn pri" data-ho="seen" data-id="${n.id}"><i class="fas fa-check"></i> Got it</button>` : ''}
+           <button class="ho-btn ok" data-ho="resolve" data-id="${n.id}" title="Mark this as handled"><i class="fas fa-circle-check"></i> Resolved</button>
+           ${n.can_delete ? `<button class="ho-btn ic" data-ho="delete" data-id="${n.id}" title="Delete note" aria-label="Delete note"><i class="fas fa-trash"></i></button>` : ''}</div>`;
+    const resolving = HO.resolving === n.id ? `<div class="ho-resolve"><input id="ho-rtext" maxlength="200" placeholder="What was done? (optional) e.g. Swapped the mouse" value="${esc(HO.resolveText)}">
+        <button class="ho-btn ok" data-ho="resolve-go" data-id="${n.id}"><i class="fas fa-check"></i> Mark resolved</button><button class="ho-btn" data-ho="resolve-cancel">Cancel</button></div>` : '';
+    return `<div class="ho-note ${n.important ? 'imp' : ''} ${!done && !n.seen_by_me ? 'unseen' : ''} ${done ? 'done' : ''}" style="--c:${c[2]}">
+      <span class="ho-nic"><i class="fas ${n.important && !done ? 'fa-circle-exclamation' : c[1]}"></i></span>
+      <div class="ho-body">
+        <div class="ho-text">${esc(n.text)}<span class="ho-tags">${!done && !n.seen_by_me ? '<span class="ho-tag new">New</span>' : ''}${n.important ? '<span class="ho-tag imp">Important</span>' : ''}</span></div>
+        <div class="ho-meta"><span class="ho-who">${hoAv(n.author_name, n.author_avatar)}${esc(n.mine ? 'You' : n.author_name)}</span><span>${esc(agoTxt(created))}</span>
+          <span>${esc(c[0])}</span>${keepTxt ? `<span>${esc(keepTxt)}</span>` : ''}${resolvedTxt ? `<span>${resolvedTxt}</span>` : ''}
+          ${seenTxt && !done ? `<span class="ho-seen"><span class="ho-stack">${seen.slice(0, 4).map(x => hoAv(x.name, x.avatar)).join('')}</span>Seen by ${esc(seenTxt)}</span>` : ''}</div>
+        ${resolving}
+      </div>
+      <div class="ho-acts">${HO.resolving === n.id ? '' : acts}</div></div>`;
+  }
+  function handoffHtml() {
+    const H = D.handoff;
+    if (!H) return '';
+    const onShift = !!(D.status || {}).clocked_in;
+    const myRecent = (H.active || []).some(n => n.mine && parse(n.created_at) > Date.now() - 8 * 3600e3);
+    const compose = HO.open ? `<div class="ho-compose" id="ho-compose">
+        <textarea id="ho-text" maxlength="500" placeholder="What should the next shift know? e.g. PC 12's mouse is broken (spare is in the cabinet) · Varsity has the stage at 6 PM">${esc(HO.text)}</textarea>
+        <div class="ho-cats">${Object.entries(HO_CAT).map(([k, v]) => `<button type="button" class="ho-cat ${HO.cat === k ? 'on' : ''}" style="--c:${v[2]}" data-ho="cat" data-cat="${k}"><i class="fas ${v[1]}"></i>${v[0]}</button>`).join('')}</div>
+        <div class="ho-row2">
+          <label class="ho-imp"><input type="checkbox" id="ho-imp" ${HO.imp ? 'checked' : ''}> Mark as important</label>
+          <label class="ho-imp" style="cursor:default">Keep it <select class="ho-keep" id="ho-keep"><option value="resolved" ${HO.keep === 'resolved' ? 'selected' : ''}>until someone resolves it</option><option value="24h" ${HO.keep === '24h' ? 'selected' : ''}>for 24 hours</option></select></label>
+          <span class="ho-count" id="ho-count">${HO.text.length}/500</span>
+          <button class="ho-btn" data-ho="cancel">Cancel</button>
+          <button class="ho-btn pri" data-ho="post" ${HO.busy ? 'disabled' : ''}><i class="fas fa-paper-plane"></i> Post note</button>
+        </div></div>`
+      : (onShift && !myRecent ? `<div class="ho-nudge" data-ho="compose"><i class="fas fa-lightbulb"></i><span><b>Anything the next shift should know?</b> Leave a quick handoff note before you clock out.</span></div>` : '');
+    const active = H.active || [], resolved = H.resolved || [];
+    const list = active.length ? active.map(n => hoNote(n, false)).join('')
+      : `<div class="ho-empty"><i class="fas fa-check"></i><div><b>All clear</b>No handoff notes right now. Leave one for the next shift if something needs their attention.</div></div>`;
+    const past = resolved.length ? `<details class="ho-past"><summary><i class="fas fa-chevron-right"></i> Recently resolved (${resolved.length})</summary>${resolved.map(n => hoNote(n, true)).join('')}</details>` : '';
+    return `<section class="ms-card ho" id="ho">
+      <div class="ho-h"><span class="ho-ic"><i class="fas fa-right-left"></i></span>
+        <div><h3>Handoff notes ${H.unseen ? `<span class="ho-new">${H.unseen} new</span>` : ''}</h3><small>From one shift to the next</small></div>
+        <div class="r">${HO.open ? '' : '<button class="ho-btn pri" data-ho="compose"><i class="fas fa-pen"></i> Leave a note</button>'}</div></div>
+      ${compose}<div class="ho-list">${list}${past}</div></section>`;
+  }
+  async function hoCall(url, method, body) {
+    try {
+      const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.success) throw new Error(d.error || 'Something went wrong');
+      if (d.handoff) D.handoff = d.handoff;
+      return true;
+    } catch (e) { toast(e.message, 'error'); return false; }
+  }
+  async function hoAction(btn) {
+    const act = btn.dataset.ho, id = btn.dataset.id;
+    if (act === 'compose') { HO.open = true; render(); const t = document.getElementById('ho-text'); if (t) t.focus(); return; }
+    if (act === 'cancel') { HO.open = false; HO.text = ''; render(); return; }
+    if (act === 'cat') { HO.cat = btn.dataset.cat; render(); return; }
+    if (act === 'resolve') { HO.resolving = +id; HO.resolveText = ''; render(); const i = document.getElementById('ho-rtext'); if (i) i.focus(); return; }
+    if (act === 'resolve-cancel') { HO.resolving = null; render(); return; }
+    if (act === 'post') {
+      const text = HO.text.trim();
+      if (!text) { toast('Write the note first.', 'error'); return; }
+      HO.busy = true; render();
+      const okk = await hoCall('/api/handoff', 'POST', { text, category: HO.cat, important: HO.imp, keep: HO.keep });
+      HO.busy = false;
+      if (okk) { HO.open = false; HO.text = ''; HO.imp = false; HO.cat = 'general'; HO.keep = 'resolved'; toast('Handoff note posted', 'success'); }
+      render(); return;
+    }
+    btn.disabled = true;
+    if (act === 'seen') await hoCall(`/api/handoff/${id}/seen`, 'POST');
+    if (act === 'resolve-go') { if (await hoCall(`/api/handoff/${id}/resolve`, 'POST', { note: HO.resolveText })) { HO.resolving = null; toast('Marked resolved', 'success'); } }
+    if (act === 'reopen') await hoCall(`/api/handoff/${id}/reopen`, 'POST');
+    if (act === 'delete') { if (confirm('Delete this handoff note?')) { if (await hoCall(`/api/handoff/${id}`, 'DELETE')) toast('Note deleted', 'success'); } }
+    render();
+  }
+  root.addEventListener('input', e => {
+    if (e.target.id === 'ho-text') { HO.text = e.target.value; const c = document.getElementById('ho-count'); if (c) c.textContent = HO.text.length + '/500'; }
+    if (e.target.id === 'ho-rtext') HO.resolveText = e.target.value;
+  });
+  root.addEventListener('change', e => {
+    if (e.target.id === 'ho-imp') HO.imp = e.target.checked;
+    if (e.target.id === 'ho-keep') HO.keep = e.target.value;
+  });
+  root.addEventListener('keydown', e => {
+    if (e.target.id === 'ho-text' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); const b = root.querySelector('[data-ho="post"]'); if (b) hoAction(b); }
+    if (e.target.id === 'ho-rtext' && e.key === 'Enter') { e.preventDefault(); const b = root.querySelector('[data-ho="resolve-go"]'); if (b) hoAction(b); }
+  });
+
   // ---- Team schedule (next 7 days from the published LionShift schedule) ----
   let SC_DAY = null;
   const ROLE_C = { opener: '#f59e0b', mid: '#22d3ee', closer: '#a78bfa' };
@@ -328,14 +516,20 @@
 
   function render() {
     if (!D) return;
+    const _f = document.activeElement, _fid = _f && (_f.id === 'ho-text' || _f.id === 'ho-rtext') ? _f.id : null;
+    const _sel = _fid ? [_f.selectionStart, _f.selectionEnd] : null;
+    _render();
+    if (_fid) { const el = document.getElementById(_fid); if (el) { el.focus(); try { el.setSelectionRange(_sel[0], _sel[1]); } catch (e) {} } }
+  }
+  function _render() {
     if (!D.linked) {
       const msg = D.blocked_unlinked || D.is_student_worker
         ? ['fa-link-slash', 'Your account isn\'t linked yet', 'Your Nova account needs to be linked to your LionShift worker profile before My Shift can show your shifts and tasks. Ask your director to link it. It only takes a second.']
         : ['fa-id-badge', 'My Shift is for student workers', 'This page shows a student worker\'s shift, tasks and hours. Your account isn\'t linked to a LionShift worker profile, so there\'s nothing to show here. You can still use the clock button in the top bar.'];
-      root.innerHTML = `<div class="ms-card ms-note"><i class="fas ${msg[0]}"></i><div><h3>${msg[1]}</h3><p>${msg[2]}</p></div></div>` + (D.schedule ? `<div style="margin-top:16px">${scheduleHtml()}</div>` : '');
+      root.innerHTML = `<div class="ms-card ms-note" style="margin-bottom:16px"><i class="fas ${msg[0]}"></i><div><h3>${msg[1]}</h3><p>${msg[2]}</p></div></div>` + handoffHtml() + (D.schedule ? scheduleHtml() : '');
       return;
     }
-    root.innerHTML = heroHtml() + stripHtml() + `<div class="ms-grid"><div class="ms-col">${tasksHtml()}${scheduleHtml()}</div>${sideHtml()}</div>`;
+    root.innerHTML = heroHtml() + stripHtml() + handoffHtml() + `<div class="ms-grid"><div class="ms-col">${tasksHtml()}${scheduleHtml()}</div>${sideHtml()}</div>`;
   }
 
   async function toggle(id) {
@@ -357,6 +551,7 @@
   root.addEventListener('click', e => {
     const c = e.target.closest('[data-ms="clock"]');
     if (c) { if (window.novaWebClock) window.novaWebClock.open(); return; }
+    const hb = e.target.closest('[data-ho]'); if (hb && !hb.disabled) { hoAction(hb); return; }
     const sd = e.target.closest('[data-scday]'); if (sd) { SC_DAY = sd.dataset.scday; render(); return; }
     const t = e.target.closest('[data-t]'); if (t) toggle(t.dataset.t);
   });

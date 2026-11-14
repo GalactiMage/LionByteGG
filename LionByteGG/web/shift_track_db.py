@@ -109,6 +109,32 @@ def init_db():
                 session_id  TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_at_worker ON assigned_tasks(discord_id, status);
+
+            CREATE TABLE IF NOT EXISTS handoff_notes (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                text          TEXT NOT NULL,
+                category      TEXT DEFAULT 'general',   -- general | pc | equipment | event | heads_up
+                important     INTEGER DEFAULT 0,
+                author_user   INTEGER,                  -- Nova account id
+                author_name   TEXT DEFAULT '',
+                author_did    TEXT,                     -- LionShift/Discord id when linked (for the avatar)
+                created_at    TEXT NOT NULL,
+                expires_at    TEXT,                     -- NULL = stays until someone resolves it
+                resolved_at   TEXT,
+                resolved_by   TEXT DEFAULT '',
+                resolve_note  TEXT DEFAULT '',
+                deleted       INTEGER DEFAULT 0
+            );
+            CREATE INDEX IF NOT EXISTS idx_handoff_active ON handoff_notes(deleted, resolved_at, created_at);
+
+            CREATE TABLE IF NOT EXISTS handoff_seen (
+                note_id   INTEGER NOT NULL,
+                user_id   INTEGER NOT NULL,
+                user_name TEXT DEFAULT '',
+                user_did  TEXT,
+                seen_at   TEXT NOT NULL,
+                PRIMARY KEY (note_id, user_id)
+            );
         """)
 
 
@@ -274,3 +300,77 @@ def list_assigned(discord_id=None, include_closed=False, limit=100):
     q += " ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, id DESC LIMIT ?"; args.append(int(limit))
     with get_db() as c:
         return [dict(r) for r in c.execute(q, args).fetchall()]
+
+
+# ---------------------------------------------------------------- handoff notes
+# Notes the outgoing worker leaves for the next shift ("PC 12's mouse is broken").
+# Shown at the top of My Shift until they expire or someone marks them resolved.
+
+HANDOFF_CATEGORIES = ("general", "pc", "equipment", "event", "heads_up")
+
+
+def add_handoff(text, category, important, author_user, author_name, author_did, keep_hours=None):
+    now = datetime.now(timezone.utc)
+    exp = (now + timedelta(hours=keep_hours)).strftime("%Y-%m-%dT%H:%M:%SZ") if keep_hours else None
+    with get_db() as c:
+        cur = c.execute("""INSERT INTO handoff_notes(text, category, important, author_user, author_name, author_did, created_at, expires_at)
+                           VALUES (?,?,?,?,?,?,?,?)""",
+                        (text, category if category in HANDOFF_CATEGORIES else "general", 1 if important else 0,
+                         author_user, author_name or "", author_did, now.strftime("%Y-%m-%dT%H:%M:%SZ"), exp))
+        nid = cur.lastrowid
+        if author_user:   # you've obviously seen your own note
+            c.execute("INSERT OR IGNORE INTO handoff_seen(note_id, user_id, user_name, user_did, seen_at) VALUES (?,?,?,?,?)",
+                      (nid, author_user, author_name or "", author_did, utcnow()))
+        return nid
+
+
+def get_handoff(nid):
+    with get_db() as c:
+        r = c.execute("SELECT * FROM handoff_notes WHERE id=? AND deleted=0", (int(nid),)).fetchone()
+        return dict(r) if r else None
+
+
+def mark_handoff_seen(nid, user_id, user_name, user_did):
+    with get_db() as c:
+        c.execute("INSERT OR IGNORE INTO handoff_seen(note_id, user_id, user_name, user_did, seen_at) VALUES (?,?,?,?,?)",
+                  (int(nid), user_id, user_name or "", user_did, utcnow()))
+
+
+def resolve_handoff(nid, by, note=""):
+    with get_db() as c:
+        cur = c.execute("UPDATE handoff_notes SET resolved_at=?, resolved_by=?, resolve_note=? WHERE id=? AND deleted=0 AND resolved_at IS NULL",
+                        (utcnow(), by or "", (note or "")[:200], int(nid)))
+        return cur.rowcount > 0
+
+
+def reopen_handoff(nid):
+    with get_db() as c:
+        return c.execute("UPDATE handoff_notes SET resolved_at=NULL, resolved_by='', resolve_note='' WHERE id=? AND deleted=0",
+                         (int(nid),)).rowcount > 0
+
+
+def delete_handoff(nid):
+    with get_db() as c:
+        return c.execute("UPDATE handoff_notes SET deleted=1 WHERE id=? AND deleted=0", (int(nid),)).rowcount > 0
+
+
+def list_handoff(resolved_hours=48, resolved_limit=12):
+    """Active notes (newest first, important on top) + recently resolved ones, each with who has seen it."""
+    now = utcnow()
+    since = (datetime.now(timezone.utc) - timedelta(hours=resolved_hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with get_db() as c:
+        active = [dict(r) for r in c.execute(
+            "SELECT * FROM handoff_notes WHERE deleted=0 AND resolved_at IS NULL AND (expires_at IS NULL OR expires_at > ?) "
+            "ORDER BY important DESC, created_at DESC LIMIT 60", (now,)).fetchall()]
+        resolved = [dict(r) for r in c.execute(
+            "SELECT * FROM handoff_notes WHERE deleted=0 AND resolved_at IS NOT NULL AND resolved_at >= ? ORDER BY resolved_at DESC LIMIT ?",
+            (since, int(resolved_limit))).fetchall()]
+        ids = [n["id"] for n in active + resolved]
+        seen = {}
+        if ids:
+            q = "SELECT * FROM handoff_seen WHERE note_id IN (%s) ORDER BY seen_at" % ",".join("?" * len(ids))
+            for r in c.execute(q, ids).fetchall():
+                seen.setdefault(r["note_id"], []).append(dict(r))
+    for n in active + resolved:
+        n["seen"] = seen.get(n["id"], [])
+    return active, resolved
