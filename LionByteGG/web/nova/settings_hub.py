@@ -159,6 +159,7 @@ _SH_TRACKED = {
     "api_esports_games": ("LionByteGG", _sh_games_snapshot),
     "api_settings_ggleap_groupsync": ("Nova", lambda: {"groupsync": load_ggleap_groupsync_settings()}),
     "api_settings_ggleap_keys": ("Nova", lambda: {"ggleap_keys": _sh_ggleap_keys_snapshot()}),
+    "api_settings_email": ("Nova", lambda: {"email": __import__("mailer").email_settings()}),
     "api_update_notification_settings": ("LionByteGG", lambda: {"roster_notifications": load_notification_settings()}),
     "api_update_watchlist_settings": ("LionByteGG", lambda: {"watchlist_alerts": _sh_watchlist_snapshot()}),
     "api_bot_activity": ("LionByteGG", lambda: {"bot_activity": (load_json_file(BOT_ACTIVITY_FILE, {}) or {}).get("activity")}),

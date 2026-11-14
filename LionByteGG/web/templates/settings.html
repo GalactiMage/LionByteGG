@@ -120,7 +120,7 @@
 .sh-reset:hover { color:var(--sh-t1); border-color:var(--sh-line2); background:rgba(255,255,255,.03); }
 .sh-reset.hide { visibility:hidden; }
 
-.sh input[type=text], .sh input[type=number], .sh input[type=password], .sh input[type=time], .sh input[type=date], .sh select, .sh textarea {
+.sh input[type=text], .sh input[type=email], .sh input[type=number], .sh input[type=password], .sh input[type=time], .sh input[type=date], .sh select, .sh textarea {
     height:36px; border-radius:8px; border:1px solid var(--sh-line2); background:var(--background-secondary, #111115); color:var(--sh-t1); padding:0 11px; font-size:13.5px; outline:none; font-family:inherit; transition:border-color .15s, box-shadow .15s; }
 .sh textarea { height:auto; min-height:76px; padding:9px 11px; resize:vertical; line-height:1.5; width:100%; }
 .sh input:focus, .sh select:focus, .sh textarea:focus { border-color:rgba(var(--sh-acc-rgb),.7); box-shadow:0 0 0 3px rgba(var(--sh-acc-rgb),.15); }
@@ -437,6 +437,8 @@ const STORES = {
                   save: (keys, c) => api('/api/rosters/notification-settings', { method: 'POST', body: pick(c, keys) }) },
     watch:      { area: 'LionByteGG', hp: 'watchlist_alerts.', edit: 'lbg_watch', view: 'lbg_watch', load: async () => { const d = await api('/api/watchlist'); if (d.error) throw new Error(d.error); return Object.assign({}, DEFAULTS.watch || {}, d.settings || {}); },
                   save: (keys, c) => api('/api/watchlist/settings', { method: 'PUT', body: c }) },
+    email:      { area: 'Nova', hp: 'email.', edit: 'full', view: 'full', load: async () => { const d = await api('/api/settings/email'); if (!d.success) throw new Error(d.error || 'Could not load email settings'); EXTRA.emailStatus = d.status; EXTRA.emailSamples = d.samples || []; return d.settings; },
+                  save: (keys, c) => api('/api/settings/email', { method: 'POST', body: pick(c, keys) }) },
     groupsync:  { area: 'Nova', hp: 'groupsync.', edit: 'nova', load: async () => { const d = await api('/api/settings/ggleap-groupsync'); if (d.error) throw new Error(d.error); return d; },
                   save: (keys, c) => api('/api/settings/ggleap-groupsync', { method: 'POST', body: c }) },
     roles:      { area: 'LionByteGG', hp: 'team_roles.', edit: 'lbg_roles', load: async () => { const d = await api('/api/settings/team-roles'); if (d.error) throw new Error(d.error); d.mapping = d.mapping || {}; return d; },
@@ -502,6 +504,22 @@ const PAGES = [
                     TXT('varsity_group_name', 'Esports group name', 'Where current Varsity and JV players are moved. Must match a real GGLeap group exactly.', { list: 'gggroups' }),
                     TXT('default_group_name', 'Default group name', 'Where players go back to when they leave the roster and "Remove from GGLeap" is used.', { list: 'gggroups' }) ] },
         { title: 'GGLeap Sync Issues', icon: 'fa-triangle-exclamation', custom: 'ggissues', keywords: 'not found failed resolve dismiss' },
+      ] },
+    { id: 'nova-email', group: 'nova', icon: 'fa-envelope', title: 'Email & Notifications', desc: 'Who gets emailed about incident reports and bookings, and what the emails look like.', view: 'full', stores: ['email'],
+      cards: [
+        { title: 'Email account', icon: 'fa-paper-plane', custom: 'emailstatus', keywords: 'gmail smtp test send app password' },
+        { title: 'Incident reports', icon: 'fa-file-shield', store: 'email', fields: [
+            TOG('student_incident', 'Email the student', 'When a report names a student (or a second person) with an email, they get a notice. The staff description is never included.'),
+            TOG('director_incident', 'Email the directors', 'Every new incident report is emailed to the addresses below, with all the details and a link to open it in Nova.'),
+            { k: 'director_emails', type: 'tags', label: 'Director emails', desc: 'Who gets every incident report. Up to 25.', max: 25, clean: v => v.trim().toLowerCase() },
+            TOG('director_include_description', 'Include the staff description', 'Directors see what happened right in the email. Turn off to send only the summary.') ] },
+        { title: 'Bookings', icon: 'fa-calendar-check', store: 'email', fields: [
+            TOG('booking_confirm', 'Booking confirmations', 'Code, date, time and station, sent when someone books online or staff book for them, and when an event request comes in.'),
+            TOG('booking_updates', 'Cancellations and event decisions', 'Sent when a booking is cancelled, or an event request is approved or declined.') ] },
+        { title: 'Links & footer', icon: 'fa-link', store: 'email', fields: [
+            TXT('discord_invite', 'Discord invite link', 'Shown as a "Join our Discord" button at the bottom of every email, e.g. https://discord.gg/yourcode', { wideInput: true, max: 120 }),
+            TXT('footer_note', 'Footer note', 'Optional line at the bottom of every email, e.g. the arena\'s hours or location.', { wideInput: true, max: 240 }) ] },
+        { title: 'Preview the emails', icon: 'fa-eye', custom: 'emailpreview', keywords: 'preview sample template look booking incident' },
       ] },
     { id: 'nova-access', group: 'nova', icon: 'fa-users-gear', title: 'Users & Access', desc: 'Accounts, groups and permissions, plus the WebClock link staff use to clock in.', view: 'full',
       cards: [ { title: 'Users & Permissions', icon: 'fa-users-gear', custom: 'accesslink', keywords: 'accounts groups roles permissions admin password' },
@@ -954,6 +972,8 @@ function renderPage(p){
     startPagePoll(p.id);
 }
 const CARD_INFO = {
+    emailstatus: 'Nova sends email from the Gmail account in the server\'s <code>LionByteGG/.env</code> file (<code>EMAIL_USERNAME</code> and <code>EMAIL_PASSWORD</code>, a Gmail app password). Replies go to <code>EMAIL_REPLY_TO</code>. Use the test box to send yourself any email to check it.',
+    emailpreview: 'These are the real email designs filled with made-up details, so you can see exactly what students and directors receive.',
     ggkeys: 'GGLeap\'s API keys let Nova read PC status, lock and unlock PCs, and load the games list. Get them from <code>admin.ggleap.com/settings/api</code>. Paste a new key and press <b>Test</b> to check it works before saving. Saving writes it to the server\'s .env file and applies it right away.',
     ggissues: 'Players a Rosters GGLeap sync couldn\'t find or move, with the exact reason. Fix the cause (usually the email on the roster), then mark it <b>Resolved</b>. Issues also resolve themselves when a later sync works.',
     games: 'The game titles offered when creating teams in Rosters. Adding or removing a game applies <b>immediately</b>. Removing one keeps existing teams.',
@@ -1366,6 +1386,37 @@ const WIDGETS = {
 
 /* ───────────── Custom cards (actions that apply immediately) ───────────── */
 const CUSTOM = {
+    async emailstatus(el){
+        const st = EXTRA.emailStatus || {}, samples = EXTRA.emailSamples || [];
+        const ok = st.configured;
+        el.innerHTML = `<div class="sh-row"><div class="sh-row-l"><div class="sh-lbl">Status <span class="sh-pill ${ok ? 'ok' : 'bad'}" style="padding:2px 9px">${ok ? '<i class="fas fa-circle-check"></i> Connected' : '<i class="fas fa-triangle-exclamation"></i> Not set up'}</span></div>
+              <div class="sh-desc">${ok ? 'Emails are sent from this account.' : 'Add the Gmail address and app password to the server\'s .env file, then restart Nova.'}</div></div></div>
+            <div class="sh-row"><div class="sh-row-l"><div class="sh-lbl">Sends from</div></div><div class="sh-row-r"><code style="font-size:12.5px;color:var(--sh-t2)">${esc((st.from_name || '') + (st.from ? ' <' + st.from + '>' : ''))}</code></div></div>
+            <div class="sh-row"><div class="sh-row-l"><div class="sh-lbl">Replies go to</div></div><div class="sh-row-r"><code style="font-size:12.5px;color:var(--sh-t2)">${esc(st.reply_to || st.from || '')}</code></div></div>
+            <div class="sh-row wide"><div class="sh-row-l"><div class="sh-lbl">Send a test</div><div class="sh-desc">Sends a real email so you can check it in your inbox.</div></div>
+              <div class="sh-row-r" style="flex-wrap:wrap;gap:8px"><input type="email" id="em-to" placeholder="you@purdue.edu" autocomplete="off" style="width:220px;max-width:100%">
+                <select id="em-kind" style="width:250px;max-width:100%"><option value="test">Simple test email</option>${samples.map(([k, v]) => `<option value="${esc(k)}">Sample: ${esc(v)}</option>`).join('')}</select>
+                <button class="sh-btn pri" id="em-send" ${ok ? '' : 'disabled'}><i class="fas fa-paper-plane"></i> Send</button></div></div>`;
+        $('#em-send', el).addEventListener('click', async () => {
+            const to = $('#em-to').value.trim(); if (!to) { toast('Enter an email address', 'error'); return; }
+            const b = $('#em-send'); b.disabled = true; b.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Sending…';
+            const d = await api('/api/email/test', { method: 'POST', body: { to, kind: $('#em-kind').value } });
+            b.disabled = false; b.innerHTML = '<i class="fas fa-paper-plane"></i> Send';
+            toast(d.success ? 'Sent to ' + to + '. Check the inbox (and spam the first time).' : (d.error || 'Could not send'), d.success ? 'success' : 'error');
+        });
+    },
+    emailpreview(el){
+        const samples = Object.fromEntries(EXTRA.emailSamples || []), keys = (EXTRA.emailSamples || []).map(x => x[0]);
+        if (!keys.length) { el.innerHTML = '<div class="sh-empty">Previews are unavailable.</div>'; return; }
+        el.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px" id="ep-tabs">${keys.map((k, i) => `<button class="sh-btn sm ${i ? '' : 'pri'}" data-ep="${esc(k)}">${esc(samples[k])}</button>`).join('')}</div>
+            <div style="border:1px solid var(--sh-line);border-radius:12px;overflow:hidden;background:#f3f4f6"><iframe id="ep-frame" title="Email preview" style="display:block;width:100%;height:760px;border:0" src="/api/email/preview/${esc(keys[0])}"></iframe></div>
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--sh-t3)"><span>Made-up example details. The logo is built into each email, so it shows even when images are blocked.</span>
+            <a class="sh-btn sm" id="ep-open" href="/api/email/preview/${esc(keys[0])}" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> Open full size</a></div>`;
+        $$('[data-ep]', el).forEach(b => b.addEventListener('click', () => {
+            $$('[data-ep]', el).forEach(x => x.classList.toggle('pri', x === b));
+            $('#ep-frame', el).src = '/api/email/preview/' + b.dataset.ep; $('#ep-open', el).href = '/api/email/preview/' + b.dataset.ep;
+        }));
+    },
     async ggkeys(el){
         el.innerHTML = `<div class="sh-note"><i class="fas fa-circle-info"></i><div>Keys come from <a href="https://admin.ggleap.com/settings/api" target="_blank" rel="noopener">admin.ggleap.com/settings/api</a>. Saved keys apply right away. Keys are never shown again after saving.</div></div>
             ${['status', 'games'].map(w => `<div class="sh-row"><div class="sh-row-l"><div class="sh-lbl">${w === 'status' ? 'Status API key' : 'Games API key'} <span id="gk-${w}" class="sh-pill" style="padding:2px 9px">…</span></div><div class="sh-desc">${w === 'status' ? 'PC status, locking and sessions.' : 'The games catalog.'}</div></div>

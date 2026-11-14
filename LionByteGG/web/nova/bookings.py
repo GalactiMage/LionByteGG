@@ -468,6 +468,46 @@ def api_booking_slots():
     return jsonify({"success": True, "days": _booking_slots(cfg, b, uid, in_use=in_use), "in_use": in_use})
 
 
+# ---------- Booking emails (Settings > Email & Notifications) ----------
+
+def _email_booking(kind, bk, **kw):
+    """Send the right booking email in the background. kind: confirmed | event_received | event_decided | cancelled.
+    Never raises, never blocks the request."""
+    try:
+        import mailer, email_templates
+        from .signage import SIGNAGE_PUBLIC_URL
+        email = (bk or {}).get("email")
+        if not email or not mailer.is_ready():
+            return False
+        s = mailer.email_settings()
+        if kind in ("confirmed", "event_received") and not s.get("booking_confirm"):
+            return False
+        if kind in ("event_decided", "cancelled") and not s.get("booking_updates"):
+            return False
+        b = _booking_cfg()
+        view = dict(_booking_public(bk, with_code=True), group_size=bk.get("group_size"), details=bk.get("details") or {})
+        if not view.get("code") and kw.get("code"):
+            view["code"] = kw["code"]
+        url = SIGNAGE_PUBLIC_URL + "/booking"
+        details = bk.get("details") or {}
+        if kind == "confirmed":
+            subject, text, html_body = email_templates.booking_confirmed(
+                bk=view, manage_url=url, early_min=b["early_checkin_minutes"], grace_min=b["grace_minutes"],
+                confirm_note=b.get("confirm_note") or "", staff_made=kw.get("staff_made", False))
+        elif kind == "event_received":
+            subject, text, html_body = email_templates.event_received(bk=view, details=details, manage_url=url)
+        elif kind == "event_decided":
+            subject, text, html_body = email_templates.event_decided(bk=view, details=details, approved=kw.get("approved"),
+                                                                     reason=kw.get("reason", ""), manage_url=url)
+        else:
+            subject, text, html_body = email_templates.booking_cancelled(bk=view, by_staff=kw.get("by_staff", False),
+                                                                         reason=kw.get("reason", ""), manage_url=url)
+        return mailer.send_async(email, subject, text, html_body)
+    except Exception as e:
+        logger.warning(f"[EMAIL] booking email ({kind}) failed: {e}")
+        return False
+
+
 @app.route('/api/public/booking', methods=['POST'])
 def api_booking_create():
     from .arena_public import _arena_add_flag, _arena_watch_entry, _as_int
@@ -524,6 +564,7 @@ def api_booking_create():
             "source": "web", **person,
         })
     log_activity("arena_booking_created", "arena", f"{person['name']} booked {pc['name']} for {_bk_when(bk)}")
+    _email_booking("confirmed", bk, code=_code)
     return jsonify({"success": True, "booking": _booking_public(bk, with_code=True)})
 
 
@@ -571,6 +612,7 @@ def api_booking_event():
         **person,
     })
     log_activity("arena_event_request", "arena", f"Event request “{title}” ({size} people) from {person['name']}")
+    _email_booking("event_received", bk, code=_code)
     return jsonify({"success": True, "booking": _booking_public(bk, with_code=True)})
 
 
@@ -609,6 +651,7 @@ def api_booking_cancel_public():
     bk = booking_db.update(bk["id"], status="cancelled", cancelled_at=datetime.now().isoformat(timespec="seconds"),
                            cancelled_by="Guest (online)", cancel_reason="Cancelled by guest")
     log_activity("arena_booking_cancelled", "arena", f"{bk['name']} cancelled their booking ({bk.get('machine_name') or 'event'})")
+    _email_booking("cancelled", bk, by_staff=False)
     return jsonify({"success": True, "booking": _booking_public(bk, with_code=True)})
 
 
@@ -981,6 +1024,8 @@ def api_arena_booking_staff_create():
     if _clean_str(data.get("note"), 300):
         bk = booking_db.update(bk["id"], staff_note=_clean_str(data.get("note"), 300))
     arena_db.log_staff_action(_booking_staff_name(), "booking_create", person["name"], f"{pc['name']} {_bk_when(bk)}")
+    if data.get("send_email", True) is not False:
+        _email_booking("confirmed", booking_db.get(bk["id"], include_code=True) or bk, code=_code, staff_made=True)
     return jsonify({"success": True, "booking": _booking_staff_view(bk)})
 
 
@@ -1062,6 +1107,11 @@ def api_arena_booking_action(bid):
     else:
         return jsonify({"success": False, "error": "Unknown action."}), 400
     arena_db.log_staff_action(staff, f"booking_{action}", bk.get("name") or "", f"{bk.get('machine_name') or 'event'} {_bk_when(bk)}")
+    if action in ("approve", "decline"):
+        _email_booking("event_decided", booking_db.get(bid, include_code=True) or bk, approved=(action == "approve"),
+                       reason=_clean_str(data.get("reason"), 200))
+    elif action == "cancel":
+        _email_booking("cancelled", booking_db.get(bid, include_code=True) or bk, by_staff=True, reason=_clean_str(data.get("reason"), 200))
     return jsonify({"success": True, "booking": _booking_staff_view(bk)})
 
 

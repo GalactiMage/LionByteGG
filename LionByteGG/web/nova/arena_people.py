@@ -3,7 +3,7 @@
 Part of Nova (see app.py). Moved here verbatim from the old single app.py."""
 
 from datetime import datetime, timedelta
-from flask import jsonify, request, send_from_directory, session
+from flask import make_response, jsonify, request, send_from_directory, session
 import os
 import re
 import threading
@@ -312,31 +312,63 @@ def api_arena_incident_create():
         })
     log_activity("arena_incident", "arena", f"{_arena_staff_name()} filed incident: {title}")
     arena_db.log_staff_action(_arena_staff_name(), "incident_filed", title, f"Filed incident report: {title} ({severity} severity)")
-    emailed = _email_incident_to_student(rid, involved_email, _clean_str(data.get("involved_name"), 120), title, itype,
-                                         _clean_str(data.get("incident_date"), 40), _clean_str(data.get("location"), 80), action_taken)
+    emailed = _email_incident_all(rid, data, title, itype, severity, priority, desc, action_taken, involved_email, repeat_count)
     return jsonify({"success": True, "id": rid, "repeat_count": repeat_count, "incidents": _arena_visible_incidents(), "emailed": emailed})
 
 
 def _email_incident_to_student(rid, email, name, title, itype, when, location, action_taken):
-    """Tell the student an incident report was filed about them. Off unless
-    EMAIL_NOTIFY_INCIDENTS=1 and email is configured. Staff notes/description are
-    internal and are never included."""
-    if not email or not mailer.config()["notify_incidents"] or not mailer.is_ready():
+    """Tell a student an incident report was filed about them (Settings > Email & Notifications).
+    The staff description and internal notes are never included."""
+    if not email or not mailer.email_settings().get("student_incident") or not mailer.is_ready():
         return False
-    first = (name or "").split(" ")[0] or "there"
-    rows = [("Report", title), ("Type", (itype or "").replace("_", " ").title()), ("Date", when or datetime.now().strftime("%b %d, %Y %I:%M %p")),
-            ("Location", location), ("Action taken", (action_taken or "").replace("_", " ").title()), ("Reference", rid)]
-    text = (f"Hi {first},\n\nThis is a notice that the arena staff filed an incident report involving you.\n\n"
-            + "\n".join(f"{k}: {v}" for k, v in rows if v)
-            + "\n\nIf you have questions, please speak with the student worker on duty or reply to this email.\n")
-    intro = (f"<p>Hi {_html_escape(first)},</p><p>This is a notice that the arena staff filed an "
-             f"<b>incident report</b> involving you. The details are below.</p>")
-    html_body = mailer.render("Incident report notice", intro, rows,
-                              "If you have questions, please speak with the student worker on duty or reply to this email.")
-    ok = mailer.send_async(email, f"Incident report notice: {title}", text, html_body)
+    import email_templates
+    subject, text, html_body = email_templates.incident_student(rid=rid, name=name, title=title, itype=itype, when=when,
+                                                                location=location, action_taken=action_taken)
+    ok = mailer.send_async(email, subject, text, html_body)
     if ok:
         arena_db.log_staff_action(_arena_staff_name(), "incident_emailed", title, f"Incident notice emailed to {email}")
     return ok
+
+
+def _email_incident_all(rid, data, title, itype, severity, priority, desc, action_taken, involved_email, repeat_count):
+    """Email everyone named on the report, then every director on the incident list.
+    Returns True if at least one student was emailed. Never raises."""
+    from .arena_public import _norm_email
+    from .signage import SIGNAGE_PUBLIC_URL
+    import email_templates
+    try:
+        when = _clean_str(data.get("incident_date"), 40)
+        location = _clean_str(data.get("location"), 80)
+        people = [(involved_email, _clean_str(data.get("involved_name"), 120)),
+                  (_norm_email(data.get("second_email")), _clean_str(data.get("second_name"), 120))]
+        emailed = []
+        for em, nm in people:
+            if em and em not in emailed and _email_incident_to_student(rid, em, nm, title, itype, when, location, action_taken):
+                emailed.append(em)
+        s = mailer.email_settings()
+        directors = [d for d in (s.get("director_emails") or []) if d] if s.get("director_incident") else []
+        if directors and mailer.is_ready():
+            subject, text, html_body = email_templates.incident_director(
+                rid=rid, title=title, itype=itype, severity=severity, priority=priority, description=desc,
+                filed_by=_arena_staff_name(), involved_name=_clean_str(data.get("involved_name"), 120), involved_email=involved_email,
+                second_name=_clean_str(data.get("second_name"), 120), second_email=_norm_email(data.get("second_email")),
+                when=when, location=location, action_taken=action_taken, witnesses=_clean_str(data.get("witnesses"), 1000),
+                staff_assisted=_clean_str(data.get("staff_assisted"), 300), injury=bool(data.get("injury_involved")),
+                weapon=bool(data.get("weapon_involved")), police=bool(data.get("police_notified")),
+                police_case=_clean_str(data.get("police_case_number"), 60), follow_up=bool(data.get("follow_up_needed")),
+                follow_up_due=_clean_str(data.get("follow_up_due"), 40), follow_up_notes=_clean_str(data.get("follow_up_notes"), 2000),
+                equipment=_clean_str(data.get("related_equipment"), 200), cost=str(_clean_cost(data.get("estimated_cost")) or ""),
+                stolen=_clean_str(data.get("stolen_items"), 1000), repeat_count=repeat_count,
+                students_emailed=emailed, include_description=bool(s.get("director_include_description", True)),
+                nova_url=SIGNAGE_PUBLIC_URL)
+            for d in directors:
+                mailer.send_async(d, subject, text, html_body)
+            arena_db.log_staff_action(_arena_staff_name(), "incident_emailed_directors", title,
+                                       f"Incident report emailed to {len(directors)} director(s)")
+        return bool(emailed)
+    except Exception as e:
+        logger.warning(f"[EMAIL] incident emails for {rid} failed: {e}")
+        return False
 
 
 def _html_escape(s):
@@ -359,13 +391,93 @@ def api_email_test():
     from .arena_public import _norm_email
     if not _is_full_access_user():
         return jsonify({"success": False, "error": "Admins only"}), 403
-    to = _norm_email((request.json or {}).get("to"))
+    data = request.get_json(silent=True) or {}
+    to = _norm_email(data.get("to"))
     if not to or "@" not in to:
         return jsonify({"success": False, "error": "Enter an email address to send the test to"}), 400
-    ok, err = mailer.send_now(to, "Nova email test", "Email from Nova is working.",
-                              mailer.render("Email is working", "<p>This is a test email from Nova. If you can read this, email notifications are set up correctly.</p>"))
-    log_activity("email_test", "settings", f"Test email to {to}: {'sent' if ok else 'failed: ' + str(err)}")
+    kind = data.get("kind") or "test"
+    if kind != "test" and kind not in EMAIL_SAMPLE_KINDS:
+        return jsonify({"success": False, "error": "Unknown email type"}), 400
+    if kind == "test":
+        ok, err = mailer.send_now(to, "Nova email test", "Email from Nova is working." + mailer.text_footer(),
+                                  mailer.render("Email is working", mailer.paragraph(
+                                      "This is a test email from Nova. If you can read this, email notifications are set up correctly.")))
+    else:
+        subject, text, html_body = _email_sample(kind)
+        ok, err = mailer.send_now(to, "[Sample] " + subject, text, html_body)
+    log_activity("email_test", "settings", f"Test email ({kind}) to {to}: {'sent' if ok else 'failed: ' + str(err)}")
     return jsonify({"success": ok, "error": err})
+
+
+# ---- Email settings (Settings > Nova > Email & Notifications) + previews ----
+
+EMAIL_SAMPLE_KINDS = {
+    "incident_student": "Incident notice (to the student)",
+    "incident_director": "New incident report (to directors)",
+    "booking_confirmed": "Booking confirmed",
+    "event_received": "Event request received",
+    "event_approved": "Event approved",
+    "event_declined": "Event declined",
+    "booking_cancelled": "Booking cancelled",
+}
+
+
+def _email_sample(kind, logo_src=None):
+    """A realistic example of each email, filled with made-up details."""
+    import email_templates as T
+    from .signage import SIGNAGE_PUBLIC_URL
+    url = SIGNAGE_PUBLIC_URL + "/booking"
+    bk = {"name": "Jordan Blake", "email": "jordan@pnw.edu", "code": "482913", "station": "Island 3 · Station 4",
+          "day_nice": "Saturday, Nov 15", "day": "Sat", "start_label": "4:00 PM", "end_label": "6:00 PM", "duration_min": 120,
+          "group_size": 24, "status": "booked"}
+    ev = {"event_name": "Smash Bros. Club Night", "organization": "PNW Smash Club"}
+    if kind == "incident_student":
+        return T.incident_student(rid="3f2a9c1b7d0e4a55", name="Jordan Blake", title="Food at a station", itype="policy",
+                                  when="Nov 14, 2026 2:30 PM", location="Island 2, Station 4", action_taken="verbal_warning", logo_src=logo_src)
+    if kind == "incident_director":
+        return T.incident_director(rid="3f2a9c1b7d0e4a55", title="Food at a station", itype="policy", severity="medium", priority="normal",
+                                   description="Student was eating chips at Island 2. Reminded them of the no-food rule and they put it away.",
+                                   filed_by="Kat Seinen", involved_name="Jordan Blake", involved_email="jordan@pnw.edu",
+                                   when="Nov 14, 2026 2:30 PM", location="Island 2, Station 4", action_taken="verbal_warning",
+                                   repeat_count=1, students_emailed=["jordan@pnw.edu"], nova_url=SIGNAGE_PUBLIC_URL, logo_src=logo_src)
+    if kind == "booking_confirmed":
+        return T.booking_confirmed(bk=bk, manage_url=url, early_min=15, grace_min=10, logo_src=logo_src)
+    if kind == "event_received":
+        return T.event_received(bk=bk, details=ev, manage_url=url, logo_src=logo_src)
+    if kind in ("event_approved", "event_declined"):
+        return T.event_decided(bk=bk, details=ev, approved=kind == "event_approved",
+                               reason="" if kind == "event_approved" else "The arena is booked for a Varsity match that night.",
+                               manage_url=url, logo_src=logo_src)
+    return T.booking_cancelled(bk=bk, by_staff=True, reason="The arena is closing early for maintenance.", manage_url=url, logo_src=logo_src)
+
+
+@app.route('/api/settings/email', methods=['GET', 'POST'])
+@api_auth_required
+def api_settings_email():
+    if not _is_full_access_user():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    if request.method == 'POST':
+        saved, err = mailer.save_email_settings(request.get_json(silent=True) or {})
+        if err:
+            return jsonify({"success": False, "error": err}), 400
+        log_activity("email_settings", "settings", "Updated email & notification settings")
+    return jsonify({"success": True, "settings": mailer.email_settings(), "status": mailer.status(),
+                    "samples": [[k, v] for k, v in EMAIL_SAMPLE_KINDS.items()]})
+
+
+@app.route('/api/email/preview/<kind>')
+@api_auth_required
+def api_email_preview(kind):
+    """Admins: see exactly what an email looks like (sample data), right in the browser."""
+    if not _is_full_access_user():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    if kind not in EMAIL_SAMPLE_KINDS:
+        return jsonify({"success": False, "error": "Unknown email type"}), 404
+    _subject, _text, html_body = _email_sample(kind, logo_src="/static/images/pnw-logo.png")
+    resp = make_response(html_body)
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route('/api/arena/incidents/<rid>/resolve', methods=['POST'])
