@@ -131,6 +131,7 @@ def login():
     error = request.args.get('error')
     error_messages = {
         'permission_denied': 'You do not have permission to access that feature.',
+        'no_dashboard_access': "Your account doesn't have access to any Nova pages yet. Ask an admin to add you to a group.",
     }
     
     if request.method == 'POST':
