@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+{% block title %}My Shift{% endblock %}
+{% block page_title %}My Shift{% endblock %}
+
+{% block extra_head %}
+<style>
+.ms { max-width:1240px; margin:0 auto; padding-bottom:40px; --ms-ok:#2fb67c; --ms-ok-l:#5fd39f; --ms-warn:#e0a13a; --ms-bad:#e5534b; --ms-acc:#7c6cf2; --ms-acc-rgb:124,108,242; }
+.ms-card { background:var(--surface, #131317); border:1px solid var(--border, #24242b); border-radius:16px; }
+.ms-skel { height:120px; border-radius:16px; margin-bottom:14px; background:linear-gradient(90deg, rgba(255,255,255,.03), rgba(255,255,255,.06), rgba(255,255,255,.03)); background-size:200% 100%; animation:msSk 1.3s infinite; }
+@keyframes msSk { to { background-position:-200% 0; } }
+
+/* Hero */
+.ms-hero { position:relative; overflow:hidden; padding:24px 26px; display:flex; align-items:center; gap:20px; flex-wrap:wrap; margin-bottom:16px;
+  background:radial-gradient(120% 140% at 0% 0%, rgba(var(--rc-rgb, 124,108,242),.20), transparent 55%), var(--surface, #131317); }
+.ms-hero::after { content:''; position:absolute; right:-60px; top:-60px; width:240px; height:240px; border-radius:50%; background:radial-gradient(circle, rgba(var(--rc-rgb, 124,108,242),.16), transparent 70%); pointer-events:none; }
+.ms-av { width:64px; height:64px; border-radius:18px; flex-shrink:0; overflow:hidden; display:grid; place-items:center; font-size:26px; font-weight:800; color:#fff;
+  background:linear-gradient(140deg, rgb(var(--rc-rgb, 124,108,242)), rgba(var(--rc-rgb, 124,108,242),.45)); box-shadow:0 14px 30px -14px rgba(var(--rc-rgb, 124,108,242),.9); }
+.ms-av img { width:100%; height:100%; object-fit:cover; }
+.ms-hi { flex:1; min-width:220px; position:relative; z-index:1; }
+.ms-hi small { display:block; font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--text-muted, #6b6b76); }
+.ms-hi h2 { margin:4px 0 6px; font-size:25px; font-weight:800; letter-spacing:-.02em; }
+.ms-hi p { margin:0; font-size:13.5px; color:var(--text-secondary, #a0a0ab); display:flex; flex-wrap:wrap; gap:6px 16px; }
+.ms-hi p i { color:var(--text-muted, #6b6b76); margin-right:6px; }
+.ms-act { display:flex; flex-direction:column; align-items:flex-end; gap:10px; position:relative; z-index:1; }
+.ms-state { display:inline-flex; align-items:center; gap:8px; padding:6px 13px; border-radius:999px; font-size:12.5px; font-weight:700; border:1px solid var(--border-light, #2f2f38); color:var(--text-secondary, #a0a0ab); }
+.ms-state .d { width:8px; height:8px; border-radius:50%; background:var(--text-muted, #6b6b76); }
+.ms-state.on { color:var(--ms-ok-l); border-color:rgba(47,182,124,.45); background:rgba(47,182,124,.09); }
+.ms-state.on .d { background:var(--ms-ok); box-shadow:0 0 0 0 rgba(47,182,124,.6); animation:msPulse 2s infinite; }
+@keyframes msPulse { 70% { box-shadow:0 0 0 8px rgba(47,182,124,0); } 100% { box-shadow:0 0 0 0 rgba(47,182,124,0); } }
+.ms-btn { display:inline-flex; align-items:center; justify-content:center; gap:10px; border:0; border-radius:13px; padding:14px 22px; font:700 15px/1 inherit; cursor:pointer; text-decoration:none; transition:filter .15s, transform .15s; white-space:nowrap; }
+.ms-btn:hover { filter:brightness(1.07); transform:translateY(-1px); }
+.ms-btn.in { color:#04222a; background:linear-gradient(135deg,#67e8f9,#22d3ee); box-shadow:0 14px 30px -14px rgba(34,211,238,.9); }
+.ms-btn.out { color:#2a1803; background:linear-gradient(135deg,#fcd34d,#f59e0b); box-shadow:0 14px 30px -14px rgba(245,158,11,.9); }
+.ms-btn.lock { color:var(--text-secondary, #a0a0ab); background:var(--surface-light, #18181d); border:1px solid var(--border-light, #2f2f38); box-shadow:none; }
+.ms-btn.lock:hover { transform:none; }
+.ms-btn-sub { font-size:12px; color:var(--text-muted, #6b6b76); text-align:right; }
+
+/* Times strip */
+.ms-strip { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+.ms-kpi { padding:15px 17px; }
+.ms-kpi small { display:flex; align-items:center; gap:7px; font-size:11.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted, #6b6b76); }
+.ms-kpi b { display:block; font-size:22px; font-weight:800; letter-spacing:-.02em; margin-top:7px; font-variant-numeric:tabular-nums; }
+.ms-kpi span { display:block; font-size:12px; color:var(--text-muted, #6b6b76); margin-top:3px; }
+.ms-prog { height:6px; border-radius:99px; background:rgba(255,255,255,.07); overflow:hidden; margin-top:10px; }
+.ms-prog i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg, rgb(var(--rc-rgb, 124,108,242)), rgba(var(--rc-rgb, 124,108,242),.55)); transition:width .6s; }
+
+/* Layout */
+.ms-grid { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr); gap:16px; align-items:start; }
+.ms-h { display:flex; align-items:center; gap:12px; padding:17px 20px; border-bottom:1px solid var(--border, #24242b); }
+.ms-h h3 { margin:0; font-size:15.5px; font-weight:700; display:flex; align-items:center; gap:9px; }
+.ms-h h3 i { color:var(--text-muted, #6b6b76); font-size:14px; }
+.ms-h .r { margin-left:auto; font-size:12.5px; color:var(--text-muted, #6b6b76); }
+.ms-b { padding:16px 20px 18px; }
+
+/* Tasks */
+.ms-ring { --p:0; width:54px; height:54px; border-radius:50%; flex-shrink:0; display:grid; place-items:center;
+  background:conic-gradient(var(--ring, var(--ms-acc)) calc(var(--p) * 1%), rgba(255,255,255,.07) 0); }
+.ms-ring span { width:42px; height:42px; border-radius:50%; background:var(--surface, #131317); display:grid; place-items:center; font-size:12.5px; font-weight:800; font-variant-numeric:tabular-nums; }
+.ms-tsum { display:flex; align-items:center; gap:14px; padding:14px 20px; border-bottom:1px solid var(--border, #24242b); }
+.ms-tsum b { display:block; font-size:15px; }
+.ms-tsum small { display:block; font-size:12.5px; color:var(--text-secondary, #a0a0ab); margin-top:2px; }
+.ms-grp { margin-top:14px; }
+.ms-grp:first-child { margin-top:0; }
+.ms-grp-h { display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--text-muted, #6b6b76); margin-bottom:8px; }
+.ms-grp-h em { font-style:normal; letter-spacing:0; text-transform:none; font-weight:600; margin-left:auto; }
+.ms-task { display:flex; align-items:flex-start; gap:13px; padding:12px 14px; border-radius:12px; border:1px solid var(--border, #24242b); background:var(--surface-light, #18181d); margin-bottom:7px; cursor:pointer; transition:border-color .15s, background .15s, opacity .2s; user-select:none; }
+.ms-task:hover { border-color:var(--border-light, #2f2f38); }
+.ms-task.ro { cursor:default; opacity:.8; }
+.ms-task.ro:hover { border-color:var(--border, #24242b); }
+.ms-chk { width:22px; height:22px; border-radius:7px; border:2px solid var(--border-light, #3a3a44); flex-shrink:0; display:grid; place-items:center; margin-top:1px; transition:all .15s; color:transparent; font-size:11px; }
+.ms-task.done .ms-chk { background:var(--ms-ok); border-color:var(--ms-ok); color:#fff; }
+.ms-task.done { background:rgba(47,182,124,.05); border-color:rgba(47,182,124,.25); }
+.ms-task.done .ms-tt { color:var(--text-muted, #6b6b76); text-decoration:line-through; text-decoration-color:rgba(255,255,255,.25); }
+.ms-task.busy { opacity:.55; pointer-events:none; }
+.ms-tt { flex:1; min-width:0; font-size:14px; line-height:1.45; }
+.ms-tm { display:block; font-size:11.5px; color:var(--text-muted, #6b6b76); margin-top:3px; text-decoration:none; }
+.ms-tag { font-size:10px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; padding:3px 7px; border-radius:6px; flex-shrink:0; margin-top:2px; }
+.ms-tag.req { color:#fca5a5; background:rgba(229,83,75,.12); }
+.ms-tag.as { color:#c4b5fd; background:rgba(124,108,242,.15); }
+.ms-alldone { display:flex; align-items:center; gap:12px; padding:13px 15px; border-radius:12px; margin-bottom:14px; border:1px solid rgba(47,182,124,.4); background:linear-gradient(135deg, rgba(47,182,124,.13), rgba(47,182,124,.03)); font-size:13.5px; }
+.ms-alldone i { color:var(--ms-ok-l); font-size:18px; }
+.ms-locked { display:flex; align-items:center; gap:12px; padding:13px 15px; border-radius:12px; margin-bottom:14px; border:1px dashed var(--border-light, #2f2f38); font-size:13px; color:var(--text-secondary, #a0a0ab); }
+.ms-locked i { color:var(--text-muted, #6b6b76); }
+.ms-empty { text-align:center; padding:30px 16px; color:var(--text-muted, #6b6b76); font-size:13.5px; }
+.ms-empty i { display:block; font-size:28px; margin-bottom:10px; opacity:.6; }
+
+/* Side cards */
+.ms-side { display:flex; flex-direction:column; gap:16px; }
+.ms-mini { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.ms-mini div { padding:12px 13px; border-radius:12px; background:var(--surface-light, #18181d); border:1px solid var(--border, #24242b); }
+.ms-mini b { display:block; font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; }
+.ms-mini small { font-size:11.5px; color:var(--text-muted, #6b6b76); }
+.ms-hist { list-style:none; margin:0; padding:0; }
+.ms-hist li { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--border, #24242b); }
+.ms-hist li:last-child { border-bottom:0; padding-bottom:0; }
+.ms-hist .dt { width:44px; text-align:center; flex-shrink:0; line-height:1.1; }
+.ms-hist .dt b { display:block; font-size:17px; font-weight:800; }
+.ms-hist .dt small { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted, #6b6b76); }
+.ms-hist .bd { flex:1; min-width:0; }
+.ms-hist .bd b { display:block; font-size:13.5px; }
+.ms-hist .bd small { display:block; font-size:12px; color:var(--text-secondary, #a0a0ab); margin-top:2px; font-variant-numeric:tabular-nums; }
+.ms-pill { font-size:11px; font-weight:700; padding:4px 9px; border-radius:999px; white-space:nowrap; background:rgba(255,255,255,.06); color:var(--text-secondary, #a0a0ab); }
+.ms-pill.ok { background:rgba(47,182,124,.13); color:var(--ms-ok-l); }
+.ms-pill.warn { background:rgba(224,161,58,.14); color:#f3c06b; }
+.ms-pill.live { background:rgba(34,211,238,.13); color:#67e8f9; }
+.ms-well li { display:flex; justify-content:space-between; gap:10px; font-size:12.5px; padding:7px 0; border-bottom:1px solid var(--border, #24242b); color:var(--text-secondary, #a0a0ab); }
+.ms-well li:last-child { border-bottom:0; }
+.ms-note { display:flex; gap:14px; align-items:flex-start; padding:22px; }
+.ms-note > i { width:46px; height:46px; border-radius:13px; display:grid; place-items:center; font-size:19px; flex-shrink:0; color:#fbbf24; background:rgba(245,158,11,.13); }
+.ms-note h3 { margin:0 0 6px; font-size:17px; }
+.ms-note p { margin:0; font-size:13.5px; line-height:1.6; color:var(--text-secondary, #a0a0ab); }
+
+@media (max-width:1000px) { .ms-grid { grid-template-columns:1fr; } .ms-strip { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+@media (max-width:560px) {
+  .ms-hero { padding:18px; gap:14px; }
+  .ms-av { width:52px; height:52px; font-size:21px; border-radius:15px; }
+  .ms-hi h2 { font-size:21px; }
+  .ms-act { width:100%; align-items:stretch; }
+  .ms-act .ms-state { align-self:flex-start; }
+  .ms-btn { width:100%; }
+  .ms-btn-sub { text-align:left; }
+  .ms-strip { gap:10px; }
+  .ms-kpi { padding:12px 13px; }
+  .ms-kpi b { font-size:18px; }
+  .ms-h, .ms-b, .ms-tsum { padding-left:15px; padding-right:15px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ms" id="ms"><div class="ms-skel" style="height:130px"></div><div class="ms-skel" style="height:90px"></div><div class="ms-skel" style="height:320px"></div></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  'use strict';
+  const root = document.getElementById('ms');
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const toast = (m, t) => (window.showToast ? window.showToast(m, t || 'info') : console.log(m));
+  const parse = iso => { if (!iso) return null; const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z'); return isNaN(d) ? null : d; };
+  const parseLocal = iso => { if (!iso) return null; const d = new Date(iso); return isNaN(d) ? null : d; };
+  const tm = d => d ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—';
+  const dur = ms => { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; };
+  const ROLE = { opener: ['fa-sun', '245,158,11', 'Opener'], mid: ['fa-cloud-sun', '34,211,238', 'Mid-Shift'], closer: ['fa-moon', '167,139,250', 'Closer'] };
+  let D = null, busy = new Set(), timer = null;
+
+  async function load(quiet) {
+    try {
+      const r = await fetch('/api/my-shift', { cache: 'no-store' });
+      if (r.status === 401) { location.reload(); return; }
+      const d = await r.json();
+      if (!d.success) throw new Error(d.error || 'Could not load your shift');
+      D = d; render();
+    } catch (e) {
+      if (!quiet || !D) root.innerHTML = `<div class="ms-card ms-note"><i class="fas fa-triangle-exclamation" style="color:#f2877f;background:rgba(229,83,75,.12)"></i><div><h3>Couldn't load My Shift</h3><p>${esc(e.message)}. <a href="#" onclick="location.reload();return false;">Try again</a></p></div></div>`;
+    }
+  }
+
+  function greet() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+
+  function heroHtml() {
+    const st = D.status || {}, w = D.worker || {}, sess = D.session;
+    const sh = st.shift || (sess ? { type: sess.shift_type, type_label: sess.shift_label, start_label: sess.sched_start, end_label: sess.sched_end, room_label: sess.room_label } : null);
+    const role = ROLE[(sh && sh.type) || (sess && sess.shift_type)] || ['fa-briefcase', '124,108,242', 'Shift'];
+    root.style.setProperty('--rc-rgb', role[1]);
+    const name = (w.name || '').split(' ')[0] || 'there';
+    const on = !!st.clocked_in;
+    const since = parse(st.clock_in_time || (sess && sess.clock_in_at));
+    const today = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    let facts = `<span><i class="far fa-calendar"></i>${esc(today)}</span>`;
+    if (sh) facts += `<span><i class="fas ${role[0]}"></i>${esc(sh.type_label || role[2])}${sh.start_label ? ` · ${esc(sh.start_label)} – ${esc(sh.end_label)}` : ''}</span>`;
+    if (sh && sh.room_label) facts += `<span><i class="fas fa-location-dot"></i>${esc(sh.room_label)}</span>`;
+    let btn;
+    if (on && D.tasks_block) btn = `<button class="ms-btn lock" data-ms="clock"><i class="fas fa-lock"></i> Clock out</button><div class="ms-btn-sub">Finish ${D.tasks_left} more task${D.tasks_left === 1 ? '' : 's'} to clock out</div>`;
+    else if (on) btn = `<button class="ms-btn out" data-ms="clock"><i class="fas fa-right-from-bracket"></i> Clock out</button><div class="ms-btn-sub">${D.tasks.length ? 'All tasks done. You\'re free to go!' : 'Opens Purdue WebClock'}</div>`;
+    else if (st.eligible || !D.enforce) btn = `<button class="ms-btn in" data-ms="clock"><i class="fas fa-right-to-bracket"></i> Clock in</button><div class="ms-btn-sub">Opens Purdue WebClock</div>`;
+    else btn = `<button class="ms-btn lock" data-ms="clock"><i class="fas fa-calendar-xmark"></i> No shift today</button>${st.next_shift ? `<div class="ms-btn-sub">Next: ${esc(st.next_shift.type_label)} ${esc(new Date(st.next_shift.date + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}, ${esc(st.next_shift.start_label)}</div>` : ''}`;
+    return `<div class="ms-card ms-hero">
+      <div class="ms-av">${w.avatar_url ? `<img src="${esc(w.avatar_url)}" alt="">` : esc((w.name || '?')[0])}</div>
+      <div class="ms-hi"><small>${greet()}</small><h2>${esc(name)}, ${on ? 'you\'re on shift' : sh ? 'you\'re working today' : 'welcome back'}</h2><p>${facts}</p></div>
+      <div class="ms-act"><span class="ms-state ${on ? 'on' : ''}"><span class="d"></span>${on ? 'On shift' + (since ? ' · ' + dur(Date.now() - since) : '') : 'Off shift'}</span>${btn}</div></div>`;
+  }
+
+  function stripHtml() {
+    const st = D.status || {}, sess = D.session, on = !!st.clocked_in;
+    const since = parse(st.clock_in_time || (sess && sess.clock_in_at));
+    const last = (D.history || []).find(h => h.clock_out_at);
+    const sh = st.shift;
+    let pct = null, endTxt = '';
+    if (sh && sh.start_iso && sh.end_iso) {
+      const a = parse(sh.start_iso), b = parse(sh.end_iso), n = Date.now();
+      pct = Math.min(100, Math.max(0, (n - a) / (b - a) * 100));
+      endTxt = n < a ? `Starts in ${dur(a - n)}` : n < b ? `${dur(b - n)} left` : 'Shift time is over';
+    }
+    const total = D.tasks.length, done = D.tasks.filter(t => t.done).length;
+    return `<div class="ms-strip">
+      <div class="ms-card ms-kpi"><small><i class="fas fa-right-to-bracket"></i> Clocked in</small><b>${on && since ? esc(tm(since)) : '—'}</b><span>${on && since ? esc(dur(Date.now() - since)) + ' ago' : 'Not clocked in'}</span></div>
+      <div class="ms-card ms-kpi"><small><i class="fas fa-right-from-bracket"></i> Last clock-out</small><b>${last ? esc(tm(parse(last.clock_out_at))) : '—'}</b><span>${last ? esc(parse(last.clock_out_at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })) : 'No shifts yet'}</span></div>
+      <div class="ms-card ms-kpi"><small><i class="fas fa-hourglass-half"></i> This shift</small><b>${sh ? esc(sh.start_label) + '–' + esc(sh.end_label) : '—'}</b><span>${esc(endTxt || 'No shift right now')}</span>${pct != null ? `<div class="ms-prog"><i style="width:${pct.toFixed(1)}%"></i></div>` : ''}</div>
+      <div class="ms-card ms-kpi"><small><i class="fas fa-list-check"></i> Tasks</small><b>${on ? `${done}/${total}` : (D.preview.length || '—')}</b><span>${on ? (total ? (done === total ? 'All done' : `${total - done} left`) : 'No tasks this shift') : (D.preview.length ? 'Waiting for clock-in' : 'None set')}</span></div></div>`;
+  }
+
+  const PHASES = [['assigned', 'Assigned to you', 'fa-user-tag'], ['start', 'Start of shift', 'fa-play'], ['end', 'Before you clock out', 'fa-flag-checkered']];
+  function taskRow(t, ro) {
+    const doneAt = t.done && t.done_at ? parse(t.done_at) : null;
+    return `<div class="ms-task ${t.done ? 'done' : ''} ${ro ? 'ro' : ''} ${busy.has(t.id) ? 'busy' : ''}" ${ro ? '' : `data-t="${t.id}" role="checkbox" tabindex="0" aria-checked="${t.done ? 'true' : 'false'}"`}>
+      <span class="ms-chk"><i class="fas fa-check"></i></span>
+      <span class="ms-tt">${esc(t.text)}${doneAt ? `<span class="ms-tm">Done at ${esc(tm(doneAt))}</span>` : ''}</span>
+      ${t.phase === 'assigned' ? '<span class="ms-tag as">Assigned</span>' : t.required ? '<span class="ms-tag req">Required</span>' : ''}</div>`;
+  }
+  function tasksHtml() {
+    const on = !!(D.status || {}).clocked_in && D.session;
+    const list = on ? D.tasks : D.preview.map((t, i) => Object.assign({ id: 'p' + i, done: 0 }, t));
+    const total = list.length, done = list.filter(t => t.done).length, pct = total ? Math.round(done / total * 100) : 0;
+    let head = '', body = '';
+    if (!total) {
+      body = `<div class="ms-empty"><i class="fas fa-clipboard-check"></i>${on ? 'No tasks are set for this shift.' : 'No tasks right now. When you clock in, your tasks show up here.'}</div>`;
+    } else {
+      head = `<div class="ms-tsum"><div class="ms-ring" style="--p:${pct};--ring:${done === total ? 'var(--ms-ok)' : 'rgb(var(--rc-rgb, 124,108,242))'}"><span>${pct}%</span></div>
+        <div><b>${on ? (done === total ? 'All tasks complete' : `${done} of ${total} done`) : `${total} task${total === 1 ? '' : 's'} for your shift`}</b>
+        <small>${on ? (done === total ? 'Nice work. You can clock out whenever your shift ends.' : 'Every task needs to be checked off before you can clock out.') : 'Clock in to start checking these off.'}</small></div></div>`;
+      if (on && done === total) body += `<div class="ms-alldone"><i class="fas fa-circle-check"></i><div><b>You're all set.</b> Every task for this shift is done.</div></div>`;
+      if (!on) body += `<div class="ms-locked"><i class="fas fa-lock"></i><div>These are the tasks for your shift. You can check them off once you've clocked in.</div></div>`;
+      PHASES.forEach(([ph, label, ic]) => {
+        const g = list.filter(t => t.phase === ph); if (!g.length) return;
+        const gd = g.filter(t => t.done).length;
+        body += `<div class="ms-grp"><div class="ms-grp-h"><i class="fas ${ic}"></i> ${label}<em>${gd}/${g.length}</em></div>${g.map(t => taskRow(t, !on)).join('')}</div>`;
+      });
+    }
+    return `<section class="ms-card"><div class="ms-h"><h3><i class="fas fa-list-check"></i> My tasks</h3><span class="r">${on ? 'Saved as you go' : ''}</span></div>${head}<div class="ms-b">${body}</div></section>`;
+  }
+
+  function sideHtml() {
+    const s = D.stats || { week: {}, month: {} }, wk = s.week || {}, mo = s.month || {}, wl = D.wellness || { today: 0, week: 0, recent: [] };
+    const hist = (D.history || []).slice(0, 8).map(h => {
+      const a = parse(h.clock_in_at), b = parse(h.clock_out_at);
+      const tasks = h.task_total ? `<span class="ms-pill ${h.task_done === h.task_total ? 'ok' : 'warn'}">${h.task_done}/${h.task_total} tasks</span>` : '';
+      return `<li><div class="dt"><b>${a.getDate()}</b><small>${a.toLocaleDateString([], { month: 'short' })}</small></div>
+        <div class="bd"><b>${esc(h.shift_label || 'Shift')}</b><small>${esc(tm(a))} → ${b ? esc(tm(b)) : 'now'} · ${esc(dur((b || new Date()) - a))}</small></div>
+        ${b ? tasks : '<span class="ms-pill live">On now</span>'}</li>`;
+    }).join('');
+    return `<div class="ms-side">
+      <section class="ms-card"><div class="ms-h"><h3><i class="fas fa-chart-simple"></i> Your stats</h3></div><div class="ms-b"><div class="ms-mini">
+        <div><b>${wk.hours ?? 0}h</b><small>This week</small></div><div><b>${wk.shifts ?? 0}</b><small>Shifts this week</small></div>
+        <div><b>${mo.hours ?? 0}h</b><small>Last 30 days</small></div><div><b>${mo.task_rate == null ? '—' : mo.task_rate + '%'}</b><small>Tasks completed</small></div></div></div></section>
+      <section class="ms-card"><div class="ms-h"><h3><i class="fas fa-heart-pulse"></i> Wellness checks</h3><span class="r">by you</span></div><div class="ms-b">
+        <div class="ms-mini" style="margin-bottom:${wl.recent.length ? 12 : 0}px"><div><b>${wl.today}</b><small>Today</small></div><div><b>${wl.week}</b><small>Last 7 days</small></div></div>
+        ${wl.recent.length ? `<ul class="ms-hist ms-well">${wl.recent.map(r => `<li><span>${esc(r.label)}${r.machine ? ' · ' + esc(r.machine) : ''}</span><span>${esc(tm(parseLocal(r.at)))}</span></li>`).join('')}</ul>` : ''}</div></section>
+      <section class="ms-card"><div class="ms-h"><h3><i class="fas fa-clock-rotate-left"></i> Recent shifts</h3></div><div class="ms-b">
+        ${hist ? `<ul class="ms-hist">${hist}</ul>` : '<div class="ms-empty" style="padding:14px"><i class="fas fa-calendar"></i>Your shifts will show up here.</div>'}</div></section></div>`;
+  }
+
+  function render() {
+    if (!D) return;
+    if (!D.linked) {
+      const msg = D.blocked_unlinked || D.is_student_worker
+        ? ['fa-link-slash', 'Your account isn\'t linked yet', 'Your Nova account needs to be linked to your LionShift worker profile before My Shift can show your shifts and tasks. Ask your director to link it. It only takes a second.']
+        : ['fa-id-badge', 'My Shift is for student workers', 'This page shows a student worker\'s shift, tasks and hours. Your account isn\'t linked to a LionShift worker profile, so there\'s nothing to show here. You can still use the clock button in the top bar.'];
+      root.innerHTML = `<div class="ms-card ms-note"><i class="fas ${msg[0]}"></i><div><h3>${msg[1]}</h3><p>${msg[2]}</p></div></div>`;
+      return;
+    }
+    root.innerHTML = heroHtml() + stripHtml() + `<div class="ms-grid">${tasksHtml()}${sideHtml()}</div>`;
+  }
+
+  async function toggle(id) {
+    const t = D.tasks.find(x => String(x.id) === String(id)); if (!t || busy.has(t.id)) return;
+    const want = !t.done;
+    t.done = want ? 1 : 0; t.done_at = want ? new Date().toISOString() : null; busy.add(t.id); render();
+    try {
+      const r = await fetch('/api/my-shift/tasks/' + t.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ done: want }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.success) throw new Error(d.error || 'Could not save');
+      Object.assign(t, d.task); D.tasks_left = d.tasks_left; D.tasks_block = d.tasks_left > 0;
+      if (want && d.tasks_left === 0) toast('All tasks done. Nice work!', 'success');
+    } catch (e) {
+      t.done = want ? 0 : 1; toast(e.message + '. Try again.', 'error');
+    }
+    busy.delete(t.id); render();
+  }
+
+  root.addEventListener('click', e => {
+    const c = e.target.closest('[data-ms="clock"]');
+    if (c) { if (window.novaWebClock) window.novaWebClock.open(); return; }
+    const t = e.target.closest('[data-t]'); if (t) toggle(t.dataset.t);
+  });
+  root.addEventListener('keydown', e => { const t = e.target.closest('[data-t]'); if (t && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(t.dataset.t); } });
+  window.addEventListener('nova:clock', () => load(true));
+  window.addEventListener('focus', () => load(true));
+  load();
+  timer = setInterval(() => { if (!document.hidden) load(true); }, 30000);
+})();
+</script>
+{% endblock %}

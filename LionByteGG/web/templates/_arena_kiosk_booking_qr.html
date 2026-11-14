@@ -1,0 +1,93 @@
+<!-- "Book a visit" screen: a permanent QR code to the online booking site.
+     Shared by every kiosk. Open with window._kioskBookQr.show(onDone). -->
+<style>
+  .bq-ov{ position:fixed; inset:0; z-index:8800; display:none; align-items:center; justify-content:center; padding:28px;
+    background:radial-gradient(80% 60% at 50% 0%, rgba(207,185,145,.10), transparent 70%), rgba(5,7,13,.94); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .bq-ov.show{ display:flex; animation:bqFade .28s ease-out; }
+  .bq-ov.show .bq-wrap{ animation:bqRise .38s cubic-bezier(.2,.9,.3,1.1); }
+  @keyframes bqFade{ from{ opacity:0 } to{ opacity:1 } }
+  @keyframes bqRise{ from{ opacity:0; transform:translateY(18px) scale(.98) } to{ opacity:1; transform:none } }
+  .bq-wrap{ width:min(940px,100%); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:46px; align-items:center;
+    background:linear-gradient(160deg,var(--surface-raised,#161D33),var(--surface,#10162A)); border:1.5px solid var(--border-strong,rgba(207,185,145,.35));
+    border-radius:30px; padding:44px 48px; box-shadow:0 40px 100px -30px rgba(0,0,0,.9); position:relative; overflow:hidden; }
+  .bq-wrap::before{ content:""; position:absolute; left:0; right:0; top:0; height:4px; background:linear-gradient(90deg,transparent,var(--gold-bright,#E8D5A8),transparent); opacity:.85; }
+  .bq-eyebrow{ display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--gold-dim,#B8A47C); }
+  .bq-wrap h2{ margin:10px 0 10px; font-size:clamp(28px,3.4vw,38px); line-height:1.12; color:var(--text-primary,#F3EFE6); letter-spacing:-.01em; }
+  .bq-lead{ margin:0 0 26px; font-size:17.5px; line-height:1.55; color:var(--text-secondary,#C9C3B6); max-width:440px; }
+  .bq-steps{ display:flex; flex-direction:column; gap:12px; margin:0 0 30px; padding:0; list-style:none; }
+  .bq-steps li{ display:flex; align-items:center; gap:14px; font-size:16.5px; color:var(--text-secondary,#C9C3B6); }
+  .bq-steps li b{ color:var(--text-primary,#F3EFE6); font-weight:700; }
+  .bq-num{ width:34px; height:34px; border-radius:50%; flex:none; display:grid; place-items:center; font-weight:800; font-size:15px; color:#1B1706; background:var(--gold-bright,#E8D5A8); }
+  .bq-actions{ display:flex; gap:12px; flex-wrap:wrap; }
+  .bq-actions .kbtn{ margin:0; min-width:170px; padding:16px 24px; font-size:17px; }
+  .bq-code{ display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .bq-qr{ width:min(330px,34vw); aspect-ratio:1; background:#fff; border-radius:24px; padding:20px; box-shadow:0 0 0 1px rgba(255,255,255,.12), 0 24px 60px -18px rgba(0,0,0,.9), 0 0 60px -10px rgba(207,185,145,.35); position:relative; }
+  .bq-qr img{ width:100%; height:100%; display:block; image-rendering:pixelated; }
+  .bq-qr .bq-corner{ position:absolute; width:34px; height:34px; border:4px solid var(--gold,#CFB991); }
+  .bq-qr .c1{ top:-10px; left:-10px; border-right:none; border-bottom:none; border-radius:14px 0 0 0; }
+  .bq-qr .c2{ top:-10px; right:-10px; border-left:none; border-bottom:none; border-radius:0 14px 0 0; }
+  .bq-qr .c3{ bottom:-10px; left:-10px; border-right:none; border-top:none; border-radius:0 0 0 14px; }
+  .bq-qr .c4{ bottom:-10px; right:-10px; border-left:none; border-top:none; border-radius:0 0 14px 0; }
+  .bq-scan{ display:flex; align-items:center; gap:9px; font-size:15px; font-weight:700; color:var(--gold-bright,#E8D5A8); }
+  .bq-url{ font-size:14px; color:var(--text-muted,#8A8473); letter-spacing:.01em; text-align:center; word-break:break-all; max-width:330px; }
+  .bq-url b{ color:var(--text-secondary,#C9C3B6); font-weight:600; }
+  .bq-err{ display:none; text-align:center; color:var(--text-muted,#8A8473); font-size:14px; padding:30px 10px; }
+  @media (max-width:860px), (orientation:portrait){
+    .bq-wrap{ grid-template-columns:1fr; gap:28px; padding:34px 26px; text-align:center; }
+    .bq-lead{ margin-left:auto; margin-right:auto; }
+    .bq-steps{ align-items:center; }
+    .bq-actions{ justify-content:center; }
+    .bq-code{ order:-1; }
+    .bq-qr{ width:min(300px,62vw); }
+  }
+</style>
+<div class="bq-ov" id="bookQrOverlay" role="dialog" aria-modal="true" aria-labelledby="bqTitle">
+  <div class="bq-wrap">
+    <div>
+      <div class="bq-eyebrow"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M8 2v4M16 2v4M3 10h18"/></svg> Reserve a station</div>
+      <h2 id="bqTitle">Book your next visit</h2>
+      <p class="bq-lead">Scan the code with your phone to reserve a gaming station ahead of time. Your spot is held for you when you arrive.</p>
+      <ol class="bq-steps">
+        <li><span class="bq-num">1</span><span><b>Scan</b> the code with your phone's camera</span></li>
+        <li><span class="bq-num">2</span><span><b>Pick</b> a day, time and station</span></li>
+        <li><span class="bq-num">3</span><span><b>Check in</b> here with your 6-digit booking code</span></li>
+      </ol>
+      <div class="bq-actions">
+        <button class="kbtn kbtn-primary" id="bqDone" type="button">Done</button>
+        <button class="kbtn kbtn-back" id="bqBack" type="button">← Back</button>
+      </div>
+    </div>
+    <div class="bq-code">
+      <div class="bq-qr"><span class="bq-corner c1"></span><span class="bq-corner c2"></span><span class="bq-corner c3"></span><span class="bq-corner c4"></span>
+        <img id="bqImg" alt="QR code for the arena booking website" draggable="false">
+        <div class="bq-err" id="bqErr">The QR code couldn't load. Please ask a student worker for the booking link.</div>
+      </div>
+      <div class="bq-scan"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg> Point your camera here</div>
+      <div class="bq-url" id="bqUrl"></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const ov = document.getElementById('bookQrOverlay'), img = document.getElementById('bqImg');
+  let onBack = null, onDone = null, loaded = false;
+  function load(){
+    if (loaded) return; loaded = true;
+    img.onerror = () => { img.style.display = 'none'; document.getElementById('bqErr').style.display = 'block'; loaded = false; };
+    img.src = '/arena/booking-qr.svg';
+    fetch('/api/arena/booking-link').then(r => r.json()).then(d => { if (d && d.display) document.getElementById('bqUrl').innerHTML = 'Or visit <b>' + d.display.replace(/[<>&]/g, '') + '</b>'; }).catch(() => {});
+  }
+  function hide(){ ov.classList.remove('show'); }
+  window._kioskBookQr = {
+    show(back, done){
+      onBack = back || null; onDone = done || back || null;
+      if (!loaded) { img.style.display = ''; document.getElementById('bqErr').style.display = 'none'; }   // retry after a failed load
+      load(); ov.classList.add('show');
+    },
+    hide, isOpen: () => ov.classList.contains('show'),
+  };
+  document.getElementById('bqDone').addEventListener('click', e => { e.stopPropagation(); hide(); if (onDone) onDone(); });
+  document.getElementById('bqBack').addEventListener('click', e => { e.stopPropagation(); hide(); if (onBack) onBack(); });
+  ov.addEventListener('click', e => e.stopPropagation());   // never let a tap fall through to the stage
+})();
+</script>

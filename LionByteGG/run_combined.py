@@ -187,6 +187,31 @@ def main():
         except Exception as e:
             print(f"[ERROR] Failed to process activity change: {e}")
 
+    @tasks.loop(minutes=2)
+    async def discord_events_loop():
+        """Cache the server's scheduled events for Nova's Digital Signage TVs."""
+        await _refresh_discord_events_cache("scheduled sync")
+
+    async def _refresh_discord_events_cache(reason):
+        try:
+            from utils.discord_events import save_discord_events_cache
+            n = await save_discord_events_cache(bot, GUILD_ID, COMBINED_DATA_DIR)
+            print(f"[SYNC] Cached {n} Discord events for signage ({reason})")
+        except Exception as e:
+            print(f"[SYNC ERROR] Discord events cache failed: {e}")
+
+    @bot.event
+    async def on_scheduled_event_create(event):
+        await _refresh_discord_events_cache(f"created: {event.name}")
+
+    @bot.event
+    async def on_scheduled_event_update(before, after):
+        await _refresh_discord_events_cache(f"updated: {after.name}")
+
+    @bot.event
+    async def on_scheduled_event_delete(event):
+        await _refresh_discord_events_cache(f"deleted: {event.name}")
+
     @tasks.loop(seconds=10)
     async def process_moderation_queue():
         """Process moderation actions queued from the dashboard"""
@@ -405,6 +430,9 @@ def main():
             # Start moderation queue processor
             if not process_moderation_queue.is_running():
                 process_moderation_queue.start()
+
+            if not discord_events_loop.is_running():
+                discord_events_loop.start()
 
             await ensure_ticket_panel_message(bot, GUILD_ID, TICKET_PANEL_CHANNEL_ID)
             

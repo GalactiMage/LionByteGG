@@ -8,9 +8,9 @@
     "start": "node src/index.js"
   },
   "dependencies": {
-    "discord.js": "^14.25.1",
+    "discord.js": "^14.28.1",
     "dotenv": "^16.6.1",
-    "lavalink-client": "^2.9.11"
+    "lavalink-client": "^2.11.0"
   },
   "keywords": [],
   "author": "",

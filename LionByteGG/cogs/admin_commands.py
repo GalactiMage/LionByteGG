@@ -117,6 +117,8 @@ class AdminCommands(commands.Cog):
         async def do_restart(inter):
             await inter.response.send_message("🔄 Restarting the bot...", ephemeral=True)
             await self.bot.close()
+            if os.environ.get("LIONBYTE_SUPERVISED"):
+                os._exit(0)  # run_forever.bat restarts us; execv here would start a second copy
             os.execv(sys.executable, ['python'] + sys.argv)
 
         await interaction.response.send_modal(SecurityCodeModal(do_restart))

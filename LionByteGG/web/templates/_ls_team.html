@@ -1,0 +1,414 @@
+{# Team view: LionShift -> Workers -> Team. Included by lionshift.html. #}
+<style>
+.sw { padding-bottom:10px; --ok:#2fb67c; --ok-l:#5fd39f; --warn:#e0a13a; --bad:#e5534b; --acc:#22c55e; --acc-rgb:34,197,94; }
+.sw-card { background:var(--surface, #131317); border:1px solid var(--border, #24242b); border-radius:16px; }
+.sw-top { display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+.sw-top h1 { margin:0; font-size:25px; font-weight:800; letter-spacing:-.02em; }
+.sw-top p { margin:5px 0 0; font-size:13.5px; color:var(--text-secondary, #a0a0ab); }
+.sw-top .r { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+.sw-btn { display:inline-flex; align-items:center; gap:8px; height:38px; padding:0 15px; border-radius:10px; border:1px solid var(--border-light, #2f2f38); background:var(--surface, #131317); color:var(--text-primary, #ededf0); font:600 13px/1 inherit; cursor:pointer; white-space:nowrap; text-decoration:none; }
+.sw-btn:hover { border-color:var(--text-muted, #6b6b76); }
+.sw-btn.pri { border-color:transparent; color:#1a1205; background:linear-gradient(135deg,#f6c66a,#e0a13a); box-shadow:0 12px 26px -14px rgba(224,161,58,.9); }
+.sw-btn.sm { height:32px; padding:0 11px; font-size:12.5px; border-radius:9px; }
+.sw-btn.ghost { background:transparent; }
+.sw-btn.danger { color:#f2877f; border-color:rgba(229,83,75,.35); background:transparent; }
+.sw-btn:disabled { opacity:.55; cursor:wait; }
+
+.sw-kpis { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+.sw-kpi { padding:15px 17px; position:relative; overflow:hidden; }
+.sw-kpi .ic { position:absolute; right:14px; top:14px; width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-size:14px; color:var(--c); background:color-mix(in srgb, var(--c) 15%, transparent); }
+.sw-kpi small { font-size:11.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted, #6b6b76); }
+.sw-kpi b { display:block; font-size:26px; font-weight:800; margin-top:7px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.sw-kpi span { font-size:12px; color:var(--text-muted, #6b6b76); }
+
+/* Setup guide */
+.sw-setup { margin-bottom:16px; overflow:hidden; }
+.sw-setup-h { display:flex; align-items:center; gap:14px; padding:18px 20px; cursor:pointer; }
+.sw-setup-h .ic { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; font-size:17px; color:#f0c06a; background:rgba(224,161,58,.14); flex-shrink:0; }
+.sw-setup-h b { display:block; font-size:15.5px; }
+.sw-setup-h small { display:block; font-size:12.5px; color:var(--text-secondary, #a0a0ab); margin-top:2px; }
+.sw-setup-h .chev { margin-left:auto; color:var(--text-muted, #6b6b76); transition:transform .2s; }
+.sw-setup.open .chev { transform:rotate(180deg); }
+.sw-steps { display:none; grid-template-columns:repeat(3, minmax(0,1fr)); gap:0; border-top:1px solid var(--border, #24242b); }
+.sw-setup.open .sw-steps { display:grid; }
+.sw-step { padding:20px; position:relative; }
+.sw-step + .sw-step { border-left:1px solid var(--border, #24242b); }
+.sw-step .n { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:800; color:#fff; background:var(--surface-light, #18181d); border:1px solid var(--border-light, #2f2f38); margin-bottom:12px; }
+.sw-step.done .n { background:var(--ok); border-color:var(--ok); }
+.sw-step.cur .n { background:#7c6cf2; border-color:#7c6cf2; box-shadow:0 0 0 4px rgba(124,108,242,.2); }
+.sw-step h4 { margin:0 0 6px; font-size:14.5px; }
+.sw-step p { margin:0; font-size:12.8px; line-height:1.6; color:var(--text-secondary, #a0a0ab); }
+.sw-step ol { margin:8px 0 0; padding-left:18px; font-size:12.5px; line-height:1.7; color:var(--text-secondary, #a0a0ab); }
+.sw-step .st { display:inline-flex; align-items:center; gap:7px; margin-top:12px; font-size:12px; font-weight:700; padding:5px 10px; border-radius:999px; background:rgba(255,255,255,.05); color:var(--text-secondary, #a0a0ab); }
+.sw-step.done .st { background:rgba(47,182,124,.12); color:var(--ok-l); }
+.sw-step.cur .st { background:rgba(224,161,58,.13); color:#f3c06b; }
+
+/* Layout */
+.sw-grid { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:16px; align-items:start; }
+.sw-h { display:flex; align-items:center; gap:10px; padding:15px 18px; border-bottom:1px solid var(--border, #24242b); flex-wrap:wrap; }
+.sw-h h3 { margin:0; font-size:15px; font-weight:700; display:flex; align-items:center; gap:9px; }
+.sw-h h3 i { color:var(--text-muted, #6b6b76); font-size:13px; }
+.sw-tabs { display:flex; gap:4px; margin-left:auto; background:var(--background-secondary, #111115); padding:3px; border-radius:10px; border:1px solid var(--border, #24242b); }
+.sw-tabs button { border:0; background:none; color:var(--text-secondary, #a0a0ab); font:600 12.5px/1 inherit; padding:7px 11px; border-radius:7px; cursor:pointer; white-space:nowrap; }
+.sw-tabs button.on { background:var(--surface-light, #18181d); color:var(--text-primary, #ededf0); box-shadow:0 1px 2px rgba(0,0,0,.4); }
+.sw-tabs button em { font-style:normal; color:var(--text-muted, #6b6b76); margin-left:4px; }
+.sw-search { position:relative; flex:1 1 200px; max-width:280px; }
+.sw-search i { position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--text-muted, #6b6b76); font-size:12px; }
+.sw-search input { width:100%; height:34px; border-radius:9px; border:1px solid var(--border, #24242b); background:var(--background-secondary, #111115); color:var(--text-primary, #ededf0); padding:0 10px 0 30px; font:13px inherit; }
+
+.sw-row { display:grid; grid-template-columns:minmax(200px,1.4fr) minmax(170px,1.2fr) minmax(150px,1fr) 150px; gap:16px; align-items:center; padding:13px 18px; border-bottom:1px solid var(--border, #24242b); cursor:pointer; transition:background .15s; }
+.sw-row:hover { background:rgba(255,255,255,.02); }
+.sw-row:last-child { border-bottom:0; }
+.sw-lh { cursor:default; padding-top:10px; padding-bottom:10px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted, #6b6b76); }
+.sw-lh:hover { background:none; }
+.sw-who { display:flex; align-items:center; gap:12px; min-width:0; }
+.sw-av { width:38px; height:38px; border-radius:11px; flex-shrink:0; overflow:hidden; display:grid; place-items:center; font-weight:800; font-size:15px; color:#f0c06a; background:rgba(224,161,58,.15); position:relative; }
+.sw-av img { width:100%; height:100%; object-fit:cover; }
+.sw-av.on::after { content:''; position:absolute; right:-1px; bottom:-1px; width:11px; height:11px; border-radius:50%; background:var(--ok); border:2px solid var(--surface, #131317); }
+.sw-who b { display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sw-who small { display:block; font-size:12px; color:var(--text-muted, #6b6b76); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sw-chip { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; padding:4px 9px; border-radius:999px; white-space:nowrap; background:rgba(255,255,255,.06); color:var(--text-secondary, #a0a0ab); }
+.sw-chip.ok { background:rgba(47,182,124,.13); color:var(--ok-l); }
+.sw-chip.warn { background:rgba(224,161,58,.14); color:#f3c06b; }
+.sw-chip.live { background:rgba(34,211,238,.13); color:#67e8f9; }
+.sw-chip.bad { background:rgba(229,83,75,.13); color:#f2877f; }
+.sw-st b { display:block; font-size:13px; font-weight:600; }
+.sw-st small { display:block; font-size:12px; color:var(--text-muted, #6b6b76); margin-top:2px; }
+.sw-bar { height:5px; border-radius:99px; background:rgba(255,255,255,.07); overflow:hidden; margin-top:6px; max-width:150px; }
+.sw-bar i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#e0a13a,#f6c66a); }
+.sw-nums { display:flex; gap:14px; font-size:12px; color:var(--text-muted, #6b6b76); }
+.sw-nums b { display:block; font-size:14px; color:var(--text-primary, #ededf0); font-variant-numeric:tabular-nums; }
+.sw-acts { display:flex; gap:6px; justify-content:flex-end; }
+.sw-empty { text-align:center; padding:34px 16px; color:var(--text-muted, #6b6b76); font-size:13.5px; }
+.sw-empty i { display:block; font-size:28px; margin-bottom:10px; opacity:.6; }
+
+.sw-feed { list-style:none; margin:0; padding:6px 18px 14px; max-height:620px; overflow:auto; }
+.sw-feed li { display:flex; gap:11px; padding:10px 0; border-bottom:1px solid var(--border, #24242b); }
+.sw-feed li:last-child { border-bottom:0; }
+.sw-feed .dot { width:28px; height:28px; border-radius:50%; flex-shrink:0; display:grid; place-items:center; font-size:11px; color:var(--ok-l); background:rgba(47,182,124,.13); }
+.sw-feed b { font-size:13px; }
+.sw-feed p { margin:2px 0 0; font-size:12.5px; color:var(--text-secondary, #a0a0ab); line-height:1.45; }
+.sw-feed small { display:block; font-size:11.5px; color:var(--text-muted, #6b6b76); margin-top:3px; }
+
+/* Drawer */
+.sw-ov { position:fixed; inset:0; background:rgba(4,6,10,.6); backdrop-filter:blur(3px); z-index:10040; opacity:0; pointer-events:none; transition:opacity .2s; }
+.sw-ov.show { opacity:1; pointer-events:auto; }
+.sw-dr { position:fixed; top:0; right:0; bottom:0; width:min(620px, 100vw); z-index:10041; background:var(--background-secondary, #111115); border-left:1px solid var(--border, #24242b); box-shadow:-30px 0 80px -30px rgba(0,0,0,.8);
+  transform:translateX(100%); transition:transform .25s cubic-bezier(.2,.8,.2,1); display:flex; flex-direction:column; }
+.sw-dr.show { transform:none; }
+.sw-dr-h { display:flex; align-items:center; gap:14px; padding:20px 22px; border-bottom:1px solid var(--border, #24242b); background:radial-gradient(120% 140% at 0% 0%, rgba(224,161,58,.13), transparent 60%); }
+.sw-dr-h .sw-av { width:52px; height:52px; border-radius:15px; font-size:20px; }
+.sw-dr-h h3 { margin:0; font-size:19px; }
+.sw-dr-h p { margin:3px 0 0; font-size:12.5px; color:var(--text-secondary, #a0a0ab); }
+.sw-x { margin-left:auto; width:36px; height:36px; border-radius:10px; border:1px solid var(--border, #24242b); background:transparent; color:var(--text-secondary, #a0a0ab); cursor:pointer; flex-shrink:0; }
+.sw-dr-tabs { display:flex; gap:2px; padding:0 18px; border-bottom:1px solid var(--border, #24242b); overflow-x:auto; scrollbar-width:none; }
+.sw-dr-tabs button { border:0; background:none; color:var(--text-secondary, #a0a0ab); font:600 13px/1 inherit; padding:14px 12px; cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; }
+.sw-dr-tabs button.on { color:var(--text-primary, #ededf0); border-bottom-color:#e0a13a; }
+.sw-dr-b { flex:1; overflow:auto; padding:18px 22px 30px; }
+.sw-mini { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+.sw-mini div { padding:12px; border-radius:12px; background:var(--surface, #131317); border:1px solid var(--border, #24242b); }
+.sw-mini b { display:block; font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; }
+.sw-mini small { font-size:11.5px; color:var(--text-muted, #6b6b76); }
+.sw-sec { font-size:11.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--text-muted, #6b6b76); margin:18px 0 9px; display:flex; align-items:center; gap:8px; }
+.sw-sec:first-child { margin-top:0; }
+.sw-box { padding:14px 15px; border-radius:13px; background:var(--surface, #131317); border:1px solid var(--border, #24242b); margin-bottom:10px; font-size:13px; }
+.sw-shift { border-radius:13px; background:var(--surface, #131317); border:1px solid var(--border, #24242b); margin-bottom:8px; overflow:hidden; }
+.sw-shift-h { display:flex; align-items:center; gap:12px; padding:12px 14px; cursor:pointer; }
+.sw-shift-h .dt { width:42px; text-align:center; line-height:1.1; flex-shrink:0; }
+.sw-shift-h .dt b { display:block; font-size:17px; font-weight:800; }
+.sw-shift-h .dt small { font-size:10.5px; font-weight:700; text-transform:uppercase; color:var(--text-muted, #6b6b76); }
+.sw-shift-h .bd { flex:1; min-width:0; }
+.sw-shift-h .bd b { display:block; font-size:13.5px; }
+.sw-shift-h .bd small { display:block; font-size:12px; color:var(--text-secondary, #a0a0ab); margin-top:2px; font-variant-numeric:tabular-nums; }
+.sw-shift-t { display:none; padding:2px 14px 12px 68px; }
+.sw-shift.open .sw-shift-t { display:block; }
+.sw-t { display:flex; gap:9px; align-items:flex-start; font-size:12.8px; padding:5px 0; line-height:1.45; }
+.sw-t i { margin-top:3px; font-size:11px; color:var(--text-muted, #6b6b76); }
+.sw-t.done i { color:var(--ok); }
+.sw-t.miss i { color:var(--bad); }
+.sw-t small { margin-left:auto; color:var(--text-muted, #6b6b76); font-size:11.5px; white-space:nowrap; padding-left:8px; }
+.sw-form { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.sw-form input { height:38px; border-radius:10px; border:1px solid var(--border-light, #2f2f38); background:var(--surface, #131317); color:var(--text-primary, #ededf0); padding:0 12px; font:13px inherit; }
+.sw-form input[type=text] { flex:1 1 240px; }
+.sw-at { display:flex; gap:10px; align-items:center; padding:11px 13px; border-radius:11px; background:var(--surface, #131317); border:1px solid var(--border, #24242b); margin-bottom:7px; font-size:13px; }
+.sw-at .tx { flex:1; min-width:0; }
+.sw-at .tx small { display:block; font-size:11.5px; color:var(--text-muted, #6b6b76); margin-top:2px; }
+.sw-at.closed { opacity:.6; }
+.sw-list li { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--border, #24242b); font-size:12.8px; color:var(--text-secondary, #a0a0ab); }
+.sw-list { list-style:none; margin:0; padding:0; }
+.sw-list li:last-child { border-bottom:0; }
+.sw-list li b { color:var(--text-primary, #ededf0); font-weight:600; }
+
+/* Modal */
+.sw-modal { position:fixed; inset:0; z-index:10050; background:rgba(4,6,10,.65); backdrop-filter:blur(3px); display:none; align-items:flex-start; justify-content:center; padding:10vh 16px 16px; }
+.sw-modal.show { display:flex; }
+.sw-mbox { width:100%; max-width:460px; background:var(--surface, #131317); border:1px solid var(--border-light, #2f2f38); border-radius:18px; box-shadow:0 30px 80px -20px rgba(0,0,0,.85); padding:22px; }
+.sw-mbox h3 { margin:0 0 6px; font-size:17px; }
+.sw-mbox p { margin:0 0 14px; font-size:13px; color:var(--text-secondary, #a0a0ab); line-height:1.55; }
+.sw-mbox label { display:block; font-size:12px; font-weight:700; color:var(--text-muted, #6b6b76); margin:10px 0 6px; }
+.sw-mbox select, .sw-mbox input { width:100%; height:40px; border-radius:10px; border:1px solid var(--border-light, #2f2f38); background:var(--background-secondary, #111115); color:var(--text-primary, #ededf0); padding:0 11px; font:13.5px inherit; }
+.sw-mbox .acts { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; }
+.sw-pw { font:700 20px/1.2 'Space Grotesk', monospace; letter-spacing:.04em; padding:14px; border-radius:12px; text-align:center; background:rgba(34,197,94,.08); border:1px solid rgba(34,197,94,.35); color:#86efac; user-select:all; margin:8px 0; }
+
+@media (max-width:1150px) { .sw-grid { grid-template-columns:1fr; } .sw-kpis { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+@media (max-width:820px) {
+  .sw-steps { grid-template-columns:1fr; } .sw-step + .sw-step { border-left:0; border-top:1px solid var(--border, #24242b); }
+  .sw-row { grid-template-columns:1fr auto; gap:8px 12px; } .sw-row > .c-st, .sw-row > .c-num { grid-column:1 / -1; } .sw-row > .c-acts { grid-row:1; grid-column:2; }
+  .sw-lh { display:none; }
+  .sw-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .sw-kpi small { display:block; padding-right:40px; }
+  .sw-kpi:last-child { grid-column:1 / -1; }
+  .sw-mini { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .sw-top .r { margin-left:0; }
+}
+</style>
+<div class="sw" id="sw">
+  <div class="sw-top">
+    <div><h1 style="font-size:19px">Your team</h1><p>Who's working, their shifts, tasks and wellness checks, and setting up new workers.</p></div>
+    <div class="r"><button class="sw-btn ghost" id="sw-refresh"><i class="fas fa-rotate"></i> Refresh</button><button class="sw-btn ghost" onclick="openDmModal()"><i class="fas fa-paper-plane"></i> DM workers</button><button class="sw-btn pri" id="sw-add"><i class="fas fa-user-plus"></i> Add a worker</button></div>
+  </div>
+  <div class="sw-kpis" id="sw-kpis"></div>
+  <section class="sw-card sw-setup" id="sw-setup"></section>
+  <div class="sw-grid">
+    <section class="sw-card">
+      <div class="sw-h"><h3><i class="fas fa-users"></i> Workers</h3>
+        <div class="sw-search"><i class="fas fa-magnifying-glass"></i><input id="sw-q" type="text" placeholder="Search workers…" autocomplete="off"></div>
+        <div class="sw-tabs" id="sw-tabs"></div></div>
+      <div id="sw-list"><div class="sw-empty"><i class="fas fa-circle-notch fa-spin"></i>Loading workers…</div></div>
+    </section>
+    <section class="sw-card"><div class="sw-h"><h3><i class="fas fa-list-check"></i> Tasks being done</h3></div><ul class="sw-feed" id="sw-feed"></ul></section>
+  </div>
+</div>
+<div class="sw-ov" id="sw-ov"></div>
+<aside class="sw-dr" id="sw-dr" aria-label="Worker details"></aside>
+<div class="sw-modal" id="sw-modal"><div class="sw-mbox" id="sw-mbox"></div></div>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const toast = (m, t) => (window.showToast ? window.showToast(m, t || 'info') : alert(m));
+  const parse = iso => { if (!iso) return null; const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z'); return isNaN(d) ? null : d; };
+  const parseLocal = iso => { if (!iso) return null; const d = new Date(iso); return isNaN(d) ? null : d; };
+  const tm = d => d ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  const day = d => d ? d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+  const ago = d => { if (!d) return ''; const s = (Date.now() - d) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : day(d); };
+  const dur = ms => { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; };
+  const av = (w, on) => `<span class="sw-av ${on ? 'on' : ''}">${w.avatar_url ? `<img src="${esc(w.avatar_url)}" alt="">` : esc((w.name || '?')[0])}</span>`;
+  async function api(url, opt) {
+    opt = opt || {};
+    const o = { method: opt.method || 'GET', headers: {} };
+    if (opt.body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opt.body); }
+    const r = await fetch(url, o); let d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok || d.success === false) throw new Error(d.error || ('Request failed (' + r.status + ')'));
+    return d;
+  }
+
+  let D = null, LINKS = null, FILTER = 'all', Q = '', CUR = null, CUR_TAB = 'shifts', setupOpen = null;
+
+  async function load() {
+    try {
+      D = await api('/api/student-workers');
+      if (D.can_link) { try { LINKS = await api('/api/shift/links'); } catch (e) { LINKS = null; } }
+      render();
+      if (CUR) openWorker(CUR, true);
+      try { window.dispatchEvent(new CustomEvent('ls:team', { detail: D })); } catch (e) {}
+    } catch (e) { $('sw-list').innerHTML = `<div class="sw-empty"><i class="fas fa-triangle-exclamation"></i>${esc(e.message)}</div>`; }
+  }
+
+  function render() {
+    const s = D.summary, ws = D.workers;
+    const kpis = [['Workers', s.total, 'have the Student Worker role', 'fa-users', '#a78bfa'], ['Ready', `${s.linked}/${s.total}`, 'linked to a Nova account', 'fa-user-check', '#22c55e'],
+      ['On shift now', s.on_shift, 'clocked in right now', 'fa-signal', '#22d3ee'], ['Tasks done', s.tasks_today, 'checked off today', 'fa-list-check', '#f59e0b'],
+      ['Wellness checks', s.wellness_today, 'handled today', 'fa-heart-pulse', '#f472b6']];
+    $('sw-kpis').innerHTML = kpis.map(k => `<div class="sw-card sw-kpi" style="--c:${k[4]}"><span class="ic"><i class="fas ${k[3]}"></i></span><small>${k[0]}</small><b>${esc(k[1])}</b><span>${k[2]}</span></div>`).join('');
+    renderSetup();
+    const counts = { all: ws.length, on: ws.filter(w => w.on_shift).length, setup: ws.filter(w => !w.account).length };
+    $('sw-tabs').innerHTML = [['all', 'All'], ['on', 'On shift'], ['setup', 'Needs setup']].map(([k, l]) => `<button data-f="${k}" class="${FILTER === k ? 'on' : ''}">${l}<em>${counts[k]}</em></button>`).join('');
+    renderList();
+    $('sw-feed').innerHTML = (D.feed || []).map(f => `<li><span class="dot"><i class="fas fa-check"></i></span><div><b>${esc(f.worker_name || 'Worker')}</b><p>${esc(f.text)}</p><small>${esc(f.shift_label || '')}${f.shift_label ? ' · ' : ''}${esc(ago(parse(f.done_at)))}</small></div></li>`).join('')
+      || '<div class="sw-empty"><i class="fas fa-clipboard-check"></i>Completed tasks show up here as workers check them off on My Shift.</div>';
+  }
+
+  function renderSetup() {
+    const s = D.summary, total = s.total, linked = s.linked;
+    const step1 = total > 0, step2 = total > 0 && linked === total;
+    if (setupOpen === null) setupOpen = !step2;
+    const el = $('sw-setup');
+    el.classList.toggle('open', !!setupOpen);
+    el.innerHTML = `<div class="sw-setup-h" id="sw-setup-h"><span class="ic"><i class="fas fa-user-plus"></i></span><div><b>Adding a student worker</b>
+        <small>${step2 ? 'Everyone with the role is set up and good to go.' : `${total - linked} worker${total - linked === 1 ? '' : 's'} still need${total - linked === 1 ? 's' : ''} a Nova account linked.`} Three steps, about a minute each.</small></div><i class="fas fa-chevron-down chev"></i></div>
+      <div class="sw-steps">
+        <div class="sw-step ${step1 ? 'done' : 'cur'}"><span class="n">${step1 ? '<i class="fas fa-check"></i>' : 1}</span><h4>Give them the Student Worker role in Discord</h4>
+          <p>LionShift finds workers by their Discord role.</p>
+          <ol><li>In Discord, right-click the student's name.</li><li>Choose <b>Roles</b>, then tick <b>Student Worker</b>.</li><li>Wait about a minute and press <b>Refresh</b> here. They'll show up in the list below.</li></ol>
+          <span class="st"><i class="fas fa-users"></i> ${total} ${total === 1 ? 'person has' : 'people have'} the role</span></div>
+        <div class="sw-step ${step2 ? 'done' : step1 ? 'cur' : ''}"><span class="n">${step2 ? '<i class="fas fa-check"></i>' : 2}</span><h4>Link a Nova account</h4>
+          <p>Each worker needs their own Nova login, linked to their Discord profile.</p>
+          <ol><li>Find them under <b>Needs setup</b> below.</li><li>Press <b>Link</b> if they already have a Nova account, or <b>Create account</b> to make one. Nova shows a temporary password once. Give it to them in person.</li></ol>
+          <span class="st"><i class="fas fa-link"></i> ${linked} of ${total} linked</span>${D.can_link ? '' : '<p style="margin-top:8px;font-size:12px"><i class="fas fa-lock"></i> Only admins can link accounts.</p>'}</div>
+        <div class="sw-step ${step2 ? 'done' : ''}"><span class="n">${step2 ? '<i class="fas fa-check"></i>' : 3}</span><h4>They're good to go</h4>
+          <p>They log in to Nova, open <b>Arena Staff → My Shift</b>, clock in, and check off their tasks. Nova won't let them clock out until every task is done.</p>
+          <span class="st"><i class="fas fa-circle-check"></i> ${linked} ready</span></div>
+      </div>`;
+    $('sw-setup-h').addEventListener('click', () => { setupOpen = !setupOpen; el.classList.toggle('open', setupOpen); });
+  }
+
+  function statusCell(w) {
+    if (w.on_shift) {
+      const s = w.session, since = parse(w.clock_in_time || (s && s.clock_in_at));
+      const pct = s && s.task_total ? Math.round(s.task_done / s.task_total * 100) : null;
+      return `<span class="sw-chip live"><i class="fas fa-circle" style="font-size:7px"></i> On shift${since ? ' · ' + esc(dur(Date.now() - since)) : ''}</span>
+        <small style="display:block;font-size:12px;color:var(--text-muted);margin-top:5px">${esc((w.today && w.today.type_label) || (s && s.shift_label) || 'Shift')}${since ? ' · in at ' + esc(tm(since)) : ''}${s && s.task_total ? ` · ${s.task_done}/${s.task_total} tasks` : ''}</small>
+        ${pct != null ? `<div class="sw-bar"><i style="width:${pct}%"></i></div>` : ''}`;
+    }
+    if (w.today) return `<b>${esc(w.today.type_label)} today</b><small>${esc(w.today.start_label)} – ${esc(w.today.end_label)} · not clocked in</small>`;
+    if (w.next_shift) return `<b style="color:var(--text-secondary)">Off today</b><small>Next: ${esc(day(new Date(w.next_shift.date + 'T12:00')))}, ${esc(w.next_shift.start_label)}</small>`;
+    return `<b style="color:var(--text-secondary)">Off</b><small>No upcoming shifts</small>`;
+  }
+
+  function renderList() {
+    const q = Q.toLowerCase();
+    const ws = D.workers.filter(w => (FILTER === 'all' || (FILTER === 'on' && w.on_shift) || (FILTER === 'setup' && !w.account))
+      && (!q || [w.name, w.username, w.account && w.account.username, w.account && w.account.display_name].some(x => (x || '').toLowerCase().includes(q))));
+    if (!D.workers.length) { $('sw-list').innerHTML = '<div class="sw-empty"><i class="fas fa-user-plus"></i>No one has the Student Worker role yet. Follow step 1 above to add your first worker.</div>'; return; }
+    if (!ws.length) { $('sw-list').innerHTML = `<div class="sw-empty"><i class="fas fa-filter"></i>${FILTER === 'setup' ? 'Everyone is set up.' : FILTER === 'on' ? 'No one is on shift right now.' : 'No workers match your search.'}</div>`; return; }
+    $('sw-list').innerHTML = `<div class="sw-row sw-lh"><span>Worker</span><span>Status</span><span>Last 30 days</span><span style="text-align:right">Actions</span></div>` + ws.map(w => {
+      const st = w.stats || {};
+      const acc = w.account ? `<small><i class="fas fa-link" style="font-size:10px"></i> ${esc(w.account.username)}</small>` : '<small><span class="sw-chip warn" style="padding:2px 8px;margin-top:3px"><i class="fas fa-link-slash"></i> Not linked</span></small>';
+      const acts = !w.account && D.can_link
+        ? `<button class="sw-btn sm pri" data-link="${esc(w.discord_id)}"><i class="fas fa-link"></i> Set up</button>`
+        : `<button class="sw-btn sm" data-assign="${esc(w.discord_id)}" title="Assign a task"><i class="fas fa-plus"></i> Task</button>`;
+      return `<div class="sw-row" data-w="${esc(w.discord_id)}"><div class="sw-who">${av(w, w.on_shift)}<div style="min-width:0"><b>${esc(w.name)}</b>${acc}</div></div>
+        <div class="sw-st c-st">${statusCell(w)}</div>
+        <div class="sw-nums c-num"><span><b>${st.hours ?? 0}h</b>hours</span><span><b>${st.shifts ?? 0}</b>shifts</span><span><b>${st.task_rate == null ? '—' : st.task_rate + '%'}</b>tasks</span><span><b>${w.wellness_30d}</b>wellness</span></div>
+        <div class="sw-acts c-acts">${w.open_tasks ? `<span class="sw-chip" title="Open assigned tasks"><i class="fas fa-user-tag"></i> ${w.open_tasks}</span>` : ''}${acts}</div></div>`;
+    }).join('');
+  }
+
+  /* ---------- Drawer ---------- */
+  function closeDrawer() { $('sw-dr').classList.remove('show'); $('sw-ov').classList.remove('show'); CUR = null; }
+  async function openWorker(did, quiet) {
+    CUR = did;
+    const dr = $('sw-dr');
+    if (!quiet) { dr.innerHTML = '<div class="sw-empty" style="margin-top:30vh"><i class="fas fa-circle-notch fa-spin"></i>Loading…</div>'; dr.classList.add('show'); $('sw-ov').classList.add('show'); }
+    try { const d = await api('/api/student-workers/' + encodeURIComponent(did)); if (CUR === did) renderDrawer(d); }
+    catch (e) { dr.innerHTML = `<div class="sw-empty" style="margin-top:30vh"><i class="fas fa-triangle-exclamation"></i>${esc(e.message)}</div>`; }
+  }
+  function renderDrawer(d) {
+    const w = d.worker, st = d.status, wk = d.stats.week, mo = d.stats.month;
+    const since = parse(st.clock_in_time);
+    const tabs = [['shifts', 'Shifts'], ['tasks', 'Assigned tasks'], ['wellness', 'Wellness checks'], ['account', 'Account']].concat(D.can_view_activity && d.account ? [['activity', 'Activity']] : []);
+    if (!tabs.some(t => t[0] === CUR_TAB)) CUR_TAB = 'shifts';
+    let body = `<div class="sw-mini"><div><b>${wk.hours}h</b><small>This week</small></div><div><b>${mo.hours}h</b><small>Last 30 days</small></div><div><b>${mo.shifts}</b><small>Shifts (30d)</small></div><div><b>${mo.task_rate == null ? '—' : mo.task_rate + '%'}</b><small>Tasks done</small></div></div>`;
+    if (CUR_TAB === 'shifts') {
+      body += `<div class="sw-sec"><i class="fas fa-clock-rotate-left"></i> Shift history</div>` + (d.shifts.length ? d.shifts.map((s, i) => {
+        const a = parse(s.clock_in_at), b = parse(s.clock_out_at);
+        const pill = !b ? '<span class="sw-chip live">On now</span>' : s.task_total ? `<span class="sw-chip ${s.task_done === s.task_total ? 'ok' : 'bad'}">${s.task_done}/${s.task_total} tasks</span>` : '<span class="sw-chip">No tasks</span>';
+        const tasks = s.tasks ? s.tasks.map(t => `<div class="sw-t ${t.done ? 'done' : b ? 'miss' : ''}"><i class="fas ${t.done ? 'fa-circle-check' : b ? 'fa-circle-xmark' : 'fa-circle'}"></i><span>${esc(t.text)}${t.phase === 'assigned' ? ' <span class="sw-chip" style="padding:1px 7px;font-size:10.5px">Assigned</span>' : ''}</span><small>${t.done && t.done_at ? esc(tm(parse(t.done_at))) : b ? 'Not done' : ''}</small></div>`).join('') || '<div class="sw-t">No tasks on this shift.</div>' : '<div class="sw-t">Task details are kept for the 10 most recent shifts.</div>';
+        return `<div class="sw-shift ${i === 0 ? 'open' : ''}"><div class="sw-shift-h"><div class="dt"><b>${a.getDate()}</b><small>${a.toLocaleDateString([], { month: 'short' })}</small></div>
+          <div class="bd"><b>${esc(s.shift_label || 'Shift')}${s.room_label ? ' · ' + esc(s.room_label) : ''}</b><small>In ${esc(tm(a))} → ${b ? 'out ' + esc(tm(b)) : 'still on'} · ${esc(dur((b || new Date()) - a))}${s.in_source === 'discord' ? ' · via Discord' : ''}</small></div>${pill}</div>
+          <div class="sw-shift-t">${tasks}</div></div>`;
+      }).join('') : '<div class="sw-box" style="color:var(--text-muted)">No shifts tracked yet. Shifts are recorded from the first time they clock in after this update.</div>');
+    } else if (CUR_TAB === 'tasks') {
+      body += `<div class="sw-sec"><i class="fas fa-user-tag"></i> Assign a task</div>
+        <div class="sw-box" style="color:var(--text-secondary);line-height:1.55">One-off tasks for ${esc(w.name.split(' ')[0])}. They show up on My Shift at the top of their list (right away if they're on shift now) and must be done before they can clock out.</div>
+        <form class="sw-form" id="sw-at-form"><input type="text" id="sw-at-text" maxlength="300" placeholder="e.g. Restock the water fridge" required><input type="date" id="sw-at-date" title="Only for this date (optional)"><button class="sw-btn pri" type="submit"><i class="fas fa-plus"></i> Assign</button></form>
+        <div class="sw-sec"><i class="fas fa-list"></i> Tasks</div>` + (d.assigned.length ? d.assigned.map(a => `<div class="sw-at ${a.status !== 'open' ? 'closed' : ''}"><i class="fas ${a.status === 'done' ? 'fa-circle-check' : a.status === 'cancelled' ? 'fa-ban' : 'fa-circle-dot'}" style="color:${a.status === 'done' ? 'var(--ok)' : a.status === 'cancelled' ? 'var(--text-muted)' : '#f3c06b'}"></i>
+          <div class="tx">${esc(a.text)}<small>${a.status === 'done' ? 'Done ' + esc(ago(parse(a.done_at))) : a.status === 'cancelled' ? 'Removed' : a.for_date ? 'For ' + esc(day(new Date(a.for_date + 'T12:00'))) : 'Next shift'} · by ${esc(a.created_by || 'Staff')}</small></div>
+          ${a.status === 'open' ? `<button class="sw-btn sm danger" data-unassign="${a.id}"><i class="fas fa-xmark"></i></button>` : ''}</div>`).join('') : '<div class="sw-box" style="color:var(--text-muted)">No assigned tasks yet.</div>');
+    } else if (CUR_TAB === 'wellness') {
+      const bt = d.wellness.by_type;
+      body += `<div class="sw-sec"><i class="fas fa-heart-pulse"></i> Last 90 days</div><div class="sw-mini">${['Completed', 'Put on hold', 'Pushed back', 'Refused'].map(k => `<div><b>${bt[k] || 0}</b><small>${k}</small></div>`).join('')}</div>
+        <div class="sw-sec"><i class="fas fa-list"></i> Recent</div>` + (d.wellness.recent.length ? `<ul class="sw-list">${d.wellness.recent.map(r => `<li><span><b>${esc(r.label)}</b>${r.machine ? ' · ' + esc(r.machine) : ''}</span><span>${esc(day(parseLocal(r.at)))} ${esc(tm(parseLocal(r.at)))}</span></li>`).join('')}</ul>` : `<div class="sw-box" style="color:var(--text-muted)">${d.account ? 'No wellness checks handled yet.' : 'Link a Nova account to track the wellness checks they handle.'}</div>`);
+    } else if (CUR_TAB === 'account') {
+      body += `<div class="sw-sec"><i class="fab fa-discord"></i> Discord</div><div class="sw-box"><b>${esc(w.name)}</b>${w.username ? ` <span style="color:var(--text-muted)">@${esc(w.username)}</span>` : ''}<div style="font-size:12px;color:var(--text-muted);margin-top:4px">Has the Student Worker role</div></div>
+        <div class="sw-sec"><i class="fas fa-id-badge"></i> Nova account</div>` + (d.account
+          ? `<div class="sw-box"><b>${esc(d.account.display_name || d.account.username)}</b> <span style="color:var(--text-muted)">${esc(d.account.username)}</span><div style="font-size:12px;color:var(--text-muted);margin-top:4px">Linked${d.account.linked_by ? ' by ' + esc(d.account.linked_by) : ''}${d.account.linked_at ? ' · ' + esc(day(parseLocal(d.account.linked_at))) : ''}</div>
+             ${D.can_link ? `<div style="margin-top:12px;display:flex;gap:8px"><button class="sw-btn sm" data-link="${esc(w.discord_id)}"><i class="fas fa-right-left"></i> Change</button><button class="sw-btn sm danger" data-unlink="${d.account.id}"><i class="fas fa-link-slash"></i> Unlink</button></div>` : ''}</div>`
+          : `<div class="sw-box"><span class="sw-chip warn"><i class="fas fa-link-slash"></i> Not linked</span><p style="margin:10px 0 0;color:var(--text-secondary);line-height:1.55">They can't use My Shift or the clock button until a Nova account is linked.</p>${D.can_link ? `<button class="sw-btn sm pri" style="margin-top:12px" data-link="${esc(w.discord_id)}"><i class="fas fa-link"></i> Set up account</button>` : '<p style="margin:8px 0 0;font-size:12px;color:var(--text-muted)"><i class="fas fa-lock"></i> Only admins can link accounts.</p>'}</div>`);
+    } else if (CUR_TAB === 'activity') {
+      body += `<div class="sw-sec"><i class="fas fa-user-shield"></i> Recent activity in Arena Staff</div>` + (d.activity.length ? `<ul class="sw-list">${d.activity.map(a => `<li><span><b>${esc(a.action_type.replace(/_/g, ' '))}</b>${a.target ? ' · ' + esc(a.target) : ''}</span><span style="white-space:nowrap">${esc(ago(parseLocal(a.created_at)))}</span></li>`).join('')}</ul>` : '<div class="sw-box" style="color:var(--text-muted)">No activity yet.</div>');
+    }
+    $('sw-dr').innerHTML = `<div class="sw-dr-h">${av(w, st.on_shift)}<div style="min-width:0"><h3>${esc(w.name)}</h3><p>${st.on_shift ? `<span class="sw-chip live">On shift since ${esc(tm(since))}</span>` : st.today ? `${esc(st.today.type_label)} today · ${esc(st.today.start_label)} – ${esc(st.today.end_label)}` : st.next_shift ? `Next shift ${esc(day(new Date(st.next_shift.date + 'T12:00')))}, ${esc(st.next_shift.start_label)}` : 'No upcoming shifts'}</p></div>
+        <button class="sw-x" data-close aria-label="Close"><i class="fas fa-xmark"></i></button></div>
+      <div class="sw-dr-tabs">${tabs.map(t => `<button data-tab="${t[0]}" class="${CUR_TAB === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+      <div class="sw-dr-b">${body}</div>`;
+    const f = $('sw-at-form');
+    if (f) f.addEventListener('submit', async e => {
+      e.preventDefault(); const btn = f.querySelector('button'); btn.disabled = true;
+      try { await api(`/api/student-workers/${encodeURIComponent(w.discord_id)}/tasks`, { method: 'POST', body: { text: $('sw-at-text').value, for_date: $('sw-at-date').value } }); toast('Task assigned', 'success'); await load(); }
+      catch (err) { toast(err.message, 'error'); btn.disabled = false; }
+    });
+  }
+
+  /* ---------- Linking ---------- */
+  function modal(html) { $('sw-mbox').innerHTML = html; $('sw-modal').classList.add('show'); }
+  function closeModal() { $('sw-modal').classList.remove('show'); }
+  function linkModal(did) {
+    const w = D.workers.find(x => x.discord_id === did) || {};
+    const lw = LINKS && (LINKS.workers || []).find(x => x.discord_id === did);
+    const accts = ((LINKS && LINKS.accounts) || []).filter(a => !a.is_admin && (!a.linked_discord || a.linked_discord === did));
+    const sug = lw && lw.suggestion;
+    accts.sort((a, b) => (sug && b.id === sug.id) - (sug && a.id === sug.id) || ((a.group_name || '').toLowerCase() === 'student workers' ? -1 : 1) - ((b.group_name || '').toLowerCase() === 'student workers' ? -1 : 1) || (a.display_name || a.username).localeCompare(b.display_name || b.username));
+    modal(`<h3>Set up ${esc(w.name || 'worker')}</h3><p>Link the Nova account they log in with. If they don't have one yet, create it and Nova will show a temporary password once.</p>
+      <label>Existing Nova account</label><select id="sw-acct"><option value="">Choose an account…</option>${accts.map(a => `<option value="${a.id}" ${sug && sug.id === a.id ? 'selected' : ''}>${esc(a.display_name || a.username)} (${esc(a.username)})${a.group_name ? ' · ' + esc(a.group_name) : ''}${sug && sug.id === a.id ? '  ★ suggested' : ''}</option>`).join('')}</select>
+      <div class="acts" style="justify-content:space-between"><button class="sw-btn" id="sw-create"><i class="fas fa-user-plus"></i> Create new account</button><span style="display:flex;gap:8px"><button class="sw-btn ghost" data-mclose>Cancel</button><button class="sw-btn pri" id="sw-dolink"><i class="fas fa-link"></i> Link</button></span></div>`);
+    $('sw-dolink').addEventListener('click', async () => {
+      const uid = $('sw-acct').value; if (!uid) { toast('Choose an account first', 'error'); return; }
+      try { await api('/api/shift/links', { method: 'POST', body: { user_id: +uid, discord_id: did } }); closeModal(); toast(`${w.name} is linked and good to go`, 'success'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    });
+    $('sw-create').addEventListener('click', () => createModal(did));
+  }
+  function createModal(did) {
+    const w = D.workers.find(x => x.discord_id === did) || {};
+    const uname = (w.username || w.name || '').split('#')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 32);
+    modal(`<h3>Create a Nova account</h3><p>Nova makes a <b>Student Workers</b> account for ${esc(w.name)} and links it straight away.</p>
+      <label>Username</label><input id="sw-cu" value="${esc(uname)}" maxlength="32"><label>Display name</label><input id="sw-cd" value="${esc(w.name || '')}" maxlength="60">
+      <div class="acts"><button class="sw-btn ghost" data-mclose>Cancel</button><button class="sw-btn pri" id="sw-docreate"><i class="fas fa-user-plus"></i> Create &amp; link</button></div>`);
+    $('sw-docreate').addEventListener('click', async e => {
+      e.target.disabled = true;
+      try {
+        const d = await api('/api/shift/links/create-account', { method: 'POST', body: { discord_id: did, username: $('sw-cu').value, display_name: $('sw-cd').value } });
+        modal(`<h3><i class="fas fa-circle-check" style="color:var(--ok)"></i> Account created</h3><p>Give ${esc(w.name)} these details <b>in person</b>. The password is only shown once, and they should change it after they log in.</p>
+          <label>Username</label><div class="sw-pw">${esc(d.user.username)}</div><label>Temporary password</label><div class="sw-pw">${esc(d.password)}</div>
+          <div class="acts"><button class="sw-btn" id="sw-copy"><i class="fas fa-copy"></i> Copy</button><button class="sw-btn pri" data-mclose>Done</button></div>`);
+        $('sw-copy').addEventListener('click', () => { navigator.clipboard && navigator.clipboard.writeText(`Username: ${d.user.username}\nPassword: ${d.password}`).then(() => toast('Copied', 'success')); });
+        load();
+      } catch (err) { toast(err.message, 'error'); e.target.disabled = false; }
+    });
+  }
+
+  /* ---------- Events ---------- */
+  document.addEventListener('click', async e => {
+    const t = e.target;
+    if (t.closest('[data-mclose]') || t === $('sw-modal')) { closeModal(); return; }
+    if (t.closest('[data-close]') || t === $('sw-ov')) { closeDrawer(); return; }
+    const f = t.closest('[data-f]'); if (f) { FILTER = f.dataset.f; render(); return; }
+    const l = t.closest('[data-link]'); if (l) { e.stopPropagation(); linkModal(l.dataset.link); return; }
+    const as = t.closest('[data-assign]'); if (as) { e.stopPropagation(); CUR_TAB = 'tasks'; openWorker(as.dataset.assign); return; }
+    const un = t.closest('[data-unassign]');
+    if (un) { try { await api('/api/student-workers/tasks/' + un.dataset.unassign, { method: 'DELETE' }); toast('Task removed', 'success'); load(); } catch (err) { toast(err.message, 'error'); } return; }
+    const ul = t.closest('[data-unlink]');
+    if (ul) { if (!confirm('Unlink this Nova account? They won\'t be able to use My Shift until it\'s linked again.')) return;
+      try { await api('/api/shift/links/' + ul.dataset.unlink, { method: 'DELETE' }); toast('Unlinked', 'success'); load(); } catch (err) { toast(err.message, 'error'); } return; }
+    const tab = t.closest('.sw-dr-tabs [data-tab]'); if (tab) { CUR_TAB = tab.dataset.tab; openWorker(CUR, true); return; }
+    const sh = t.closest('.sw-shift-h'); if (sh) { sh.parentElement.classList.toggle('open'); return; }
+    const row = t.closest('.sw-row[data-w]'); if (row) { CUR_TAB = 'shifts'; openWorker(row.dataset.w); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeDrawer(); } });
+  $('sw-q').addEventListener('input', e => { Q = e.target.value; renderList(); });
+  $('sw-refresh').addEventListener('click', load);
+  $('sw-add').addEventListener('click', () => { setupOpen = true; renderSetup(); $('sw-setup').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  let started = false;
+  const visible = () => { const p = document.getElementById('panel-workers'), t = document.getElementById('wksub-list'); return p && p.classList.contains('active') && (!t || t.classList.contains('active')); };
+  window.lsTeam = {
+    start() { if (!started) { started = true; load(); } },
+    reload: load,
+    data: () => D,
+    open: did => { CUR_TAB = 'shifts'; openWorker(did); },
+  };
+  setInterval(() => { if (started && visible() && !document.hidden && !$('sw-modal').classList.contains('show') && !$('sw-dr').classList.contains('show')) load(); }, 45000);
+})();
+</script>

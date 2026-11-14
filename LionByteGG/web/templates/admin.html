@@ -612,6 +612,11 @@
                     <option value="">No Group</option>
                 </select>
             </div>
+            <div class="form-field" id="worker-link-field">
+                <label>LionShift worker (Discord)</label>
+                <select id="user-worker"><option value="">Not linked</option></select>
+                <p class="hint" id="user-worker-hint">Link a student worker so Nova's clock button follows their LionShift schedule. Only people with the Student Worker role in Discord are listed.</p>
+            </div>
             <div class="form-check">
                 <input type="checkbox" id="user-is-admin">
                 <label for="user-is-admin">Admin — Full access to all sections and the Admin panel</label>
@@ -727,7 +732,6 @@
                     <div class="perm-item"><input type="checkbox" id="perm-vc.generators" data-perm="vc.generators"><label for="perm-vc.generators">Add / Remove Generators</label></div>
 
                     <div style="margin: 8px 0 4px 0; font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;"> GGLeap</div>
-                    <div class="perm-item"><input type="checkbox" id="perm-page.ggleap" data-perm="page.ggleap"><label for="perm-page.ggleap">View GGLeap Arena</label></div>
 
                     <div style="margin: 8px 0 4px 0; font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;"> Settings</div>
                     <div class="perm-item"><input type="checkbox" id="perm-page.settings" data-perm="page.settings"><label for="perm-page.settings">View Settings</label></div>
@@ -743,8 +747,12 @@
                     <div class="perm-item"><input type="checkbox" id="perm-page.arena_live" data-perm="page.arena_live"><label for="perm-page.arena_live">View Live Feed</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-page.arena_sessions" data-perm="page.arena_sessions"><label for="perm-page.arena_sessions">View Sessions (PC Room Map)</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-page.arena_logs" data-perm="page.arena_logs"><label for="perm-page.arena_logs">View Sign-in Logs</label></div>
-                    <div class="perm-item"><input type="checkbox" id="perm-page.arena_controls" data-perm="page.arena_controls"><label for="perm-page.arena_controls">View Kiosk Manager (Admin)</label></div>
-                    <div class="perm-item"><input type="checkbox" id="perm-arena.manage" data-perm="arena.manage"><label for="perm-arena.manage">Manage Kiosks &amp; PC Sessions (Settings / Lock-Unlock / Restart-Shutdown PCs / Force Sign-out / Reload / Clear Logs)</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-page.arena_controls" data-perm="page.arena_controls"><label for="perm-page.arena_controls">View Arena Manager (Admin)</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-arena.manage" data-perm="arena.manage"><label for="perm-arena.manage">Control PCs &amp; Kiosks (Lock/Unlock, Restart/Shutdown, Check-in, Force Sign-out, Reload Kiosks)</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-arena.settings" data-perm="arena.settings"><label for="perm-arena.settings">Change Arena Manager Settings (Hours, Kiosks, Sign-in, PCs, Wellness, Security)</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-arena.signage" data-perm="arena.signage"><label for="perm-arena.signage">Edit &amp; Publish Arena TV Signage</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-arena.booking_settings" data-perm="arena.booking_settings"><label for="perm-arena.booking_settings">Change Booking Settings (Booking Site, Rules, Bookable Stations)</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-arena.webclock" data-perm="arena.webclock"><label for="perm-arena.webclock">Use the Clock In / Out Button (Purdue WebClock)</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-arena.unlock" data-perm="arena.unlock"><label for="perm-arena.unlock">Unlock Locked Kiosks (remote)</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-page.arena_inventory" data-perm="page.arena_inventory"><label for="perm-page.arena_inventory">View Inventory (Equipment)</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-equipment.use" data-perm="equipment.use"><label for="perm-equipment.use">Check Out / Check In Equipment</label></div>
@@ -756,6 +764,11 @@
                     <div class="perm-item"><input type="checkbox" id="perm-page.arena_reports" data-perm="page.arena_reports"><label for="perm-page.arena_reports">View Incident Reports (own only)</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-arena.reports_all" data-perm="arena.reports_all"><label for="perm-arena.reports_all">View ALL Incident Reports (not just own)</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-arena.reports" data-perm="arena.reports"><label for="perm-arena.reports">File / Resolve Incident Reports</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-page.arena_wellness" data-perm="page.arena_wellness"><label for="perm-page.arena_wellness">View Wellness Checks</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-arena.wellness" data-perm="arena.wellness"><label for="perm-arena.wellness">Resolve / Push Back Wellness Checks</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-arena.staff_log" data-perm="arena.staff_log"><label for="perm-arena.staff_log">View Staff Log (Admin Audit)</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-page.arena_bookings" data-perm="page.arena_bookings"><label for="perm-page.arena_bookings">View Bookings (Timeline &amp; Event Requests)</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-arena.bookings" data-perm="arena.bookings"><label for="perm-arena.bookings">Manage Bookings (Create / Check In / Cancel / Extend / Approve Events)</label></div>
                 </div>
             </div>
 
@@ -766,6 +779,7 @@
                     <div class="perm-item"><input type="checkbox" id="perm-section.lionshift" data-perm="section.lionshift"><label for="perm-section.lionshift"><strong>Access LionShiftGG Section</strong></label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-page.shift_dashboard" data-perm="page.shift_dashboard"><label for="perm-page.shift_dashboard">Dashboard</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-page.shift_schedules" data-perm="page.shift_schedules"><label for="perm-page.shift_schedules">Schedules</label></div>
+                    <div class="perm-item"><input type="checkbox" id="perm-schedules.manage" data-perm="schedules.manage"><label for="perm-schedules.manage">Create / Edit / Publish Schedules &amp; Shift Duties</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-page.shift_offers" data-perm="page.shift_offers"><label for="perm-page.shift_offers">Shift Offers</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-page.shift_trades" data-perm="page.shift_trades"><label for="perm-page.shift_trades">Trade Requests</label></div>
                     <div class="perm-item"><input type="checkbox" id="perm-page.shift_timeoff" data-perm="page.shift_timeoff"><label for="perm-page.shift_timeoff">Time Off Requests</label></div>
@@ -950,7 +964,7 @@ function renderUsers() {
     tbody.innerHTML = allUsers.map((u, i) => `
         <tr style="animation-delay: ${i * 0.04}s">
             <td><strong>${escHtml(u.username)}</strong></td>
-            <td>${escHtml(u.display_name)}</td>
+            <td>${escHtml(u.display_name)}${(() => { const w = linkedWorkerFor(u.id); return w ? ` <span class="badge badge-group" title="Linked LionShift worker" style="background:rgba(88,101,242,.15);color:#a5b4fc"><i class="fab fa-discord"></i> ${escHtml(w.name)}</span>` : ''; })()}</td>
             <td>${u.group_name ? `<span class="badge badge-group">${escHtml(u.group_name)}</span>` : '<span style="color:var(--text-secondary)">—</span>'}</td>
             <td>${u.is_admin ? '<span class="badge badge-admin"><i class="fas fa-crown"></i> Admin</span>' : '<span style="color:var(--text-secondary)">User</span>'}</td>
             <td>${u.is_active ? '<span class="badge badge-active">Active</span>' : '<span class="badge badge-inactive">Inactive</span>'}</td>
@@ -1001,6 +1015,60 @@ function populateGroupDropdown() {
     sel.value = current;
 }
 
+// ============ LionShift worker links ============
+let shiftLinks = null;   // { workers:[...], accounts:[...] } from /api/shift/links
+async function loadShiftLinks() {
+    try {
+        const r = await fetch('/api/shift/links', { cache: 'no-store' });
+        const d = await r.json();
+        shiftLinks = d.success ? d : null;
+    } catch (e) { shiftLinks = null; }
+    return shiftLinks;
+}
+function linkedWorkerFor(userId) {
+    if (!shiftLinks) return null;
+    return shiftLinks.workers.find(w => w.linked_user && w.linked_user.id === userId) ||
+        (shiftLinks.orphans.find(o => o.user_id === userId) ? { name: '(left the Student Worker role)', discord_id: shiftLinks.orphans.find(o => o.user_id === userId).discord_id } : null);
+}
+function _nameKey(s) { return String(s || '').normalize('NFKD').replace(/[^a-z0-9]/gi, '').toLowerCase(); }
+async function populateWorkerDropdown(userId) {
+    const sel = document.getElementById('user-worker'), hint = document.getElementById('user-worker-hint');
+    if (!shiftLinks) await loadShiftLinks();
+    if (!shiftLinks) { sel.innerHTML = '<option value="">Unavailable</option>'; sel.disabled = true; hint.textContent = 'Could not load LionShift workers.'; return; }
+    sel.disabled = false;
+    const cur = userId ? linkedWorkerFor(userId) : null;
+    const opts = shiftLinks.workers.map(w => {
+        const taken = w.linked_user && w.linked_user.id !== userId;
+        return `<option value="${escAttr(w.discord_id)}">${escHtml(w.name)}${w.username ? ' (@' + escHtml(w.username) + ')' : ''}${taken ? ' · linked to ' + escHtml(w.linked_user.display_name) : ''}</option>`;
+    }).join('');
+    sel.innerHTML = '<option value="">Not linked</option>' + opts;
+    sel.value = cur ? cur.discord_id : '';
+    sel.dataset.orig = sel.value;
+    hint.textContent = cur ? `Currently linked to ${cur.name}.` : 'Link a student worker so Nova\'s clock button follows their LionShift schedule. Only people with the Student Worker role in Discord are listed.';
+}
+// When creating an account, suggest the worker whose name matches.
+function suggestWorkerFromName() {
+    const sel = document.getElementById('user-worker');
+    if (!shiftLinks || document.getElementById('user-edit-id').value || sel.dataset.touched) return;
+    const keys = [_nameKey(document.getElementById('user-display-name').value), _nameKey(document.getElementById('user-username').value)].filter(k => k.length >= 3);
+    const hit = shiftLinks.workers.filter(w => !w.linked_user && keys.some(k => k === _nameKey(w.name) || k === _nameKey((w.username || '').split('#')[0])));
+    sel.value = hit.length === 1 ? hit[0].discord_id : '';
+    document.getElementById('user-worker-hint').textContent = hit.length === 1 ? `Suggested: ${hit[0].name} (matched by name). Change it if that's wrong.` : 'Link a student worker so Nova\'s clock button follows their LionShift schedule.';
+}
+async function applyWorkerLink(userId) {
+    const sel = document.getElementById('user-worker');
+    if (sel.disabled || sel.value === (sel.dataset.orig || '')) return true;
+    try {
+        const r = sel.value
+            ? await fetch('/api/shift/links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId, discord_id: sel.value }) })
+            : await fetch('/api/shift/links/' + userId, { method: 'DELETE' });
+        const d = await r.json();
+        if (!r.ok || !d.success) { showToast('error', 'Worker link not saved', d.error || 'Could not update the LionShift link.'); return false; }
+        await loadShiftLinks();
+        return true;
+    } catch (e) { showToast('error', 'Worker link not saved', 'Network error.'); return false; }
+}
+
 // ============ User Modals ============
 function openCreateUserModal() {
     document.getElementById('user-modal-title').innerHTML = '<i class="fas fa-user-plus"></i> Create User';
@@ -1015,6 +1083,8 @@ function openCreateUserModal() {
     document.getElementById('user-is-admin').checked = false;
     document.getElementById('user-is-active').checked = true;
     populateGroupDropdown();
+    const ws = document.getElementById('user-worker'); delete ws.dataset.touched;
+    populateWorkerDropdown(null);
     openModal('user-modal');
 }
 
@@ -1033,6 +1103,7 @@ function openEditUserModal(userId) {
     document.getElementById('user-group').value = u.group_id || '';
     document.getElementById('user-is-admin').checked = u.is_admin;
     document.getElementById('user-is-active').checked = u.is_active;
+    populateWorkerDropdown(u.id);
     openModal('user-modal');
 }
 
@@ -1061,8 +1132,9 @@ async function saveUser() {
             });
             const data = await res.json();
             if (!res.ok) { showToast('error', 'Error', data.error || 'Failed to create user'); return; }
+            const linkedOk = data && data.id ? await applyWorkerLink(data.id) : true;
             closeModal('user-modal');
-            showToast('success', 'User Created', `${displayName} has been created successfully.`);
+            showToast('success', 'User Created', `${displayName} has been created successfully.` + (linkedOk && document.getElementById('user-worker').value ? ' Linked to their LionShift worker.' : ''));
             await loadUsers();
         } catch (e) { showToast('error', 'Error', 'Network error creating user.'); } finally { setBtnLoading(saveBtn, false); }
     } else {
@@ -1077,6 +1149,7 @@ async function saveUser() {
             });
             const data = await res.json();
             if (!res.ok) { showToast('error', 'Error', data.error || 'Failed to update user'); return; }
+            await applyWorkerLink(parseInt(editId));
             closeModal('user-modal');
             showToast('success', 'User Updated', `${displayName} has been updated.`);
             await loadUsers();
@@ -1293,6 +1366,9 @@ async function loadAuditLog() {
 document.addEventListener('DOMContentLoaded', async () => {
     await loadGroups();
     await loadUsers();
+    if (await loadShiftLinks()) renderUsers();
+    ['user-display-name', 'user-username'].forEach(id => document.getElementById(id).addEventListener('input', suggestWorkerFromName));
+    document.getElementById('user-worker').addEventListener('change', e => { e.target.dataset.touched = '1'; });
 });
 </script>
 {% endblock %}

@@ -22,9 +22,13 @@ ROOMS_FILE = "rooms.json"
 from main import load_trades, save_trades, _next_trade_id
 
 def load_schedules():
+    """Published schedules only. Drafts aren't live yet, so they can't be clocked into
+    (Nova's clock button uses the same rule). Read fresh every time, so schedule edits
+    made in Nova apply on the very next click."""
     try:
         with open(SCHEDULES_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
+        return [s for s in data if isinstance(s, dict) and s.get("status", "published") != "draft"]
     except Exception:
         return []
 

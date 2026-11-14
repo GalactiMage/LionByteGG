@@ -15,7 +15,7 @@ _DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "use
 
 def _connect():
     """Return a connection with WAL mode and row_factory set."""
-    conn = sqlite3.connect(_DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(_DB_PATH, check_same_thread=False, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     return conn

@@ -52,6 +52,8 @@ class Admin(commands.Cog):
         print(f"[ADMIN] Bot restarted by {interaction.user.name} ({interaction.user.id})")
         
         # Restart the bot by re-executing the script
+        if os.environ.get("LIONBYTE_SUPERVISED"):
+            os._exit(0)  # run_forever.bat restarts us; execv here would start a second copy
         os.execv(sys.executable, ['python'] + sys.argv)
         
     @app_commands.command(name="reload", description="Reload a cog (Admin only)")

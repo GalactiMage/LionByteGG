@@ -14,6 +14,10 @@ import argparse
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Copy everything this console prints into data/console/nova.log for the Master Console
+from utils.console_capture import install as _capture_console
+_capture_console("nova")
+
 from app import app
 
 def _kill_other_instances():
@@ -84,10 +88,15 @@ def run_development():
     print("Press CTRL+C to stop the server.")
     print("=" * 60)
     
+    # The Flask debugger can run code, so it's opt-in (FLASK_DEBUG=1) and then only
+    # reachable from this machine. Without it, dev mode serves the LAN like before.
+    debug = os.environ.get('FLASK_DEBUG', '').lower() in ('1', 'true', 'yes')
+    if debug:
+        print("Debugger ON (FLASK_DEBUG=1) - listening on localhost only.")
     app.run(
-        host='0.0.0.0',
-        port=5000,
-        debug=True,
+        host='127.0.0.1' if debug else '0.0.0.0',
+        port=int(os.environ.get('PORT', 5000)),
+        debug=debug,
         threaded=True
     )
 
@@ -111,12 +120,17 @@ def run_production():
     print(f"Server:      Waitress WSGI")
     print(f"Local URL:   http://localhost:{port}")
     print(f"LAN URL:     http://{local_ip}:{port}")
-    print(f"Workers:     8 threads")
+    # Kiosks, signage TVs and every open dashboard poll Nova, and some requests wait
+    # on GGLeap for a few seconds. 8 threads could fill up and make the whole site
+    # look frozen; 24 gives headroom. Override with NOVA_THREADS in LionByteGG/.env.
+    threads = max(4, min(64, int(os.environ.get('NOVA_THREADS', '24') or 24)))
+    print(f"Workers:     {threads} threads")
     print("=" * 60)
     print("Server is running. Press CTRL+C to stop.")
     print("=" * 60)
-    
-    serve(app, host='0.0.0.0', port=port, threads=8,
+
+    serve(app, host=os.environ.get('NOVA_HOST', '0.0.0.0'), port=port, threads=threads,
+          connection_limit=int(os.environ.get('NOVA_CONNECTION_LIMIT', '200') or 200),
           channel_timeout=120, recv_bytes=65536)
 
 if __name__ == '__main__':

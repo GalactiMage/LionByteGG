@@ -1,18 +1,35 @@
+# LionBeatsGG Lavalink config.
+# Secrets (Lavalink password, Spotify keys) live in application-secrets.yml (gitignored),
+# which is imported below. See application-secrets.example.yml for the format.
+spring:
+  config:
+    import: "optional:file:./application-secrets.yml"
+
 server:
   port: 2333
   address: 127.0.0.1
 
 lavalink:
   server:
-    password: "pnwesports123"
     sources:
-      youtube: false
-      bandcamp: false
+      youtube: false        # built-in YouTube source is dead; the youtube-plugin replaces it
+      bandcamp: true
       soundcloud: true
       twitch: false
       vimeo: false
       http: true
       local: false
+    # Playback smoothness: a slightly bigger buffer absorbs network hiccups.
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
+    opusEncodingQuality: 10
+    resamplingQuality: HIGH
+    trackStuckThresholdMs: 10000
+    useSeekGhosting: true
+    youtubePlaylistLoadLimit: 6
+    playerUpdateInterval: 5
+    youtubeSearchEnabled: true
+    soundcloudSearchEnabled: true
 
 plugins:
   youtube:
@@ -20,6 +37,22 @@ plugins:
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
+    # Tried in order until one can play the video. YouTube regularly blocks individual
+    # clients, so several fallbacks keep playback working when one breaks.
+    clients:
+      - MUSIC
+      - TV                 # most reliable once a YouTube account is linked (see YOUTUBE_LOGIN.md)
+      - TVHTML5_SIMPLY
+      - ANDROID_VR
+      - WEB
+      - MWEB
+      - WEBEMBEDDED
+      - IOS
+    # YouTube flags server/campus IPs as bots. Linking a (spare) Google account via
+    # OAuth gets past that. The refreshToken goes in application-secrets.yml.
+    # Run youtube-login.bat once to link an account - see YOUTUBE_LOGIN.md.
+    oauth:
+      enabled: true
   lavasrc:
     providers:
       - "ytsearch:\"%ISRC%\""
@@ -30,12 +63,17 @@ plugins:
       deezer: false
       yandexmusic: false
     spotify:
-      clientId: "718dffa17c6c4b73833756eabf950c7e"
-      clientSecret: "7e89d54323284e4c834958d33bdf3446"
       countryCode: "US"
       playlistLoadLimit: 100
       albumLoadLimit: 100
 
 logging:
+  file:
+    path: ./logs/
   level:
     root: INFO
+    lavalink: INFO
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7

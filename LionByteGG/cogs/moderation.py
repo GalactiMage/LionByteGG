@@ -152,8 +152,17 @@ class Moderation(commands.Cog):
             # Add to beginning (newest first)
             activity_log.insert(0, log_entry)
             
-            # Keep only last 1000 entries
-            activity_log = activity_log[:1000]
+            # Keep the live file small; older entries move to monthly archives (never deleted).
+            if len(activity_log) > 1000:
+                archive_dir = os.path.join(DATA_DIR, "activity_archive")
+                os.makedirs(archive_dir, exist_ok=True)
+                by_month = {}
+                for e in activity_log[1000:]:
+                    by_month.setdefault(str(e.get("timestamp") or "unknown")[:7], []).append(e)
+                for month, entries in by_month.items():
+                    path = os.path.join(archive_dir, f"activity_{month}.json")
+                    safe_json_dump(safe_json_load(path, []) + entries, path, indent=2)
+                activity_log = activity_log[:1000]
             
             safe_json_dump(activity_log, activity_log_path, indent=2)
                 

@@ -405,7 +405,43 @@ async def process_notification_queue():
                     notif['status'] = 'completed'
                     notif['completed_at'] = datetime.now(timezone.utc).isoformat()
                     processed_any = True
-                
+
+                elif notif_type == 'shift_log':
+                    # A worker clocked in/out from Nova's WebClock button. Nova already wrote
+                    # shift_logs.json + workers_cache.json; we only post the usual log embed.
+                    channel_id = load_settings().get("log_channel_id")
+                    if channel_id:
+                        try:
+                            channel = bot.get_channel(int(channel_id)) or await bot.fetch_channel(int(channel_id))
+                            start = notif.get('action') == 'start'
+                            ts = datetime.fromisoformat(notif.get('timestamp')) if notif.get('timestamp') else datetime.now(timezone.utc)
+                            if ts.tzinfo is None:
+                                ts = ts.replace(tzinfo=timezone.utc)
+                            try:
+                                local_ts = ts.astimezone(ZoneInfo("America/Chicago"))
+                            except Exception:
+                                local_ts = ts.astimezone(timezone(timedelta(hours=-6)))
+                            emb = Embed(title="🟢 Shift Started" if start else "🔴 Shift Ended",
+                                        color=0x2ecc71 if start else 0xe74c3c, timestamp=local_ts)
+                            wid = notif.get('worker_id')
+                            emb.add_field(name="👤 Student", value=f"<@{wid}> (`{wid}`)", inline=False)
+                            emb.add_field(name="🔖 Shift Type", value=str(notif.get('shift_type') or 'shift').title(), inline=True)
+                            sch = notif.get('schedule') or {}
+                            if sch.get('start_date'):
+                                emb.add_field(name="📅 Schedule Dates", value=f"{sch.get('start_date')} to {sch.get('end_date')}", inline=True)
+                            emb.add_field(name="⏰ Time (Central)", value=local_ts.strftime("%Y-%m-%d %I:%M %p %Z"), inline=False)
+                            emb.set_footer(text="LionShiftGG • Shift Logs • via Nova WebClock")
+                            try:
+                                await set_embed_thumbnail_from_user(emb, int(wid))
+                            except Exception:
+                                pass
+                            await channel.send(embed=emb)
+                        except Exception as e:
+                            print(f"[NOTIF] Could not post Nova shift log: {e}")
+                    notif['status'] = 'completed'
+                    notif['completed_at'] = datetime.now(timezone.utc).isoformat()
+                    processed_any = True
+
             except Exception as e:
                 print(f"[NOTIF] Error processing notification: {e}")
                 notif['status'] = 'error'
@@ -1296,6 +1332,8 @@ async def restart_service(interaction: Interaction):
     )
     await interaction.response.send_message(embed=embed, ephemeral=True)
     await interaction.client.close()
+    if os.environ.get("LIONBYTE_SUPERVISED"):
+        os._exit(0)  # run_forever.bat restarts us; execv here would start a second copy
     os.execv(sys.executable, [sys.executable] + sys.argv)
 
 # Place these above the if __name__ == "__main__": block

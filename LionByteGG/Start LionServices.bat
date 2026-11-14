@@ -29,6 +29,8 @@ if not "%~1"=="--max" (
 )
 
 mode con cols=110 lines=48 >nul 2>&1
+REM Fresh start: forget any earlier "Stop Server" from Nova so services auto-restart again.
+if exist "%~dp0data\.services_stopped" del "%~dp0data\.services_stopped"
 color 0F
 title  LionByte  --  Booting
 cls
@@ -53,38 +55,38 @@ echo  +----------------------------------------------------------------------+
 echo.
 
 echo   [1/6]  LionByteGG Bot              (Main Discord Bot)
-start "LionByteGG Bot"    /D "%~dp0"                        /min cmd /k "color 0A && python main.py"
+start "LionByteGG Bot"    /D "%~dp0"                        /min cmd /k "color 0A && call "%~dp0run_forever.bat" python main.py"
 timeout /t 2 /nobreak >nul
 echo          [ STARTED ]  minimized
 echo.
 
 echo   [2/6]  LionShiftGG Bot             (Shift Management)
-start "LionShiftGG Bot"   /D "%~dp0..\LionShiftGG"          /min cmd /k "color 0D && python main.py"
+start "LionShiftGG Bot"   /D "%~dp0..\LionShiftGG"          /min cmd /k "color 0D && call "%~dp0run_forever.bat" python main.py"
 timeout /t 2 /nobreak >nul
 echo          [ STARTED ]  minimized
 echo.
 
 echo   [3/6]  BoilerCraftGG Bot           (Minecraft Community)
-start "BoilerCraftGG Bot" /D "%~dp0..\BoilerCraftGG"         /min cmd /k "color 04 && python bot.py"
+start "BoilerCraftGG Bot" /D "%~dp0..\BoilerCraftGG"         /min cmd /k "color 04 && call "%~dp0run_forever.bat" python bot.py"
 timeout /t 2 /nobreak >nul
 echo          [ STARTED ]  minimized
 echo.
 
 echo   [4/6]  Lavalink Server             (Audio Backend)
-start "Lavalink"          /D "%~dp0..\LionBeatsGG\lavalink"  /min cmd /k "color 07 && java -jar Lavalink.jar"
+start "Lavalink"          /D "%~dp0..\LionBeatsGG\lavalink"  /min cmd /k "color 07 && call "%~dp0run_forever.bat" java -jar Lavalink.jar"
 echo          [ STARTED ]  initializing  --  waiting 7 seconds...
 timeout /t 7 /nobreak >nul
 echo          [ READY   ]  Lavalink is up
 echo.
 
 echo   [5/6]  LionBeatsGG Bot             (Music Bot)
-start "LionBeatsGG Bot"   /D "%~dp0..\LionBeatsGG\bot"       /min cmd /k "color 0B && node src/index.js"
+start "LionBeatsGG Bot"   /D "%~dp0..\LionBeatsGG\bot"       /min cmd /k "color 0B && call "%~dp0run_forever.bat" node src/index.js"
 timeout /t 2 /nobreak >nul
 echo          [ STARTED ]  minimized
 echo.
 
 echo   [6/6]  Web Dashboard               (Admin Panel)
-start "Web Dashboard"     /D "%~dp0web"                       /min cmd /k "color 09 && python run.py --production"
+start "Web Dashboard"     /D "%~dp0web"                       /min cmd /k "color 09 && call "%~dp0run_forever.bat" python run.py --production"
 timeout /t 2 /nobreak >nul
 echo          [ STARTED ]  minimized
 echo.
@@ -101,4 +103,4 @@ timeout /t 3 /nobreak >nul
 
 start "" /d "%~dp0" pythonw master_terminal.py
 timeout /t 2 /nobreak >nul
-exit
+exit

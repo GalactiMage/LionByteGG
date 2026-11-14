@@ -156,3 +156,8 @@ node_modules/
 # Windows shortcuts
 # ========================
 *.lnk
+
+# Lavalink secrets (password, Spotify keys)
+**/lavalink/application-secrets.yml
+**/lavalink/logs/
+**/lavalink/plugins_backup/

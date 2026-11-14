@@ -178,6 +178,144 @@ def init_arena_db(legacy_json=None):
             conn.execute("ALTER TABLE signins ADD COLUMN kind TEXT DEFAULT 'guest'")
         if "machine" not in cols:
             conn.execute("ALTER TABLE signins ADD COLUMN machine TEXT DEFAULT ''")
+
+        # Incident reports — richer fields added after the original launch;
+        # add them to any pre-existing database without losing old reports.
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS incident_attachments (
+                id             TEXT PRIMARY KEY,
+                incident_id    TEXT NOT NULL,
+                stored_name    TEXT NOT NULL,
+                original_name_enc TEXT,
+                content_type   TEXT,
+                size_bytes     INTEGER DEFAULT 0,
+                uploaded_by    TEXT DEFAULT '',
+                uploaded_at    TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_incident_attach ON incident_attachments(incident_id);
+
+            -- Comments + activity timeline on a report. kind: 'comment' (staff wrote it)
+            -- or 'system' (status / field changes recorded automatically).
+            CREATE TABLE IF NOT EXISTS incident_comments (
+                id          TEXT PRIMARY KEY,
+                incident_id TEXT NOT NULL,
+                kind        TEXT DEFAULT 'comment',
+                body_enc    TEXT,
+                author      TEXT DEFAULT '',
+                created_at  TEXT,
+                edited_at   TEXT DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_incident_comments ON incident_comments(incident_id, created_at);
+        """)
+        inc_cols = [r[1] for r in conn.execute("PRAGMA table_info(incident_reports)").fetchall()]
+        for col_def in [
+            ("incident_date", "TEXT DEFAULT ''"),
+            ("location", "TEXT DEFAULT ''"),
+            ("priority", "TEXT DEFAULT 'normal'"),
+            ("second_name_enc", "TEXT"),
+            ("second_email_enc", "TEXT"),
+            ("witnesses_enc", "TEXT"),
+            ("staff_assisted_enc", "TEXT"),
+            ("action_taken", "TEXT DEFAULT ''"),
+            ("follow_up_needed", "INTEGER DEFAULT 0"),
+            ("follow_up_notes_enc", "TEXT"),
+            ("follow_up_due", "TEXT DEFAULT ''"),
+            ("injury_involved", "INTEGER DEFAULT 0"),
+            ("weapon_involved", "INTEGER DEFAULT 0"),
+            ("police_notified", "INTEGER DEFAULT 0"),
+            ("police_case_number", "TEXT DEFAULT ''"),
+            ("related_equipment", "TEXT DEFAULT ''"),
+            ("estimated_cost", "TEXT DEFAULT ''"),
+            ("stolen_items_enc", "TEXT"),
+            ("tags", "TEXT DEFAULT ''"),
+            ("confirmed_accurate", "INTEGER DEFAULT 0"),
+        ]:
+            if col_def[0] not in inc_cols:
+                conn.execute(f"ALTER TABLE incident_reports ADD COLUMN {col_def[0]} {col_def[1]}")
+
+        # Wellness check timers + staff activity log — both brand new tables.
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS wellness_checks (
+                id             TEXT PRIMARY KEY,
+                machine_uuid   TEXT,
+                machine_name   TEXT,
+                student_hash   TEXT DEFAULT '',
+                student_name_enc  TEXT,
+                student_email_enc TEXT,
+                tier           TEXT DEFAULT 'general',
+                session_started_at TEXT,
+                due_at         TEXT,
+                grace_deadline TEXT,
+                status         TEXT DEFAULT 'pending',
+                description_enc TEXT,
+                resolved_at    TEXT,
+                resolved_by    TEXT DEFAULT '',
+                created_at     TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_wellness_status ON wellness_checks(status);
+            CREATE INDEX IF NOT EXISTS idx_wellness_hash ON wellness_checks(student_hash);
+            CREATE INDEX IF NOT EXISTS idx_wellness_machine ON wellness_checks(machine_uuid);
+
+            CREATE TABLE IF NOT EXISTS wellness_events (
+                id          TEXT PRIMARY KEY,
+                check_id    TEXT NOT NULL,
+                event_type  TEXT NOT NULL,
+                staff_name  TEXT DEFAULT '',
+                note_enc    TEXT,
+                created_at  TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_wellness_events_check ON wellness_events(check_id);
+
+            CREATE TABLE IF NOT EXISTS wellness_resets (
+                student_hash TEXT PRIMARY KEY,
+                reset_at     TEXT,
+                reset_by     TEXT DEFAULT '',
+                reason_enc   TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS staff_activity_log (
+                id          TEXT PRIMARY KEY,
+                staff_name  TEXT DEFAULT '',
+                action_type TEXT NOT NULL,
+                target      TEXT DEFAULT '',
+                details_enc TEXT,
+                created_at  TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_staff_log_at ON staff_activity_log(created_at);
+            CREATE INDEX IF NOT EXISTS idx_staff_log_type ON staff_activity_log(action_type);
+
+            CREATE TABLE IF NOT EXISTS session_times (
+                id             TEXT PRIMARY KEY,
+                student_hash   TEXT DEFAULT '',
+                student_name_enc  TEXT,
+                student_email_enc TEXT,
+                machine_name   TEXT,
+                started_at     TEXT,
+                ended_at       TEXT,
+                seconds        INTEGER DEFAULT 0,
+                created_at     TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_session_times_hash ON session_times(student_hash);
+            CREATE INDEX IF NOT EXISTS idx_session_times_created ON session_times(created_at);
+
+            CREATE TABLE IF NOT EXISTS disclaimer_acks (
+                id             TEXT PRIMARY KEY,
+                disclaimer_id  TEXT NOT NULL,
+                student_hash   TEXT DEFAULT '',
+                student_email_enc TEXT,
+                kiosk_id       TEXT DEFAULT '',
+                required       INTEGER DEFAULT 0,
+                created_at     TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_disclaimer_ack_hash ON disclaimer_acks(student_hash);
+            CREATE INDEX IF NOT EXISTS idx_disclaimer_ack_disc ON disclaimer_acks(disclaimer_id);
+        """)
+        wc_cols = [r[1] for r in conn.execute("PRAGMA table_info(wellness_checks)").fetchall()]
+        if "pushback_used" not in wc_cols:
+            conn.execute("ALTER TABLE wellness_checks ADD COLUMN pushback_used INTEGER DEFAULT 0")
+        for col in ("hold_reason", "hold_until", "hold_started_at", "hold_by"):
+            if col not in wc_cols:
+                conn.execute(f"ALTER TABLE wellness_checks ADD COLUMN {col} TEXT DEFAULT ''")
     if legacy_json and os.path.exists(legacy_json) and count() == 0:
         migrate_json(legacy_json)
 
@@ -463,21 +601,97 @@ def clear_students():
 # ───────────────────────── Incident reports ─────────────────────────
 
 def add_incident(title, itype, severity, description, author,
-                 involved_name="", involved_email=""):
+                 involved_name="", involved_email="", incident_date="", location="",
+                 priority="normal", second_name="", second_email="", witnesses="",
+                 staff_assisted="", action_taken="", follow_up_needed=False,
+                 follow_up_notes="", follow_up_due="", injury_involved=False,
+                 weapon_involved=False, police_notified=False, police_case_number="",
+                 related_equipment="", estimated_cost="", stolen_items="", tags="",
+                 confirmed_accurate=False):
     rid = uuid.uuid4().hex
     with get_db() as conn:
         conn.execute(
             """INSERT INTO incident_reports
                (id, title, type, severity, status, involved_hash,
                 involved_name_enc, involved_email_enc, description_enc,
-                author, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                author, created_at, incident_date, location, priority,
+                second_name_enc, second_email_enc, witnesses_enc, staff_assisted_enc,
+                action_taken, follow_up_needed, follow_up_notes_enc, follow_up_due,
+                injury_involved, weapon_involved, police_notified, police_case_number,
+                related_equipment, estimated_cost, stolen_items_enc, tags, confirmed_accurate)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (rid, title or "Untitled", itype or "other", severity or "low", "open",
              _email_hash(involved_email), _enc(involved_name), _enc(involved_email),
              _enc(description), author or "",
-             datetime.now().isoformat(timespec="seconds")),
+             datetime.now().isoformat(timespec="seconds"),
+             incident_date or "", location or "", priority or "normal",
+             _enc(second_name), _enc(second_email), _enc(witnesses), _enc(staff_assisted),
+             action_taken or "", 1 if follow_up_needed else 0, _enc(follow_up_notes), follow_up_due or "",
+             1 if injury_involved else 0, 1 if weapon_involved else 0,
+             1 if police_notified else 0, police_case_number or "",
+             related_equipment or "", estimated_cost or "", _enc(stolen_items), tags or "",
+             1 if confirmed_accurate else 0),
         )
     return rid
+
+
+def count_prior_incidents(email, exclude_id=None):
+    """How many OTHER incident reports already name this person — powers the
+    "repeat offense" flag shown when filing a new report."""
+    h = _email_hash(email)
+    if not h:
+        return 0
+    with get_db() as conn:
+        rows = conn.execute("SELECT id FROM incident_reports WHERE involved_hash=?", (h,)).fetchall()
+    return len([r for r in rows if r["id"] != exclude_id])
+
+
+def add_incident_attachment(incident_id, stored_name, original_name, content_type, size_bytes, uploaded_by):
+    aid = uuid.uuid4().hex
+    with get_db() as conn:
+        existing = conn.execute("SELECT COUNT(*) AS c FROM incident_attachments WHERE incident_id=?", (incident_id,)).fetchone()["c"]
+        if existing >= 5:
+            return None
+        conn.execute(
+            """INSERT INTO incident_attachments
+               (id, incident_id, stored_name, original_name_enc, content_type, size_bytes, uploaded_by, uploaded_at)
+               VALUES (?,?,?,?,?,?,?,?)""",
+            (aid, incident_id, stored_name, _enc(original_name), content_type or "", size_bytes or 0,
+             uploaded_by or "", datetime.now().isoformat(timespec="seconds")),
+        )
+    return aid
+
+
+def list_incident_attachments(incident_id):
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM incident_attachments WHERE incident_id=? ORDER BY uploaded_at ASC", (incident_id,)
+        ).fetchall()
+    return [{
+        "id": r["id"], "incident_id": r["incident_id"], "stored_name": r["stored_name"],
+        "original_name": _dec(r["original_name_enc"]) or r["stored_name"],
+        "content_type": r["content_type"] or "", "size_bytes": r["size_bytes"] or 0,
+        "uploaded_by": r["uploaded_by"] or "", "uploaded_at": r["uploaded_at"],
+    } for r in rows]
+
+
+def get_incident_attachment(attachment_id):
+    with get_db() as conn:
+        r = conn.execute("SELECT * FROM incident_attachments WHERE id=?", (attachment_id,)).fetchone()
+    if not r:
+        return None
+    return {
+        "id": r["id"], "incident_id": r["incident_id"], "stored_name": r["stored_name"],
+        "original_name": _dec(r["original_name_enc"]) or r["stored_name"],
+        "content_type": r["content_type"] or "", "size_bytes": r["size_bytes"] or 0,
+        "uploaded_by": r["uploaded_by"] or "", "uploaded_at": r["uploaded_at"],
+    }
+
+
+def delete_incident_attachment(attachment_id):
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM incident_attachments WHERE id=?", (attachment_id,))
+        return cur.rowcount > 0
 
 
 def _incident_to_dict(r):
@@ -494,7 +708,46 @@ def _incident_to_dict(r):
         "created_at": r["created_at"],
         "resolved_at": r["resolved_at"],
         "resolved_by": r["resolved_by"] or "",
+        "incident_date": r["incident_date"] or "",
+        "location": r["location"] or "",
+        "priority": r["priority"] or "normal",
+        "second_name": _dec(r["second_name_enc"]),
+        "second_email": _dec(r["second_email_enc"]),
+        "witnesses": _dec(r["witnesses_enc"]),
+        "staff_assisted": _dec(r["staff_assisted_enc"]),
+        "action_taken": r["action_taken"] or "",
+        "follow_up_needed": bool(r["follow_up_needed"]),
+        "follow_up_notes": _dec(r["follow_up_notes_enc"]),
+        "follow_up_due": r["follow_up_due"] or "",
+        "injury_involved": bool(r["injury_involved"]),
+        "weapon_involved": bool(r["weapon_involved"]),
+        "police_notified": bool(r["police_notified"]),
+        "police_case_number": r["police_case_number"] or "",
+        "related_equipment": r["related_equipment"] or "",
+        "estimated_cost": r["estimated_cost"] or "",
+        "stolen_items": _dec(r["stolen_items_enc"]),
+        "tags": r["tags"] or "",
+        "confirmed_accurate": bool(r["confirmed_accurate"]),
     }
+
+
+def _incident_counts(conn, ids=None):
+    """attachment counts, comment counts and last-activity time per incident."""
+    where, args = "", ()
+    if ids is not None:
+        where, args = f"WHERE incident_id IN ({','.join('?' * len(ids))})", tuple(ids)
+    att = dict(conn.execute(f"SELECT incident_id, COUNT(*) FROM incident_attachments {where} GROUP BY incident_id", args).fetchall())
+    com = {r[0]: (r[1], r[2]) for r in conn.execute(
+        f"SELECT incident_id, SUM(kind='comment'), MAX(created_at) FROM incident_comments {where} GROUP BY incident_id", args)}
+    return att, com
+
+
+def _incident_decorate(d, att, com):
+    d["attachment_count"] = att.get(d["id"], 0)
+    c = com.get(d["id"])
+    d["comment_count"] = int(c[0] or 0) if c else 0
+    d["last_activity"] = max(filter(None, [d.get("created_at"), d.get("resolved_at"), c[1] if c else None]), default=d.get("created_at"))
+    return d
 
 
 def list_incidents(limit=300):
@@ -502,7 +755,100 @@ def list_incidents(limit=300):
         rows = conn.execute(
             "SELECT * FROM incident_reports ORDER BY created_at DESC LIMIT ?", (limit,)
         ).fetchall()
-    return [_incident_to_dict(r) for r in rows]
+        att, com = _incident_counts(conn)
+    return [_incident_decorate(_incident_to_dict(r), att, com) for r in rows]
+
+
+def get_incident(rid):
+    """One report (decrypts a single row - use this instead of scanning the list)."""
+    with get_db() as conn:
+        r = conn.execute("SELECT * FROM incident_reports WHERE id=?", (rid,)).fetchone()
+        if not r:
+            return None
+        att, com = _incident_counts(conn, [rid])
+    return _incident_decorate(_incident_to_dict(r), att, com)
+
+
+def get_incident_author(rid):
+    """(exists, author) without decrypting anything - for permission checks."""
+    with get_db() as conn:
+        r = conn.execute("SELECT author FROM incident_reports WHERE id=?", (rid,)).fetchone()
+    return (True, r["author"] or "") if r else (False, "")
+
+
+INCIDENT_EDITABLE = {"severity", "priority", "type", "action_taken", "follow_up_needed", "follow_up_due", "tags"}
+
+
+def update_incident_fields(rid, fields):
+    """Update a few triage fields. Returns {field: (old, new)} for what actually changed."""
+    fields = {k: v for k, v in fields.items() if k in INCIDENT_EDITABLE}
+    if not fields:
+        return {}
+    with get_db() as conn:
+        r = conn.execute("SELECT * FROM incident_reports WHERE id=?", (rid,)).fetchone()
+        if not r:
+            return None
+        changed = {}
+        for k, v in fields.items():
+            old = r[k]
+            if k == "follow_up_needed":
+                v = 1 if v else 0
+            if (old if old is not None else "") != v:
+                changed[k] = (old, v)
+        if changed:
+            conn.execute(f"UPDATE incident_reports SET {', '.join(k + '=?' for k in changed)} WHERE id=?",
+                         (*[v for _, v in changed.values()], rid))
+    return changed
+
+
+def _comment_to_dict(r):
+    return {"id": r["id"], "incident_id": r["incident_id"], "kind": r["kind"] or "comment",
+            "body": _dec(r["body_enc"]), "author": r["author"] or "",
+            "created_at": r["created_at"], "edited_at": r["edited_at"] or ""}
+
+
+def add_incident_comment(incident_id, body, author, kind="comment"):
+    cid = uuid.uuid4().hex
+    with get_db() as conn:
+        conn.execute("INSERT INTO incident_comments (id, incident_id, kind, body_enc, author, created_at) VALUES (?,?,?,?,?,?)",
+                     (cid, incident_id, kind, _enc(body), author or "", datetime.now().isoformat(timespec="seconds")))
+        return _comment_to_dict(conn.execute("SELECT * FROM incident_comments WHERE id=?", (cid,)).fetchone())
+
+
+def list_incident_comments(incident_id):
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM incident_comments WHERE incident_id=? ORDER BY created_at ASC, rowid ASC",
+                            (incident_id,)).fetchall()
+    return [_comment_to_dict(r) for r in rows]
+
+
+def get_incident_comment(cid):
+    with get_db() as conn:
+        r = conn.execute("SELECT * FROM incident_comments WHERE id=?", (cid,)).fetchone()
+    return _comment_to_dict(r) if r else None
+
+
+def edit_incident_comment(cid, body):
+    with get_db() as conn:
+        return conn.execute("UPDATE incident_comments SET body_enc=?, edited_at=? WHERE id=? AND kind='comment'",
+                            (_enc(body), datetime.now().isoformat(timespec="seconds"), cid)).rowcount
+
+
+def delete_incident_comment(cid):
+    with get_db() as conn:
+        return conn.execute("DELETE FROM incident_comments WHERE id=? AND kind='comment'", (cid,)).rowcount
+
+
+def related_incidents(email, exclude_id=None, limit=20):
+    """Other reports naming the same person (id/title/status only - no decrypting)."""
+    h = _email_hash(email)
+    if not h:
+        return []
+    with get_db() as conn:
+        rows = conn.execute("SELECT id, title, status, severity, created_at, author FROM incident_reports "
+                            "WHERE involved_hash=? AND id<>? ORDER BY created_at DESC LIMIT ?",
+                            (h, exclude_id or "", limit)).fetchall()
+    return [dict(r) for r in rows]
 
 
 def get_incidents_for(email):
@@ -527,9 +873,15 @@ def resolve_incident(rid, resolved_by, status="resolved"):
 
 
 def delete_incident(rid):
+    """Deletes the report and its attachment rows; returns the stored filenames
+    so the caller can also remove the actual files from disk."""
     with get_db() as conn:
+        rows = conn.execute("SELECT stored_name FROM incident_attachments WHERE incident_id=?", (rid,)).fetchall()
+        stored_names = [r["stored_name"] for r in rows]
+        conn.execute("DELETE FROM incident_attachments WHERE incident_id=?", (rid,))
+        conn.execute("DELETE FROM incident_comments WHERE incident_id=?", (rid,))
         cur = conn.execute("DELETE FROM incident_reports WHERE id=?", (rid,))
-        return cur.rowcount
+        return cur.rowcount, stored_names
 
 
 # ───────────────────────── Watch / ban list (encrypted) ─────────────────────────
@@ -671,3 +1023,341 @@ def migrate_flags(items):
             )
         n += 1
     return n
+
+
+# ───────────────────────── Wellness checks (encrypted) ─────────────────────────
+
+def _wellness_to_dict(r):
+    keys = r.keys()
+    return {
+        "id": r["id"], "machine_uuid": r["machine_uuid"] or "", "machine_name": r["machine_name"] or "",
+        "student_name": _dec(r["student_name_enc"]), "student_email": _dec(r["student_email_enc"]),
+        "tier": r["tier"] or "general",
+        "session_started_at": r["session_started_at"] or "",
+        "due_at": r["due_at"] or "", "grace_deadline": r["grace_deadline"] or "",
+        "status": r["status"] or "pending",
+        "description": _dec(r["description_enc"]),
+        "resolved_at": r["resolved_at"], "resolved_by": r["resolved_by"] or "",
+        "created_at": r["created_at"],
+        "pushback_used": bool(r["pushback_used"]) if "pushback_used" in keys else False,
+        "hold_reason": (r["hold_reason"] or "") if "hold_reason" in keys else "",
+        "hold_until": (r["hold_until"] or "") if "hold_until" in keys else "",
+        "hold_started_at": (r["hold_started_at"] or "") if "hold_started_at" in keys else "",
+        "hold_by": (r["hold_by"] or "") if "hold_by" in keys else "",
+    }
+
+
+# Every status that still needs staff action. on_hold = "Unable to Complete"
+# countdown running; hold_expired = hold ran out, refusal write-up required.
+WELLNESS_ACTIVE_STATUSES = ("pending", "auto_locked", "on_hold", "hold_expired")
+_ACTIVE_SQL = "(" + ",".join("'" + s + "'" for s in WELLNESS_ACTIVE_STATUSES) + ")"
+
+
+def add_wellness_check(machine_uuid, machine_name, student_name, student_email, tier,
+                        session_started_at, due_at, grace_deadline):
+    wid = uuid.uuid4().hex
+    now = datetime.now().isoformat(timespec="seconds")
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO wellness_checks
+               (id, machine_uuid, machine_name, student_hash, student_name_enc, student_email_enc,
+                tier, session_started_at, due_at, grace_deadline, status, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (wid, machine_uuid, machine_name or "", _email_hash(student_email),
+             _enc(student_name), _enc(student_email), tier or "general",
+             session_started_at or "", due_at or "", grace_deadline or "", "pending", now),
+        )
+    return wid
+
+
+def get_wellness_check(wid):
+    with get_db() as conn:
+        r = conn.execute("SELECT * FROM wellness_checks WHERE id=?", (wid,)).fetchone()
+    return _wellness_to_dict(r) if r else None
+
+
+def list_active_wellness_checks():
+    """Everything not yet resolved — what staff need to act on."""
+    with get_db() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM wellness_checks WHERE status IN {_ACTIVE_SQL} ORDER BY due_at ASC"
+        ).fetchall()
+    return [_wellness_to_dict(r) for r in rows]
+
+
+def get_active_wellness_for_machine(machine_uuid):
+    with get_db() as conn:
+        r = conn.execute(
+            f"SELECT * FROM wellness_checks WHERE machine_uuid=? AND status IN {_ACTIVE_SQL} "
+            "ORDER BY created_at DESC LIMIT 1", (machine_uuid,)
+        ).fetchone()
+    return _wellness_to_dict(r) if r else None
+
+
+def start_wellness_hold(wid, reason, hold_until, staff_name):
+    now = datetime.now().isoformat(timespec="seconds")
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE wellness_checks SET status='on_hold', hold_reason=?, hold_until=?, hold_started_at=?, hold_by=? "
+            "WHERE id=? AND status IN ('pending','auto_locked')",
+            (reason, hold_until, now, staff_name or "", wid),
+        )
+
+
+def expire_wellness_hold(wid):
+    """Hold ran out — becomes a refusal that's locked until staff file the write-up."""
+    with get_db() as conn:
+        conn.execute("UPDATE wellness_checks SET status='hold_expired' WHERE id=? AND status='on_hold'", (wid,))
+
+
+def list_wellness_history(limit=300, since_days=None):
+    """Resolved/past checks. `since_days` (e.g. 1) limits to checks created within
+    the last N days so the tab can auto-declutter daily; None = all-time."""
+    query = "SELECT * FROM wellness_checks"
+    params = []
+    if since_days and since_days > 0:
+        cutoff = (datetime.now() - timedelta(days=since_days)).isoformat(timespec="seconds")
+        query += " WHERE created_at >= ?"
+        params.append(cutoff)
+    query += " ORDER BY created_at DESC LIMIT ?"
+    params.append(limit)
+    with get_db() as conn:
+        rows = conn.execute(query, params).fetchall()
+    return [_wellness_to_dict(r) for r in rows]
+
+
+def get_wellness_history_for(email):
+    h = _email_hash(email)
+    if not h:
+        return []
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM wellness_checks WHERE student_hash=? ORDER BY created_at DESC", (h,)
+        ).fetchall()
+    return [_wellness_to_dict(r) for r in rows]
+
+
+def mark_wellness_auto_locked(wid):
+    with get_db() as conn:
+        conn.execute("UPDATE wellness_checks SET status='auto_locked' WHERE id=? AND status='pending'", (wid,))
+
+
+def push_back_wellness(wid, new_due_at, new_grace_deadline):
+    """Push-back is one-time per check — the caller must check `pushback_used`
+    before calling this; this just records that it's now been used."""
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE wellness_checks SET due_at=?, grace_deadline=?, status='pending', pushback_used=1 WHERE id=?",
+            (new_due_at, new_grace_deadline, wid),
+        )
+
+
+def resolve_wellness_check(wid, status, description, resolved_by):
+    """status is 'completed' or 'refused'."""
+    now = datetime.now().isoformat(timespec="seconds")
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE wellness_checks SET status=?, description_enc=?, resolved_at=?, resolved_by=? WHERE id=?",
+            (status, _enc(description), now, resolved_by or "", wid),
+        )
+
+
+def add_wellness_event(check_id, event_type, staff_name, note=""):
+    eid = uuid.uuid4().hex
+    now = datetime.now().isoformat(timespec="seconds")
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO wellness_events (id, check_id, event_type, staff_name, note_enc, created_at) "
+            "VALUES (?,?,?,?,?,?)",
+            (eid, check_id, event_type, staff_name or "", _enc(note or ""), now),
+        )
+    return eid
+
+
+def wellness_events_for(check_id):
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM wellness_events WHERE check_id=? ORDER BY created_at ASC", (check_id,)
+        ).fetchall()
+    return [{"id": r["id"], "event_type": r["event_type"], "staff_name": r["staff_name"] or "",
+              "note": _dec(r["note_enc"]), "created_at": r["created_at"]} for r in rows]
+
+
+def count_refusals_since_reset(email):
+    """How many 'refused' checks count toward the auto-ban threshold — only those
+    since the student's last reset (or all-time if they've never been reset)."""
+    h = _email_hash(email)
+    if not h:
+        return 0
+    with get_db() as conn:
+        reset_row = conn.execute("SELECT reset_at FROM wellness_resets WHERE student_hash=?", (h,)).fetchone()
+        since = reset_row["reset_at"] if reset_row else None
+        if since:
+            rows = conn.execute(
+                "SELECT COUNT(*) AS c FROM wellness_checks WHERE student_hash=? AND status='refused' AND created_at > ?",
+                (h, since),
+            ).fetchone()
+        else:
+            rows = conn.execute(
+                "SELECT COUNT(*) AS c FROM wellness_checks WHERE student_hash=? AND status='refused'", (h,),
+            ).fetchone()
+    return rows["c"] if rows else 0
+
+
+def reset_wellness_record(email, reset_by, reason=""):
+    """Clears a student's strike count going forward (history is kept, not deleted)."""
+    h = _email_hash(email)
+    if not h:
+        return False
+    now = datetime.now().isoformat(timespec="seconds")
+    with get_db() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO wellness_resets (student_hash, reset_at, reset_by, reason_enc) VALUES (?,?,?,?)",
+            (h, now, reset_by or "", _enc(reason or "")),
+        )
+    return True
+
+
+def get_wellness_reset_info(email):
+    h = _email_hash(email)
+    if not h:
+        return None
+    with get_db() as conn:
+        r = conn.execute("SELECT * FROM wellness_resets WHERE student_hash=?", (h,)).fetchone()
+    if not r:
+        return None
+    return {"reset_at": r["reset_at"], "reset_by": r["reset_by"] or "", "reason": _dec(r["reason_enc"])}
+
+
+# ───────────────────────── Staff activity log (encrypted, admin-only) ─────────────────────────
+
+def log_staff_action(staff_name, action_type, target="", details=""):
+    """Append-only record of every notable thing a student worker/admin did in
+    Arena Staff. Only ever grows (no delete/edit routes) so it stays a reliable
+    audit trail."""
+    lid = uuid.uuid4().hex
+    now = datetime.now().isoformat(timespec="seconds")
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO staff_activity_log (id, staff_name, action_type, target, details_enc, created_at) "
+            "VALUES (?,?,?,?,?,?)",
+            (lid, staff_name or "", action_type, target or "", _enc(details or ""), now),
+        )
+    return lid
+
+
+def list_staff_log(limit=500, action_type=None, staff_name=None):
+    query = "SELECT * FROM staff_activity_log"
+    conds = []
+    params = []
+    if action_type:
+        conds.append("action_type=?")
+        params.append(action_type)
+    if staff_name:
+        conds.append("staff_name=?")
+        params.append(staff_name)
+    if conds:
+        query += " WHERE " + " AND ".join(conds)
+    query += " ORDER BY created_at DESC LIMIT ?"
+    params.append(limit)
+    with get_db() as conn:
+        rows = conn.execute(query, params).fetchall()
+    return [{"id": r["id"], "staff_name": r["staff_name"] or "", "action_type": r["action_type"],
+             "target": r["target"] or "", "details": _dec(r["details_enc"]), "created_at": r["created_at"]}
+            for r in rows]
+
+
+# ───────────────────────── Session time tracking (per-student play time) ─────────────────────────
+
+def add_session_time(machine_name, name, email, started_at, ended_at, seconds):
+    """Record one completed machine session (login → logout) on a student's history."""
+    sid = uuid.uuid4().hex
+    now = datetime.now().isoformat(timespec="seconds")
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO session_times (id, student_hash, student_name_enc, student_email_enc, "
+            "machine_name, started_at, ended_at, seconds, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            (sid, _email_hash(email), _enc(name), _enc(email), machine_name or "",
+             started_at, ended_at, int(seconds or 0), now),
+        )
+    return sid
+
+
+def get_session_times_for(email, limit=60):
+    h = _email_hash(email)
+    if not h:
+        return []
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM session_times WHERE student_hash=? ORDER BY started_at DESC LIMIT ?", (h, limit)
+        ).fetchall()
+    return [{"id": r["id"], "machine_name": r["machine_name"] or "", "started_at": r["started_at"],
+             "ended_at": r["ended_at"], "seconds": r["seconds"] or 0} for r in rows]
+
+
+def get_session_time_summary(email):
+    """All-time totals for a student (count + total seconds on the systems)."""
+    h = _email_hash(email)
+    if not h:
+        return {"count": 0, "total_seconds": 0}
+    with get_db() as conn:
+        r = conn.execute(
+            "SELECT COUNT(*) AS c, COALESCE(SUM(seconds),0) AS s FROM session_times WHERE student_hash=?", (h,)
+        ).fetchone()
+    return {"count": r["c"] if r else 0, "total_seconds": r["s"] if r else 0}
+
+
+def purge_old_session_times(days):
+    """Delete session-time rows older than `days` to protect storage. Returns the
+    number of rows removed. days<=0 disables purging (keeps everything)."""
+    if not days or days <= 0:
+        return 0
+    cutoff = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM session_times WHERE started_at < ?", (cutoff,))
+        return cur.rowcount or 0
+
+
+# ───────────────────────── Kiosk sign-in disclaimers ─────────────────────────
+
+def record_disclaimer_ack(disclaimer_id, email, kiosk_id, required=False):
+    """Log that a student saw/accepted a disclaimer. Used both as an audit trail
+    and (for 'once' frequency disclaimers) to avoid showing it again."""
+    aid = uuid.uuid4().hex
+    now = datetime.now().isoformat(timespec="seconds")
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO disclaimer_acks (id, disclaimer_id, student_hash, student_email_enc, "
+            "kiosk_id, required, created_at) VALUES (?,?,?,?,?,?,?)",
+            (aid, disclaimer_id, _email_hash(email), _enc(email), kiosk_id or "", 1 if required else 0, now),
+        )
+    return aid
+
+
+def has_seen_disclaimer(disclaimer_id, email):
+    """Whether this student has already acknowledged this disclaimer (for
+    'once'-frequency disclaimers)."""
+    h = _email_hash(email)
+    if not h:
+        return False
+    with get_db() as conn:
+        r = conn.execute(
+            "SELECT 1 FROM disclaimer_acks WHERE disclaimer_id=? AND student_hash=? LIMIT 1",
+            (disclaimer_id, h),
+        ).fetchone()
+    return r is not None
+
+
+def count_disclaimer_acks(disclaimer_id):
+    with get_db() as conn:
+        r = conn.execute(
+            "SELECT COUNT(*) AS c FROM disclaimer_acks WHERE disclaimer_id=?", (disclaimer_id,)
+        ).fetchone()
+    return r["c"] if r else 0
+
+
+def delete_disclaimer_acks(disclaimer_id):
+    """Clean up ack history when a disclaimer is deleted from settings."""
+    with get_db() as conn:
+        conn.execute("DELETE FROM disclaimer_acks WHERE disclaimer_id=?", (disclaimer_id,))
+

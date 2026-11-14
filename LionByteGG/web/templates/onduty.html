@@ -322,6 +322,7 @@
     .action-btn.warning:hover { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
     .action-btn.checkout-btn:hover { background: rgba(59, 130, 246, 0.12); color: #60a5fa; border-color: rgba(59, 130, 246, 0.3); }
     .action-btn.checkin-btn:hover { background: rgba(16, 185, 129, 0.12); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
+    .action-btn.arenause-btn:hover { background: rgba(139, 92, 246, 0.12); color: #a78bfa; border-color: rgba(139, 92, 246, 0.3); }
 
     /* Quantity display */
     .qty-display {
@@ -482,6 +483,7 @@
     .history-icon.updated { background: rgba(124, 58, 237, 0.12); color: #a78bfa; }
     .history-icon.removed { background: rgba(107, 114, 128, 0.12); color: #9ca3af; }
     .history-icon.resolved { background: rgba(245, 158, 11, 0.12); color: #fbbf24; }
+    .history-icon.arenause { background: rgba(139, 92, 246, 0.12); color: #a78bfa; }
     .history-info { flex: 1; }
     .history-info .action-text { font-size: 14px; color: var(--text-primary); line-height: 1.4; }
     .history-info .action-meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
@@ -631,6 +633,9 @@
         font-weight: 600;
         letter-spacing: 0.2px;
     }
+    .checkout-card.arena-use-card::after { background: linear-gradient(180deg, #8b5cf6, #7c3aed); }
+    .checkout-card.arena-use-card .co-icon { background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(139, 92, 246, 0.08)); color: #a78bfa; }
+    .checkout-card.arena-use-card:hover { border-color: rgba(139, 92, 246, 0.25); }
 
     /* ═══════ FORM EXTRAS ═══════ */
     .required::after {
@@ -643,6 +648,49 @@
         grid-template-columns: 1fr 1.5fr;
         gap: 10px;
     }
+    .opt { font-weight: 400; color: var(--text-muted); font-size: 11.5px; margin-left: 4px; }
+
+    /* ═══════ STUDENT LINK ═══════ */
+    .co-stu-search { position: relative; }
+    .co-stu-search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 12px; pointer-events: none; }
+    .co-stu-search input { padding-left: 32px !important; }
+    .co-stu-results { margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; max-height: 232px; overflow-y: auto; background: var(--background-secondary); }
+    .co-stu-results:empty { display: none; }
+    .co-stu-head { font-size: 11px; color: var(--text-muted); padding: 7px 11px 5px; display: flex; align-items: center; gap: 6px; }
+    .co-stu-row {
+        display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 11px; background: none; border: 0; border-top: 1px solid var(--border);
+        color: var(--text-secondary); text-align: left; cursor: pointer; font: inherit;
+    }
+    .co-stu-head + .co-stu-row, .co-stu-row:first-child { border-top: 0; }
+    .co-stu-row:hover, .co-stu-row.kb { background: var(--surface-hover); }
+    .co-stu-av {
+        width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+        font-size: 11px; font-weight: 600; background: var(--surface-light); border: 1px solid var(--border-light); color: var(--text-secondary);
+    }
+    .co-stu-txt { flex: 1; min-width: 0; }
+    .co-stu-txt b { display: block; color: var(--text-primary); font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .co-stu-txt small { display: block; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .co-stu-empty { padding: 10px 12px; font-size: 12.5px; color: var(--text-muted); }
+    .co-live { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #34d399; white-space: nowrap; }
+    .co-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
+    .co-flag { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+    .co-flag.ban { background: rgba(239,68,68,.15); color: #f87171; }
+    .co-flag.watch { background: rgba(245,158,11,.15); color: #fbbf24; }
+    .co-stu-picked {
+        display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 8px;
+        border: 1px solid rgba(var(--primary-rgb), .45); background: rgba(var(--primary-rgb), .07);
+    }
+    .co-stu-picked .co-stu-av { border-color: rgba(var(--primary-rgb), .5); color: var(--text-primary); }
+    .co-stu-clear { margin-left: auto; flex-shrink: 0; background: none; border: 1px solid var(--border-light); color: var(--text-secondary); border-radius: 6px; padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .co-stu-clear:hover { color: var(--text-primary); background: var(--surface-hover); }
+    .co-tag.live { background: rgba(52,211,153,.12); color: #34d399; }
+    .co-tag.live .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px rgba(52,211,153,.2); }
+    .co-tag.linked { background: rgba(var(--primary-rgb), .1); color: var(--primary-light); }
+    a.stu-link { color: inherit; text-decoration: none; border-bottom: 1px dashed rgba(255,255,255,.25); cursor: pointer; }
+    a.stu-link:hover { color: var(--primary-light); border-bottom-color: currentColor; }
+    a.eq-btn { text-decoration: none; }
+    .ov-out-row .txt .who-b { color: var(--text-primary); font-weight: 600; }
+    .who-strong { color: var(--text-primary); font-weight: 700; }
     .condition-group {
         display: flex;
         gap: 10px;
@@ -723,55 +771,463 @@
     .modal input:focus, .modal select:focus, .modal textarea:focus {
         box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14);
     }
-    /* Inventory intro banner */
-    .arena-inv-hero {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 20px 24px;
-        margin-bottom: 22px;
-        border-radius: 18px;
-        background: linear-gradient(135deg, rgba(34, 211, 238, 0.10), rgba(14, 165, 233, 0.04));
-        border: 1px solid rgba(34, 211, 238, 0.18);
-        position: relative;
-        overflow: hidden;
-        animation: fadeInUp 0.4s ease;
-    }
-    .arena-inv-hero::after {
-        content: '';
-        position: absolute;
-        right: -40px; top: -60px;
-        width: 220px; height: 220px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(34, 211, 238, 0.12) 0%, transparent 70%);
-        pointer-events: none;
-    }
-    .arena-inv-hero-icon {
-        width: 56px; height: 56px;
-        border-radius: 16px;
-        display: flex; align-items: center; justify-content: center;
-        flex-shrink: 0;
-        background: linear-gradient(135deg, #22d3ee, #0891b2);
-        box-shadow: 0 8px 22px rgba(34, 211, 238, 0.32);
-    }
-    .arena-inv-hero-icon i { font-size: 24px; color: #04222b; }
-    .arena-inv-hero-info h3 { color: var(--text-primary); font-size: 19px; font-weight: 700; margin-bottom: 3px; }
-    .arena-inv-hero-info p { color: var(--text-secondary); font-size: 13.5px; line-height: 1.5; }
+    .onduty-tab.active { color: #04222b; box-shadow: 0 4px 16px rgba(34, 211, 238, 0.28); }
+    .tab-panel .card-header { background: linear-gradient(135deg, rgba(34, 211, 238, 0.05) 0%, transparent 100%); }
+    .condition-option.selected { background: rgba(34, 211, 238, 0.1); border-color: rgba(34, 211, 238, 0.4); color: #67e8f9; box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.15); }
 {% endif %}
+
+    /* ═══════ INVENTORY HEADER ═══════ */
+    .inv-head {
+        display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+        padding: 16px 20px; margin-bottom: 18px; border-radius: 16px;
+        background: linear-gradient(135deg, rgba(34, 211, 238, 0.09), rgba(14, 165, 233, 0.03));
+        border: 1px solid rgba(34, 211, 238, 0.16);
+    }
+    .inv-head-icon {
+        width: 46px; height: 46px; border-radius: 13px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: linear-gradient(135deg, #22d3ee, #0891b2); box-shadow: 0 6px 18px rgba(34, 211, 238, 0.28);
+    }
+    .inv-head-icon i { font-size: 20px; color: #04222b; }
+    .inv-head-title h3 { color: var(--text-primary); font-size: 17px; font-weight: 700; margin: 0 0 2px; }
+    .inv-head-title p { color: var(--text-secondary); font-size: 12.5px; margin: 0; }
+    .inv-head-chips { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+    .inv-chip {
+        display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+        background: var(--surface); border: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text-secondary);
+    }
+    .inv-chip b { color: var(--text-primary); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+    .inv-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .inv-chip.c-av { color: #34d399; } .inv-chip.c-out { color: #60a5fa; } .inv-chip.c-arena { color: #a78bfa; } .inv-chip.c-miss { color: #f87171; }
+    .inv-chip.c-miss.zero, .inv-chip.c-out.zero, .inv-chip.c-arena.zero { color: var(--text-muted); }
+    .onduty-tabs { flex-wrap: wrap; }
+    .onduty-tab { padding: 10px 16px; }
+    .content-wrapper .inv-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    @media (max-width: 760px) { .content-wrapper .inv-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .inv-stat { padding: 16px 18px; border-radius: 14px; }
+    .inv-stat-header { margin-bottom: 10px; }
+    .inv-stat-icon { width: 36px; height: 36px; border-radius: 10px; font-size: 15px; }
+    .inv-stat-value { font-size: 26px; }
+    .inv-stat-label { font-size: 11px; }
+
+    /* ═══════ EQUIPMENT LIST ═══════ */
+    .eq-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+    .eq-search { position: relative; flex: 1 1 220px; max-width: 340px; }
+    .eq-search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 12px; pointer-events: none; }
+    .eq-search input, .co-search input {
+        width: 100%; padding: 9px 12px 9px 32px; border: 1px solid var(--border); border-radius: 10px;
+        background: var(--background-secondary); color: var(--text-primary); font-size: 13px; transition: border-color .2s, box-shadow .2s;
+    }
+    .eq-search input:focus, .co-search input:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12); }
+    .co-search { position: relative; width: 240px; max-width: 100%; }
+    .co-search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 12px; pointer-events: none; }
+    .eq-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+    .eq-filter {
+        padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
+        color: var(--text-secondary); font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .eq-filter:hover { color: var(--text-primary); background: var(--surface-hover); }
+    .eq-filter.on { color: var(--text-primary); border-color: rgba(34, 211, 238, 0.45); background: rgba(34, 211, 238, 0.1); }
+    .eq-filter .n { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,0.07); font-variant-numeric: tabular-nums; }
+
+    .eq-list { container-type: inline-size; display: flex; flex-direction: column; gap: 8px; }
+    .eq-row {
+        display: grid; align-items: center; gap: 16px;
+        grid-template-columns: 42px minmax(150px, 1.3fr) minmax(170px, 1fr) 118px auto;
+        grid-template-areas: "ico main stock status actions";
+        padding: 12px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+        transition: border-color .2s, background .2s;
+    }
+    .eq-row:hover { border-color: var(--border-light); background: var(--surface-hover); }
+    .eq-row.has-missing { box-shadow: inset 3px 0 0 #ef4444; }
+    .eq-row.has-out { box-shadow: inset 3px 0 0 #3b82f6; }
+    .eq-ico { grid-area: ico; width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 17px; background: rgba(var(--cat-rgb, 148,163,184), 0.13); color: rgb(var(--cat-rgb, 148,163,184)); }
+    .eq-main { grid-area: main; min-width: 0; }
+    .eq-name { font-weight: 700; color: var(--text-primary); font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+    .eq-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .eq-sub .cat { color: rgb(var(--cat-rgb, 148,163,184)); font-weight: 600; text-transform: capitalize; }
+    .eq-stock { grid-area: stock; min-width: 0; }
+    .eq-stock-top { display: flex; align-items: baseline; gap: 5px; font-size: 12px; color: var(--text-muted); }
+    .eq-stock-top b { font-size: 17px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+    .eq-meter { display: flex; height: 7px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,0.06); margin: 6px 0 4px; }
+    .eq-meter i { display: block; height: 100%; transition: width .5s cubic-bezier(.4,0,.2,1); }
+    .eq-meter .m-av { background: linear-gradient(90deg, #10b981, #34d399); }
+    .eq-meter .m-out { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+    .eq-meter .m-miss { background: linear-gradient(90deg, #ef4444, #f87171); }
+    .eq-legend { font-size: 11px; color: var(--text-muted); display: flex; gap: 10px; flex-wrap: wrap; }
+    .eq-legend span::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: currentColor; vertical-align: 1px; }
+    .eq-legend .l-out { color: #60a5fa; } .eq-legend .l-miss { color: #f87171; }
+    .eq-status { grid-area: status; }
+    .st-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .st-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .st-good { background: rgba(16,185,129,.12); color: #34d399; }
+    .st-out { background: rgba(59,130,246,.13); color: #60a5fa; }
+    .st-warn { background: rgba(245,158,11,.13); color: #fbbf24; }
+    .st-bad { background: rgba(239,68,68,.13); color: #f87171; }
+    .eq-actions { grid-area: actions; display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+    .eq-btn {
+        display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 700;
+        cursor: pointer; border: 1px solid transparent; white-space: nowrap; transition: background .2s, border-color .2s, color .2s, box-shadow .2s, transform .15s;
+    }
+    .eq-btn:hover { transform: translateY(-1px); }
+    .eq-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+    .eq-btn-out { background: rgba(59,130,246,.14); color: #93c5fd; border-color: rgba(59,130,246,.3); }
+    .eq-btn-out:hover:not(:disabled) { background: rgba(59,130,246,.24); }
+    .eq-btn-in { background: linear-gradient(135deg, #10b981, #059669); color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,.25); }
+    .eq-btn-in:hover { box-shadow: 0 6px 20px rgba(16,185,129,.35); }
+    .eq-btn-arena { background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: #fff; box-shadow: 0 4px 14px rgba(139,92,246,.25); }
+    .eq-icons { display: flex; gap: 4px; }
+    .eq-icons .action-btn { width: 32px; height: 32px; border-radius: 9px; font-size: 12.5px; }
+    .action-btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+    @container (max-width: 860px) {
+        .eq-row { grid-template-columns: 42px 1fr auto; grid-template-areas: "ico main status" "stock stock stock" "actions actions actions"; row-gap: 10px; }
+        .eq-actions { justify-content: flex-start; }
+    }
+    .eq-empty { text-align: center; padding: 50px 20px; color: var(--text-muted); font-size: 14px; }
+    .eq-empty i { font-size: 40px; opacity: .25; display: block; margin-bottom: 12px; }
+
+    /* ═══════ ACTIVE CHECKOUT CARDS ═══════ */
+    .co-list { display: flex; flex-direction: column; gap: 10px; }
+    .co-card {
+        display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 14px;
+        background: var(--surface); border: 1px solid var(--border); box-shadow: inset 3px 0 0 #3b82f6;
+        transition: border-color .2s, background .2s;
+    }
+    .co-card:hover { border-color: var(--border-light); background: var(--surface-hover); }
+    .co-card.age-warn { box-shadow: inset 3px 0 0 #f59e0b; }
+    .co-card.age-long { box-shadow: inset 3px 0 0 #ef4444; }
+    .co-card.arena { box-shadow: inset 3px 0 0 #8b5cf6; }
+    .co-avatar {
+        width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 14px; color: #fff; letter-spacing: .5px;
+        background: linear-gradient(135deg, hsl(var(--h, 210) 70% 52%), hsl(calc(var(--h, 210) + 40) 70% 42%));
+    }
+    .co-card.arena .co-avatar { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+    .co-body { flex: 1; min-width: 0; }
+    .co-line1 { font-size: 14px; color: var(--text-secondary); line-height: 1.4; }
+    .co-line1 .who { font-weight: 800; color: var(--text-primary); font-size: 15px; }
+    .co-line1 .what { font-weight: 700; color: var(--text-primary); }
+    .co-line1 .qty { display: inline-block; padding: 1px 8px; margin-right: 4px; border-radius: 7px; background: rgba(59,130,246,.15); color: #93c5fd; font-size: 12px; font-weight: 800; }
+    .co-card.arena .co-line1 .qty { background: rgba(139,92,246,.16); color: #c4b5fd; }
+    .co-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+    .co-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 600; background: rgba(255,255,255,.05); color: var(--text-secondary); }
+    .co-tag.id { background: rgba(245,158,11,.1); color: #fbbf24; }
+    .co-tag.purpose { background: rgba(124,58,237,.12); color: #c4b5fd; }
+    .co-note { font-size: 12px; color: var(--text-muted); margin-top: 6px; font-style: italic; overflow-wrap: anywhere; }
+    .co-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+    .co-dur { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(59,130,246,.12); color: #93c5fd; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .co-card.age-warn .co-dur { background: rgba(245,158,11,.13); color: #fbbf24; }
+    .co-card.age-long .co-dur { background: rgba(239,68,68,.14); color: #f87171; }
+    .co-card.arena .co-dur { background: rgba(139,92,246,.14); color: #c4b5fd; }
+    .co-summary { font-size: 12.5px; color: var(--text-muted); margin: 0 0 14px; display: flex; gap: 14px; flex-wrap: wrap; }
+    .co-summary b { color: var(--text-primary); }
+    @media (max-width: 700px) { .co-card { flex-wrap: wrap; } .co-side { flex-direction: row; width: 100%; justify-content: space-between; align-items: center; } }
+
+    /* ═══════ OVERVIEW GRID ═══════ */
+    .inv-ov-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+    @media (max-width: 1100px) { .inv-ov-grid { grid-template-columns: 1fr; } }
+    .ov-out-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(55,65,81,.4); }
+    .ov-out-row:last-child { border-bottom: none; }
+    .ov-out-row .co-avatar { width: 34px; height: 34px; font-size: 12px; }
+    .ov-out-row .txt { flex: 1; min-width: 0; font-size: 13px; color: var(--text-secondary); }
+    .ov-out-row .txt b { color: var(--text-primary); }
+    .ov-out-row .sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+    .ov-more { display: block; width: 100%; margin-top: 8px; padding: 9px; border-radius: 10px; border: 1px dashed var(--border); background: transparent; color: var(--text-secondary); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .ov-more:hover { color: var(--text-primary); border-color: var(--border-light); }
+    .ci-record-hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+    /* ═══════ Nova design system pass ═══════ */
+    .content-wrapper > *, .tab-panel.active, .modal-overlay.active .modal { animation: none; }
+    .inv-head { padding: 0 0 16px; margin-bottom: 16px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; }
+    .inv-head-icon { display: none; }
+    .inv-head-title h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+    .inv-head-title p { font-size: 13px; color: var(--text-muted); }
+    .inv-chip { padding: 4px 10px; background: transparent; border-color: var(--border); font-weight: 500; }
+    .inv-chip b { font-weight: 600; }
+    .onduty-tabs { gap: 2px; padding: 0; margin-bottom: 20px; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .onduty-tab { position: relative; padding: 9px 12px 11px; border-radius: 0; font-size: 13.5px; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
+    .onduty-tab i { opacity: 1; font-size: 12.5px; }
+    .onduty-tab:hover { background: none; color: var(--text-primary); }
+    .onduty-tab.active { background: none; box-shadow: none; color: var(--text-primary); }
+    .onduty-tab.active::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--primary); }
+    .onduty-tab span[id$="-badge"] { background: rgba(255,255,255,0.07) !important; color: var(--text-secondary) !important; padding: 0 7px !important; line-height: 18px; font-weight: 600 !important; }
+    .onduty-tab #reports-count-badge { background: rgba(229,83,75,0.18) !important; color: var(--danger-light) !important; }
+    .inv-stat { padding: 14px 16px; border-radius: var(--radius-lg); }
+    .inv-stat:hover { transform: none; box-shadow: none; border-color: var(--border-light); }
+    .inv-stat::before { display: none; }
+    .inv-stat-header { margin-bottom: 8px; }
+    .inv-stat .inv-stat-icon { width: auto; height: auto; background: none; font-size: 13px; color: var(--text-muted); }
+    .inv-stat .inv-stat-value { font-size: 22px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+    .inv-stat.danger .inv-stat-value { color: var(--danger-light); }
+    .inv-stat-label { font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+    .tab-panel .card { border-radius: var(--radius-lg); }
+    .tab-panel .card-header { padding: 14px 18px; background: none; }
+    .tab-panel .card-header h2 { font-size: 14px; font-weight: 600; }
+    .tab-panel .card-header h2 i { color: var(--text-muted); font-size: 13px; }
+    .tab-panel .card-body { padding: 18px; }
+    .eq-list { gap: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .eq-row { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 12px 14px; }
+    .eq-row:last-child { border-bottom: 0; }
+    .eq-row:hover { background: rgba(255,255,255,0.02); }
+    .eq-ico { width: 34px; height: 34px; border-radius: 8px; font-size: 14px; background: var(--surface-light); color: var(--text-secondary); }
+    .eq-name { font-weight: 600; font-size: 14px; }
+    .eq-sub .cat { color: var(--text-secondary); font-weight: 500; }
+    .st-pill { font-weight: 500; }
+    .eq-btn { font-weight: 500; border-radius: 7px; padding: 6px 11px; }
+    .eq-btn:hover { transform: none; }
+    .eq-btn-in, .eq-btn-arena { box-shadow: none; }
+    .eq-btn-in { background: var(--success); color: #04150d; }
+    .eq-btn-in:hover { background: #28a06c; box-shadow: none; }
+    .eq-btn-arena { background: var(--surface-light); color: var(--text-primary); border-color: var(--border-light); }
+    .eq-btn-out { background: var(--surface-light); color: var(--text-primary); border-color: var(--border-light); }
+    .eq-btn-out:hover:not(:disabled) { background: var(--surface-hover); }
+    .eq-filter.on { border-color: var(--border-light); background: var(--surface-hover); }
+    .co-list { gap: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .co-card { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 12px 14px; }
+    .co-card:last-child { border-bottom: 0; }
+    .co-card:hover { background: rgba(255,255,255,0.02); }
+    .co-avatar, .co-card.arena .co-avatar { width: 34px; height: 34px; font-size: 12px; font-weight: 600; background: var(--surface-light); color: var(--text-secondary); border: 1px solid var(--border-light); }
+    .co-line1 .who { font-weight: 600; }
+    .co-dur { font-weight: 500; }
+    .modal { border-radius: 12px; padding: 24px; max-height: calc(100vh - 32px); overflow-y: auto; }
+    .modal::before { display: none; }
+    .modal h3 { font-size: 16px; font-weight: 600; }
+    .modal-actions .btn { border-radius: 7px; padding: 8px 16px; font-size: 13px; font-weight: 500; }
+    .modal-actions .btn:hover { transform: none; }
+    .modal-actions .btn-primary { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+    .modal-actions .btn-primary:hover { background: var(--primary-dark); box-shadow: none; }
+    .modal-actions .btn-danger { background: var(--danger); box-shadow: none; }
+    .history-icon { width: 30px; height: 30px; border-radius: 8px; font-size: 12px; }
+    .history-item:hover .history-icon { transform: none; }
+    .report-card { border-radius: var(--radius-lg); }
+    .report-card:hover { box-shadow: none; }
+    .eq-row { grid-template-columns: 34px minmax(120px, 1.2fr) minmax(110px, 1fr) auto auto; gap: 14px; }
+    @container (max-width: 860px) {
+        .eq-row { grid-template-columns: 34px minmax(120px, 1.2fr) minmax(110px, 1fr) auto auto; grid-template-areas: "ico main stock status actions"; row-gap: 0; gap: 12px; }
+        .eq-actions { justify-content: flex-end; }
+    }
+    @container (max-width: 620px) {
+        .eq-row { grid-template-columns: 34px 1fr auto; grid-template-areas: "ico main status" "stock stock stock" "actions actions actions"; row-gap: 10px; }
+        .eq-actions { justify-content: flex-start; }
+    }
+
+    /* ══════════════ Inventory redesign ══════════════ */
+    .eqx-head { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+    .eqx-title { display:flex; align-items:center; gap:14px; min-width:0; }
+    .eqx-ico { width:48px; height:48px; border-radius:14px; display:grid; place-items:center; font-size:19px; color:#60a5fa;
+        background:linear-gradient(145deg, rgba(59,130,246,.24), rgba(139,92,246,.12)); border:1px solid rgba(96,165,250,.3); box-shadow:0 10px 28px -12px rgba(59,130,246,.6); }
+    .eqx-title h3 { margin:0; font-size:21px; font-weight:800; letter-spacing:-.2px; }
+    .eqx-sub { font-size:13px; color:var(--text-muted); margin-top:3px; display:flex; align-items:center; gap:7px; }
+    .eqx-sub .live { width:7px; height:7px; border-radius:50%; background:#34d399; box-shadow:0 0 0 3px rgba(52,211,153,.18); }
+    .eqx-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .eqx-btn { display:inline-flex; align-items:center; gap:8px; padding:9px 15px; border-radius:11px; font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; border:1px solid var(--border); background:rgba(255,255,255,.03); color:var(--text-primary); transition:all .15s; text-decoration:none; }
+    .eqx-btn:hover { border-color:rgba(255,255,255,.18); background:rgba(255,255,255,.06); }
+    .eqx-btn.primary { background:linear-gradient(180deg,#5b8cff,#3b6ef5); border-color:transparent; color:#fff; box-shadow:0 8px 22px -10px rgba(59,110,245,.8); }
+    .eqx-btn.primary:hover { filter:brightness(1.08); }
+
+    .eqx-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin-bottom:18px; }
+    .eqx-kpi { position:relative; overflow:hidden; display:flex; gap:12px; align-items:center; padding:15px; border-radius:16px; border:1px solid var(--border);
+        background:linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)), var(--surface); cursor:default; transition:transform .15s, border-color .15s; }
+    .eqx-kpi[data-go] { cursor:pointer; }
+    .eqx-kpi[data-go]:hover { transform:translateY(-2px); border-color:rgba(255,255,255,.16); }
+    .eqx-kpi .k-ico { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:16px; flex-shrink:0; color:rgb(var(--k)); background:rgba(var(--k),.14); }
+    .eqx-kpi .k-v { font-size:23px; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; }
+    .eqx-kpi .k-v small { font-size:13px; color:var(--text-muted); font-weight:600; }
+    .eqx-kpi .k-l { font-size:12px; color:var(--text-secondary); font-weight:650; margin-top:2px; }
+    .eqx-kpi .k-s { font-size:11.5px; color:var(--text-muted); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .eqx-kpi .k-meter { height:5px; border-radius:9px; background:rgba(255,255,255,.07); margin-top:7px; overflow:hidden; }
+    .eqx-kpi .k-meter i { display:block; height:100%; border-radius:9px; background:linear-gradient(90deg,#34d399,#2dd4bf); transition:width .6s; }
+    .eqx-kpi.hot { border-color:rgba(var(--k),.45); box-shadow:0 0 0 1px rgba(var(--k),.12), 0 12px 30px -18px rgba(var(--k),.7); }
+    .eqx-kpi.hot::after { content:''; position:absolute; top:12px; right:12px; width:8px; height:8px; border-radius:50%; background:rgb(var(--k)); box-shadow:0 0 0 4px rgba(var(--k),.2); }
+
+    .onduty-tabs { gap:6px !important; border:none !important; padding:5px !important; background:rgba(255,255,255,.025); border-radius:14px !important; border:1px solid var(--border) !important; width:fit-content; max-width:100%; overflow-x:auto; margin-bottom:18px !important; }
+    .onduty-tab { border-radius:10px !important; padding:9px 15px !important; border:none !important; white-space:nowrap; }
+    .onduty-tab.active { background:rgba(96,165,250,.14) !important; color:#93c5fd !important; box-shadow:none !important; }
+    .onduty-tab.active::after { display:none !important; }
+
+    /* Equipment cards */
+    .eqx-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(320px,100%), 1fr)); gap:14px; }
+    .eqc { position:relative; display:flex; flex-direction:column; gap:14px; padding:17px; border-radius:17px; border:1px solid var(--border);
+        background:linear-gradient(165deg, rgba(var(--cat-rgb),.07), rgba(255,255,255,0) 45%), var(--surface); transition:transform .15s, border-color .15s, box-shadow .2s; }
+    .eqc:hover { transform:translateY(-2px); border-color:rgba(var(--cat-rgb),.35); box-shadow:0 16px 36px -22px rgba(var(--cat-rgb),.6); }
+    .eqc.has-missing { border-color:rgba(239,68,68,.35); }
+    .eqc-top { display:flex; align-items:center; gap:12px; min-width:0; }
+    .eqc-ico { width:44px; height:44px; border-radius:13px; display:grid; place-items:center; font-size:18px; flex-shrink:0; color:rgb(var(--cat-rgb)); background:rgba(var(--cat-rgb),.14); border:1px solid rgba(var(--cat-rgb),.25); }
+    .eqc-id { flex:1; min-width:0; }
+    .eqc-name { font-size:16px; font-weight:750; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .eqc-sub { font-size:12.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+    .eqc-sub .cat { text-transform:capitalize; }
+    .eqc-count { display:flex; align-items:baseline; gap:7px; }
+    .eqc-count b { font-size:30px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.5px; }
+    .eqc-count span { font-size:13px; color:var(--text-secondary); }
+    .eqc .eq-meter { height:8px; border-radius:9px; margin-top:9px; }
+    .eqc-legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--text-muted); margin-top:8px; }
+    .eqc-legend i { display:inline-block; width:8px; height:8px; border-radius:3px; margin-right:5px; }
+    .eqc-who { display:flex; align-items:center; gap:8px; min-height:30px; }
+    .eqc-who .lbl { font-size:12px; color:var(--text-muted); }
+    .eqc-stack { display:flex; }
+    .eqc-stack span { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:10.5px; font-weight:800; color:#fff; border:2px solid var(--surface); margin-left:-7px;
+        background:hsl(var(--h,220) 55% 45%); }
+    .eqc-stack span:first-child { margin-left:0; }
+    .eqc-stack span.ar { background:#7c3aed; }
+    .eqc-stack span.more { background:rgba(255,255,255,.1); color:var(--text-secondary); }
+    .eqc-acts { display:flex; align-items:center; gap:7px; padding-top:13px; border-top:1px solid var(--border); margin-top:auto; }
+    .eqc-acts .eq-btn { flex:1; justify-content:center; }
+    .eqc-acts .eq-icons { display:flex; gap:5px; }
+
+    /* Checked-out / arena-use cards */
+    .co-list { display:flex !important; flex-direction:column; gap:12px !important; }
+    .coc { border:1px solid var(--border); border-radius:17px; background:var(--surface); overflow:hidden; transition:border-color .15s; }
+    .coc:hover { border-color:rgba(255,255,255,.14); }
+    .coc.age-warn { border-color:rgba(245,158,11,.35); }
+    .coc.age-long, .coc.overnight { border-color:rgba(239,68,68,.4); }
+    .coc-main { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:14px; align-items:center; padding:16px 17px; }
+    .coc-av { width:46px; height:46px; border-radius:14px; display:grid; place-items:center; font-weight:800; font-size:15px; color:#fff; background:hsl(var(--h,220) 55% 45%); }
+    .coc-av.ar { background:linear-gradient(135deg,#a78bfa,#7c3aed); }
+    .coc-l1 { font-size:15.5px; font-weight:600; color:var(--text-secondary); display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+    .coc-l1 .who, .coc-l1 .who-b { color:var(--text-primary); font-weight:750; text-decoration:none; }
+    .coc-l1 a.who:hover { text-decoration:underline; }
+    .coc-l1 .qty { font-size:12px; font-weight:800; padding:2px 8px; border-radius:7px; background:rgba(96,165,250,.14); color:#93c5fd; }
+    .coc-l1 .what { color:var(--text-primary); font-weight:700; }
+    .coc-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .coc-tag { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:650; padding:4px 9px; border-radius:8px; background:rgba(255,255,255,.045); color:var(--text-secondary); }
+    .coc-tag i { opacity:.8; }
+    .coc-tag.idheld { color:#fbbf24; background:rgba(251,191,36,.12); border:1px solid rgba(251,191,36,.3); }
+    .coc-tag.idnone { color:#f87171; background:rgba(248,113,113,.1); border:1px solid rgba(248,113,113,.25); }
+    .coc-tag.live { color:#34d399; background:rgba(16,185,129,.12); }
+    .coc-tag.live .dot { width:7px; height:7px; border-radius:50%; background:#34d399; }
+    .coc-tag.purpose { color:#c4b5fd; background:rgba(167,139,250,.1); }
+    .coc-tag.late { color:#f87171; background:rgba(248,113,113,.12); }
+    .coc-side { display:flex; flex-direction:column; align-items:flex-end; gap:9px; }
+    .coc-dur { font-size:12.5px; font-weight:750; padding:5px 10px; border-radius:9px; background:rgba(96,165,250,.12); color:#93c5fd; white-space:nowrap; }
+    .coc.age-warn .coc-dur { background:rgba(245,158,11,.14); color:#fbbf24; }
+    .coc.age-long .coc-dur, .coc.overnight .coc-dur { background:rgba(239,68,68,.14); color:#f87171; }
+    .coc.arena .coc-dur { background:rgba(167,139,250,.14); color:#c4b5fd; }
+    .coc-btns { display:flex; gap:6px; }
+
+    .coc-notes { border-top:1px solid var(--border); background:rgba(255,255,255,.015); padding:12px 17px 14px; }
+    .coc-notes-h { display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:9px; letter-spacing:.2px; }
+    .coc-notes-h button { border:none; background:none; color:#93c5fd; font:inherit; font-size:12px; cursor:pointer; padding:0; }
+    .cn { display:flex; gap:10px; padding:7px 0; }
+    .cn + .cn { border-top:1px dashed rgba(255,255,255,.06); }
+    .cn-av { width:26px; height:26px; border-radius:8px; display:grid; place-items:center; font-size:10px; font-weight:800; color:#fff; flex-shrink:0; background:hsl(var(--h,220) 45% 40%); }
+    .cn-body { min-width:0; font-size:13px; line-height:1.45; color:var(--text-primary); word-wrap:break-word; }
+    .cn-meta { font-size:11.5px; color:var(--text-muted); margin-bottom:1px; }
+    .cn-meta b { color:var(--text-secondary); font-weight:650; }
+    .cn-hidden { display:none; }
+    .coc-notes.all .cn-hidden { display:flex; }
+    .cn-add { display:flex; gap:8px; margin-top:8px; }
+    .cn-add input { flex:1; min-width:0; padding:9px 12px; border-radius:10px; border:1px solid var(--border); background:var(--background-secondary, rgba(255,255,255,.03)); color:var(--text-primary); font:inherit; font-size:13px; outline:none; }
+    .cn-add input:focus { border-color:rgba(96,165,250,.6); box-shadow:0 0 0 3px rgba(96,165,250,.12); }
+    .cn-add button { padding:0 14px; border-radius:10px; border:none; background:rgba(96,165,250,.16); color:#93c5fd; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+    .cn-add button:hover { background:rgba(96,165,250,.26); }
+    .cn-add button:disabled { opacity:.5; cursor:default; }
+    .cn-empty { font-size:12.5px; color:var(--text-muted); }
+    .modal textarea, .modal input { font-family:inherit; }
+
+    /* Modern list view for the Equipment tab */
+    .eqx-list { gap:0 !important; border:1px solid var(--border) !important; border-radius:16px !important; overflow:hidden; background:var(--surface); }
+    .eqx-list .eqx-lhead, .eqx-list .eq-row { display:grid !important; grid-template-columns:42px minmax(150px,1.2fr) minmax(170px,1.1fr) 118px 352px !important;
+        grid-template-areas:"ico main stock status actions" !important; gap:16px !important; align-items:center; }
+    .eqx-list .eqx-lhead { padding:11px 18px; font-size:11px; font-weight:750; letter-spacing:.7px; text-transform:uppercase; color:var(--text-muted);
+        background:rgba(255,255,255,.025); border-bottom:1px solid var(--border); }
+    .eqx-list .eqx-lhead .r { text-align:right; }
+    .eqx-list .eq-row { position:relative; padding:14px 18px !important; border:0 !important; border-bottom:1px solid var(--border) !important; border-radius:0 !important;
+        background:transparent; box-shadow:none !important; transition:background .15s; }
+    .eqx-list .eq-row:last-child { border-bottom:0 !important; }
+    .eqx-list .eq-row:hover { background:rgba(255,255,255,.028) !important; }
+    .eqx-list .eq-row::before { content:''; position:absolute; left:0; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0; background:transparent; }
+    .eqx-list .eq-row.has-out::before { background:#3b82f6; }
+    .eqx-list .eq-row.has-missing::before { background:#ef4444; }
+    .eqx-list .eq-ico { width:42px !important; height:42px !important; border-radius:12px !important; font-size:16px !important;
+        background:rgba(var(--cat-rgb),.13) !important; color:rgb(var(--cat-rgb)) !important; border:1px solid rgba(var(--cat-rgb),.22); }
+    .eqx-list .eq-name { font-size:15px; font-weight:700; }
+    .eqx-list .eq-sub { font-size:12.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .eqx-list .eq-sub .cat { text-transform:capitalize; }
+    .eqx-list .eq-stock-top b { font-size:18px; }
+    .eqx-list .eq-meter { height:7px; margin:7px 0 5px; }
+    .eqx-list .eq-legend { align-items:center; }
+    .eqx-stack { display:inline-flex; margin-left:2px; }
+    .eqx-stack span { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:8.5px; font-weight:800; color:#fff; margin-left:-5px;
+        border:1.5px solid var(--surface); background:hsl(var(--h,220) 55% 45%); }
+    .eqx-stack span:first-child { margin-left:0; }
+    .eqx-stack span::before { display:none !important; }
+    .eq-legend .eqx-stack::before { display:none !important; }
+    .eqx-stack span.ar { background:#7c3aed; font-size:8px; }
+    .eqx-stack span.more { background:rgba(255,255,255,.12); color:var(--text-secondary); }
+    .eqx-list .eq-actions { justify-content:flex-end; flex-wrap:nowrap; }
+    @media (max-width:1100px) {
+        .eqx-list .eqx-lhead { display:none !important; }
+        .eqx-list .eq-row { grid-template-columns:42px minmax(0,1fr) auto !important; grid-template-areas:"ico main status" "stock stock stock" "actions actions actions" !important; row-gap:10px !important; }
+        .eqx-list .eq-actions { justify-content:flex-start; flex-wrap:wrap; }
+    }
+
+    .id-hold.on { border-color:rgba(52,211,153,.6) !important; }
+    .coc-notes.empty { padding:9px 17px 10px; }
+    .coc-notes.empty .cn-add { margin-top:0; }
+    .coc-notes.empty .cn-add input { background:transparent; border-color:transparent; padding-left:28px;
+        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z'/%3E%3C/svg%3E");
+        background-repeat:no-repeat; background-position:9px center; }
+    .coc-notes.empty .cn-add input:focus { border-color:rgba(96,165,250,.6); background-color:rgba(255,255,255,.03); }
+    .coc-notes.empty .cn-add button { opacity:.6; }
+
+    /* Check-out form: numbered sections + the ID hold */
+    .modal.eqx-modal { max-width:580px !important; max-height:92vh; overflow-y:auto; padding:28px 28px 22px !important; }
+    .eqx-step { display:flex; align-items:center; gap:10px; margin:22px 0 12px; font-size:13px; font-weight:800; color:var(--text-primary); letter-spacing:.2px; }
+    .eqx-step .n { width:24px; height:24px; border-radius:8px; display:grid; place-items:center; font-size:12px; background:rgba(96,165,250,.16); color:#93c5fd; }
+    .eqx-step:first-child { margin-top:4px; }
+    .id-hold { display:flex !important; align-items:center; gap:14px; padding:15px 16px !important; margin:4px 0 0 !important; border-radius:14px; cursor:pointer; user-select:none;
+        border:1.5px dashed rgba(251,191,36,.45); background:rgba(251,191,36,.06); transition:all .15s; }
+    .id-hold input { position:absolute; opacity:0; width:1px !important; height:1px; pointer-events:none; }
+    .id-hold .box { width:26px; height:26px; border-radius:8px; border:2px solid rgba(251,191,36,.6); display:grid; place-items:center; flex-shrink:0; color:transparent; transition:all .15s; }
+    .id-hold .ico { font-size:22px; color:#fbbf24; flex-shrink:0; }
+    .id-hold .t b { display:block; font-size:14.5px; color:var(--text-primary); }
+    .id-hold .t small { display:block; font-size:12.5px; color:var(--text-secondary); font-weight:500; margin-top:2px; line-height:1.4; }
+    .id-hold.on { border-style:solid; border-color:rgba(52,211,153,.55); background:rgba(16,185,129,.09); }
+    .id-hold.on .box { background:#34d399; border-color:#34d399; color:#04222b; }
+    .id-hold.on .ico { color:#34d399; }
+    .id-hold.shake { animation:eqxShake .4s; border-color:#f87171; }
+    @keyframes eqxShake { 20%,60% { transform:translateX(-6px); } 40%,80% { transform:translateX(6px); } }
+    .id-hold.return { border-color:rgba(96,165,250,.5); background:rgba(96,165,250,.07); }
+    .id-hold.return .ico, .id-hold.return .box { color:#93c5fd; border-color:rgba(96,165,250,.6); }
+    .id-hold.return.on .ico { color:#34d399; }
+    .id-keep { font-size:12.5px; color:#fbbf24; display:flex; gap:8px; align-items:center; padding:10px 13px; border-radius:11px; background:rgba(251,191,36,.08); margin-top:4px; }
+    .id-types { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:9px; }
+    .id-types button { padding:7px 11px; border-radius:9px; border:1px solid var(--border); background:transparent; color:var(--text-secondary); font:inherit; font-size:12.5px; font-weight:650; cursor:pointer; }
+    .id-types button.on { border-color:rgba(96,165,250,.6); background:rgba(96,165,250,.14); color:#93c5fd; }
+
+    @media (max-width:1200px) { .eqx-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width:720px) {
+        .eqx-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+        .coc-main { grid-template-columns:auto minmax(0,1fr); }
+        .coc-side { grid-column:1 / -1; flex-direction:row; justify-content:space-between; align-items:center; }
+        .eqx-btn .t { display:none; }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="content-wrapper">
-    {% if arena_mode %}
-    <div class="arena-inv-hero">
-        <div class="arena-inv-hero-icon"><i class="fas fa-box-open"></i></div>
-        <div class="arena-inv-hero-info">
-            <h3>Arena Inventory</h3>
-            <p>Track equipment, manage check-outs, and log reports for the esports arena — all in one place.</p>
+    <div class="eqx-head">
+        <div class="eqx-title">
+            <div class="eqx-ico"><i class="fas fa-box-open"></i></div>
+            <div>
+                <h3>{% if arena_mode %}Arena Inventory{% else %}Inventory Manager{% endif %}</h3>
+                <div class="eqx-sub"><span class="live"></span><span id="inv-sync">Equipment, check-outs and arena use · syncing…</span></div>
+            </div>
+        </div>
+        <div class="eqx-actions">
+            {% if has_perm('equipment.export') %}<button class="eqx-btn" onclick="exportInventory()" title="Export to CSV for Excel"><i class="fas fa-file-export"></i><span class="t"> Export</span></button>{% endif %}
+            {% if has_perm('equipment.manage') %}<button class="eqx-btn primary" onclick="openAddModal()"><i class="fas fa-plus"></i><span class="t"> Add Item</span></button>{% endif %}
         </div>
     </div>
-    {% endif %}
+    <div class="eqx-kpis">
+        <div class="eqx-kpi" style="--k:52,211,153" data-act="go" data-tab="equipment"><div class="k-ico"><i class="fas fa-boxes-stacked"></i></div><div style="min-width:0;flex:1"><div class="k-v" id="chip-avail">–</div><div class="k-l">Available now</div><div class="k-meter"><i id="k-avail-bar" style="width:0"></i></div></div></div>
+        <div class="eqx-kpi" style="--k:96,165,250" data-act="go" data-tab="checkouts"><div class="k-ico"><i class="fas fa-hand-holding"></i></div><div style="min-width:0"><div class="k-v" id="chip-out">–</div><div class="k-l">Checked out</div><div class="k-s" id="k-out-s">&nbsp;</div></div></div>
+        <div class="eqx-kpi" style="--k:251,191,36" data-act="go" data-tab="checkouts" id="k-ids"><div class="k-ico"><i class="fas fa-id-card"></i></div><div style="min-width:0"><div class="k-v" id="k-ids-v">–</div><div class="k-l">IDs at the desk</div><div class="k-s" id="k-ids-s">&nbsp;</div></div></div>
+        <div class="eqx-kpi" style="--k:167,139,250" data-act="go" data-tab="arenause"><div class="k-ico"><i class="fas fa-building"></i></div><div style="min-width:0"><div class="k-v" id="chip-arena">–</div><div class="k-l">Arena use</div><div class="k-s" id="k-arena-s">&nbsp;</div></div></div>
+        <div class="eqx-kpi" style="--k:248,113,113" data-act="go" data-tab="reports" id="k-miss"><div class="k-ico"><i class="fas fa-triangle-exclamation"></i></div><div style="min-width:0"><div class="k-v" id="chip-miss">–</div><div class="k-l">Missing</div><div class="k-s" id="k-miss-s">&nbsp;</div></div></div>
+    </div>
     <!-- Tabs -->
     <div class="onduty-tabs">
         <button class="onduty-tab {% if active_tab == 'dashboard' %}active{% endif %}" data-tab="dashboard" onclick="switchTab('dashboard')">
@@ -781,10 +1237,13 @@
             <i class="fas fa-box-open"></i> Equipment
         </button>
         <button class="onduty-tab" data-tab="checkouts" onclick="switchTab('checkouts')">
-            <i class="fas fa-hand-holding"></i> Active Checkouts <span id="checkout-count-badge" style="background:#3b82f6; color:white; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:700; margin-left:4px; display:none;">0</span>
+            <i class="fas fa-hand-holding"></i> Checked Out <span id="checkout-count-badge" style="background:#3b82f6; color:white; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:700; margin-left:4px; display:none;">0</span>
+        </button>
+        <button class="onduty-tab" data-tab="arenause" onclick="switchTab('arenause')">
+            <i class="fas fa-building"></i> Arena Use <span id="arenause-count-badge" style="background:#8b5cf6; color:white; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:700; margin-left:4px; display:none;">0</span>
         </button>
         <button class="onduty-tab" data-tab="reports" onclick="switchTab('reports')">
-            <i class="fas fa-exclamation-triangle"></i> Reports
+            <i class="fas fa-exclamation-triangle"></i> Reports <span id="reports-count-badge" style="background:#ef4444; color:white; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:700; margin-left:4px; display:none;">0</span>
         </button>
         <button class="onduty-tab" data-tab="history" onclick="switchTab('history')">
             <i class="fas fa-history"></i> Activity Log
@@ -823,7 +1282,7 @@
                     <div class="inv-stat-icon"><i class="fas fa-check-double"></i></div>
                 </div>
                 <div class="inv-stat-value" id="stat-accounted">--</div>
-                <div class="inv-stat-label">Accounted For</div>
+                <div class="inv-stat-label">Available Now</div>
             </div>
             <div class="inv-stat blue">
                 <div class="inv-stat-header">
@@ -848,13 +1307,22 @@
             </div>
         </div>
 
-        <!-- Recent Activity -->
-        <div class="card">
-            <div class="card-header">
-                <h2><i class="fas fa-history"></i> Recent Activity</h2>
+        <div class="inv-ov-grid">
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-hand-holding"></i> Currently Out</h2>
+                </div>
+                <div class="card-body" id="dashboard-out">
+                    <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+                </div>
             </div>
-            <div class="card-body" id="dashboard-recent">
-                <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-history"></i> Recent Activity</h2>
+                </div>
+                <div class="card-body" id="dashboard-recent">
+                    <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+                </div>
             </div>
         </div>
     </div>
@@ -863,40 +1331,19 @@
     <div class="tab-panel {% if active_tab == 'equipment' %}active{% endif %}" id="tab-equipment">
         <div class="card">
             <div class="card-header">
-                <h2><i class="fas fa-box-open"></i> Equipment Inventory</h2>
-                <div class="header-actions" style="display: flex; gap: 8px;">
-                    {% if has_perm('equipment.export') %}
-                    <button class="btn btn-secondary" onclick="exportInventory()" title="Export to CSV for Excel">
-                        <i class="fas fa-file-export"></i> Export
-                    </button>
-                    {% endif %}
-                    {% if has_perm('equipment.manage') %}
-                    <button class="btn btn-primary" onclick="openAddModal()">
-                        <i class="fas fa-plus"></i> Add Item
-                    </button>
-                    {% endif %}
-                </div>
+                <h2><i class="fas fa-box-open"></i> Equipment</h2>
             </div>
             <div class="card-body">
-                <table class="eq-table">
-                    <thead>
-                        <tr>
-                            <th>Item</th>
-                            <th>Category</th>
-                            <th>Expected</th>
-                            <th>Available</th>
-                            <th>Checked Out</th>
-                            <th>Missing</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="equipment-tbody">
-                        <tr><td colspan="8" style="text-align:center; padding: 40px;">
-                            <i class="fas fa-spinner fa-spin"></i> Loading inventory...
-                        </td></tr>
-                    </tbody>
-                </table>
+                <div class="eq-toolbar">
+                    <div class="eq-search">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="eq-search" placeholder="Search equipment..." oninput="renderEquipmentTable()" autocomplete="off">
+                    </div>
+                    <div class="eq-filters" id="eq-filters"></div>
+                </div>
+                <div class="eq-list eqx-list" id="equipment-list">
+                    <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Loading inventory...</div>
+                </div>
             </div>
         </div>
     </div>
@@ -905,16 +1352,42 @@
     <div class="tab-panel" id="tab-checkouts">
         <div class="card">
             <div class="card-header">
-                <h2><i class="fas fa-hand-holding"></i> Active Checkouts — Who Has What</h2>
-                <div class="header-actions" style="display: flex; gap: 8px;">
-                    <div style="position: relative;">
-                        <i class="fas fa-search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:12px; pointer-events:none;"></i>
-                        <input type="text" id="checkout-search" placeholder="Search name, item, or ID..." oninput="renderActiveCheckouts()" style="padding: 10px 14px 10px 34px; border: 1px solid var(--border); border-radius: 10px; background: var(--background-secondary); color: var(--text-primary); font-size: 13px; width: 240px; transition: border-color 0.2s, box-shadow 0.2s;" onfocus="this.style.borderColor='var(--secondary)'; this.style.boxShadow='0 0 0 3px rgba(245,158,11,0.1)'" onblur="this.style.borderColor='var(--border)'; this.style.boxShadow='none'">
+                <h2><i class="fas fa-hand-holding"></i> Checked Out — Who Has What</h2>
+                <div class="header-actions">
+                    <div class="co-search">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="checkout-search" placeholder="Search name, item, or ID..." oninput="renderActiveCheckouts()" autocomplete="off">
                     </div>
                 </div>
             </div>
-            <div class="card-body" id="active-checkouts-list">
-                <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            <div class="card-body">
+                <div class="co-summary" id="checkout-summary"></div>
+                <div class="co-list" id="active-checkouts-list">
+                    <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== ARENA USE TAB ========== -->
+    <div class="tab-panel" id="tab-arenause">
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fas fa-building"></i> Arena Use — Equipment In Use By The Arena</h2>
+                <div class="header-actions">
+                    <div class="co-search">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="arenause-search" placeholder="Search item or reason..." oninput="renderArenaUse()" autocomplete="off">
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <p style="font-size:13px;color:var(--text-secondary);margin:0 0 16px;line-height:1.5;">
+                    <i class="fas fa-circle-info" style="color:#8b5cf6;"></i> For equipment pulled for the arena itself — event setup, tournament staging, staff use — instead of a specific person's checkout. No ID needed, just a reason. Use <b>Arena Use</b> on any item in the Equipment tab to start, and "Stop Using" here when it's back.
+                </p>
+                <div class="co-list" id="arenause-list">
+                    <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+                </div>
             </div>
         </div>
     </div>
@@ -1001,7 +1474,7 @@
 
 <!-- Checkout / Check-In Modal -->
 <div class="modal-overlay" id="checkout-modal">
-    <div class="modal" style="max-width: 540px;">
+    <div class="modal eqx-modal">
         <h3 id="checkout-modal-title"><i class="fas fa-sign-out-alt" id="checkout-modal-icon"></i> Check Out Equipment</h3>
         <input type="hidden" id="checkout-item-id">
         <input type="hidden" id="checkout-action" value="checkout">
@@ -1021,29 +1494,53 @@
 
         <!-- Checkout-only fields -->
         <div id="checkout-fields">
+            <div class="eqx-step"><span class="n">1</span> Who's borrowing it?</div>
+            <div class="form-group">
+                <label>Student Profile <span class="opt">links the check-out to their profile</span></label>
+                <input type="hidden" id="checkout-student-email" value="">
+                <div class="co-stu-picked" id="co-stu-picked" style="display:none;"></div>
+                <div id="co-stu-search-wrap">
+                    <div class="co-stu-search">
+                        <i class="fas fa-magnifying-glass"></i>
+                        <input type="text" id="co-stu-q" placeholder="Search students by name or email" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
+                    </div>
+                    <div class="co-stu-results" id="co-stu-results"></div>
+                </div>
+            </div>
+
             <div class="form-group">
                 <label class="required">Full Name of Person</label>
                 <input type="text" id="checkout-to" placeholder="First and last name of the person borrowing">
             </div>
 
+            <div class="eqx-step"><span class="n">2</span> Take their ID</div>
             <div class="form-group">
-                <label class="required">ID Verification</label>
-                <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">
-                    <i class="fas fa-info-circle" style="color: #f59e0b;"></i> A valid government-issued or university ID is required for all equipment checkouts.
-                </p>
-                <div class="id-row">
-                    <select id="checkout-id-type">
-                        <option value="drivers_license">Driver's License</option>
-                        <option value="state_id">State ID</option>
-                        <option value="university_id" selected>University ID</option>
-                        <option value="passport">Passport</option>
-                        <option value="military_id">Military ID</option>
-                        <option value="other">Other ID</option>
-                    </select>
-                    <input type="text" id="checkout-person-id" placeholder="ID number (last 4+ digits)">
+                <div class="id-types" id="id-types">
+                    <button type="button" data-idt="university_id" class="on">University ID</button>
+                    <button type="button" data-idt="drivers_license">Driver's License</button>
+                    <button type="button" data-idt="state_id">State ID</button>
+                    <button type="button" data-idt="passport">Passport</button>
+                    <button type="button" data-idt="military_id">Military ID</button>
+                    <button type="button" data-idt="other">Other</button>
                 </div>
+                <select id="checkout-id-type" style="display:none;">
+                    <option value="drivers_license">Driver's License</option>
+                    <option value="state_id">State ID</option>
+                    <option value="university_id" selected>University ID</option>
+                    <option value="passport">Passport</option>
+                    <option value="military_id">Military ID</option>
+                    <option value="other">Other ID</option>
+                </select>
+                <input type="text" id="checkout-person-id" maxlength="40" placeholder="ID number (last 4+ digits)" autocomplete="off">
+                <label class="id-hold" id="id-hold-card" for="checkout-id-held">
+                    <input type="checkbox" id="checkout-id-held">
+                    <span class="box"><i class="fas fa-check"></i></span>
+                    <i class="fas fa-id-card ico"></i>
+                    <span class="t"><b>I have their ID in hand</b><small>Keep it at the desk until everything comes back. Equipment can't be checked out without it.</small></span>
+                </label>
             </div>
 
+            <div class="eqx-step"><span class="n">3</span> What's it for?</div>
             <div class="form-group">
                 <label class="required">Purpose / Reason</label>
                 <select id="checkout-purpose">
@@ -1060,11 +1557,25 @@
 
         <!-- Check-in only fields -->
         <div id="checkin-fields" style="display:none;">
-            <div class="form-group">
+            <div class="form-group" id="checkin-record-group" style="display:none;">
+                <label class="required">Whose return is this?</label>
+                <select id="checkin-record-select" onchange="onCheckinRecordPick()"></select>
+                <div class="ci-record-hint" id="checkin-record-hint"></div>
+            </div>
+            <div class="form-group" id="checkin-person-group">
                 <label>Returning Person</label>
                 <div id="checkin-person-info" style="padding: 10px 14px; background: var(--surface-hover); border-radius: 8px; font-size: 13px; color: var(--text-secondary);"></div>
             </div>
 
+            <div class="form-group" id="id-return-group" style="display:none;">
+                <label class="id-hold return" id="id-return-card" for="checkin-id-returned">
+                    <input type="checkbox" id="checkin-id-returned">
+                    <span class="box"><i class="fas fa-check"></i></span>
+                    <i class="fas fa-id-card ico"></i>
+                    <span class="t"><b id="id-return-title">I handed back their ID</b><small id="id-return-sub"></small></span>
+                </label>
+                <div class="id-keep" id="id-keep-note" style="display:none;"><i class="fas fa-circle-info"></i><span>Partial return: keep their ID at the desk until the rest comes back.</span></div>
+            </div>
             <div class="form-group">
                 <label class="required">Condition on Return</label>
                 <div class="condition-group" id="condition-group">
@@ -1085,13 +1596,43 @@
         </div>
 
         <div class="form-group">
-            <label>Notes</label>
-            <textarea id="checkout-notes" placeholder="Additional observations or notes..."></textarea>
+            <label>Note <span class="opt" id="checkout-notes-hint">shown to every worker on this check-out</span></label>
+            <textarea id="checkout-notes" maxlength="500" placeholder="e.g. Left ear cushion is loose, returning before 6 PM…"></textarea>
         </div>
 
         <div class="modal-actions">
             <button class="btn btn-cancel" onclick="closeModal('checkout-modal')">Cancel</button>
             <button class="btn btn-primary" id="checkout-save-btn" onclick="saveCheckout()">Check Out</button>
+        </div>
+    </div>
+</div>
+
+<!-- Arena Use Modal -->
+<div class="modal-overlay" id="arenause-modal">
+    <div class="modal" style="max-width: 480px;">
+        <h3><i class="fas fa-building" style="color:#8b5cf6;"></i> Use Equipment for Arena</h3>
+        <input type="hidden" id="au-item-id">
+        <div class="form-group">
+            <label>Item</label>
+            <div style="padding: 10px 14px; background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.2); border-radius: 8px; font-weight: 600; color: var(--text-primary);">
+                <i class="fas fa-box" style="color: #8b5cf6; margin-right: 6px;"></i> <span id="au-item-name"></span>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="required">Quantity</label>
+            <input type="number" id="au-quantity" min="1" value="1">
+        </div>
+        <div class="form-group">
+            <label class="required">Reason — What's It Being Used For?</label>
+            <input type="text" id="au-reason" maxlength="200" placeholder="e.g. Tournament stage setup, front desk spare cables">
+        </div>
+        <div class="form-group">
+            <label>Notes</label>
+            <textarea id="au-notes" maxlength="500" placeholder="Optional. Shown to every worker on this item (e.g. on the stage table)"></textarea>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-cancel" onclick="closeModal('arenause-modal')">Cancel</button>
+            <button class="btn btn-primary" onclick="saveArenaUse(this)"><i class="fas fa-check"></i> Confirm Use</button>
         </div>
     </div>
 </div>
@@ -1122,7 +1663,7 @@
         </div>
         <div class="modal-actions">
             <button class="btn btn-cancel" onclick="closeModal('report-modal')">Cancel</button>
-            <button class="btn btn-danger" onclick="submitReport()">Submit Report</button>
+            <button class="btn btn-danger" onclick="submitReport(this)">Submit Report</button>
         </div>
     </div>
 </div>
@@ -1132,185 +1673,425 @@ const EQ_PERMS = {
     manage: {{ has_perm('equipment.manage')|tojson }},
     checkout: {{ has_perm('equipment.checkout')|tojson }},
     checkin: {{ has_perm('equipment.checkin')|tojson }},
+    use: {{ has_perm('equipment.use')|tojson }},
     reports: {{ has_perm('equipment.reports')|tojson }},
     export: {{ has_perm('equipment.export')|tojson }}
 };
+const CAN_VIEW_STUDENTS = {{ has_perm('page.arena_students')|tojson }};
 let equipmentData = { items: [], reports: [], active_checkouts: [] };
+let _eqSig = '', _histSig = '', _eqCat = 'all', _eqLoading = false;
+const EQ_TABS = { dashboard: 'overview', equipment: 'equipment', checkouts: 'checked-out', arenause: 'arena-use', reports: 'reports', history: 'activity' };
+const CAT_META = {
+    headset: ['fa-headphones', '34,211,238'], keyboard: ['fa-keyboard', '167,139,250'], mouse: ['fa-computer-mouse', '96,165,250'],
+    monitor: ['fa-desktop', '52,211,153'], console: ['fa-gamepad', '244,114,182'], controller: ['fa-gamepad', '251,191,36'],
+    cable: ['fa-plug', '148,163,184'], other: ['fa-box', '148,163,184']
+};
+const catMeta = c => CAT_META[c] || CAT_META.other;
+const findItem = id => (equipmentData.items || []).find(i => i.id === id);
+const findCheckout = id => (equipmentData.active_checkouts || []).find(c => c.id === id);
+const activeFor = itemId => (equipmentData.active_checkouts || []).filter(c => c.item_id === itemId)
+    .sort((a, b) => (a.checked_out_at || '').localeCompare(b.checked_out_at || ''));
 
 function switchTab(tab) {
-    document.querySelectorAll('.onduty-tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    document.querySelector(`.onduty-tab[data-tab="${tab}"]`)?.classList.add('active');
-    document.getElementById(`tab-${tab}`)?.classList.add('active');
-
-    if (tab === 'dashboard') { window.history.replaceState(null, '', '/onduty/dashboard'); }
-    else if (tab === 'equipment') { window.history.replaceState(null, '', '/onduty/equipment'); }
+    if (!document.getElementById(`tab-${tab}`)) return;
+    document.querySelectorAll('.onduty-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+    // Keep the URL on this page (the old /onduty/* paths are retired) and remember the tab.
+    try { history.replaceState(null, '', location.pathname + '#' + (EQ_TABS[tab] || tab)); } catch (e) {}
+}
+function tabFromHash() {
+    const h = location.hash.slice(1);
+    return Object.keys(EQ_TABS).find(k => EQ_TABS[k] === h) || null;
 }
 
-async function loadEquipment() {
+// Loads inventory from the database. Background polls only touch the DOM when
+// something actually changed, so open lists/searches never flicker or jump.
+async function loadEquipment(force) {
+    if (_eqLoading) return;
+    _eqLoading = true;
     try {
         const resp = await fetch('/api/equipment?_=' + Date.now(), { cache: 'no-store' });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        equipmentData = await resp.json();
-        console.log('Equipment loaded:', equipmentData.items?.length, 'items,', equipmentData.active_checkouts?.length, 'active checkouts');
-        try { renderDashboard(); } catch (e) { console.error('renderDashboard error:', e); }
-        try { renderEquipmentTable(); } catch (e) { console.error('renderEquipmentTable error:', e); }
-        try { renderActiveCheckouts(); } catch (e) { console.error('renderActiveCheckouts error:', e); }
-        try { renderReports(); } catch (e) { console.error('renderReports error:', e); }
-        try { await loadHistory(); } catch (e) { console.error('loadHistory error:', e); }
+        const data = await resp.json();
+        const sync = document.getElementById('inv-sync');
+        if (sync) sync.textContent = 'Equipment, check-outs and reports · live, updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        const sig = JSON.stringify(data);
+        if (force || sig !== _eqSig) {
+            _eqSig = sig;
+            equipmentData = { items: data.items || [], reports: data.reports || [], active_checkouts: data.active_checkouts || [] };
+            [renderDashboard, renderEquipmentTable, renderActiveCheckouts, renderArenaUse, renderReports].forEach(fn => {
+                try { fn(); } catch (e) { console.error(fn.name + ' error:', e); }
+            });
+        }
+        await loadHistory(force);
     } catch (e) {
         console.error('loadEquipment failed:', e);
-        showToast('Failed to load equipment data', 'error');
+        const sync = document.getElementById('inv-sync');
+        if (sync) sync.textContent = 'Connection problem — retrying…';
+        if (force) showToast('Failed to load equipment data', 'error');
+    } finally {
+        _eqLoading = false;
     }
+}
+
+function _setText(id, v) { const el = document.getElementById(id); if (el && el.textContent !== String(v)) el.textContent = v; }
+function _setBadge(id, n) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    _setText(id, n);
+    el.style.display = n > 0 ? 'inline' : 'none';
+}
+function _initials(name) {
+    const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+    return ((parts[0] || '?')[0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+function _hue(str) { let h = 0; for (const ch of String(str || '')) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; }
+function _sinceText(iso) {
+    if (!iso) return '';
+    const t = getTimeElapsed(new Date(iso));
+    return t === '0m' ? 'just now' : t;
+}
+function _emptyState(icon, text) {
+    return `<div class="eq-empty"><i class="fas ${icon}"></i>${text}</div>`;
+}
+function _stuHref(email) { return '/arena/students#profile=' + encodeURIComponent(email); }
+// Name of the borrower; a link to their student profile when the check-out is linked.
+function _whoHTML(co, who, cls) {
+    if (co.student_email && CAN_VIEW_STUDENTS) return `<a class="${cls} stu-link" href="${_stuHref(co.student_email)}" title="Open student profile">${esc(who)}</a>`;
+    return `<span class="${cls}">${esc(who)}</span>`;
 }
 
 function renderDashboard() {
     const items = equipmentData.items || [];
-    const checkouts = equipmentData.active_checkouts || [];
-    const totalItems = items.reduce((s, i) => s + i.expected_quantity, 0);
-    const accounted = items.reduce((s, i) => s + i.current_quantity, 0);
-    const checkedOut = items.reduce((s, i) => s + i.checked_out, 0);
-    const missing = items.reduce((s, i) => s + i.missing, 0);
+    const cos = equipmentData.active_checkouts || [];
+    const sum = k => items.reduce((s, i) => s + (Number(i[k]) || 0), 0);
+    const person = cos.filter(c => c.checkout_type !== 'arena');
+    const arena = cos.filter(c => c.checkout_type === 'arena');
+    const arenaQty = arena.reduce((s, c) => s + (Number(c.quantity) || 0), 0);
+    const personQty = person.reduce((s, c) => s + (Number(c.quantity) || 0), 0);
+    const outQty = sum('checked_out');
+    const avail = sum('current_quantity'), expected = sum('expected_quantity');
 
-    document.getElementById('stat-total').textContent = totalItems;
-    document.getElementById('stat-accounted').textContent = accounted;
-    document.getElementById('stat-active-checkouts').textContent = checkouts.length;
-    document.getElementById('stat-checked-out').textContent = checkedOut;
-    document.getElementById('stat-missing').textContent = missing;
+    _setText('stat-total', expected);
+    _setText('stat-accounted', avail);
+    _setText('stat-active-checkouts', person.length);
+    _setText('stat-checked-out', outQty);
+    _setText('stat-missing', sum('missing'));
 
-    // Update checkout count badge on tab
-    const badge = document.getElementById('checkout-count-badge');
-    if (checkouts.length > 0) {
-        badge.textContent = checkouts.length;
-        badge.style.display = 'inline';
-    } else {
-        badge.style.display = 'none';
-    }
+    const set = (id, html) => { const el = document.getElementById(id); if (el && el.innerHTML !== html) el.innerHTML = html; };
+    set('chip-avail', `${avail}<small> / ${expected}</small>`);
+    const bar = document.getElementById('k-avail-bar'); if (bar) bar.style.width = (expected ? Math.round(avail * 100 / expected) : 0) + '%';
+    const people = new Set(person.map(c => (c.checked_out_to || '').trim().toLowerCase())).size;
+    set('chip-out', String(Math.max(personQty, 0)));
+    set('k-out-s', person.length ? `${people} ${people === 1 ? 'person' : 'people'} · longest ${esc(_sinceText(person.slice().sort((a, b) => (a.checked_out_at || '').localeCompare(b.checked_out_at || ''))[0].checked_out_at))}` : 'Nothing out');
+    const held = person.filter(c => c.id_held);
+    set('k-ids-v', String(held.length));
+    set('k-ids-s', held.length ? esc(held.slice(0, 2).map(c => (c.checked_out_to || '').split(' ')[0]).join(', ') + (held.length > 2 ? ` +${held.length - 2}` : '')) : 'None held');
+    document.getElementById('k-ids')?.classList.toggle('hot', held.length > 0);
+    set('chip-arena', String(arenaQty));
+    set('k-arena-s', arena.length ? `${arena.length} record${arena.length === 1 ? '' : 's'}` : 'Nothing in use');
+    const openReports = (equipmentData.reports || []).filter(r => !r.resolved).length;
+    set('chip-miss', String(sum('missing')));
+    set('k-miss-s', openReports ? `${openReports} open report${openReports === 1 ? '' : 's'}` : 'No open reports');
+    document.getElementById('k-miss')?.classList.toggle('hot', sum('missing') > 0);
 
-    // Recent activity loaded from history endpoint
-    const container = document.getElementById('dashboard-recent');
-    fetch('/api/equipment/history?_=' + Date.now(), { cache: 'no-store' })
-        .then(r => r.json())
-        .then(data => {
-            const log = (data.history || []).slice(0, 10);
-            if (log.length === 0) {
-                container.innerHTML = '<p style="text-align:center; color: var(--text-secondary); padding: 40px;">No recent activity</p>';
-                return;
-            }
-            container.innerHTML = log.map(entry => renderHistoryItem(entry)).join('');
-        })
-        .catch(() => {
-            container.innerHTML = '<p style="text-align:center; color: var(--text-secondary); padding: 40px;">No recent activity</p>';
-        });
+    _setBadge('checkout-count-badge', person.length);
+    _setBadge('arenause-count-badge', arena.length);
+    _setBadge('reports-count-badge', openReports);
+
+    // "Currently Out" — longest-out first so nothing is forgotten at close.
+    const box = document.getElementById('dashboard-out');
+    if (!box) return;
+    if (!cos.length) { box.innerHTML = _emptyState('fa-clipboard-check', 'Everything is checked in.'); return; }
+    const sorted = cos.slice().sort((a, b) => (a.checked_out_at || '').localeCompare(b.checked_out_at || ''));
+    box.innerHTML = sorted.slice(0, 6).map(co => {
+        const isArena = co.checkout_type === 'arena';
+        const who = isArena ? 'Arena Use' : (co.checked_out_to || 'Unknown');
+        const canAct = isArena ? EQ_PERMS.use : EQ_PERMS.checkin;
+        return `<div class="ov-out-row">
+            <div class="co-avatar" style="${isArena ? '' : '--h:' + _hue(who)}">${isArena ? '<i class="fas fa-building"></i>' : esc(_initials(who))}</div>
+            <div class="txt">${isArena ? '<b>Arena Use</b>' : _whoHTML(co, who, 'who-b')} · ×${Number(co.quantity) || 0} ${esc(co.item_name)}${!isArena && co.id_held ? ' <i class="fas fa-id-card" style="color:#fbbf24" title="ID held at the desk"></i>' : ''}
+                <div class="sub"><span data-since="${esc(co.checked_out_at)}">${_sinceText(co.checked_out_at)}</span> · by ${esc(co.checked_out_by)}${isArena && co.purpose ? ' · ' + esc(co.purpose) : ''}${co.live_machine ? ` · <span class="co-live">On ${esc(co.live_machine)}</span>` : ''}</div></div>
+            ${canAct ? `<button class="eq-btn ${isArena ? 'eq-btn-arena' : 'eq-btn-in'}" data-act="${isArena ? 'stop' : 'return'}" data-id="${esc(co.id)}">${isArena ? 'Stop' : 'Check In'}</button>` : ''}
+        </div>`;
+    }).join('') + (sorted.length > 6 ? `<button class="ov-more" data-act="go" data-tab="checkouts">View all ${sorted.length} →</button>` : '');
 }
 
+function _itemStatus(i) {
+    if (i.missing > 0) return ['st-bad', `${i.missing} missing`];
+    if (i.checked_out > 0 && i.current_quantity <= 0) return ['st-warn', 'All out'];
+    if (i.checked_out > 0) return ['st-out', `${i.checked_out} out`];
+    if (i.current_quantity < i.expected_quantity) return ['st-warn', `Short ${i.expected_quantity - i.current_quantity}`];
+    return ['st-good', 'All here'];
+}
+const _needsAttention = i => i.missing > 0 || (i.current_quantity + i.checked_out) < i.expected_quantity;
+
 function renderEquipmentTable() {
-    const tbody = document.getElementById('equipment-tbody');
+    const list = document.getElementById('equipment-list');
+    const fbox = document.getElementById('eq-filters');
+    if (!list) return;
     const items = equipmentData.items || [];
-    if (items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding: 40px; color: var(--text-secondary);">No equipment items yet. Click "Add Item" to get started.</td></tr>';
+
+    const cats = {};
+    items.forEach(i => { cats[i.category] = (cats[i.category] || 0) + 1; });
+    const special = [
+        ['all', 'All', items.length],
+        ['out', 'Checked out', items.filter(i => i.checked_out > 0).length],
+        ['attention', 'Needs attention', items.filter(_needsAttention).length],
+    ];
+    const visible = special.filter(s => s[0] === 'all' || s[2] > 0);
+    if (!visible.some(s => s[0] === _eqCat) && !cats[_eqCat]) _eqCat = 'all';
+    const chipHTML = (key, label, n) => `<button class="eq-filter ${_eqCat === key ? 'on' : ''}" data-act="cat" data-cat="${esc(key)}">${esc(label)} <span class="n">${n}</span></button>`;
+    if (fbox) fbox.innerHTML = visible.map(s => chipHTML(...s)).join('')
+        + Object.keys(cats).sort().map(c => chipHTML(c, c.charAt(0).toUpperCase() + c.slice(1), cats[c])).join('');
+
+    const q = (document.getElementById('eq-search')?.value || '').toLowerCase().trim();
+    const shown = items.filter(i => {
+        if (_eqCat === 'out' && !(i.checked_out > 0)) return false;
+        if (_eqCat === 'attention' && !_needsAttention(i)) return false;
+        if (!['all', 'out', 'attention'].includes(_eqCat) && i.category !== _eqCat) return false;
+        return !q || (i.name || '').toLowerCase().includes(q) || (i.category || '').includes(q) || (i.notes || '').toLowerCase().includes(q);
+    });
+
+    if (!items.length) {
+        list.innerHTML = _emptyState('fa-box-open', EQ_PERMS.manage ? 'No equipment yet — click "Add Item" to get started.' : 'No equipment has been added yet.');
         return;
     }
-    tbody.innerHTML = items.map(item => {
-        const pct = item.expected_quantity > 0 ? (item.current_quantity / item.expected_quantity) * 100 : 0;
-        const color = pct >= 90 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444';
-        
-        let statusClass = 'status-good', statusText = 'All Good';
-        if (item.missing > 0) { statusClass = 'status-danger'; statusText = `${item.missing} Missing`; }
-        else if (item.checked_out > 0) { statusClass = 'status-checkout'; statusText = `${item.checked_out} Out`; }
-        else if (item.current_quantity < item.expected_quantity) { statusClass = 'status-warning'; statusText = 'Low'; }
+    if (!shown.length) { list.innerHTML = _emptyState('fa-magnifying-glass', 'No equipment matches this filter.'); return; }
 
-        return `<tr>
-            <td><strong>${esc(item.name)}</strong></td>
-            <td><span class="category-badge">${esc(item.category)}</span></td>
-            <td>${item.expected_quantity}</td>
-            <td>
-                <div class="qty-display">
-                    <span>${item.current_quantity}</span>
-                    <div class="qty-bar"><div class="qty-fill" style="width:${pct}%; background:${color}"></div></div>
+    list.innerHTML = `<div class="eqx-lhead"><span></span><span>Item</span><span>Availability</span><span>Status</span><span class="r">Actions</span></div>` + shown.map(i => {
+        const [ico, rgb] = catMeta(i.category);
+        const [stCls, stTxt] = _itemStatus(i);
+        const total = Math.max(i.expected_quantity, i.current_quantity + i.checked_out + i.missing, 1);
+        const pct = n => (Math.max(0, n) / total * 100).toFixed(2) + '%';
+        const id = esc(i.id);
+        const noneLeft = i.current_quantity <= 0;
+        const recs = activeFor(i.id);
+        const stack = recs.length ? `<span class="eqx-stack" title="${esc(recs.map(r => r.checkout_type === 'arena' ? 'Arena use' : r.checked_out_to).join(', '))}">${recs.slice(0, 3).map(r => r.checkout_type === 'arena'
+            ? '<span class="ar"><i class="fas fa-building"></i></span>'
+            : `<span style="--h:${_hue(r.checked_out_to)}">${esc(_initials(r.checked_out_to))}</span>`).join('')}${recs.length > 3 ? `<span class="more">+${recs.length - 3}</span>` : ''}</span>` : '';
+        const legend = [i.checked_out > 0 ? `<span class="l-out">${i.checked_out} out</span>` : '', i.missing > 0 ? `<span class="l-miss">${i.missing} missing</span>` : ''].join('');
+        return `<div class="eq-row ${i.missing > 0 ? 'has-missing' : (i.checked_out > 0 ? 'has-out' : '')}" style="--cat-rgb:${rgb}">
+            <div class="eq-ico"><i class="fas ${ico}"></i></div>
+            <div class="eq-main">
+                <div class="eq-name">${esc(i.name)}</div>
+                <div class="eq-sub" title="${esc(i.notes)}"><span class="cat">${esc(i.category)}</span>${i.notes ? ' · ' + esc(i.notes) : ''}</div>
+            </div>
+            <div class="eq-stock">
+                <div class="eq-stock-top"><b>${i.current_quantity}</b> of ${i.expected_quantity} available</div>
+                <div class="eq-meter"><i class="m-av" style="width:${pct(i.current_quantity)}"></i><i class="m-out" style="width:${pct(i.checked_out)}"></i><i class="m-miss" style="width:${pct(i.missing)}"></i></div>
+                ${legend || stack ? `<div class="eq-legend">${legend}${stack}</div>` : ''}
+            </div>
+            <div class="eq-status"><span class="st-pill ${stCls}">${esc(stTxt)}</span></div>
+            <div class="eq-actions">
+                ${EQ_PERMS.checkout ? `<button class="eq-btn eq-btn-out" data-act="checkout" data-id="${id}" ${noneLeft ? 'disabled title="None available"' : ''}><i class="fas fa-arrow-right-from-bracket"></i> Check Out</button>` : ''}
+                ${EQ_PERMS.checkin && i.checked_out > 0 ? `<button class="eq-btn eq-btn-in" data-act="checkin" data-id="${id}"><i class="fas fa-arrow-right-to-bracket"></i> Check In</button>` : ''}
+                <div class="eq-icons">
+                    ${EQ_PERMS.use ? `<button class="action-btn arenause-btn" data-act="arenause" data-id="${id}" title="Use for Arena" ${noneLeft ? 'disabled' : ''}><i class="fas fa-building"></i></button>` : ''}
+                    ${EQ_PERMS.reports ? `<button class="action-btn warning" data-act="report" data-id="${id}" title="Report Missing / Stolen"><i class="fas fa-exclamation-triangle"></i></button>` : ''}
+                    ${EQ_PERMS.manage ? `<button class="action-btn" data-act="edit" data-id="${id}" title="Edit"><i class="fas fa-pen"></i></button>` : ''}
+                    ${EQ_PERMS.manage ? `<button class="action-btn danger" data-act="delete" data-id="${id}" ${i.checked_out > 0 ? 'disabled title="Check everything back in before removing"' : 'title="Remove"'}><i class="fas fa-trash"></i></button>` : ''}
                 </div>
-            </td>
-            <td>${item.checked_out}</td>
-            <td>${item.missing}</td>
-            <td><span class="status-badge ${statusClass}">${statusText}</span></td>
-            <td>
-                <div class="action-btns">
-                    ${EQ_PERMS.checkout ? `<button class="action-btn checkout-btn" onclick="openCheckout('${item.id}','${esc(item.name)}','checkout')" title="Check Out"><i class="fas fa-sign-out-alt"></i></button>` : ''}
-                    ${EQ_PERMS.checkin ? `<button class="action-btn checkin-btn" onclick="openCheckout('${item.id}','${esc(item.name)}','checkin')" title="Check In"><i class="fas fa-sign-in-alt"></i></button>` : ''}
-                    ${EQ_PERMS.reports ? `<button class="action-btn warning" onclick="openReport('${item.id}','${esc(item.name)}')" title="Report Missing"><i class="fas fa-exclamation-triangle"></i></button>` : ''}
-                    ${EQ_PERMS.manage ? `<button class="action-btn" onclick="openEditModal('${item.id}')" title="Edit"><i class="fas fa-pen"></i></button>` : ''}
-                    ${EQ_PERMS.manage ? `<button class="action-btn danger" onclick="deleteItem('${item.id}')" title="Delete"><i class="fas fa-trash"></i></button>` : ''}
-                </div>
-            </td>
-        </tr>`;
+            </div>
+        </div>`;
     }).join('');
+}
+
+// One card per active checkout record. Longest-out first; amber after 4h, red after 24h or overnight.
+const CAN_NOTE = EQ_PERMS.checkout || EQ_PERMS.checkin || EQ_PERMS.use;
+const _openThreads = new Set();
+function _maskId(v) { v = String(v || ''); return v.length > 4 ? '···' + v.slice(-4) : v; }
+function _noteHTML(n, hidden) {
+    const ts = n.created_at ? new Date(n.created_at) : null;
+    const when = ts ? (Date.now() - ts.getTime() < 864e5 ? _sinceText(n.created_at) + ' ago' : ts.toLocaleDateString([], { month: 'short', day: 'numeric' })) : '';
+    return `<div class="cn${hidden ? ' cn-hidden' : ''}"><div class="cn-av" style="--h:${_hue(n.author)}">${esc(_initials(n.author))}</div>
+        <div class="cn-body"><div class="cn-meta"><b>${esc(n.author)}</b> · <span title="${ts ? esc(ts.toLocaleString()) : ''}">${esc(when)}</span></div>${esc(n.text)}</div></div>`;
+}
+function _coCardHTML(co) {
+    const isArena = co.checkout_type === 'arena';
+    const ms = co.checked_out_at ? Date.now() - new Date(co.checked_out_at).getTime() : 0;
+    const ts = co.checked_out_at ? new Date(co.checked_out_at) : null;
+    const overnight = !isArena && ts && ts.toDateString() !== new Date().toDateString();
+    const age = isArena ? 'arena' : (ms > 864e5 ? 'age-long' : overnight ? 'overnight' : ms > 4 * 36e5 ? 'age-warn' : '');
+    const who = isArena ? 'Arena Use' : (co.checked_out_to || 'Unknown');
+    const when = ts ? ts.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + ts.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Unknown time';
+    const qty = `<span class="qty">×${Number(co.quantity) || 0}</span>`;
+    const line1 = isArena
+        ? `${qty}<span class="what">${esc(co.item_name)}</span>${co.purpose ? '<span>· ' + esc(co.purpose) + '</span>' : ''}`
+        : `${_whoHTML(co, who, 'who')}<span>has</span>${qty}<span class="what">${esc(co.item_name)}</span>`;
+    const tags = [
+        !isArena ? (co.id_held
+            ? `<span class="coc-tag idheld" title="${esc(formatIdType(co.id_type))} ${esc(co.person_id)}"><i class="fas fa-id-card"></i> ${esc(formatIdType(co.id_type))} ${esc(_maskId(co.person_id))} at desk</span>`
+            : (co.person_id ? `<span class="coc-tag idnone" title="Checked out before IDs were held at the desk"><i class="fas fa-id-card"></i> ${esc(formatIdType(co.id_type))} ${esc(_maskId(co.person_id))} · not held</span>` : '')) : '',
+        overnight ? `<span class="coc-tag late"><i class="fas fa-moon"></i> Out since ${esc(ts.toLocaleDateString([], { weekday: 'short' }))}</span>` : '',
+        co.live_machine ? `<span class="coc-tag live"><span class="dot"></span> On ${esc(co.live_machine)} now</span>`
+            : (!isArena && co.student_email ? `<span class="coc-tag" title="${esc(co.student_email)}"><i class="fas fa-link"></i> Profile linked</span>` : ''),
+        !isArena && co.purpose ? `<span class="coc-tag purpose"><i class="fas fa-tag"></i> ${esc(formatPurpose(co.purpose))}</span>` : '',
+        `<span class="coc-tag"><i class="fas fa-user-tie"></i> ${isArena ? 'Logged' : 'Out'} by ${esc(co.checked_out_by)}</span>`,
+        `<span class="coc-tag"><i class="far fa-calendar"></i> ${esc(when)}</span>`,
+    ].join('');
+    const canAct = isArena ? EQ_PERMS.use : EQ_PERMS.checkin;
+    const btn = !canAct ? '' : isArena
+        ? `<button class="eq-btn eq-btn-arena" data-act="stop" data-id="${esc(co.id)}"><i class="fas fa-stop"></i> Stop Using</button>`
+        : `<button class="eq-btn eq-btn-in" data-act="return" data-id="${esc(co.id)}"><i class="fas fa-arrow-right-to-bracket"></i> Check In</button>`;
+    const notes = co.note_log || [];
+    const showAll = _openThreads.has(co.id);
+    const hideN = Math.max(0, notes.length - 2);
+    const thread = notes.length
+        ? notes.map((n, idx) => _noteHTML(n, idx < hideN)).join('')
+        : `<div class="cn-empty">No notes yet${CAN_NOTE ? ' — add anything the next worker should know.' : '.'}</div>`;
+    return `<div class="coc ${age}" data-co="${esc(co.id)}">
+        <div class="coc-main">
+            <div class="coc-av${isArena ? ' ar' : ''}" style="--h:${_hue(who)}">${isArena ? '<i class="fas fa-building"></i>' : esc(_initials(who))}</div>
+            <div style="min-width:0;">
+                <div class="coc-l1">${line1}</div>
+                <div class="coc-tags">${tags}</div>
+            </div>
+            <div class="coc-side">
+                <span class="coc-dur" title="Out for"><i class="fas fa-stopwatch"></i> <span data-since="${esc(co.checked_out_at)}">${_sinceText(co.checked_out_at)}</span></span>
+                <div class="coc-btns">
+                    ${!isArena && co.student_email && CAN_VIEW_STUDENTS ? `<a class="eq-btn eq-btn-out" href="${_stuHref(co.student_email)}" title="Open student profile"><i class="fas fa-user"></i></a>` : ''}
+                    ${btn}
+                </div>
+            </div>
+        </div>
+        <div class="coc-notes${showAll ? ' all' : ''}${notes.length ? '' : ' empty'}">
+            ${notes.length ? `<div class="coc-notes-h"><span><i class="fas fa-note-sticky"></i> Notes (${notes.length})</span>${hideN ? `<button type="button" data-act="notes-toggle" data-id="${esc(co.id)}">${showAll ? 'Show less' : 'Show all ' + notes.length}</button>` : ''}</div>${thread}` : (CAN_NOTE ? '' : thread)}
+            ${CAN_NOTE ? `<div class="cn-add"><input type="text" maxlength="500" placeholder="${notes.length ? 'Add a note for other workers…' : 'Add a note (e.g. returning before 6 PM, scratched case)…'}" data-note-for="${esc(co.id)}"><button type="button" data-act="note-add" data-id="${esc(co.id)}"><i class="fas fa-paper-plane"></i></button></div>` : ''}
+        </div>
+    </div>`;
+}
+
+// Re-rendering a list (live refresh) must never wipe a note someone is typing.
+function _renderCoList(container, html) {
+    const drafts = {};
+    let focusId = null, caret = 0;
+    container.querySelectorAll('input[data-note-for]').forEach(inp => {
+        if (inp.value) drafts[inp.dataset.noteFor] = inp.value;
+        if (document.activeElement === inp) { focusId = inp.dataset.noteFor; caret = inp.selectionStart || 0; }
+    });
+    container.innerHTML = html;
+    Object.keys(drafts).forEach(id => { const inp = container.querySelector(`input[data-note-for="${CSS.escape(id)}"]`); if (inp) inp.value = drafts[id]; });
+    if (focusId) { const inp = container.querySelector(`input[data-note-for="${CSS.escape(focusId)}"]`); if (inp) { inp.focus(); try { inp.setSelectionRange(caret, caret); } catch (e) {} } }
+}
+
+async function addCheckoutNote(id, btn) {
+    const inp = document.querySelector(`input[data-note-for="${CSS.escape(id)}"]`);
+    const text = (inp && inp.value || '').trim();
+    if (!text) { inp && inp.focus(); return; }
+    if (btn) btn.disabled = true;
+    try {
+        const r = await fetch(`/api/equipment/checkouts/${encodeURIComponent(id)}/notes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+        const d = await r.json();
+        if (d.success) {
+            document.querySelectorAll(`input[data-note-for="${CSS.escape(id)}"]`).forEach(i => { i.value = ''; });
+            const co = findCheckout(id);
+            if (co) { co.note_log = (co.note_log || []).concat([d.note]); }
+            _openThreads.add(id);
+            renderActiveCheckouts(); renderArenaUse();
+            showToast('Note added', 'success');
+            loadEquipment(true);
+        } else showToast(d.message || 'Could not add the note', 'error');
+    } catch (e) { showToast('Network error', 'error'); }
+    finally { if (btn) btn.disabled = false; }
+}
+
+function _filterCheckouts(list, inputId) {
+    const q = (document.getElementById(inputId)?.value || '').toLowerCase().trim();
+    if (!q) return list;
+    return list.filter(co => ['item_name', 'checked_out_to', 'person_id', 'purpose', 'checked_out_by', 'notes', 'student_email', 'live_machine']
+        .some(k => (co[k] || '').toLowerCase().includes(q)) || (co.note_log || []).some(n => (n.text + ' ' + n.author).toLowerCase().includes(q)));
 }
 
 function renderActiveCheckouts() {
     const container = document.getElementById('active-checkouts-list');
-    let checkouts = equipmentData.active_checkouts || [];
-    const search = (document.getElementById('checkout-search')?.value || '').toLowerCase().trim();
-    if (search) {
-        checkouts = checkouts.filter(co =>
-            (co.item_name || '').toLowerCase().includes(search) ||
-            (co.checked_out_to || '').toLowerCase().includes(search) ||
-            (co.person_id || '').toLowerCase().includes(search) ||
-            (co.purpose || '').toLowerCase().includes(search)
-        );
+    if (!container) return;
+    const all = (equipmentData.active_checkouts || []).filter(co => co.checkout_type !== 'arena')
+        .sort((a, b) => (a.checked_out_at || '').localeCompare(b.checked_out_at || ''));
+    const shown = _filterCheckouts(all, 'checkout-search');
+
+    const summary = document.getElementById('checkout-summary');
+    if (summary) {
+        const people = new Set(all.map(c => (c.checked_out_to || '').trim().toLowerCase())).size;
+        const qty = all.reduce((s, c) => s + (Number(c.quantity) || 0), 0);
+        summary.innerHTML = all.length
+            ? `<span><b>${all.length}</b> active checkout${all.length !== 1 ? 's' : ''}</span><span><b>${people}</b> ${people !== 1 ? 'people' : 'person'}</span><span><b>${qty}</b> item${qty !== 1 ? 's' : ''} out</span><span>Longest out: <b>${_sinceText(all[0].checked_out_at)}</b></span>`
+            : '';
     }
-
-    // Update badge
-    const allCheckouts = equipmentData.active_checkouts || [];
-    const badge = document.getElementById('checkout-count-badge');
-    if (allCheckouts.length > 0) { badge.textContent = allCheckouts.length; badge.style.display = 'inline'; }
-    else { badge.style.display = 'none'; }
-
-    if (checkouts.length === 0) {
-        container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-secondary);">
-            <i class="fas fa-clipboard-check" style="font-size: 48px; opacity: 0.3; margin-bottom: 16px; display: block;"></i>
-            ${search ? 'No checkouts match your search.' : 'No equipment is currently checked out.'}
-        </div>`;
+    if (!shown.length) {
+        container.innerHTML = _emptyState(all.length ? 'fa-magnifying-glass' : 'fa-clipboard-check',
+            all.length ? 'No checkouts match your search.' : 'No equipment is currently checked out.');
         return;
     }
+    _renderCoList(container, shown.map(_coCardHTML).join(''));
+}
 
-    container.innerHTML = checkouts.map(co => {
-        const ts = co.checked_out_at ? new Date(co.checked_out_at) : null;
-        const timeStr = ts ? ts.toLocaleDateString() + ' ' + ts.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : 'Unknown';
-        const elapsed = ts ? getTimeElapsed(ts) : '';
-        const idTypeLabel = formatIdType(co.id_type);
-        const purposeLabel = formatPurpose(co.purpose);
+function renderArenaUse() {
+    const container = document.getElementById('arenause-list');
+    if (!container) return;
+    const all = (equipmentData.active_checkouts || []).filter(co => co.checkout_type === 'arena')
+        .sort((a, b) => (a.checked_out_at || '').localeCompare(b.checked_out_at || ''));
+    const shown = _filterCheckouts(all, 'arenause-search');
+    if (!shown.length) {
+        container.innerHTML = _emptyState(all.length ? 'fa-magnifying-glass' : 'fa-building',
+            all.length ? 'No arena-use items match your search.' : 'Nothing is currently pulled for arena use.');
+        return;
+    }
+    _renderCoList(container, shown.map(_coCardHTML).join(''));
+}
 
-        return `<div class="checkout-card">
-            <div class="co-icon"><i class="fas fa-box-open"></i></div>
-            <div class="co-info">
-                <div class="co-header">
-                    <span class="co-name">${esc(co.item_name)}</span>
-                    <span class="co-qty">×${co.quantity}</span>
-                    ${co.person_id ? `<span class="id-badge"><i class="fas fa-id-card"></i> ${esc(idTypeLabel)}: ${esc(co.person_id)}</span>` : ''}
-                    ${co.purpose ? `<span class="purpose-badge"><i class="fas fa-tag"></i> ${esc(purposeLabel)}</span>` : ''}
-                </div>
-                <div class="co-details">
-                    <div class="co-detail">
-                        <span class="co-label">Checked Out To</span>
-                        <strong>${esc(co.checked_out_to)}</strong>
-                    </div>
-                    <div class="co-detail">
-                        <span class="co-label">Checked Out By (Worker)</span>
-                        <strong>${esc(co.checked_out_by)}</strong>
-                    </div>
-                    ${co.notes ? `<div class="co-detail"><span class="co-label">Notes</span><strong>${esc(co.notes)}</strong></div>` : ''}
-                </div>
-                <div class="co-time">
-                    <i class="fas fa-clock"></i> ${timeStr}${elapsed ? ` (${elapsed} ago)` : ''}
-                </div>
-            </div>
-            <div class="co-actions">
-                ${EQ_PERMS.checkin ? `<button class="btn btn-primary" style="padding: 8px 16px; font-size: 13px; white-space: nowrap;" onclick="openCheckinFromCheckout('${co.id}', '${co.item_id}', '${esc(co.item_name)}', ${co.quantity}, '${esc(co.checked_out_to)}', '${esc(co.person_id)}')">
-                    <i class="fas fa-sign-in-alt"></i> Check In
-                </button>` : ''}
-            </div>
-        </div>`;
-    }).join('');
+// Refresh the "out for" timers in place (no re-render).
+function tickDurations() {
+    document.querySelectorAll('[data-since]').forEach(el => {
+        const t = _sinceText(el.dataset.since);
+        if (el.textContent !== t) el.textContent = t;
+    });
+}
+
+function openArenaUse(itemId) {
+    const item = findItem(itemId);
+    if (!item) return;
+    document.getElementById('au-item-id').value = itemId;
+    document.getElementById('au-item-name').textContent = item.name;
+    const q = document.getElementById('au-quantity');
+    q.value = 1; q.max = Math.max(1, item.current_quantity);
+    document.getElementById('au-reason').value = '';
+    document.getElementById('au-notes').value = '';
+    openModal('arenause-modal');
+}
+
+async function saveArenaUse(btn) {
+    const itemId = document.getElementById('au-item-id').value;
+    const payload = {
+        quantity: parseInt(document.getElementById('au-quantity').value, 10) || 0,
+        reason: document.getElementById('au-reason').value.trim(),
+        notes: document.getElementById('au-notes').value.trim()
+    };
+    if (payload.quantity < 1) { showToast('Quantity must be at least 1', 'error'); return; }
+    if (!payload.reason) { showToast('A reason is required', 'error'); return; }
+    if (btn) btn.disabled = true;
+    try {
+        const resp = await fetch(`/api/equipment/${encodeURIComponent(itemId)}/arena-use`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+        const data = await resp.json();
+        if (data.success) {
+            closeModal('arenause-modal');
+            showToast('Equipment marked as in use for the arena', 'success');
+            await loadEquipment(true);
+        } else showToast(data.message || 'Failed', 'error');
+    } catch (e) { console.error('saveArenaUse error:', e); showToast('Network error', 'error'); }
+    finally { if (btn) btn.disabled = false; }
+}
+
+// Stopping arena use reuses the existing check-in modal + endpoint, just relabeled.
+function stopArenaUse(checkoutId) {
+    const co = findCheckout(checkoutId);
+    if (!co) { showToast('That record is no longer active — refreshing', 'error'); loadEquipment(true); return; }
+    _prepCheckinModal(co.item_id, co.item_name, co.id, co.quantity);
+    document.getElementById('checkout-modal-title').innerHTML = '<i class="fas fa-stop" style="color:#8b5cf6;"></i> Stop Arena Use';
+    document.getElementById('checkout-save-btn').textContent = 'Stop Using';
+    document.getElementById('checkout-save-btn').style.background = '';
+    document.getElementById('checkin-person-info').innerHTML = `<em><i class="fas fa-building"></i> In use for the arena${co.purpose ? ' (' + esc(co.purpose) + ')' : ''} — ×${Number(co.quantity) || 0} returning to inventory.</em>`;
+    openModal('checkout-modal');
 }
 
 function getTimeElapsed(date) {
@@ -1342,16 +2123,18 @@ function renderReports() {
 
     const container = document.getElementById('reports-list');
     if (reports.length === 0) {
-        container.innerHTML = '<p style="text-align:center; color: var(--text-secondary); padding: 40px;">No reports found</p>';
+        container.innerHTML = _emptyState('fa-shield-halved', 'No reports found');
         return;
     }
-    container.innerHTML = reports.map(r => `
+    container.innerHTML = reports.map(r => {
+        const type = String(r.type || 'missing').replace(/[^a-z_]/gi, '');
+        return `
         <div class="report-card ${r.resolved ? 'resolved' : 'unresolved'}">
             <div style="flex:1">
                 <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
                     <strong>${esc(r.item_name)}</strong>
-                    <span class="report-type-badge type-${r.type}">${r.type.toUpperCase()}</span>
-                    <span style="color: var(--text-secondary); font-size:12px;">×${r.quantity}</span>
+                    <span class="report-type-badge type-${type}">${esc(type.toUpperCase())}</span>
+                    <span style="color: var(--text-secondary); font-size:12px;">×${Number(r.quantity) || 0}</span>
                 </div>
                 <div style="font-size:13px; color: var(--text-secondary);">
                     Reported by ${esc(r.reported_by)} on ${new Date(r.timestamp).toLocaleDateString()}
@@ -1359,22 +2142,26 @@ function renderReports() {
                 </div>
                 ${r.resolved ? `<div style="font-size:12px; color: #10b981; margin-top:4px;"><i class="fas fa-check-circle"></i> Resolved: ${esc(r.resolution || 'N/A')}</div>` : ''}
             </div>
-            ${!r.resolved && EQ_PERMS.reports ? `<button class="btn btn-secondary" style="padding:8px 16px; font-size:13px;" onclick="resolveReport('${r.id}')"><i class="fas fa-check"></i> Resolve</button>` : ''}
-        </div>
-    `).join('');
+            ${!r.resolved && EQ_PERMS.reports ? `<button class="btn btn-secondary" style="padding:8px 16px; font-size:13px;" data-act="resolve" data-id="${esc(r.id)}"><i class="fas fa-check"></i> Resolve</button>` : ''}
+        </div>`;
+    }).join('');
 }
 
-async function loadHistory() {
+// One history fetch feeds both the Overview "Recent Activity" and the Activity Log tab.
+async function loadHistory(force) {
     try {
         const resp = await fetch('/api/equipment/history?_=' + Date.now(), { cache: 'no-store' });
+        if (!resp.ok) return;
         const data = await resp.json();
-        const container = document.getElementById('history-list');
         const log = data.history || [];
-        if (log.length === 0) {
-            container.innerHTML = '<p style="text-align:center; color: var(--text-secondary); padding: 40px;">No activity yet</p>';
-            return;
-        }
-        container.innerHTML = log.map(entry => renderHistoryItem(entry)).join('');
+        const sig = JSON.stringify(log);
+        if (!force && sig === _histSig) return;
+        _histSig = sig;
+        const empty = '<p style="text-align:center; color: var(--text-secondary); padding: 40px;">No activity yet</p>';
+        const full = document.getElementById('history-list');
+        if (full) full.innerHTML = log.length ? log.map(renderHistoryItem).join('') : empty;
+        const recent = document.getElementById('dashboard-recent');
+        if (recent) recent.innerHTML = log.length ? log.slice(0, 8).map(renderHistoryItem).join('') : empty;
     } catch (e) {
         console.error('Failed to load history:', e);
     }
@@ -1386,22 +2173,20 @@ function renderHistoryItem(entry) {
     if (action === 'added') { iconClass = 'added'; icon = 'fa-plus'; }
     else if (action === 'checkout') { iconClass = 'checkout'; icon = 'fa-sign-out-alt'; }
     else if (action === 'checkin') { iconClass = 'checkin'; icon = 'fa-sign-in-alt'; }
+    else if (action === 'arena_use') { iconClass = 'arenause'; icon = 'fa-building'; }
     else if (action.startsWith('reported')) { iconClass = 'reported'; icon = 'fa-exclamation-triangle'; }
     else if (action === 'removed') { iconClass = 'removed'; icon = 'fa-trash'; }
     else if (action === 'report_resolved') { iconClass = 'resolved'; icon = 'fa-check-circle'; }
+    else if (action === 'note') { iconClass = 'arenause'; icon = 'fa-note-sticky'; }
 
     const ts = entry.timestamp ? new Date(entry.timestamp) : null;
     const timeStr = ts ? ts.toLocaleDateString() + ' ' + ts.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
-
-    let detailLine = entry.details || '';
-    if (entry.checked_out_to && action === 'checkout') {
-        detailLine = `To: ${esc(entry.checked_out_to)}` + (detailLine ? ` · ${detailLine}` : '');
-    }
+    const detailLine = esc(entry.details || '');
 
     return `<div class="history-item">
         <div class="history-icon ${iconClass}"><i class="fas ${icon}"></i></div>
         <div class="history-info">
-            <div class="action-text"><strong>${esc(entry.item_name || '')}</strong> — ${action.replace(/_/g, ' ')}${entry.quantity ? ` (×${entry.quantity})` : ''}</div>
+            <div class="action-text"><strong>${esc(entry.item_name || '')}</strong> — ${esc(action.replace(/_/g, ' '))}${entry.quantity ? ` (×${Number(entry.quantity) || 0})` : ''}</div>
             <div class="action-meta">${esc(entry.performed_by || '')} · ${timeStr}${detailLine ? ` · ${detailLine}` : ''}</div>
         </div>
     </div>`;
@@ -1460,7 +2245,7 @@ async function saveItem() {
         if (data.success) {
             closeModal('item-modal');
             showToast(id ? 'Item updated' : 'Item added', 'success');
-            await loadEquipment();
+            await loadEquipment(true);
         } else {
             showToast(data.message || 'Failed to save', 'error');
         }
@@ -1471,75 +2256,247 @@ async function saveItem() {
 }
 
 async function deleteItem(itemId) {
-    if (!confirm('Are you sure you want to remove this item from inventory?')) return;
+    const item = findItem(itemId);
+    if (!item) return;
+    if (item.checked_out > 0) { showToast(`${item.checked_out}x ${item.name} still checked out — check it in first`, 'error'); return; }
+    if (!confirm(`Remove "${item.name}" from inventory?`)) return;
     try {
-        const resp = await fetch(`/api/equipment/${itemId}`, { method: 'DELETE' });
+        const resp = await fetch(`/api/equipment/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
         const data = await resp.json();
-        if (data.success) { showToast('Item removed', 'success'); await loadEquipment(); }
+        if (data.success) { showToast('Item removed', 'success'); await loadEquipment(true); }
         else showToast(data.message || 'Failed', 'error');
     } catch (e) { console.error('deleteItem error:', e); showToast('Network error', 'error'); }
 }
 
-function openCheckout(itemId, itemName, action) {
-    document.getElementById('checkout-item-id').value = itemId;
-    document.getElementById('checkout-action').value = action;
-    document.getElementById('checkout-record-id').value = '';
-    document.getElementById('checkout-item-name').textContent = itemName;
-    document.getElementById('checkout-quantity').value = 1;
-    document.getElementById('checkout-notes').value = '';
-
-    const isCheckout = action === 'checkout';
-    document.getElementById('checkout-modal-title').innerHTML = isCheckout
-        ? '<i class="fas fa-sign-out-alt" style="color:#3b82f6;"></i> Check Out Equipment'
-        : '<i class="fas fa-sign-in-alt" style="color:#10b981;"></i> Check In Equipment';
-    document.getElementById('checkout-save-btn').textContent = isCheckout ? 'Check Out' : 'Check In';
-    document.getElementById('checkout-save-btn').style.background = isCheckout
-        ? 'linear-gradient(135deg, #3b82f6, #2563eb)'
-        : 'linear-gradient(135deg, #10b981, #059669)';
-
-    // Show/hide checkout vs checkin fields
-    document.getElementById('checkout-fields').style.display = isCheckout ? 'block' : 'none';
-    document.getElementById('checkin-fields').style.display = isCheckout ? 'none' : 'block';
-
-    if (isCheckout) {
-        document.getElementById('checkout-to').value = '';
-        document.getElementById('checkout-person-id').value = '';
-        document.getElementById('checkout-id-type').value = 'university_id';
-        document.getElementById('checkout-purpose').value = '';
-    } else {
-        // For generic check-in (not from a specific checkout record), show basic info
-        document.getElementById('checkin-person-info').innerHTML = '<em>Checking in from equipment table — no specific checkout record linked.</em>';
-        resetConditionGroup();
-    }
-
-    openModal('checkout-modal');
-}
-
-function openCheckinFromCheckout(checkoutId, itemId, itemName, quantity, personName, personId) {
+// Shared setup for every check-in style modal (table "Check In", a specific card, Stop Arena Use).
+function _prepCheckinModal(itemId, itemName, recordId, qty) {
     document.getElementById('checkout-item-id').value = itemId;
     document.getElementById('checkout-action').value = 'checkin';
-    document.getElementById('checkout-record-id').value = checkoutId;
+    document.getElementById('checkout-record-id').value = recordId || '';
     document.getElementById('checkout-item-name').textContent = itemName;
-    document.getElementById('checkout-quantity').value = quantity;
+    const q = document.getElementById('checkout-quantity');
+    q.value = qty || 1;
+    if (qty) q.max = qty; else q.removeAttribute('max');
     document.getElementById('checkout-notes').value = '';
-
     document.getElementById('checkout-modal-title').innerHTML = '<i class="fas fa-sign-in-alt" style="color:#10b981;"></i> Check In Equipment';
     document.getElementById('checkout-save-btn').textContent = 'Check In';
-    document.getElementById('checkout-save-btn').style.background = 'linear-gradient(135deg, #10b981, #059669)';
-
+    document.getElementById('checkout-save-btn').style.background = 'var(--success)';
     document.getElementById('checkout-fields').style.display = 'none';
     document.getElementById('checkin-fields').style.display = 'block';
-    document.getElementById('checkin-person-info').innerHTML = `
-        <div style="display:flex; align-items:center; gap:8px;">
-            <i class="fas fa-user" style="color: #3b82f6;"></i>
-            <strong style="color: var(--text-primary);">${esc(personName)}</strong>
-            ${personId ? `<span class="id-badge"><i class="fas fa-id-card"></i> ${esc(personId)}</span>` : ''}
-        </div>
-    `;
-
+    document.getElementById('checkin-record-group').style.display = 'none';
+    document.getElementById('checkin-person-group').style.display = '';
     resetConditionGroup();
+    const ret = document.getElementById('checkin-id-returned');
+    if (ret) { ret.checked = false; document.getElementById('id-return-card').classList.remove('on'); }
+    document.getElementById('checkout-notes-hint').textContent = 'added to this check-out\'s notes';
+    setTimeout(_paintIdReturn, 0);
+}
+
+function openCheckout(itemId, action) {
+    const item = findItem(itemId);
+    if (!item) return;
+    if (action !== 'checkout') return openCheckinForItem(item);
+
+    document.getElementById('checkout-item-id').value = itemId;
+    document.getElementById('checkout-action').value = 'checkout';
+    document.getElementById('checkout-record-id').value = '';
+    document.getElementById('checkout-item-name').textContent = item.name;
+    const q = document.getElementById('checkout-quantity');
+    q.value = 1; q.max = Math.max(1, item.current_quantity);
+    document.getElementById('checkout-notes').value = '';
+    document.getElementById('checkout-modal-title').innerHTML = '<i class="fas fa-sign-out-alt" style="color:#3b82f6;"></i> Check Out Equipment';
+    document.getElementById('checkout-save-btn').textContent = 'Check Out';
+    document.getElementById('checkout-save-btn').style.background = '';
+    document.getElementById('checkout-fields').style.display = 'block';
+    document.getElementById('checkin-fields').style.display = 'none';
+    document.getElementById('checkout-to').value = '';
+    document.getElementById('checkout-person-id').value = '';
+    _setIdType('university_id');
+    _setIdHeld(false);
+    document.getElementById('checkout-purpose').value = '';
+    document.getElementById('checkout-notes-hint').textContent = 'shown to every worker on this check-out';
+    _stuClear();
+    openModal('checkout-modal');
+    _stuSearch();
+}
+
+// ── Student link: search sign-in history, or show who is on a PC right now ──
+let _stuTimer = null, _stuSeq = 0, _stuList = [], _stuKb = -1;
+
+async function _stuSearch() {
+    const q = document.getElementById('co-stu-q').value.trim();
+    const seq = ++_stuSeq;
+    try {
+        const r = await fetch('/api/equipment/students?q=' + encodeURIComponent(q), { cache: 'no-store' });
+        const d = await r.json();
+        if (seq !== _stuSeq) return;  // a newer keystroke already answered
+        _stuList = (d && d.students) || [];
+    } catch (e) { if (seq === _stuSeq) _stuList = []; }
+    _stuKb = -1;
+    _stuRender(q);
+}
+
+function _stuRender(q) {
+    const box = document.getElementById('co-stu-results');
+    if (!_stuList.length) {
+        box.innerHTML = q.length >= 2 ? '<div class="co-stu-empty">No student found — you can still type their name below.</div>' : '';
+        return;
+    }
+    const head = q.length < 2 ? '<div class="co-stu-head"><span class="co-live"></span>On a PC right now</div>' : '';
+    box.innerHTML = head + _stuList.map((s, i) => `<button type="button" class="co-stu-row ${i === _stuKb ? 'kb' : ''}" data-act="stu-pick" data-idx="${i}">
+        <span class="co-stu-av">${esc(_initials(s.name || s.email))}</span>
+        <span class="co-stu-txt"><b>${esc(s.name || s.email)}</b><small>${esc(s.email)} · ${Number(s.visits) || 0} visit${s.visits === 1 ? '' : 's'}</small></span>
+        ${s.status === 'ban' ? '<span class="co-flag ban">Banned</span>' : s.status === 'watch' ? '<span class="co-flag watch">Watch</span>' : ''}
+        ${s.machine ? `<span class="co-live">${esc(s.machine)}</span>` : ''}
+    </button>`).join('');
+}
+
+function _stuPick(i) {
+    const s = _stuList[i];
+    if (!s) return;
+    document.getElementById('checkout-student-email').value = s.email;
+    const nameEl = document.getElementById('checkout-to');
+    if (s.name) nameEl.value = s.name;
+    const picked = document.getElementById('co-stu-picked');
+    picked.innerHTML = `<span class="co-stu-av">${esc(_initials(s.name || s.email))}</span>
+        <span class="co-stu-txt"><b>${esc(s.name || s.email)}</b><small>${esc(s.email)}${s.machine ? '' : ' · not on a PC'}</small></span>
+        ${s.status === 'ban' ? '<span class="co-flag ban">Banned</span>' : s.status === 'watch' ? '<span class="co-flag watch">Watch</span>' : ''}
+        ${s.machine ? `<span class="co-live">On ${esc(s.machine)}</span>` : ''}
+        <button type="button" class="co-stu-clear" data-act="stu-clear">Change</button>`;
+    picked.style.display = 'flex';
+    document.getElementById('co-stu-search-wrap').style.display = 'none';
+    if (s.status === 'ban') showToast('Heads up: this student is banned from the arena', 'error');
+    document.getElementById(document.getElementById('checkout-person-id').value ? 'checkout-purpose' : 'checkout-person-id').focus();
+}
+
+function _stuClear() {
+    document.getElementById('checkout-student-email').value = '';
+    document.getElementById('co-stu-picked').style.display = 'none';
+    document.getElementById('co-stu-picked').innerHTML = '';
+    document.getElementById('co-stu-search-wrap').style.display = '';
+    document.getElementById('co-stu-q').value = '';
+    document.getElementById('co-stu-results').innerHTML = '';
+    _stuList = []; _stuKb = -1;
+}
+
+(function () {
+    const q = document.getElementById('co-stu-q');
+    if (!q) return;
+    q.addEventListener('input', () => { clearTimeout(_stuTimer); _stuTimer = setTimeout(_stuSearch, 220); });
+    q.addEventListener('keydown', e => {
+        if (!_stuList.length) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            _stuKb = (_stuKb + (e.key === 'ArrowDown' ? 1 : -1) + _stuList.length) % _stuList.length;
+            _stuRender(q.value.trim());
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            _stuPick(_stuKb >= 0 ? _stuKb : 0);
+        }
+    });
+})();
+
+// "Check In" from the Equipment list: pick WHICH active checkout is coming back,
+// so one person's return never closes someone else's record.
+function openCheckinForItem(item) {
+    const recs = activeFor(item.id);
+    _prepCheckinModal(item.id, item.name, '', recs.length === 1 ? recs[0].quantity : 0);
+    const grp = document.getElementById('checkin-record-group');
+    const sel = document.getElementById('checkin-record-select');
+    if (recs.length) {
+        sel.innerHTML = (recs.length > 1 ? '<option value="">— Select who is returning it —</option>' : '') + recs.map(r => {
+            const who = r.checkout_type === 'arena' ? 'Arena Use' + (r.purpose ? ' (' + r.purpose + ')' : '') : (r.checked_out_to || 'Unknown');
+            return `<option value="${esc(r.id)}">${esc(who)} · ×${Number(r.quantity) || 0} · out ${esc(_sinceText(r.checked_out_at))}</option>`;
+        }).join('');
+        grp.style.display = '';
+        document.getElementById('checkin-person-group').style.display = 'none';
+        onCheckinRecordPick();
+    } else {
+        document.getElementById('checkin-person-info').innerHTML = `<em>No individual checkout record — returning ${item.checked_out} item${item.checked_out !== 1 ? 's' : ''} to stock.</em>`;
+    }
     openModal('checkout-modal');
 }
+
+function onCheckinRecordPick() {
+    const id = document.getElementById('checkin-record-select').value;
+    document.getElementById('checkout-record-id').value = id;
+    const r = id ? findCheckout(id) : null;
+    const q = document.getElementById('checkout-quantity');
+    const hint = document.getElementById('checkin-record-hint');
+    if (r) {
+        q.value = r.quantity; q.max = r.quantity;
+        hint.textContent = r.quantity > 1 ? `Returning fewer than ${r.quantity} keeps the rest on this checkout.` : '';
+    } else {
+        q.value = 1; q.removeAttribute('max');
+        hint.textContent = '';
+    }
+    _paintIdReturn();
+}
+
+function openCheckinFromCheckout(checkoutId) {
+    const co = findCheckout(checkoutId);
+    if (!co) { showToast('That checkout is no longer active — refreshing', 'error'); loadEquipment(true); return; }
+    _prepCheckinModal(co.item_id, co.item_name, co.id, co.quantity);
+    document.getElementById('checkin-person-info').innerHTML = `
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <i class="fas fa-user" style="color: #3b82f6;"></i>
+            ${_whoHTML(co, co.checked_out_to, 'who-strong')}
+            ${co.person_id ? `<span class="co-tag id"><i class="fas fa-id-card"></i> ${esc(co.person_id)}</span>` : ''}
+            ${co.live_machine ? `<span class="co-live">On ${esc(co.live_machine)}</span>` : ''}
+            <span>has ×${Number(co.quantity) || 0}${co.quantity > 1 ? ' — returning fewer keeps the rest checked out' : ''}</span>
+        </div>`;
+    _paintIdReturn();
+    openModal('checkout-modal');
+}
+
+// ── ID controls ──
+function _setIdType(v) {
+    document.getElementById('checkout-id-type').value = v;
+    document.querySelectorAll('#id-types [data-idt]').forEach(b => b.classList.toggle('on', b.dataset.idt === v));
+}
+function _setIdHeld(on) {
+    const cb = document.getElementById('checkout-id-held');
+    cb.checked = !!on;
+    document.getElementById('id-hold-card').classList.toggle('on', !!on);
+}
+// The record a check-in is closing (if any) and whether it still has an ID at the desk.
+function _checkinRecord() {
+    const id = document.getElementById('checkout-record-id').value;
+    return id ? findCheckout(id) : null;
+}
+function _idReturnNeeded() {
+    if (document.getElementById('checkout-action').value === 'checkout') return false;
+    const r = _checkinRecord();
+    if (!r || r.checkout_type === 'arena' || !r.id_held) return false;
+    const q = parseInt(document.getElementById('checkout-quantity').value, 10) || 0;
+    return q >= Number(r.quantity);
+}
+function _paintIdReturn() {
+    const grp = document.getElementById('id-return-group');
+    const r = _checkinRecord();
+    const show = document.getElementById('checkout-action').value !== 'checkout' && r && r.checkout_type !== 'arena' && r.id_held;
+    grp.style.display = show ? '' : 'none';
+    if (!show) return;
+    const full = _idReturnNeeded();
+    document.getElementById('id-return-card').style.display = full ? '' : 'none';
+    document.getElementById('id-keep-note').style.display = full ? 'none' : 'flex';
+    document.getElementById('id-return-title').textContent = `I handed back their ${formatIdType(r.id_type)}`;
+    document.getElementById('id-return-sub').textContent = `${r.checked_out_to || 'Borrower'} · ID ${r.person_id || ''}. Give it back before you finish.`;
+}
+(function wireIdControls() {
+    const types = document.getElementById('id-types');
+    if (!types) return;
+    types.addEventListener('click', e => { const b = e.target.closest('[data-idt]'); if (b) _setIdType(b.dataset.idt); });
+    document.getElementById('checkout-id-held').addEventListener('change', e => document.getElementById('id-hold-card').classList.toggle('on', e.target.checked));
+    document.getElementById('checkin-id-returned').addEventListener('change', e => document.getElementById('id-return-card').classList.toggle('on', e.target.checked));
+    document.getElementById('checkout-quantity').addEventListener('input', _paintIdReturn);
+    // Enter in a note box posts it.
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('input[data-note-for]')) return;
+        e.preventDefault();
+        addCheckoutNote(e.target.dataset.noteFor, e.target.nextElementSibling);
+    });
+})();
 
 function selectCondition(el, value) {
     document.querySelectorAll('#condition-group .condition-option').forEach(o => o.classList.remove('selected'));
@@ -1558,19 +2515,24 @@ function resetConditionGroup() {
 
 async function saveCheckout() {
     const itemId = document.getElementById('checkout-item-id').value;
-    const action = document.getElementById('checkout-action').value;
+    const action = document.getElementById('checkout-action').value === 'checkout' ? 'checkout' : 'checkin';
     const isCheckout = action === 'checkout';
+    const qInput = document.getElementById('checkout-quantity');
 
     const payload = {
-        quantity: parseInt(document.getElementById('checkout-quantity').value) || 1,
+        quantity: parseInt(qInput.value, 10) || 0,
         notes: document.getElementById('checkout-notes').value.trim()
     };
+    if (payload.quantity < 1) { showToast('Quantity must be at least 1', 'error'); return; }
+    if (qInput.max && payload.quantity > Number(qInput.max)) { showToast(`Only ${qInput.max} available for this`, 'error'); return; }
 
     if (isCheckout) {
         payload.checked_out_to = document.getElementById('checkout-to').value.trim();
         payload.person_id = document.getElementById('checkout-person-id').value.trim();
         payload.id_type = document.getElementById('checkout-id-type').value;
         payload.purpose = document.getElementById('checkout-purpose').value;
+        payload.student_email = document.getElementById('checkout-student-email').value;
+        payload.id_held = document.getElementById('checkout-id-held').checked;
 
         if (!payload.checked_out_to) {
             showToast('Full name of person is required', 'error');
@@ -1578,6 +2540,14 @@ async function saveCheckout() {
         }
         if (!payload.person_id) {
             showToast('ID number is required for checkout', 'error');
+            document.getElementById('checkout-person-id').focus();
+            return;
+        }
+        if (!payload.id_held) {
+            showToast("Take their ID and hold it at the desk first", 'error');
+            const card = document.getElementById('id-hold-card');
+            card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+            card.scrollIntoView({ block: 'center', behavior: 'smooth' });
             return;
         }
         if (!payload.purpose) {
@@ -1586,47 +2556,66 @@ async function saveCheckout() {
         }
     } else {
         const checkoutId = document.getElementById('checkout-record-id').value;
+        const pickerShown = document.getElementById('checkin-record-group').style.display !== 'none';
+        if (pickerShown && !checkoutId) { showToast('Choose whose return this is', 'error'); return; }
         if (checkoutId) payload.checkout_id = checkoutId;
+        if (_idReturnNeeded()) {
+            if (!document.getElementById('checkin-id-returned').checked) {
+                showToast('Hand their ID back and tick the box first', 'error');
+                const card = document.getElementById('id-return-card');
+                card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+                return;
+            }
+            payload.id_returned = true;
+        }
         const selectedCondition = document.querySelector('#condition-group input[name="condition"]:checked');
         payload.condition = selectedCondition ? selectedCondition.value : 'good';
     }
 
+    const btn = document.getElementById('checkout-save-btn');
+    btn.disabled = true;   // no double-submits
     try {
-        const resp = await fetch(`/api/equipment/${itemId}/${action}`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+        const resp = await fetch(`/api/equipment/${encodeURIComponent(itemId)}/${action}`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
         const data = await resp.json();
         if (data.success) {
             closeModal('checkout-modal');
-            showToast(isCheckout ? 'Equipment checked out' : 'Equipment checked in', 'success');
-            await loadEquipment();
+            showToast(isCheckout ? 'Checked out. Keep their ID at the desk.' : (payload.id_returned ? 'Checked in. ID handed back.' : 'Equipment checked in'), 'success');
         } else showToast(data.message || 'Failed', 'error');
+        await loadEquipment(true);
     } catch (e) { console.error('saveCheckout error:', e); showToast('Network error', 'error'); }
+    finally { btn.disabled = false; }
 }
 
-function openReport(itemId, itemName) {
+function openReport(itemId) {
+    const item = findItem(itemId);
+    if (!item) return;
     document.getElementById('report-item-id').value = itemId;
-    document.getElementById('report-item-name').textContent = itemName;
+    document.getElementById('report-item-name').textContent = item.name;
     document.getElementById('report-type').value = 'missing';
     document.getElementById('report-quantity').value = 1;
     document.getElementById('report-notes').value = '';
     openModal('report-modal');
 }
 
-async function submitReport() {
+async function submitReport(btn) {
     const payload = {
         type: document.getElementById('report-type').value,
-        quantity: parseInt(document.getElementById('report-quantity').value) || 1,
+        quantity: parseInt(document.getElementById('report-quantity').value, 10) || 0,
         notes: document.getElementById('report-notes').value.trim()
     };
+    if (payload.quantity < 1) { showToast('Quantity must be at least 1', 'error'); return; }
     const itemId = document.getElementById('report-item-id').value;
+    if (btn) btn.disabled = true;
     try {
-        const resp = await fetch(`/api/equipment/${itemId}/report`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+        const resp = await fetch(`/api/equipment/${encodeURIComponent(itemId)}/report`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
         const data = await resp.json();
         if (data.success) {
             closeModal('report-modal');
             showToast('Report submitted', 'success');
-            await loadEquipment();
+            await loadEquipment(true);
         } else showToast(data.message || 'Failed', 'error');
     } catch (e) { console.error('submitReport error:', e); showToast('Network error', 'error'); }
+    finally { if (btn) btn.disabled = false; }
 }
 
 async function resolveReport(reportId) {
@@ -1634,13 +2623,13 @@ async function resolveReport(reportId) {
     if (resolution === null) return;
     const recovered = confirm('Was the equipment recovered?');
     try {
-        const resp = await fetch(`/api/equipment/reports/${reportId}/resolve`, {
+        const resp = await fetch(`/api/equipment/reports/${encodeURIComponent(reportId)}/resolve`, {
             method: 'POST',
             headers: {'Content-Type':'application/json'},
             body: JSON.stringify({ resolution, recovered })
         });
         const data = await resp.json();
-        if (data.success) { showToast('Report resolved', 'success'); await loadEquipment(); }
+        if (data.success) { showToast('Report resolved', 'success'); await loadEquipment(true); }
         else showToast(data.message || 'Failed', 'error');
     } catch (e) { console.error('resolveReport error:', e); showToast('Network error', 'error'); }
 }
@@ -1654,6 +2643,42 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => {
     overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('active'); });
 });
 
-document.addEventListener('DOMContentLoaded', loadEquipment);
+// All list buttons use data-act + record ids (no names inside inline handlers),
+// so names with quotes/apostrophes can never break a button or inject script.
+document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    const id = b.dataset.id;
+    switch (b.dataset.act) {
+        case 'checkout': openCheckout(id, 'checkout'); break;
+        case 'checkin': openCheckout(id, 'checkin'); break;
+        case 'arenause': openArenaUse(id); break;
+        case 'report': openReport(id); break;
+        case 'edit': openEditModal(id); break;
+        case 'delete': deleteItem(id); break;
+        case 'return': openCheckinFromCheckout(id); break;
+        case 'stop': stopArenaUse(id); break;
+        case 'resolve': resolveReport(id); break;
+        case 'go': switchTab(b.dataset.tab); break;
+        case 'cat': _eqCat = b.dataset.cat; renderEquipmentTable(); break;
+        case 'stu-pick': _stuPick(Number(b.dataset.idx)); break;
+        case 'stu-clear': _stuClear(); document.getElementById('co-stu-q').focus(); _stuSearch(); break;
+        case 'note-add': addCheckoutNote(id, b); break;
+        case 'notes-toggle':
+            if (_openThreads.has(id)) _openThreads.delete(id); else _openThreads.add(id);
+            renderActiveCheckouts(); renderArenaUse(); break;
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    const t = tabFromHash();
+    if (t) switchTab(t);
+    loadEquipment(true);
+    // Live: other workers' check-outs/ins show up without a refresh. Skipped while a
+    // modal is open so the form you're filling in never changes underneath you.
+    setInterval(() => { if (!document.hidden && !document.querySelector('.modal-overlay.active')) loadEquipment(); }, 15000);
+    setInterval(tickDurations, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) loadEquipment(); });
+});
 </script>
 {% endblock %}

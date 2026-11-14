@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0a0a14">
     <title>Login - Nova</title>
     
     <!-- Favicon -->
@@ -543,199 +544,199 @@
             transform: none;
         }
 
-        /* ===== LOADING OVERLAY ===== */
+        /* ===== WELCOME / LAUNCH SCREEN ===== */
         .loading-overlay {
             position: fixed;
             inset: 0;
-            background: var(--background);
             z-index: 9999;
             display: none;
             align-items: center;
             justify-content: center;
-            flex-direction: column;
+            overflow: hidden;
+            background: radial-gradient(120% 90% at 50% 40%, #130e29 0%, #0a0a14 55%, #05050b 100%);
         }
-        .loading-overlay.active {
-            display: flex;
-            animation: lo-fadeIn .5s ease;
-        }
+        .loading-overlay.active { display: flex; animation: lo-fadeIn .45s ease both; }
         @keyframes lo-fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-        /* Background ambience */
-        .lo-bg {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            overflow: hidden;
+        .lo-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+        .lo-aurora {
+            position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%;
+            filter: blur(90px); opacity: 0;
+            animation: lo-show 1.2s ease forwards, lo-drift 14s ease-in-out infinite alternate;
         }
-        .lo-glow {
-            position: absolute;
-            border-radius: 50%;
-            filter: blur(100px);
-            opacity: 0;
-            animation: lo-glowIn 1s ease forwards;
+        .lo-aurora.a1 { background: radial-gradient(circle, rgba(124,58,237,.55), transparent 65%); top: -25vmax; left: -15vmax; }
+        .lo-aurora.a2 { background: radial-gradient(circle, rgba(34,211,238,.26), transparent 65%); bottom: -30vmax; right: -20vmax; animation-delay: .15s, -4s; }
+        .lo-aurora.a3 { background: radial-gradient(circle, rgba(236,72,153,.16), transparent 65%); top: 35%; left: 58%; width: 40vmax; height: 40vmax; animation-delay: .3s, -8s; }
+        @keyframes lo-drift { to { transform: translate(4vmax, 3vmax) scale(1.08); } }
+        .lo-stars {
+            position: absolute; inset: -260px; opacity: .55;
+            background-image:
+                radial-gradient(1px 1px at 20px 30px, rgba(255,255,255,.75), transparent 60%),
+                radial-gradient(1px 1px at 140px 80px, rgba(255,255,255,.5), transparent 60%),
+                radial-gradient(1.5px 1.5px at 90px 160px, rgba(196,181,253,.85), transparent 60%),
+                radial-gradient(1px 1px at 210px 220px, rgba(255,255,255,.4), transparent 60%),
+                radial-gradient(1.2px 1.2px at 265px 45px, rgba(103,232,249,.7), transparent 60%);
+            background-size: 300px 260px;
+            animation: lo-stars 50s linear infinite;
         }
-        .lo-glow.g1 {
-            width: 500px;
-            height: 500px;
-            background: rgba(124,58,237,.12);
-            top: 50%;
-            left: 50%;
-            transform: translate(-55%,-55%);
-            animation-delay: .1s;
+        @keyframes lo-stars { to { transform: translate3d(-300px, -260px, 0); } }
+        .lo-floor {
+            position: absolute; left: -50%; right: -50%; bottom: -12%; height: 55%; opacity: .5;
+            background-image: linear-gradient(rgba(139,92,246,.28) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(139,92,246,.28) 1px, transparent 1px);
+            background-size: 64px 64px;
+            transform: perspective(520px) rotateX(64deg);
+            transform-origin: 50% 100%;
+            -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 85%);
+            mask-image: linear-gradient(to top, #000 10%, transparent 85%);
+            animation: lo-floor 1.6s linear infinite;
         }
-        .lo-glow.g2 {
-            width: 350px;
-            height: 350px;
-            background: rgba(99,102,241,.06);
-            top: 50%;
-            left: 50%;
-            transform: translate(-40%,-45%);
-            animation-delay: .3s;
-        }
-        @keyframes lo-glowIn { to { opacity: 1; } }
+        @keyframes lo-floor { to { background-position: 0 64px, 0 0; } }
 
-        .lo-grid {
-            position: absolute;
-            inset: 0;
-            background-image: linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px),
-                              linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px);
-            background-size: 60px 60px;
-            mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, black 30%, transparent 100%);
-            -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, black 30%, transparent 100%);
-        }
-
-        /* Center stage */
         .lo-stage {
-            position: relative;
-            z-index: 2;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+            position: relative; z-index: 2;
+            display: flex; flex-direction: column; align-items: center;
+            text-align: center; padding: 0 24px;
         }
+        .loading-overlay.launch .lo-stage { animation: lo-launch .5s cubic-bezier(.7,0,.84,0) forwards; }
+        @keyframes lo-launch { to { opacity: 0; transform: scale(1.14); filter: blur(6px); } }
+        .lo-flash {
+            position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
+            background: radial-gradient(circle at 50% 40%, rgba(196,181,253,.5), rgba(124,58,237,.14) 35%, transparent 70%);
+        }
+        .loading-overlay.launch .lo-flash { animation: lo-flash .6s ease-out forwards; }
+        @keyframes lo-flash { 0% { opacity: 0; transform: scale(.6); } 45% { opacity: 1; } 100% { opacity: 0; transform: scale(1.7); } }
 
-        /* Logo */
-        .lo-logo-wrap {
-            position: relative;
-            margin-bottom: 32px;
+        /* Logo core: spinning gradient rings + suite logos spiraling in */
+        .lo-core { position: relative; width: 156px; height: 156px; margin-bottom: 28px; display: flex; align-items: center; justify-content: center; }
+        .lo-ring {
+            position: absolute; inset: 0; border-radius: 50%; padding: 2px; opacity: 0;
+            background: conic-gradient(from 0deg, transparent 0 15%, #a78bfa 38%, #22d3ee 58%, transparent 78%);
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+            animation: lo-spin 2.2s linear infinite, lo-show .6s ease .15s forwards;
         }
-        .lo-logo-ring {
-            position: absolute;
-            inset: -16px;
-            border-radius: 50%;
-            border: 1.5px solid rgba(124,58,237,.2);
-            opacity: 0;
-            animation: lo-ringExpand 1.2s cubic-bezier(.23,1,.32,1) forwards;
+        .lo-ring.r2 {
+            inset: 16px;
+            background: conic-gradient(from 180deg, transparent 0 30%, rgba(167,139,250,.75) 50%, transparent 70%);
+            animation: lo-spin 3.4s linear infinite reverse, lo-show .6s ease .3s forwards;
         }
-        .lo-logo-ring:nth-child(2) {
-            inset: -32px;
-            border-color: rgba(99,102,241,.1);
-            animation-delay: .12s;
+        .lo-halo {
+            position: absolute; inset: 22px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(124,58,237,.5), transparent 70%);
+            filter: blur(14px);
+            animation: lo-breathe 2.4s ease-in-out infinite;
         }
-        @keyframes lo-ringExpand {
-            0% { transform: scale(.7); opacity: 0; }
-            60% { opacity: .8; }
-            100% { transform: scale(1); opacity: .4; }
-        }
-        .lo-logo-glow {
-            position: absolute;
-            inset: -6px;
-            border-radius: 28px;
-            background: rgba(124,58,237,.15);
-            filter: blur(18px);
-            animation: lo-logoPulse 3s ease-in-out infinite .8s;
-        }
-        @keyframes lo-logoPulse {
-            0%, 100% { opacity: .25; transform: scale(1); }
-            50% { opacity: .5; transform: scale(1.06); }
-        }
+        @keyframes lo-breathe { 50% { transform: scale(1.18); opacity: .7; } }
+        @keyframes lo-spin { to { transform: rotate(360deg); } }
+        @keyframes lo-show { to { opacity: 1; } }
         .lo-logo {
-            position: relative;
-            width: 96px;
-            height: 96px;
-            border-radius: 24px;
-            overflow: hidden;
-            box-shadow: 0 0 40px rgba(124,58,237,.2), 0 16px 40px rgba(0,0,0,.3);
-            opacity: 0;
-            transform: scale(.85);
-            animation: lo-logoIn .6s cubic-bezier(.23,1,.32,1) .2s forwards;
-            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-            padding: 2px;
+            position: relative; z-index: 2; width: 84px; height: 84px; border-radius: 22px; overflow: hidden; padding: 2px;
+            background: linear-gradient(135deg, #8b5cf6, #22d3ee);
+            box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 18px 50px rgba(124,58,237,.45);
+            opacity: 0; transform: scale(.6) rotate(-8deg);
+            animation: lo-logoIn .8s cubic-bezier(.34,1.56,.64,1) .1s forwards;
         }
-        .lo-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: 22px; }
-        @keyframes lo-logoIn {
-            to { opacity: 1; transform: scale(1); }
+        .lo-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: 20px; display: block; }
+        @keyframes lo-logoIn { to { opacity: 1; transform: scale(1) rotate(0deg); } }
+        .lo-sat {
+            position: absolute; top: 50%; left: 50%; z-index: 1;
+            width: 32px; height: 32px; margin: -16px 0 0 -16px;
+            border-radius: 10px; overflow: hidden; background: #151227;
+            border: 1px solid rgba(255,255,255,.14); box-shadow: 0 6px 16px rgba(0,0,0,.45);
+            opacity: 0;
+            transform: rotate(var(--a)) translateX(118px) rotate(calc(var(--a) * -1)) scale(1);
+            animation: lo-show .4s ease var(--d1) forwards, lo-satIn .9s cubic-bezier(.55,0,.45,1) var(--d2) forwards;
+        }
+        .lo-sat img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        @keyframes lo-satIn {
+            from { opacity: 1; transform: rotate(var(--a)) translateX(118px) rotate(calc(var(--a) * -1)) scale(1); }
+            to { opacity: 0; transform: rotate(calc(var(--a) + 140deg)) translateX(0px) rotate(calc((var(--a) + 140deg) * -1)) scale(.3); }
         }
 
-        /* Welcome text */
-        .lo-welcome {
-            text-align: center;
-            margin-bottom: 28px;
+        /* Greeting */
+        .lo-hello {
+            font-size: 12px; font-weight: 700; letter-spacing: .32em; text-transform: uppercase; color: #a5b4fc;
+            opacity: 0; animation: lo-up .6s ease .35s forwards;
+        }
+        .lo-name {
+            font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1;
+            margin: 8px 0 14px; max-width: 90vw; overflow-wrap: anywhere;
+            background: linear-gradient(90deg, #fff 0%, #ddd6fe 30%, #67e8f9 50%, #ddd6fe 70%, #fff 100%);
+            background-size: 200% 100%;
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
             opacity: 0;
-            transform: translateY(12px);
-            animation: lo-txtIn .6s ease .5s forwards;
+            animation: lo-up .7s cubic-bezier(.2,.8,.2,1) .45s forwards, lo-sheen 3s linear 1.1s infinite;
         }
-        .lo-welcome h2 {
-            font-size: 26px;
-            font-weight: 700;
-            background: linear-gradient(135deg, #ffffff 30%, var(--primary-light) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 6px;
-            letter-spacing: -.3px;
+        @keyframes lo-sheen { to { background-position: -200% 0; } }
+        @keyframes lo-up { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
+        .lo-role {
+            display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+            font-size: 12.5px; font-weight: 600; color: #e9d5ff;
+            background: rgba(124,58,237,.14); border: 1px solid rgba(167,139,250,.3);
+            opacity: 0; animation: lo-up .6s ease .6s forwards;
         }
-        .lo-welcome p {
-            color: var(--text-secondary);
-            font-size: 14px;
-            transition: opacity .3s;
-        }
-        @keyframes lo-txtIn { to { opacity: 1; transform: translateY(0); } }
+        .lo-role[hidden] { display: none; }
+        .lo-role .dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; }
 
-        /* Progress bar */
-        .lo-bar-wrap {
-            width: 260px;
-            opacity: 0;
-            animation: lo-txtIn .5s ease .7s forwards;
+        /* Live checklist */
+        .lo-checks { margin-top: 30px; display: flex; flex-direction: column; gap: 11px; min-width: 250px; text-align: left; }
+        .lo-check {
+            display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500;
+            color: rgba(255,255,255,.32); transition: color .3s;
+            opacity: 0; animation: lo-up .5s ease forwards;
         }
-        .lo-bar {
-            width: 100%;
-            height: 3px;
-            background: rgba(255,255,255,.05);
-            border-radius: 2px;
-            overflow: hidden;
+        .lo-check:nth-child(1) { animation-delay: .7s; }
+        .lo-check:nth-child(2) { animation-delay: .8s; }
+        .lo-check:nth-child(3) { animation-delay: .9s; }
+        .lo-check .ic {
+            width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            border: 1.5px solid rgba(255,255,255,.14); transition: background .3s, border-color .3s, box-shadow .3s;
         }
-        .lo-bar-fill {
-            height: 100%;
-            background: linear-gradient(90deg, var(--primary), var(--primary-light));
-            border-radius: 2px;
-            width: 0%;
-            transition: width .6s cubic-bezier(.4,0,.2,1);
-            box-shadow: 0 0 12px rgba(124,58,237,.3);
+        .lo-check .ic svg { width: 12px; height: 12px; fill: none; stroke: #04130c; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 14; stroke-dashoffset: 14; }
+        .lo-check.active { color: #e5e7eb; }
+        .lo-check.active .ic { border-color: rgba(167,139,250,.3); border-top-color: #a78bfa; animation: lo-spin .8s linear infinite; }
+        .lo-check.done { color: #c4b5fd; }
+        .lo-check.done .ic {
+            border-color: transparent; background: linear-gradient(135deg, #10b981, #34d399);
+            box-shadow: 0 0 12px rgba(16,185,129,.45); animation: lo-pop .35s cubic-bezier(.34,1.56,.64,1);
         }
+        .lo-check.done .ic svg { animation: lo-draw .3s ease .1s forwards; }
+        @keyframes lo-draw { to { stroke-dashoffset: 0; } }
+        @keyframes lo-pop { from { transform: scale(.55); } to { transform: scale(1); } }
 
-        /* Status steps */
-        .lo-steps {
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            margin-top: 20px;
-            opacity: 0;
-            animation: lo-txtIn .5s ease .8s forwards;
+        .lo-progress {
+            width: 300px; max-width: 80vw; height: 4px; margin-top: 26px; border-radius: 99px;
+            background: rgba(255,255,255,.07); overflow: hidden;
+            opacity: 0; animation: lo-up .5s ease .95s forwards;
         }
-        .lo-step-dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: rgba(255,255,255,.1);
-            transition: all .4s ease;
+        .lo-progress i {
+            position: relative; display: block; height: 100%; width: 0; border-radius: inherit; overflow: hidden;
+            background: linear-gradient(90deg, #7c3aed, #a78bfa, #22d3ee);
+            box-shadow: 0 0 14px rgba(167,139,250,.6);
+            transition: width .55s cubic-bezier(.4,0,.2,1);
         }
-        .lo-step-dot.active {
-            background: var(--primary-light);
-            box-shadow: 0 0 10px rgba(124,58,237,.4);
+        .lo-progress i::after {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+            transform: translateX(-100%); animation: lo-shine 1.1s ease-in-out infinite;
         }
-        .lo-step-dot.completed {
-            background: var(--success);
-            box-shadow: 0 0 8px rgba(34,197,94,.3);
+        @keyframes lo-shine { to { transform: translateX(100%); } }
+
+        .lo-foot {
+            position: absolute; bottom: 28px; left: 0; right: 0; z-index: 2; text-align: center;
+            font-size: 12px; letter-spacing: .04em; color: rgba(255,255,255,.38);
+            opacity: 0; animation: lo-up .6s ease 1s forwards;
+        }
+        .lo-foot b { color: rgba(255,255,255,.65); font-weight: 600; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .loading-overlay *, .loading-overlay *::before, .loading-overlay *::after {
+                animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+            }
         }
 
         /* Launch transition — keep overlay solid while navigating */
@@ -1020,40 +1021,288 @@
                 padding: 16px;
             }
         }
+
+        /* ===== LOGIN v2 — same visual language as the welcome/launch screen ===== */
+        body {
+            color: var(--text-primary);
+            background: radial-gradient(120% 90% at 30% 35%, #130e29 0%, #0a0a14 55%, #05050b 100%);
+        }
+        .lo-bg.lg-bg { position: fixed; z-index: 0; }
+        .lg-bg .lo-floor { opacity: .32; }
+        .login-wrapper { position: relative; z-index: 1; }
+        .branding-side, .login-side { background: transparent; }
+        .branding-bg { display: none; }
+        .particle { background: #c4b5fd; box-shadow: 0 0 8px rgba(167,139,250,.9); }
+        .login-side::before {
+            content: ''; position: absolute; left: 0; top: 14%; bottom: 14%; width: 1px;
+            background: linear-gradient(transparent, rgba(167,139,250,.28), rgba(34,211,238,.18), transparent);
+        }
+
+        /* Logo showcase */
+        .logo-showcase::before {
+            content: ''; position: absolute; width: 250px; height: 250px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(124,58,237,.5), rgba(34,211,238,.08) 55%, transparent 72%);
+            filter: blur(22px); animation: lo-breathe 3.2s ease-in-out infinite;
+        }
+        .orbit-ring { border: 1px solid rgba(167,139,250,.07); animation: none; }
+        .orbit-ring::before {
+            content: ''; position: absolute; inset: -1px; border-radius: 50%; padding: 1.5px;
+            background: conic-gradient(from 0deg, transparent 0 18%, rgba(167,139,250,.85) 42%, rgba(34,211,238,.75) 58%, transparent 78%);
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+            animation: lo-spin 9s linear infinite;
+        }
+        .orbit-ring:nth-child(2)::before { animation-duration: 15s; animation-direction: reverse; opacity: .6; }
+        .orbit-ring:nth-child(3)::before { animation-duration: 24s; opacity: .35; }
+        .main-logo {
+            background: linear-gradient(135deg, #8b5cf6, #22d3ee);
+            box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 0 90px rgba(124,58,237,.5), 0 30px 60px rgba(0,0,0,.55);
+        }
+        .satellite-logo {
+            background: linear-gradient(135deg, rgba(139,92,246,.9), rgba(34,211,238,.8));
+            box-shadow: 0 0 26px rgba(124,58,237,.4), 0 10px 26px rgba(0,0,0,.5);
+        }
+        .satellite-logo:hover { box-shadow: 0 0 44px rgba(167,139,250,.7); }
+
+        .branding-text h1 {
+            font-size: 56px; letter-spacing: -.03em;
+            background: linear-gradient(90deg, #fff 0%, #ddd6fe 30%, #67e8f9 50%, #ddd6fe 70%, #fff 100%);
+            background-size: 200% 100%;
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            animation: lo-sheen 5s linear infinite;
+        }
+        .branding-text p { color: #a5b4fc; font-size: 15px; }
+        .lg-chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+        .lg-chips span {
+            display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px;
+            font-size: 12px; font-weight: 600; color: #ddd6fe;
+            background: rgba(124,58,237,.12); border: 1px solid rgba(167,139,250,.22);
+            backdrop-filter: blur(8px);
+        }
+        .lg-chips i { color: #67e8f9; font-size: 11px; }
+
+        /* Glass login card */
+        .login-card {
+            position: relative; max-width: 440px; padding: 40px 38px 32px; border-radius: 26px;
+            background: linear-gradient(180deg, rgba(28,22,56,.72), rgba(13,11,27,.78));
+            border: 1px solid rgba(167,139,250,.14);
+            box-shadow: 0 40px 100px -24px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06);
+            -webkit-backdrop-filter: blur(18px) saturate(140%);
+            backdrop-filter: blur(18px) saturate(140%);
+            animation: lg-cardIn .8s cubic-bezier(.2,.8,.2,1) .1s both;
+        }
+        .login-card::before {
+            content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+            background: linear-gradient(140deg, rgba(167,139,250,.65), transparent 32%, transparent 68%, rgba(34,211,238,.5));
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+        }
+        @keyframes lg-cardIn { from { opacity: 0; transform: translateY(26px) scale(.98); } to { opacity: 1; transform: none; } }
+        .login-header { margin-bottom: 30px; }
+        .lg-mark {
+            width: 50px; height: 50px; border-radius: 15px; padding: 2px; margin-bottom: 20px;
+            background: linear-gradient(135deg, #8b5cf6, #22d3ee);
+            box-shadow: 0 10px 30px -6px rgba(124,58,237,.7);
+        }
+        .lg-mark img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; display: block; }
+        .lg-eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: #a5b4fc; margin-bottom: 8px; }
+        .login-header h2 {
+            font-size: 34px; font-weight: 800; letter-spacing: -.02em;
+            background: linear-gradient(135deg, #fff 35%, #c4b5fd 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .login-header p { color: #a1a1aa; font-size: 14.5px; }
+
+        .form-group { margin-bottom: 20px; }
+        .form-group label { font-size: 13px; color: #d4d4d8; margin-bottom: 9px; }
+        .form-input {
+            padding: 16px 18px 16px 50px; font-size: 15px; border-radius: 14px;
+            background: rgba(8,7,18,.55); border: 1px solid rgba(167,139,250,.16);
+            transition: border-color .25s, box-shadow .25s, background .25s;
+        }
+        .form-input:hover { border-color: rgba(167,139,250,.32); }
+        .form-input:focus {
+            background: rgba(14,11,30,.85); border-color: rgba(167,139,250,.8);
+            box-shadow: 0 0 0 4px rgba(124,58,237,.18), 0 0 32px -6px rgba(124,58,237,.65);
+        }
+        .form-input:focus ~ i { color: #c4b5fd; }
+        .form-input::placeholder { color: #71717a; }
+        .form-input.error { border-color: var(--danger); }
+        /* Keep browser-autofilled fields dark instead of the default white/yellow */
+        .form-input:-webkit-autofill, .form-input:-webkit-autofill:hover, .form-input:-webkit-autofill:focus {
+            -webkit-text-fill-color: #fafafa; caret-color: #fafafa;
+            -webkit-box-shadow: 0 0 0 1000px #100d22 inset;
+            transition: background-color 99999s ease-out;
+        }
+        .lg-caps {
+            display: flex; align-items: center; gap: 7px; margin-top: 9px;
+            font-size: 12.5px; font-weight: 600; color: #fbbf24;
+        }
+        .lg-caps[hidden] { display: none; }
+
+        .submit-btn {
+            margin-top: 6px; padding: 17px; font-size: 15.5px; font-weight: 700; letter-spacing: .01em;
+            background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 50%, #0e7490 135%);
+            box-shadow: 0 14px 32px -10px rgba(124,58,237,.75), inset 0 1px 0 rgba(255,255,255,.18);
+        }
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 44px -10px rgba(124,58,237,.9), 0 0 0 1px rgba(196,181,253,.35), inset 0 1px 0 rgba(255,255,255,.25);
+        }
+        .submit-btn i { transition: transform .25s; }
+        .submit-btn:hover:not(:disabled) i { transform: translateX(3px); }
+        .lg-secure {
+            display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 22px;
+            font-size: 12px; color: #71717a;
+        }
+        .lg-secure i { color: #34d399; }
+
+        .error-message, .server-error { border-radius: 14px; background: rgba(239,68,68,.09); border-color: rgba(239,68,68,.28); }
+
+        .footer-credit { color: rgba(255,255,255,.5); opacity: .7; }
+        .confidential-btn {
+            border-radius: 999px; padding: 11px 18px;
+            background: rgba(239,68,68,.08); border-color: rgba(239,68,68,.28);
+            -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+        }
+        .modal-box { background: linear-gradient(180deg, #1a1534, #0f0c20); }
+
+        @media (max-width: 1024px) {
+            body { overflow-y: auto; }
+            .login-side::before { display: none; }
+            .branding-text h1 { font-size: 40px; }
+        }
+        /* Flow layout (no overlaps) + scale down on short windows / laptops at 125% */
+        body { overflow-x: hidden; overflow-y: auto; position: relative; }
+        .footer-credit, .confidential-btn { position: absolute; }
+        .branding-side { flex-direction: column; padding: 40px 32px 90px; }
+        .branding-text { position: relative; bottom: auto; margin-top: 18px; }
+        .login-side { padding: 40px 40px 90px; }
+        @media (max-height: 860px) and (min-width: 1025px) {
+            .logo-showcase { transform: scale(.78); margin: -44px 0; }
+            .branding-text { margin-top: 4px; }
+            .branding-text h1 { font-size: 46px; margin-bottom: 6px; }
+        }
+        @media (max-height: 700px) and (min-width: 1025px) {
+            .logo-showcase { transform: scale(.6); margin: -80px 0; }
+            .branding-side { padding-bottom: 70px; }
+            .branding-text h1 { font-size: 38px; }
+            .lg-chips { margin-top: 12px; }
+            .login-side { padding: 20px 40px 70px; }
+            .login-card { padding: 26px 32px 22px; }
+            .lg-mark { width: 40px; height: 40px; border-radius: 12px; margin-bottom: 12px; }
+            .lg-mark img { border-radius: 10px; }
+            .login-header { margin-bottom: 18px; }
+            .login-header h2 { font-size: 28px; }
+            .form-group { margin-bottom: 14px; }
+            .form-input { padding-top: 13px; padding-bottom: 13px; }
+            .submit-btn { padding: 14px; }
+            .lg-secure { margin-top: 14px; }
+        }
+        @media (max-width: 480px) {
+            .login-card { padding: 32px 22px 26px; border-radius: 22px; }
+            .login-header h2 { font-size: 28px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .lg-bg *, .orbit-container, .satellite-logo, .orbit-ring::before, .main-logo, .branding-text h1, .login-card, .logo-showcase::before {
+                animation: none !important;
+            }
+        }
+
+        /* Failed-attempt cooldown panel */
+        .lg-lock {
+            display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; margin-bottom: 22px; border-radius: 16px;
+            background: linear-gradient(135deg, rgba(245,158,11,.12), rgba(239,68,68,.08));
+            border: 1px solid rgba(245,158,11,.32);
+            animation: errorSlide .35s ease;
+        }
+        .lg-lock[hidden] { display: none; }
+        .lg-lock-ic {
+            width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(245,158,11,.16); color: #fbbf24; font-size: 17px;
+        }
+        .lg-lock-body { flex: 1; min-width: 0; }
+        .lg-lock h4 { color: #fbbf24; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+        .lg-lock p { color: #d4d4d8; font-size: 13px; line-height: 1.5; }
+        .lg-lock p b { color: #fff; font-variant-numeric: tabular-nums; }
+        .lg-lock-track { height: 4px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 10px; }
+        .lg-lock-track i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, #f59e0b, #ef4444); transition: width .25s linear; }
+        .form-input:disabled { opacity: .55; cursor: not-allowed; }
+
+        /* ===== PHONES & TABLETS ===== */
+        @media (max-width: 1024px) {
+            .login-wrapper { min-height: 100dvh; }
+            .login-side { order: -1; padding: 48px 20px 12px; }
+            .branding-side { padding: 12px 20px 120px; }
+            .logo-showcase { display: none; }
+            .branding-text { margin-top: 0; }
+            .branding-text h1 { font-size: 30px; margin-bottom: 4px; }
+            .branding-text p { font-size: 13px; }
+            .footer-credit, .confidential-btn { left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; }
+            .confidential-btn { bottom: calc(52px + env(safe-area-inset-bottom)); }
+            .confidential-btn:hover { transform: translateX(-50%) translateY(-2px); }
+            .footer-credit { bottom: calc(18px + env(safe-area-inset-bottom)); }
+        }
+        @media (max-width: 600px) {
+            .login-side { padding: calc(20px + env(safe-area-inset-top)) 14px 8px; }
+            .login-card { padding: 26px 20px 22px; border-radius: 22px; max-width: 100%; }
+            .lg-mark { width: 42px; height: 42px; border-radius: 13px; margin-bottom: 14px; }
+            .login-header { margin-bottom: 22px; }
+            .login-header h2 { font-size: 28px; }
+            .form-input { font-size: 16px; padding-top: 15px; padding-bottom: 15px; }  /* 16px stops iOS zoom-on-focus */
+            .submit-btn { padding: 16px; min-height: 52px; }
+            .password-toggle { padding: 10px; right: 6px; }
+            .lg-secure { font-size: 11.5px; text-align: center; }
+            .footer-credit { font-size: 11px; }
+            .modal-box { border-radius: 18px; max-height: 90dvh; overflow-y: auto; }
+            /* Welcome screen */
+            .lo-core { transform: scale(.82); margin-bottom: 14px; }
+            .lo-checks { min-width: 0; }
+            .lo-foot { font-size: 11px; padding: 0 16px; }
+        }
     </style>
 </head>
 <body>
-    <!-- Loading Overlay -->
-    <div class="loading-overlay" id="loadingOverlay">
+    <!-- Welcome / launch screen (shown after a successful sign-in) -->
+    <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
         <div class="lo-bg">
-            <div class="lo-glow g1"></div>
-            <div class="lo-glow g2"></div>
-            <div class="lo-grid"></div>
+            <div class="lo-aurora a1"></div>
+            <div class="lo-aurora a2"></div>
+            <div class="lo-aurora a3"></div>
+            <div class="lo-stars"></div>
+            <div class="lo-floor"></div>
         </div>
-        <div class="lo-stage" id="loStage">
-            <div class="lo-logo-wrap">
-                <div class="lo-logo-ring"></div>
-                <div class="lo-logo-ring"></div>
-                <div class="lo-logo-glow"></div>
+        <div class="lo-flash"></div>
+        <div class="lo-stage">
+            <div class="lo-core">
+                <div class="lo-halo"></div>
+                <div class="lo-ring"></div>
+                <div class="lo-ring r2"></div>
+                <div class="lo-sat" style="--a:0deg;   --d1:.05s; --d2:.35s"><img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt=""></div>
+                <div class="lo-sat" style="--a:90deg;  --d1:.12s; --d2:.45s"><img src="{{ url_for('static', filename='images/LionShiftGGLogo.png') }}" alt=""></div>
+                <div class="lo-sat" style="--a:180deg; --d1:.19s; --d2:.55s"><img src="{{ url_for('static', filename='images/LionBeatsGGLogo.png') }}" alt=""></div>
+                <div class="lo-sat" style="--a:270deg; --d1:.26s; --d2:.65s"><img src="{{ url_for('static', filename='images/PurdueNetworkLogo.png') }}" alt=""></div>
                 <div class="lo-logo">
                     <img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt="Nova">
                 </div>
             </div>
-            <div class="lo-welcome">
-                <h2 id="welcomeTitle">Welcome back</h2>
-                <p id="loadingStatus">Signing you in...</p>
+            <div class="lo-hello" id="welcomeHello">Welcome back</div>
+            <h2 class="lo-name" id="welcomeTitle">Nova</h2>
+            <div class="lo-role" id="welcomeRole" hidden><span class="dot"></span><span id="welcomeRoleText"></span></div>
+            <div class="lo-checks">
+                <div class="lo-check" id="chk1"><span class="ic"><svg viewBox="0 0 12 12"><path d="M2.5 6.4l2.3 2.3 4.7-5"/></svg></span>Identity verified</div>
+                <div class="lo-check" id="chk2"><span class="ic"><svg viewBox="0 0 12 12"><path d="M2.5 6.4l2.3 2.3 4.7-5"/></svg></span>Loading your permissions</div>
+                <div class="lo-check" id="chk3"><span class="ic"><svg viewBox="0 0 12 12"><path d="M2.5 6.4l2.3 2.3 4.7-5"/></svg></span>Preparing your dashboard</div>
             </div>
-            <div class="lo-bar-wrap">
-                <div class="lo-bar">
-                    <div class="lo-bar-fill" id="loadingBarFill"></div>
-                </div>
-            </div>
-            <div class="lo-steps">
-                <div class="lo-step-dot" id="dot1"></div>
-                <div class="lo-step-dot" id="dot2"></div>
-                <div class="lo-step-dot" id="dot3"></div>
-            </div>
+            <div class="lo-progress"><i id="loadingBarFill"></i></div>
+            <p id="loadingStatus" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Signing you in...</p>
         </div>
+        <div class="lo-foot"><b>Nova</b> · The Official Home of the LionByteGG Suite</div>
     </div>
 
     <!-- Footer Credit -->
@@ -1095,6 +1344,13 @@
     </div>
 
     <!-- Main Layout -->
+    <div class="lo-bg lg-bg" aria-hidden="true">
+        <div class="lo-aurora a1"></div>
+        <div class="lo-aurora a2"></div>
+        <div class="lo-aurora a3"></div>
+        <div class="lo-stars"></div>
+        <div class="lo-floor"></div>
+    </div>
     <div class="login-wrapper">
         <!-- Left Side - Branding -->
         <div class="branding-side">
@@ -1140,6 +1396,12 @@
             <div class="branding-text">
                 <h1>Nova</h1>
                 <p>The Official Home of the LionByteGG Suite</p>
+                <div class="lg-chips">
+                    <span><i class="fas fa-gamepad"></i> Arena</span>
+                    <span><i class="fas fa-calendar-check"></i> Shifts</span>
+                    <span><i class="fas fa-music"></i> Music</span>
+                    <span><i class="fab fa-discord"></i> Discord</span>
+                </div>
             </div>
         </div>
 
@@ -1147,8 +1409,20 @@
         <div class="login-side">
             <div class="login-card">
                 <div class="login-header">
+                    <div class="lg-mark"><img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt=""></div>
+                    <div class="lg-eyebrow" id="lgEyebrow">Nova Dashboard</div>
                     <h2>Welcome Back</h2>
                     <p>Sign in to access the management dashboard</p>
+                </div>
+
+                <!-- Cooldown after too many failed attempts -->
+                <div class="lg-lock" id="lockBox" hidden role="alert">
+                    <div class="lg-lock-ic"><i class="fas fa-user-lock"></i></div>
+                    <div class="lg-lock-body">
+                        <h4>Too many failed attempts</h4>
+                        <p>Sign-in is paused for this device. Try again in <b id="lockTime">1:00</b>.</p>
+                        <div class="lg-lock-track"><i id="lockBar"></i></div>
+                    </div>
                 </div>
 
                 <!-- Client-side Error Message -->
@@ -1200,6 +1474,7 @@
                                 <i class="fas fa-eye"></i>
                             </button>
                         </div>
+                        <div class="lg-caps" id="capsWarn" hidden><i class="fas fa-triangle-exclamation"></i> Caps Lock is on</div>
                     </div>
 
                     <button type="submit" class="submit-btn" id="submitBtn">
@@ -1207,6 +1482,7 @@
                         Sign In
                     </button>
                 </form>
+                <div class="lg-secure"><i class="fas fa-lock"></i> Secure staff sign-in · activity is logged</div>
             </div>
         </div>
     </div>
@@ -1238,8 +1514,6 @@
             });
         }
 
-        // Track validation attempts
-        let attemptCount = 0;
 
         function showError(title, message) {
             errorTitle.textContent = title;
@@ -1295,12 +1569,9 @@
             hideError();
 
             if (!validateForm()) {
-                attemptCount++;
-                if (attemptCount >= 3) {
-                    showError('Multiple Failed Attempts', 'Please ensure you are entering the correct credentials. Contact an administrator if you need help.');
-                }
                 return;
             }
+            if (lockedUntil > Date.now()) return;
 
             const username = usernameInput.value.trim();
             const password = passwordInput.value;
@@ -1319,40 +1590,50 @@
 
                 const result = await response.json();
 
+                if (result.locked) {
+                    startLockout(result.retry_after || 60);
+                    return;
+                }
                 if (!result.valid) {
-                    attemptCount++;
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
-                    
-                    if (attemptCount >= 5) {
-                        showError('Too Many Attempts', 'You have been temporarily locked out. Please wait a moment before trying again.');
-                    } else if (attemptCount >= 3) {
-                        showError('Access Denied', 'Multiple failed attempts detected. Please verify your credentials or contact an administrator.');
+                    const left = result.attempts_left;
+                    if (typeof left === 'number' && left <= 3) {
+                        showError('Invalid Credentials', `${result.error || 'Invalid username or password'}. ${left} attempt${left === 1 ? '' : 's'} left before a temporary lockout.`);
                     } else {
                         showError('Invalid Credentials', result.error || 'The username or password you entered is incorrect.');
                     }
                     return;
                 }
 
-                // Credentials valid - show loading animation
+                // Credentials valid - play the welcome / launch sequence
                 const overlay = document.getElementById('loadingOverlay');
-                const welcomeTitle = document.getElementById('welcomeTitle');
                 const loadingStatus = document.getElementById('loadingStatus');
-                const loadingBarFill = document.getElementById('loadingBarFill');
-
-                welcomeTitle.textContent = `Welcome, ${result.display_name || username}`;
+                const bar = document.getElementById('loadingBarFill');
+                const hour = new Date().getHours();
+                document.getElementById('welcomeHello').textContent =
+                    hour < 5 ? 'Working late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+                document.getElementById('welcomeTitle').textContent = result.display_name || username;
+                if (result.role) {
+                    document.getElementById('welcomeRoleText').textContent = result.role;
+                    document.getElementById('welcomeRole').hidden = false;
+                }
                 overlay.classList.add('active');
 
-                const dot1 = document.getElementById('dot1');
-                const dot2 = document.getElementById('dot2');
-                const dot3 = document.getElementById('dot3');
-
+                const chk = [1, 2, 3].map(n => document.getElementById('chk' + n));
+                const step = (i, pct, status) => {
+                    if (i > 0) { chk[i - 1].classList.remove('active'); chk[i - 1].classList.add('done'); }
+                    if (chk[i]) chk[i].classList.add('active');
+                    bar.style.width = pct + '%';
+                    loadingStatus.textContent = status;
+                };
                 const steps = [
-                    { time: 200,  action: () => { dot1.classList.add('active'); loadingBarFill.style.width = '20%'; } },
-                    { time: 700,  action: () => { dot1.classList.remove('active'); dot1.classList.add('completed'); dot2.classList.add('active'); loadingBarFill.style.width = '50%'; loadingStatus.textContent = 'Loading your dashboard...'; } },
-                    { time: 1400, action: () => { dot2.classList.remove('active'); dot2.classList.add('completed'); dot3.classList.add('active'); loadingBarFill.style.width = '80%'; loadingStatus.textContent = 'Almost ready...'; } },
-                    { time: 2000, action: () => { dot3.classList.remove('active'); dot3.classList.add('completed'); loadingBarFill.style.width = '100%'; loadingStatus.textContent = 'Launching Nova'; } },
-                    { time: 2500, action: () => { form.submit(); } }
+                    { time: 750,  action: () => step(0, 22, 'Verifying identity...') },
+                    { time: 1150, action: () => step(1, 52, 'Loading your permissions...') },
+                    { time: 1600, action: () => step(2, 80, 'Preparing your dashboard...') },
+                    { time: 2050, action: () => step(3, 100, 'Launching Nova') },
+                    { time: 2350, action: () => overlay.classList.add('launch') },
+                    { time: 2650, action: () => { form.submit(); } }
                 ];
 
                 steps.forEach(s => setTimeout(s.action, s.time));
@@ -1367,6 +1648,49 @@
         // Clear error on input
         usernameInput.addEventListener('input', hideError);
         passwordInput.addEventListener('input', hideError);
+
+        const _h = new Date().getHours();
+        document.getElementById('lgEyebrow').textContent =
+            _h < 5 ? 'Working late' : _h < 12 ? 'Good morning' : _h < 17 ? 'Good afternoon' : 'Good evening';
+        const capsWarn = document.getElementById('capsWarn');
+        ['keydown', 'keyup'].forEach(ev => passwordInput.addEventListener(ev, e => {
+            if (e.getModifierState) capsWarn.hidden = !e.getModifierState('CapsLock');
+        }));
+        passwordInput.addEventListener('blur', () => { capsWarn.hidden = true; });
+
+        // ---- Failed-attempt cooldown (enforced server-side; this just shows it) ----
+        let lockedUntil = 0, lockTimer = null, lockTotal = 0;
+        const lockBox = document.getElementById('lockBox');
+        function fmtWait(s) { const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); }
+        function startLockout(seconds) {
+            hideError();
+            document.querySelector('.server-error')?.remove();
+            lockTotal = Math.max(1, seconds);
+            lockedUntil = Date.now() + seconds * 1000;
+            usernameInput.disabled = passwordInput.disabled = submitBtn.disabled = true;
+            lockBox.hidden = false;
+            clearInterval(lockTimer);
+            const tick = () => {
+                const left = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+                document.getElementById('lockTime').textContent = fmtWait(left);
+                document.getElementById('lockBar').style.width = (left / lockTotal * 100) + '%';
+                submitBtn.innerHTML = `<i class="fas fa-hourglass-half"></i> Try again in ${fmtWait(left)}`;
+                if (left <= 0) endLockout();
+            };
+            tick();
+            lockTimer = setInterval(tick, 250);
+        }
+        function endLockout() {
+            clearInterval(lockTimer);
+            lockedUntil = 0;
+            lockBox.hidden = true;
+            usernameInput.disabled = passwordInput.disabled = submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+            passwordInput.value = '';
+            passwordInput.focus();
+        }
+        const initialLock = {{ (lock_seconds or 0)|int }};
+        if (initialLock > 0) startLockout(initialLock);
 
         // Modal functions
         function showModal() {

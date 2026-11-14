@@ -700,7 +700,7 @@
         <button class="tab-btn" data-tab="history"><i class="fas fa-history"></i> Play History</button>
         <button class="tab-btn" data-tab="panels"><i class="fas fa-th-large"></i> Music Panels</button>
         <button class="tab-btn" data-tab="controls"><i class="fas fa-sliders-h"></i> Player Controls</button>
-        <button class="tab-btn" data-tab="settings"><i class="fas fa-cog"></i> Bot Settings</button>
+        <a class="tab-btn" href="/settings#lionbeats" onclick="event.stopImmediatePropagation()" style="text-decoration:none"><i class="fas fa-cog"></i> Bot Settings <i class="fas fa-arrow-up-right-from-square" style="font-size:10px;opacity:.6"></i></a>
         <button class="tab-btn" data-tab="commands"><i class="fas fa-terminal"></i> Commands</button>
     </div>
 
@@ -843,56 +843,7 @@
     </div>
 
     <!-- Bot Settings Tab -->
-    <div class="tab-content" id="tab-settings">
-        <div class="feature-card">
-            <div class="settings-section">
-                <h3><i class="fas fa-robot"></i> Bot Activity</h3>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Activity Text</label>
-                        <input type="text" id="setting-activity-text" placeholder="LionBeatsGG 🎵">
-                    </div>
-                    <div class="form-group">
-                        <label>Activity Type</label>
-                        <select id="setting-activity-type">
-                            <option value="listening">🎵 Listening to</option>
-                            <option value="playing">🎮 Playing</option>
-                            <option value="watching">📺 Watching</option>
-                            <option value="competing">🏆 Competing in</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <div class="settings-section">
-                <h3><i class="fas fa-volume-up"></i> Volume Settings</h3>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Default Volume (%)</label>
-                        <input type="number" id="setting-default-volume" min="0" max="200" value="100">
-                    </div>
-                    <div class="form-group">
-                        <label>Max Volume (%)</label>
-                        <input type="number" id="setting-max-volume" min="0" max="200" value="150">
-                    </div>
-                </div>
-            </div>
-
-            <div class="settings-section">
-                <h3><i class="fas fa-clock"></i> Auto-Disconnect</h3>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Disconnect after (minutes)</label>
-                        <input type="number" id="setting-auto-disconnect" min="1" max="60" value="20">
-                    </div>
-                </div>
-            </div>
-
-            {% if has_perm('music.settings') %}
-            <button class="btn btn-primary" onclick="saveSettings()"><i class="fas fa-save"></i> Save Settings</button>
-            {% endif %}
-        </div>
-    </div>
+    <div class="tab-content" id="tab-settings"><div style="max-width:680px;margin:24px auto;padding:22px 24px;border-radius:16px;border:1px solid rgba(124,108,242,.35);background:rgba(124,108,242,.07);display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="width:46px;height:46px;border-radius:12px;background:rgba(124,108,242,.18);color:#a99ff7;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none"><i class="fas fa-gear"></i></div><div style="flex:1;min-width:220px"><b style="font-size:15px;color:var(--text-primary)">LionBeats settings have moved to Settings</b><p style="margin:4px 0 0;font-size:13px;color:var(--text-secondary);line-height:1.55">Every bot and the arena now share one Settings page, with search, change history and reset-to-default.</p></div>{% if can_view_settings() %}<a href="/settings#lionbeats" class="btn btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:8px"><i class="fas fa-arrow-right"></i> Open Settings</a>{% else %}<span style="font-size:12.5px;color:var(--text-muted)"><i class="fas fa-lock"></i> Admins only</span>{% endif %}</div></div>
 
     <!-- Commands Tab -->
     <div class="tab-content" id="tab-commands">
@@ -996,7 +947,7 @@
             case 'history': loadHistory(); break;
             case 'panels': loadPanels(); break;
             case 'controls': loadPlayerControls(); break;
-            case 'settings': loadSettings(); break;
+            case 'settings': location.href = '/settings#lionbeats'; break;
             case 'commands': loadCommands(); break;
         }
     }
@@ -1481,9 +1432,9 @@
                         <div style="margin-top:20px;">
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                                 <label style="font-size:12px;color:var(--text-muted);"><i class="fas fa-volume-up"></i> Volume</label>
-                                <span style="font-size:14px;font-weight:600;color:#5865F2;" id="vol-${p.guildId}">${p.volume || 100}%</span>
+                                <span style="font-size:14px;font-weight:600;color:#5865F2;" id="vol-${p.guildId}">${p.volume ?? 100}%</span>
                             </div>
-                            <input type="range" class="volume-slider" min="0" max="150" value="${p.volume || 100}" 
+                            <input type="range" class="volume-slider" min="0" max="200" value="${p.volume ?? 100}" 
                                    onchange="setVolume('${p.guildId}', this.value)" 
                                    oninput="document.getElementById('vol-${p.guildId}').textContent = this.value + '%'">
                         </div>
@@ -1527,30 +1478,74 @@
     }
 
     // ============ SETTINGS ============
+    const SETTINGS_FIELDS = ['setting-activity-text', 'setting-activity-type', 'setting-default-volume',
+                             'setting-max-volume', 'setting-auto-disconnect', 'setting-dj-role'];
+
+    function showSettingsStatus(message, kind) {
+        const el = document.getElementById('settings-status');
+        if (!message) { el.style.display = 'none'; return; }
+        const colors = { error: ['rgba(231,76,60,.12)', '#e74c3c'], ok: ['rgba(46,204,113,.12)', '#2ecc71'], info: ['rgba(52,152,219,.12)', '#3498db'] };
+        const [bg, fg] = colors[kind] || colors.info;
+        el.style.display = 'block';
+        el.style.background = bg;
+        el.style.color = fg;
+        el.style.border = `1px solid ${fg}`;
+        el.textContent = message;
+    }
+
     async function loadSettings() {
+        showSettingsStatus('Loading settings…', 'info');
         try {
             const res = await fetch(`${API_BASE}/settings`);
             const settings = await res.json();
-            
-            document.getElementById('setting-activity-text').value = settings.activityText || 'LionBeatsGG 🎵';
-            document.getElementById('setting-activity-type').value = settings.activityType || 'listening';
-            document.getElementById('setting-default-volume').value = settings.defaultVolume || 100;
-            document.getElementById('setting-max-volume').value = settings.maxVolume || 150;
-            document.getElementById('setting-auto-disconnect').value = settings.autoDisconnectMinutes || 20;
+            if (settings.error) {
+                showSettingsStatus(settings.error, 'error');
+                return;
+            }
+            // ?? (not ||) so a real 0 value isn't replaced by the default
+            document.getElementById('setting-activity-text').value = settings.activityText ?? 'LionBeatsGG 🎵';
+            document.getElementById('setting-activity-type').value = settings.activityType ?? 'listening';
+            document.getElementById('setting-default-volume').value = settings.defaultVolume ?? 100;
+            document.getElementById('setting-max-volume').value = settings.maxVolume ?? 150;
+            document.getElementById('setting-auto-disconnect').value = settings.autoDisconnectMinutes ?? 20;
+            document.getElementById('setting-dj-role').value = settings.djRoleId ?? '';
+            showSettingsStatus('');
         } catch (e) {
             console.error('Failed to load settings:', e);
+            showSettingsStatus('Could not reach Nova to load settings. Check your connection and refresh.', 'error');
         }
+        if (!MUSIC_PERMS.settings) SETTINGS_FIELDS.forEach(id => document.getElementById(id).disabled = true);
     }
 
     async function saveSettings() {
-        const settings = {
-            activityText: document.getElementById('setting-activity-text').value,
-            activityType: document.getElementById('setting-activity-type').value,
-            defaultVolume: parseInt(document.getElementById('setting-default-volume').value),
-            maxVolume: parseInt(document.getElementById('setting-max-volume').value),
-            autoDisconnectMinutes: parseInt(document.getElementById('setting-auto-disconnect').value)
+        const num = (id) => {
+            const v = document.getElementById(id).value.trim();
+            return v === '' ? NaN : Number(v);
         };
-        
+        const settings = {
+            activityText: document.getElementById('setting-activity-text').value.trim(),
+            activityType: document.getElementById('setting-activity-type').value,
+            defaultVolume: num('setting-default-volume'),
+            maxVolume: num('setting-max-volume'),
+            autoDisconnectMinutes: num('setting-auto-disconnect'),
+            djRoleId: document.getElementById('setting-dj-role').value.trim()
+        };
+
+        // Catch obvious mistakes here so people get an instant, specific message.
+        const problems = [];
+        if (!settings.activityText) problems.push('Activity text cannot be empty.');
+        if (!Number.isInteger(settings.maxVolume) || settings.maxVolume < 10 || settings.maxVolume > 200) problems.push('Max volume must be a whole number from 10 to 200.');
+        if (!Number.isInteger(settings.defaultVolume) || settings.defaultVolume < 0 || settings.defaultVolume > 200) problems.push('Default volume must be a whole number from 0 to 200.');
+        else if (settings.defaultVolume > settings.maxVolume) problems.push('Default volume cannot be higher than max volume.');
+        if (!Number.isInteger(settings.autoDisconnectMinutes) || settings.autoDisconnectMinutes < 1 || settings.autoDisconnectMinutes > 240) problems.push('Auto-disconnect must be 1 to 240 minutes.');
+        if (settings.djRoleId && !/^\d{17,20}$/.test(settings.djRoleId)) problems.push('DJ role ID should be 17-20 digits (or blank).');
+        if (problems.length) {
+            showSettingsStatus(problems.join(' '), 'error');
+            return;
+        }
+
+        const btn = document.getElementById('save-settings-btn');
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…'; }
         try {
             const res = await fetch(`${API_BASE}/settings`, {
                 method: 'PUT',
@@ -1560,11 +1555,16 @@
             const data = await res.json();
             if (data.success) {
                 showToast('Settings saved');
+                showSettingsStatus('Saved. Changes are live on the bot now.', 'ok');
             } else {
+                showSettingsStatus(data.error || 'The bot rejected these settings.', 'error');
                 showToast('Failed to save settings', 'error');
             }
         } catch (e) {
+            showSettingsStatus('Could not reach Nova to save. Check your connection and try again.', 'error');
             showToast('Failed to save settings', 'error');
+        } finally {
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save Settings'; }
         }
     }
 
@@ -1602,6 +1602,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         // Check for hash in URL to switch to specific tab
         const hash = window.location.hash.replace('#', '');
+        if (hash === 'settings') { location.replace('/settings#lionbeats'); return; }
         if (hash) {
             const tabBtn = document.querySelector(`.tab-btn[data-tab="${hash}"]`);
             if (tabBtn) {

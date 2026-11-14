@@ -19,6 +19,10 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(SCRIPT_DIR, "data")
 JOB_PROGRESS_FILE = os.path.join(DATA_DIR, "job_progress.json")
 
+# Copy everything this console prints into data/console/lionbytegg.log for Nova's Master Console
+from utils.console_capture import install as _capture_console
+_capture_console("lionbytegg")
+
 # Import views
 from views.setup_view import SetupView
 from views.ticket_view import TicketPanelView, TicketAdminView, ensure_ticket_panel_message  # <-- Ensure TicketAdminView is imported
@@ -454,6 +458,8 @@ async def check_bot_control():
             cleanup_pid_file()
             # Close the bot and restart using os.execv (same as /restart_service command)
             await bot.close()
+            if os.environ.get("LIONBYTE_SUPERVISED"):
+                os._exit(0)  # run_forever.bat restarts us; execv here would start a second copy
             os.execv(sys.executable, ['python'] + sys.argv)
             
         elif command == 'stop':
@@ -463,6 +469,8 @@ async def check_bot_control():
             cleanup_pid_file()
             # Close the bot
             await bot.close()
+            if os.environ.get("LIONBYTE_SUPERVISED"):
+                os._exit(99)  # 99 = stopped on purpose: run_forever.bat won't restart it
             
     except Exception as e:
         print(f"[ERROR] Failed to check bot control: {e}")
@@ -1693,6 +1701,8 @@ async def process_discord_notifications():
                     
                     # Close the bot and restart (os and sys are already imported at top)
                     await bot.close()
+                    if os.environ.get("LIONBYTE_SUPERVISED"):
+                        os._exit(0)  # run_forever.bat restarts us; execv here would start a second copy
                     os.execv(sys.executable, [sys.executable] + sys.argv)
                 
                 elif notif_type == 'bot_stop':
@@ -1706,6 +1716,8 @@ async def process_discord_notifications():
                     
                     # Close the bot
                     await bot.close()
+                    if os.environ.get("LIONBYTE_SUPERVISED"):
+                        os._exit(99)  # 99 = stopped on purpose: run_forever.bat won't restart it
                     import sys
                     sys.exit(0)
                 
@@ -2231,6 +2243,32 @@ async def dashboard_sync_loop_error(error):
     if not dashboard_sync_loop.is_running():
         dashboard_sync_loop.start()
 
+@tasks.loop(minutes=2)
+async def discord_events_loop():
+    """Cache the server's scheduled events for Nova's Digital Signage TVs."""
+    await _refresh_discord_events_cache("scheduled sync")
+
+async def _refresh_discord_events_cache(reason):
+    try:
+        from utils.discord_events import save_discord_events_cache
+        n = await save_discord_events_cache(bot, GUILD_ID, DATA_DIR)
+        print(f"[SYNC] Cached {n} Discord events for signage ({reason})")
+    except Exception as e:
+        print(f"[SYNC ERROR] Discord events cache failed: {e}")
+
+# Push event changes to the signage right away instead of waiting for the loop.
+@bot.event
+async def on_scheduled_event_create(event):
+    await _refresh_discord_events_cache(f"created: {event.name}")
+
+@bot.event
+async def on_scheduled_event_update(before, after):
+    await _refresh_discord_events_cache(f"updated: {after.name}")
+
+@bot.event
+async def on_scheduled_event_delete(event):
+    await _refresh_discord_events_cache(f"deleted: {event.name}")
+
 def save_vc_live_cache():
     """Cache live VC data for dashboard"""
     try:
@@ -2454,6 +2492,9 @@ async def on_ready():
         if not process_discord_notifications.is_running():
             process_discord_notifications.start()
             print("[STARTUP] Discord notification processor started")
+
+        if not discord_events_loop.is_running():
+            discord_events_loop.start()
 
         # --- Automatically ensure the ticket panel exists ---
         await ensure_ticket_panel_message(bot, GUILD_ID, TICKET_PANEL_CHANNEL_ID)

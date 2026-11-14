@@ -103,7 +103,26 @@ cp BoilerCraftGG/.env.example BoilerCraftGG/.env
 
 # LionBeatsGG
 cp LionBeatsGG/bot/.env.example LionBeatsGG/bot/.env
+
+# Lavalink (music server) password + Spotify keys
+cp LionBeatsGG/lavalink/application-secrets.example.yml LionBeatsGG/lavalink/application-secrets.yml
 ```
+
+Nova and the LionByteGG bot share **one** config file, `LionByteGG/.env` (`web/.env` is not used).
+`LionByteGG/.env.example` lists every setting with an explanation.
+
+If YouTube music stops playing with "Sign in to confirm you're not a bot", run
+`LionBeatsGG/lavalink/youtube-login.bat` once. See [YOUTUBE_LOGIN.md](LionBeatsGG/lavalink/YOUTUBE_LOGIN.md).
+
+### Arena bookings
+- **Students** book at `https://<your Nova address>/booking`. It's a standalone page with no links to Nova.
+  They pick a station, time and length, then get a 6-digit check-in code.
+- **At the PC-room kiosk** they tap *Sign In → I have a booking* and enter the code. The station unlocks after
+  any disclaimers. Booked stations show a book icon on the kiosk map shortly before the start time.
+- **Late arrivals:** bookings not checked in within the grace period (default 5 min) are released automatically.
+- **Staff** manage everything in *Nova → Arena Staff → Bookings*: timeline, list, event requests, search by code,
+  CSV export, and **Settings** (bookable stations, hours ahead, grace/early check-in, lengths, blackout dates, site text).
+  Permissions: `page.arena_bookings` (view), `arena.bookings` (manage); changing settings also needs `arena.manage`.
 
 **Where to get tokens:**
 - **Discord Bot Tokens** — [Discord Developer Portal](https://discord.com/developers/applications) → Select the application → Bot → Reset Token

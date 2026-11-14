@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PNW Esports Arena Signage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Purdue Colors & Professional Palette */
+  --bg: #000000;
+  --card: #0F0F0F;
+  --border: #262626;
+  --gold: #CEB888; /* Purdue Old Gold */
+  --gold-dim: rgba(206, 184, 136, 0.15);
+  --ink: #FFFFFF;
+  --sub: #A0A0A0;
+  --live: #2ECC8F;
+  --red: #E84040;
+  --blue: #4E9EFF;
+  --header-h: 90px;
+  --slide-bright: 0.6;
+  --sponsors-h: 60px;
+  --ticker-h: 46px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); font-family: 'Inter', sans-serif; color: var(--ink); }
+
+/* ─── HEADER ─── */
+#hdr {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--header-h); z-index: 100;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 40px;
+  background: var(--bg); border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 20px; width: 400px; }
+.hex-logo { width: 42px; height: 42px; flex-shrink: 0; color: var(--gold); }
+.brand-logo { height: 50px; max-width: 170px; object-fit: contain; flex-shrink: 0; display: none; }
+.brand-txt .uni { font-size: 13px; font-weight: 700; letter-spacing: 0.15em; color: var(--sub); text-transform: uppercase; }
+.brand-txt .arena-name { font-size: 24px; font-weight: 800; letter-spacing: 0.02em; color: var(--gold); }
+
+/* PC Stats in Header */
+.hdr-mid { display: flex; justify-content: center; align-items: center; gap: 16px; flex: 1; }
+.h-stat {
+  display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+}
+.h-stat .val { font-size: 24px; font-weight: 800; line-height: 1; }
+.h-stat .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--sub); letter-spacing: 0.1em; }
+.h-stat.open .val { color: var(--live); }
+.h-stat.in-use .val { color: var(--sub); }
+.h-stat.rsrvd .val { color: var(--blue); }
+.h-stat.consoles .val { color: var(--gold); }
+.h-stat.offline .val { color: var(--red); }
+.h-stat.total { background: var(--gold-dim); border-color: var(--gold); }
+.h-stat.total .val { color: #FFF; }
+.h-stat.off, .is-hidden { display: none !important; }
+
+.hdr-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; width: 400px; text-align: right; }
+#hClock { display: flex; align-items: baseline; font-size: 36px; font-weight: 800; color: var(--ink); line-height: 1; letter-spacing: -0.02em; }
+#hClock .sec { font-size: 22px; color: var(--sub); font-weight: 600; margin-left: 4px; }
+#hClock em { font-style: normal; color: var(--gold); font-size: 18px; margin-left: 8px; font-weight: 800; }
+#hDate { font-size: 14px; color: var(--sub); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* ─── MAIN LAYOUT (Single Screen Grid) ─── */
+#main {
+  position: fixed; top: var(--header-h); left: 0; right: 0; bottom: calc(var(--sponsors-h) + var(--ticker-h));
+  padding: 24px 40px;
+  display: grid; grid-template-columns: 360px 1fr 420px; gap: 24px;
+}
+
+/* ─── SHARED CARDS ─── */
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.ch {
+  padding: 18px 24px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  background: rgba(255,255,255,0.02);
+}
+.ch-label { font-size: 13px; font-weight: 700; letter-spacing: 0.12em; color: var(--sub); text-transform: uppercase; }
+.cb { padding: 20px 24px; flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+
+/* ─── LEFT COLUMN ─── */
+.col-left { display: flex; flex-direction: column; gap: 22px; }
+
+/* Arena Hours */
+#hours-card .cb { gap: 0; padding: 10px 24px; }
+.hrow { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.hrow:last-child { border-bottom: none; }
+.hrow .hday { font-size: 15px; font-weight: 600; color: #FFF; }
+.hrow .hhrs { font-weight: 500; font-size: 14px; color: var(--sub); }
+.hrow.today { background: var(--gold-dim); padding: 11px 16px; margin: 0 -16px; border-radius: 6px; border-bottom: none; }
+.hrow.today .hday, .hrow.today .hhrs { color: var(--gold); }
+
+/* Improved Status Badge */
+.status-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.15em; padding: 6px 12px; border-radius: 4px;
+  text-transform: uppercase; transition: all 0.3s ease; border: 1px solid transparent;
+}
+.status-badge::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 50%; }
+
+.status-badge.open {
+  color: var(--live); background: rgba(46, 204, 143, 0.05); border-color: rgba(46, 204, 143, 0.3);
+  box-shadow: 0 0 12px rgba(46, 204, 143, 0.1);
+}
+.status-badge.open::before { background: var(--live); box-shadow: 0 0 8px var(--live); }
+
+.status-badge.closed {
+  color: var(--red); background: rgba(232, 64, 64, 0.05); border-color: rgba(232, 64, 64, 0.3);
+  box-shadow: 0 0 12px rgba(232, 64, 64, 0.1);
+}
+.status-badge.closed::before { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+/* Weather */
+#weather-card .cb { justify-content: center; }
+.w-top { display: flex; align-items: center; gap: 20px; }
+.w-temp { font-weight: 800; font-size: 52px; line-height: 1; }
+.w-cond { font-size: 15px; color: var(--sub); margin-top: 6px; font-weight: 500; }
+.w-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 24px; }
+.wt { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+.wt .wv { font-weight: 700; font-size: 18px; color: #FFF; }
+.wt .wl { font-size: 12px; font-weight: 600; color: var(--sub); margin-top: 4px; text-transform: uppercase; }
+
+/* ─── CENTER COLUMN (Gallery Slideshow) ─── */
+.col-center { display: flex; flex-direction: column; }
+#gallery-card { flex: 1; position: relative; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.slide {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 1s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex; flex-direction: column; justify-content: flex-end; padding: 60px;
+}
+.slide.active { opacity: 1; }
+.slide-bg {
+  position: absolute; inset: 0; background-size: cover; background-position: center;
+  filter: brightness(var(--slide-bright)); transform: scale(1.02); transition: transform 12s ease;
+}
+.slide.active .slide-bg { transform: scale(1); }
+.slide::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.4) 40%, transparent 100%); z-index: 1;
+}
+.slide-content { position: relative; z-index: 2; max-width: 900px; }
+.slide-tag {
+  display: inline-block; padding: 6px 16px; background: var(--gold); color: #000;
+  font-size: 13px; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 20px; border-radius: 4px;
+}
+.slide-h { font-size: 56px; font-weight: 800; line-height: 1.15; color: var(--ink); letter-spacing: -0.02em; text-wrap: balance; }
+.slide-h em { font-style: normal; color: var(--gold); }
+.slide-p { font-size: 22px; font-weight: 400; color: #DDD; margin-top: 16px; line-height: 1.5; text-wrap: balance; }
+#slide-dots { position: absolute; bottom: 32px; right: 40px; display: flex; gap: 12px; z-index: 4; }
+.sdot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.2); transition: background 0.3s; }
+.sdot.active { background: var(--gold); }
+
+/* ─── RIGHT COLUMN ─── */
+.col-right { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
+
+/* Lofi Player */
+#lofi-card .cb { padding: 16px; justify-content: center; gap: 12px; flex: none; }
+.yt-wrap { position: relative; width: 100%; border-radius: 8px; overflow: hidden; background: #000; flex-shrink: 0; border: 1px solid var(--border); aspect-ratio: 16/9; }
+.yt-wrap iframe { display: block; width: 100%; height: 100%; border: none; pointer-events: none; }
+.lofi-preview { font-size: 12px; color: var(--sub); text-align: center; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.lofi-preview span { color: #FFF; font-weight: 700; }
+#radio-muted {
+  position: absolute; left: 10px; bottom: 10px; z-index: 2; display: none; align-items: center; gap: 7px;
+  padding: 6px 11px; border-radius: 6px; background: rgba(0,0,0,0.8); border: 1px solid var(--border);
+  font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--gold); text-transform: uppercase;
+}
+#radio-muted.on { display: flex; }
+
+/* Events */
+#events-card { flex: 1; min-height: 0; }
+#events-card .cb { padding: 0 24px; overflow: hidden; position: relative; }
+.ev-viewport { height: 100%; overflow: hidden; }
+.ev-viewport.scrolling { -webkit-mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); padding-right: 14px; }
+.ev-track { will-change: transform; }
+.ev-viewport.scrolling .ev-copy .ev:last-child { border-bottom: 1px solid var(--border); }
+/* how far down the list the scroll is */
+.ev-prog { position: absolute; top: 14px; bottom: 14px; right: 10px; width: 5px; border-radius: 5px; background: rgba(255,255,255,0.08); display: none; }
+.ev-prog.on { display: block; }
+.ev-prog-thumb { position: absolute; left: 0; right: 0; top: 0; border-radius: 5px; background: var(--gold); box-shadow: 0 0 10px var(--gold-dim); }
+.ev-count { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--gold); text-transform: uppercase; }
+.status-badge.closing { color: #FBBF24; background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.4); }
+.status-badge.closing::before { background: #FBBF24; box-shadow: 0 0 8px #FBBF24; animation: evBlink 1.2s ease-in-out infinite; }
+@keyframes evBlink { 50% { opacity: .3; } }
+.ev { display: flex; align-items: flex-start; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--border); }
+.ev:last-child { border-bottom: none; }
+.ev-time { font-weight: 800; font-size: 15px; color: var(--gold); width: 92px; flex-shrink: 0; line-height: 1.3; }
+.ev-time small { display: block; font-size: 11px; font-weight: 700; color: var(--sub); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 3px; }
+.ev-name { font-size: 17px; font-weight: 700; line-height: 1.35; color: #FFF; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ev-sub { font-size: 13.5px; color: var(--sub); margin-top: 5px; font-weight: 500; }
+.ev-live { display: inline-flex; align-items: center; gap: 6px; color: var(--live); }
+.ev-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--live); animation: psPulse 1.4s ease-in-out infinite; }
+
+/* ─── SPONSORS BAR ─── */
+#sponsors {
+  position: fixed; bottom: var(--ticker-h); left: 0; right: 0; height: var(--sponsors-h);
+  background: var(--card); border-top: 1px solid var(--border);
+  display: flex; align-items: center; z-index: 99;
+}
+.spons-lbl {
+  padding: 0 40px; height: 100%; display: flex; align-items: center;
+  background: rgba(255,255,255,0.02); border-right: 1px solid var(--border);
+  font-size: 13px; font-weight: 800; letter-spacing: 0.15em; color: var(--sub); text-transform: uppercase; flex-shrink: 0;
+}
+.spons-logos { flex: 1; display: flex; justify-content: space-around; align-items: center; padding: 0 40px; }
+.sp { font-weight: 800; font-size: 20px; letter-spacing: 0.05em; color: #555; text-transform: uppercase; display: flex; align-items: center; }
+.sp img { max-height: 38px; max-width: 170px; object-fit: contain; display: block; }
+
+/* ─── FOOTER / TICKER ─── */
+#ftr {
+  position: fixed; bottom: 0; left: 0; right: 0; height: var(--ticker-h); z-index: 100;
+  display: flex; align-items: center; background: #0A0A0A; border-top: 1px solid var(--border);
+}
+#ticker-wrap { flex: 1; display: flex; align-items: center; height: 100%; overflow: hidden; position: relative; }
+.t-badge {
+  flex-shrink: 0; height: 100%; padding: 0 40px; display: flex; align-items: center;
+  background: var(--gold); font-size: 13px; font-weight: 800; letter-spacing: 0.1em; color: #000; text-transform: uppercase; z-index: 2;
+}
+#t-inner {
+  white-space: nowrap; font-size: 15px; font-weight: 500; color: var(--ink); letter-spacing: 0.03em;
+  flex-shrink: 0; will-change: transform; padding-left: 40px;
+}
+
+.lionbyte {
+  padding: 0 40px; font-size: 13px; font-weight: 700; color: #A0A0A0; letter-spacing: 0.08em; text-transform: uppercase;
+  border-left: 1px solid var(--border); 
+  background: linear-gradient(90deg, #0A0A0A 0%, #151515 100%); 
+  height: 100%; display: flex; align-items: center; z-index: 2;
+  box-shadow: inset 1px 0 0 rgba(255,255,255,0.02);
+}
+.lionbyte span { 
+  margin-left: 8px; font-weight: 800;
+  background: linear-gradient(90deg, var(--gold), #FFF);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+/* ─── CLOSING OVERLAYS ─── */
+.clov {
+  position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.5s ease; background: rgba(0,0,0,0.95); text-align: center;
+}
+.clov.on { opacity: 1; pointer-events: auto; }
+.clov-big { font-weight: 800; font-size: 80px; line-height: 1; color: var(--gold); letter-spacing: -0.02em; }
+.clov-sub { font-size: 24px; font-weight: 500; color: #FFF; margin-top: 16px; }
+.clov-time { font-size: 16px; color: var(--sub); margin-top: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="hdr">
+  <div class="brand">
+    <svg class="hex-logo" id="brandHex" viewBox="0 0 46 46">
+      <polygon points="23,2 42,12.5 42,33.5 23,44 4,33.5 4,12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <polygon points="23,12 33,18 33,28 23,34 13,28 13,18" fill="currentColor" opacity="0.2"/>
+    </svg>
+    <img class="brand-logo" id="brandLogo" alt="">
+    <div class="brand-txt">
+      <div class="uni" id="brandUni">Purdue Northwest</div>
+      <div class="arena-name" id="brandName">Esports Arena</div>
+    </div>
+  </div>
+  
+  <div class="hdr-mid">
+    <div class="h-stat open" data-stat="stat_available">
+      <span class="val" id="statO">--</span><span class="lbl">Available</span>
+    </div>
+    <div class="h-stat in-use" data-stat="stat_in_use">
+      <span class="val" id="statA">--</span><span class="lbl">In Use</span>
+    </div>
+    <div class="h-stat rsrvd" data-stat="stat_reserved">
+      <span class="val" id="statR">--</span><span class="lbl">Reserved</span>
+    </div>
+    <div class="h-stat offline" data-stat="stat_offline">
+      <span class="val" id="statOff">--</span><span class="lbl">Offline</span>
+    </div>
+    <div class="h-stat consoles" data-stat="stat_consoles">
+      <span class="val" id="statC">--</span><span class="lbl">Consoles</span>
+    </div>
+    <div class="h-stat total" data-stat="stat_total">
+      <span class="val" id="statT">--</span><span class="lbl">Total PCs</span>
+    </div>
+  </div>
+
+  <div class="hdr-right" id="hdrClock">
+    <div id="hClock">12:00<span class="sec">:00</span><em>AM</em></div>
+    <div id="hDate">Sunday, January 1</div>
+  </div>
+</div>
+
+<!-- MAIN GRID -->
+<div id="main">
+  <!-- LEFT COLUMN -->
+  <div class="col-left" id="colLeft">
+    <div class="card" id="hours-card">
+      <div class="ch">
+        <span class="ch-label" id="lblHours">Arena Hours</span>
+        <span id="arena-status" class="status-badge">--</span>
+      </div>
+      <div class="cb" id="hrsList"></div>
+    </div>
+    <div class="card" id="weather-card" style="flex:1;">
+      <div class="ch"><span class="ch-label" id="lblWeather">Weather · Hammond, IN</span></div>
+      <div class="cb">
+        <div class="w-top">
+          <svg id="wsvg" viewBox="0 0 64 64" width="56" height="56"></svg>
+          <div><div class="w-temp" id="wt">--°F</div><div class="w-cond" id="wc">--</div></div>
+        </div>
+        <div class="w-grid">
+          <div class="wt"><div class="wv" id="wh">--°</div><div class="wl">High</div></div>
+          <div class="wt"><div class="wv" id="wlo">--°</div><div class="wl">Low</div></div>
+          <div class="wt"><div class="wv" id="wu">--</div><div class="wl">Humidity</div></div>
+          <div class="wt"><div class="wv" id="ww">--</div><div class="wl">Wind</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER COLUMN -->
+  <div class="col-center">
+    <div id="gallery-card" class="card">
+      <div id="slideshow">
+        <div id="slide-dots"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div class="col-right" id="colRight">
+    <!-- Compact Arena Radio -->
+    <div class="card" id="lofi-card">
+      <div class="ch"><span class="ch-label" id="lblRadio">Arena Radio</span><span style="color:var(--live);font-size:11px;font-weight:700;letter-spacing:0.1em;">● LIVE</span></div>
+      <div class="cb">
+        <div class="yt-wrap">
+          <div id="radio-frame"></div>
+          <div id="radio-muted"><span>&#128264;</span> Press any key for sound</div>
+        </div>
+        <div class="lofi-preview">Now Playing: <span id="radio-label">—</span></div>
+      </div>
+    </div>
+
+    <!-- Taller Upcoming Events -->
+    <div class="card" id="events-card">
+      <div class="ch"><span class="ch-label" id="lblEvents">Upcoming Events</span><span class="ev-count" id="evCount"></span></div>
+      <div class="cb" id="evList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SPONSORS -->
+<div id="sponsors">
+  <div class="spons-lbl" id="lblSponsors">Proud Sponsors</div>
+  <div class="spons-logos" id="sponsList"></div>
+</div>
+
+<!-- FOOTER / TICKER -->
+<div id="ftr">
+  <div id="ticker-wrap">
+    <div class="t-badge" id="lblTicker">PNW Esports News</div>
+    <div id="t-inner"></div>
+  </div>
+  <div class="lionbyte">Powered by <span id="lblPowered">Lionbyte Services</span></div>
+</div>
+
+<!-- OVERLAYS -->
+<div class="clov" id="ov30">
+  <div class="clov-big" id="ov30T">ARENA CLOSING IN 30 MINUTES</div>
+  <div class="clov-sub" id="ov30S">Please save your games and begin wrapping up your session.</div>
+  <div class="clov-time" id="ovTm30">Closing at 11:00 PM</div>
+</div>
+<div class="clov" id="ov15">
+  <div class="clov-big" id="ov15T">ARENA CLOSING IN 15 MINUTES</div>
+  <div class="clov-sub" id="ov15S">Please save your games and begin wrapping up your session.</div>
+  <div class="clov-time" id="ovTm">Closing at 11:00 PM</div>
+</div>
+<div class="clov" id="ovClosed">
+  <div class="clov-big" id="ovCT">ARENA CLOSED</div>
+  <div class="clov-sub" id="ovCS">Thank you for visiting! Have a great day.</div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   LIVE DATA — everything below comes from Nova (/api/signage/data):
+   PC counts (GGLeap), hours + open/closed + closing time (Arena Manager),
+   weather (Open-Meteo, cached server-side), events (Discord scheduled events),
+   and slides / sponsors / ticker / radio (Arena Manager → Signage).
+══════════════════════════════════════════════════════════════ */
+const API = '/api/signage/data';
+const QS = new URLSearchParams(location.search);
+const PREVIEW = QS.has('preview');              // embedded in the Signage Editor
+const SCREEN_NAME = (QS.get('name') || '').slice(0, 40);
+let SCREEN_ID = '';
+try {
+  SCREEN_ID = localStorage.getItem('novaSignageScreen') || '';
+  if (!SCREEN_ID) { SCREEN_ID = Math.random().toString(36).slice(2, 12); localStorage.setItem('novaSignageScreen', SCREEN_ID); }
+} catch (e) { SCREEN_ID = Math.random().toString(36).slice(2, 12); }
+let DATA = null;
+let DRAFT = null;          // unpublished content pushed in by the editor (preview only)
+let reloadToken = null;    // bumped by "Refresh all TVs" in the editor
+let pollMs = 5000, pollTimer = null;
+let SKEW = 0;              // server clock minus this TV's clock — TVs with a wrong clock still close on time
+const nowMs = () => Date.now() + SKEW;
+let HOURS = null;          // today's {open, close, master_open, is_open} from Arena Manager
+let ARENA_OPEN = false, prevIsOpen = null;
+let CLOSED_SCREEN_MS = 15 * 60 * 1000;
+let WARN_MS = 60 * 1000;
+
+const WSVG = {
+  sun: '<circle cx="32" cy="32" r="12" fill="#CEB888"/><g stroke="#CEB888" stroke-width="3" stroke-linecap="round"><line x1="32" y1="6" x2="32" y2="14"/><line x1="32" y1="50" x2="32" y2="58"/><line x1="6" y1="32" x2="14" y2="32"/><line x1="50" y1="32" x2="58" y2="32"/><line x1="14" y1="14" x2="19" y2="19"/><line x1="45" y1="45" x2="50" y2="50"/><line x1="14" y1="50" x2="19" y2="45"/><line x1="45" y1="19" x2="50" y2="14"/></g>',
+  cloud: '<path d="M16 44h32a12 12 0 0 0 2-23.8A16 16 0 0 0 17 22a13 13 0 0 0-1 22z" fill="#9E9E9E"/>',
+  rain: '<path d="M16 38h32a11 11 0 0 0 2-21.8A15 15 0 0 0 17 18a12 12 0 0 0-1 20z" fill="#9E9E9E"/><g stroke="#4E9EFF" stroke-width="3" stroke-linecap="round"><line x1="22" y1="46" x2="19" y2="54"/><line x1="33" y1="46" x2="30" y2="54"/><line x1="44" y1="46" x2="41" y2="54"/></g>',
+  snow: '<path d="M16 38h32a11 11 0 0 0 2-21.8A15 15 0 0 0 17 18a12 12 0 0 0-1 20z" fill="#9E9E9E"/><g fill="#FFFFFF"><circle cx="21" cy="50" r="2.6"/><circle cx="32" cy="54" r="2.6"/><circle cx="43" cy="50" r="2.6"/></g>',
+  storm: '<path d="M16 36h32a11 11 0 0 0 2-21.8A15 15 0 0 0 17 16a12 12 0 0 0-1 20z" fill="#7A7A7A"/><polygon points="34,38 24,52 31,52 27,62 40,46 33,46 37,38" fill="#CEB888"/>'
+};
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+// Every time on the screen is shown in arena time, whatever timezone the TV is set to.
+const TZ = 'America/Chicago';
+let _tzFmt = null;
+try { _tzFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true }); } catch (e) {}
+function fmt(d) {
+  if (_tzFmt) {
+    const p = {};
+    _tzFmt.formatToParts(d).forEach(x => { p[x.type] = x.value; });
+    return { s: `${p.hour}:${p.minute}`, sec: p.second, ap: String(p.dayPeriod || '').toUpperCase() };
+  }
+  let h = d.getHours(), m = d.getMinutes(), sec = d.getSeconds();
+  const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  return { s: `${h}:${String(m).padStart(2, '0')}`, sec: String(sec).padStart(2, '0'), ap };
+}
+function dateStr(d, opts) {
+  try { return d.toLocaleDateString('en-US', Object.assign({ timeZone: TZ }, opts)); }
+  catch (e) { return d.toLocaleDateString('en-US', opts); }
+}
+function setText(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+// Headlines may use <br> and <em>…</em> for styling; everything else is escaped.
+function safeHeadline(h) {
+  let out = esc(h).replace(/&lt;(br|em|\/em)&gt;/gi, (m, t) => `<${t.toLowerCase()}>`);
+  if ((out.match(/<em>/g) || []).length !== (out.match(/<\/em>/g) || []).length) out = out.replace(/<\/?em>/g, '');
+  return out;
+}
+const SAFE_BG = /^(https:\/\/[^\s"'()<>\\]{1,500}|\/signage\/media\/[a-f0-9]{32}\.(png|jpg))$/;
+const SAFE_YT = /^[A-Za-z0-9_-]{6,20}$/;
+const SAFE_HEX = /^#[0-9a-fA-F]{6}$/;
+let CFG = {};                 // current content settings
+let RADIO_VOL = 70;
+let OVERLAYS_AUTO = true;
+let CLOSED_SUB = '';
+const shown = k => !CFG.show || CFG.show[k] !== false;
+
+/* ─── APPLY CUSTOMIZATION (theme, branding, sections, labels, timings) ─── */
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function applyConfig(c) {
+  CFG = c || {};
+  const root = document.documentElement.style, th = CFG.theme || {};
+  if (SAFE_HEX.test(th.accent || '')) { root.setProperty('--gold', th.accent); root.setProperty('--gold-dim', hexA(th.accent, 0.15)); }
+  if (SAFE_HEX.test(th.bg || '')) root.setProperty('--bg', th.bg);
+  if (SAFE_HEX.test(th.card || '')) root.setProperty('--card', th.card);
+  root.setProperty('--slide-bright', String(1 - (Number(CFG.slide_dim ?? 40) / 100)));
+
+  const b = CFG.brand || {};
+  setText('brandUni', b.uni != null ? b.uni : 'Purdue Northwest');
+  setText('brandName', b.name != null ? b.name : 'Esports Arena');
+  const logo = document.getElementById('brandLogo');
+  const useLogo = b.logo && SAFE_BG.test(b.logo);
+  if (useLogo && logo.getAttribute('src') !== b.logo) logo.src = b.logo;
+  logo.style.display = useLogo ? 'block' : 'none';
+  document.getElementById('brandHex').style.display = useLogo ? 'none' : '';
+
+  const L = CFG.labels || {};
+  [['lblHours', 'hours'], ['lblWeather', 'weather'], ['lblRadio', 'radio'], ['lblEvents', 'events'],
+   ['lblSponsors', 'sponsors'], ['lblTicker', 'ticker'], ['lblPowered', 'powered']].forEach(([id, k]) => { if (L[k] != null) setText(id, L[k]); });
+
+  document.querySelectorAll('.h-stat[data-stat]').forEach(el => el.classList.toggle('off', !shown(el.dataset.stat)));
+  const vis = (id, on) => document.getElementById(id).classList.toggle('is-hidden', !on);
+  vis('hdrClock', shown('clock'));
+  vis('hours-card', shown('hours')); vis('weather-card', shown('weather'));
+  vis('lofi-card', shown('radio')); vis('events-card', shown('events'));
+  const left = shown('hours') || shown('weather'), right = shown('radio') || shown('events');
+  vis('colLeft', left); vis('colRight', right);
+  document.getElementById('main').style.gridTemplateColumns = [left ? '360px' : '', '1fr', right ? '420px' : ''].filter(Boolean).join(' ');
+  vis('sponsors', shown('sponsors')); vis('ftr', shown('ticker'));
+  root.setProperty('--sponsors-h', shown('sponsors') ? '60px' : '0px');
+  root.setProperty('--ticker-h', shown('ticker') ? '46px' : '0px');
+
+  RADIO_VOL = Math.max(0, Math.min(100, Number(CFG.radio_volume ?? 70)));
+  if (ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(RADIO_VOL);
+
+  const o = CFG.overlays || {};
+  OVERLAYS_AUTO = o.auto !== false;
+  CLOSED_SCREEN_MS = (o.closed_minutes != null ? Number(o.closed_minutes) : 15) * 60000;
+  WARN_MS = Math.max(10, Number(o.warn_seconds) || 60) * 1000;
+  if (o.closing30_title) setText('ov30T', o.closing30_title);
+  if (o.closing_title) setText('ov15T', o.closing_title);
+  if (o.closing_sub != null) { setText('ov15S', o.closing_sub); setText('ov30S', o.closing_sub); }
+  if (o.closed_title) setText('ovCT', o.closed_title);
+  CLOSED_SUB = o.closed_sub != null ? o.closed_sub : 'Thank you for visiting! Have a great {day}.';
+}
+
+/* ─── RENDERERS ─── */
+function renderStats(p) {
+  setText('statO', p.available); setText('statA', p.in_use); setText('statR', p.reserved);
+  setText('statC', p.consoles); setText('statOff', p.offline); setText('statT', p.total);
+}
+
+function renderHours(d) {
+  // Nova's schedule is Sun..Sat; this design lists Monday first.
+  const s = d.schedule || [];
+  const mondayFirst = s.slice(1).concat(s.slice(0, 1));
+  document.getElementById('hrsList').innerHTML = mondayFirst.map(r =>
+    `<div class="hrow${r.today ? ' today' : ''}"><span class="hday">${esc(r.day)}</span><span class="hhrs">${esc(r.hours)}</span></div>`
+  ).join('');
+  ARENA_OPEN = !!d.open;   // the badge itself is drawn every second in tick()
+}
+
+function renderWeather(w) {
+  if (!w) return;
+  document.getElementById('wsvg').innerHTML = WSVG[w.icon] || WSVG.cloud;
+  setText('wt', w.tempF + '°F'); setText('wc', w.cond);
+  setText('wh', w.high + '°'); setText('wlo', w.low + '°');
+  setText('wu', w.humid); setText('ww', w.wind);
+}
+
+/* ─── UPCOMING EVENTS — "scroll" mode shows every event, gliding through them when
+   they don't all fit; "limit" mode shows only the first N. ─── */
+let evSig = '', evAnim = null;
+function renderEvents(list) {
+  const box = document.getElementById('evList');
+  const now = new Date(nowMs()), dayKey = d => dateStr(d, { year: 'numeric', month: 'numeric', day: 'numeric' });
+  const today = dayKey(now);
+  const scroll = CFG.events_mode !== 'limit';
+  const items = scroll ? (list || []) : (list || []).slice(0, Number(CFG.events_max) || 6);
+  const sig = JSON.stringify([items, scroll, CFG.events_scroll_speed, today]);
+  if (sig === evSig) return;   // unchanged — don't restart the scroll
+  evSig = sig;
+  if (evAnim) { evAnim.cancel(); evAnim = null; }
+  setText('evCount', items.length > 1 ? items.length + ' events' : '');
+  if (!items.length) {
+    box.innerHTML = '<div class="ev"><div class="ev-time">—</div><div><div class="ev-name">No upcoming events</div><div class="ev-sub">Check the PNW Esports Discord for what\'s next!</div></div></div>';
+    return;
+  }
+  const html = items.map(e => {
+    const s = e.start ? new Date(e.start) : null;
+    const live = !!e.live;
+    const t = s ? fmt(s) : null;
+    const when = live ? '<span class="ev-live">LIVE</span>' : esc(t ? `${t.s} ${t.ap}` : '');
+    const day = live ? 'Happening now' : (s && dayKey(s) !== today ? dateStr(s, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Today');
+    return `<div class="ev"><div class="ev-time">${when}<small>${esc(day)}</small></div>
+      <div><div class="ev-name">${esc(e.name)}</div>${e.location ? `<div class="ev-sub">${esc(e.location)}</div>` : ''}</div></div>`;
+  }).join('');
+  box.innerHTML = `<div class="ev-viewport"><div class="ev-track"><div class="ev-copy">${html}</div></div></div>
+    <div class="ev-prog"><div class="ev-prog-thumb"></div></div>`;
+  if (!scroll) return;
+  requestAnimationFrame(() => {
+    const vp = box.querySelector('.ev-viewport'), track = box.querySelector('.ev-track');
+    if (!vp || !track) return;
+    const period = track.firstElementChild.offsetHeight;
+    if (period <= vp.clientHeight) return;   // everything fits — no need to scroll
+    track.insertAdjacentHTML('beforeend', `<div class="ev-copy">${html}</div>`);   // second copy makes the loop seamless
+    vp.classList.add('scrolling');
+    const speed = Math.max(10, Number(CFG.events_scroll_speed) || 30);   // px per second
+    if (track.animate) {
+      evAnim = track.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${period}px)` }],
+        { duration: (period / speed) * 1000, iterations: Infinity, easing: 'linear' });
+      // Position bar: thumb size = visible share of the list, position = how far down we are.
+      const prog = box.querySelector('.ev-prog'), thumb = prog.firstElementChild;
+      prog.classList.add('on');
+      const frac = Math.max(0.1, Math.min(1, vp.clientHeight / period));
+      thumb.style.height = (frac * 100) + '%';
+      const anim = evAnim, dur = (period / speed) * 1000;
+      const step = () => {
+        if (anim !== evAnim) return;
+        const t = ((anim.currentTime || 0) % dur) / dur;
+        thumb.style.transform = `translateY(${t * (1 - frac) / frac * 100}%)`;
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  });
+}
+
+function renderSponsors(list) {
+  document.getElementById('sponsList').innerHTML = (list || []).map(s => {
+    if (typeof s === 'string') s = { name: s };
+    return s.logo && SAFE_BG.test(s.logo)
+      ? `<div class="sp"><img src="${esc(s.logo)}" alt="${esc(s.name || '')}"></div>`
+      : `<div class="sp">${esc(s.name)}</div>`;
+  }).join('');
+}
+
+function renderTicker(d) {
+  const parts = [];
+  if (CFG.ticker_announcement !== false && d.announcement && d.announcement.enabled && d.announcement.text) parts.push(d.announcement.text);
+  if (d.content.ticker) parts.push(d.content.ticker);
+  if (CFG.ticker_events !== false) (d.events || []).slice(0, 3).forEach(e => {
+    const s = e.start ? new Date(e.start) : null;
+    if (s) { const t = fmt(s); parts.push(`${e.name} @ ${t.s} ${t.ap}`); }
+  });
+  const line = parts.join('   ·   ') || 'Welcome to the PNW Esports Arena';
+  setTickerText(line);
+}
+
+/* ─── TICKER — a compositor-driven animation (Web Animations API), so it stays smooth
+   even while the page updates. Two identical halves measured to the sub-pixel give a
+   seamless loop. Speed setting: lower = faster. ─── */
+let tkText = null, tkSpeed = null, tkAnim = null, tkResizeT = null;
+function setTickerText(line) {
+  const speed = Math.max(15, Number(CFG.ticker_speed) || 60);
+  if (line === tkText && speed === tkSpeed && tkAnim) return;
+  tkText = line; tkSpeed = speed;
+  buildTicker();
+}
+function buildTicker() {
+  const el = document.getElementById('t-inner'), wrap = document.getElementById('ticker-wrap');
+  if (!el || tkText == null || !el.animate) return;
+  const seg = tkText + '   ·   ';
+  el.innerHTML = '<span></span><span></span>';
+  const a = el.children[0], b = el.children[1];
+  const minW = Math.max(800, wrap.clientWidth || 1600);
+  let half = seg;
+  a.textContent = half;
+  for (let i = 0; i < 40 && a.getBoundingClientRect().width < minW; i++) { half += seg; a.textContent = half; }
+  b.textContent = half;
+  const dist = b.getBoundingClientRect().left - a.getBoundingClientRect().left;
+  let frac = 0;
+  if (tkAnim) {
+    const d = tkAnim.effect.getTiming().duration, t = tkAnim.currentTime || 0;
+    if (d > 0) frac = (t % d) / d;
+    tkAnim.cancel();
+    tkAnim = null;
+  }
+  if (!(dist > 1)) return;          // hidden right now — rebuilt on the next update
+  const duration = dist / (9000 / tkSpeed) * 1000;
+  tkAnim = el.animate([{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${-dist}px,0,0)` }],
+    { duration, iterations: Infinity, easing: 'linear' });
+  tkAnim.currentTime = frac * duration;
+}
+// Re-measure once web fonts finish loading (widths change) and after a resize.
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (tkText != null) buildTicker(); });
+window.addEventListener('resize', () => { clearTimeout(tkResizeT); tkResizeT = setTimeout(buildTicker, 300); });
+
+/* ─── ARENA RADIO — YouTube IFrame API so it autoplays and loops forever.
+   Browsers may block *unmuted* autoplay without a user gesture; if that happens
+   the stream starts muted and the first key press / tap on the TV turns sound on. ─── */
+let radioId = null, ytPlayer = null, ytReady = false, ytLoadAt = 0;
+function loadYT() {
+  // Retry the API script if a TV came up before its network was ready.
+  const old = document.getElementById('yt-api');
+  if (old && Date.now() - ytLoadAt < 20000) return;
+  if (old) old.remove();
+  ytLoadAt = Date.now();
+  const s = document.createElement('script');
+  s.id = 'yt-api'; s.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+}
+window.onYouTubeIframeAPIReady = () => { ytReady = true; if (radioId) createPlayer(radioId); };
+function createPlayer(id) {
+  if (!document.getElementById('radio-frame')) {
+    const d = document.createElement('div'); d.id = 'radio-frame';
+    document.querySelector('.yt-wrap').prepend(d);
+  }
+  ytPlayer = new YT.Player('radio-frame', {
+    videoId: id,
+    playerVars: { autoplay: 1, controls: 0, modestbranding: 1, rel: 0, loop: 1, playlist: id, playsinline: 1, iv_load_policy: 3, disablekb: 1, origin: location.origin },
+    events: {
+      onReady: e => {
+        e.target.setVolume(RADIO_VOL);
+        if (PREVIEW) e.target.mute(); else e.target.unMute();
+        e.target.playVideo();
+        setTimeout(checkAudio, 3000);
+      },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.ENDED) e.target.playVideo();
+        if (e.data === YT.PlayerState.PLAYING) checkAudio();
+      },
+      // Stream hiccup / temporarily unavailable — rebuild the player shortly.
+      onError: () => setTimeout(() => { if (radioId === id) { try { ytPlayer.destroy(); } catch (err) {} ytPlayer = null; createPlayer(id); } }, 15000)
+    }
+  });
+}
+function checkAudio() {
+  if (!ytPlayer || !ytPlayer.getPlayerState) return;
+  const st = ytPlayer.getPlayerState();
+  // Not playing (blocked unmuted autoplay, paused, cued, ended) → fall back to muted autoplay.
+  if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { ytPlayer.mute(); ytPlayer.playVideo(); }
+  document.getElementById('radio-muted').classList.toggle('on', !PREVIEW && ytPlayer.isMuted());
+}
+function unlockAudio() {
+  if (PREVIEW || !ytPlayer || !ytPlayer.unMute) return;
+  ytPlayer.unMute(); ytPlayer.setVolume(RADIO_VOL); ytPlayer.playVideo();
+  setTimeout(checkAudio, 600);
+}
+['keydown', 'pointerdown', 'touchstart'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+// Check often right after the page (re)loads so the radio starts quickly, then settle down.
+let _audioChecks = 0;
+(function audioWatch() { checkAudio(); setTimeout(audioWatch, ++_audioChecks < 24 ? 5000 : 20000); })();
+setInterval(() => { if (radioId && !ytReady) loadYT(); }, 20000);   // API never loaded — try again
+
+function renderRadio(c) {
+  const id = shown('radio') && SAFE_YT.test(c.radio_video || '') ? c.radio_video : '';
+  if (id !== radioId) {   // only rebuild on change so the stream never restarts mid-song
+    radioId = id;
+    if (!id) {
+      if (ytPlayer && ytPlayer.destroy) { ytPlayer.destroy(); ytPlayer = null; }
+      document.getElementById('radio-muted').classList.remove('on');
+    } else if (ytPlayer && ytPlayer.loadVideoById) {
+      ytPlayer.loadVideoById(id);
+    } else if (ytReady) {
+      createPlayer(id);
+    } else {
+      loadYT();
+    }
+  }
+  setText('radio-label', id ? (c.radio_label || '—') : 'Radio off');
+}
+
+/* ─── SLIDESHOW ─── */
+let slides = [], sIdx = 0, sTimer = null, slideSig = '';
+function buildSlideshow(list) {
+  const sig = JSON.stringify([list, CFG.slide_seconds]);
+  if (sig === slideSig) return;      // unchanged — don't interrupt the rotation
+  slideSig = sig; slides = (list || []).filter(s => s && String(s.h || '').trim()); sIdx = 0;
+  const ss = document.getElementById('slideshow');
+  ss.querySelectorAll('.slide').forEach(el => el.remove());
+  const dots = document.getElementById('slide-dots');
+  slides.forEach((sl, i) => {
+    const d = document.createElement('div');
+    d.className = 'slide' + (i === 0 ? ' active' : '');
+    d.innerHTML = `<div class="slide-bg"></div><div class="slide-content">
+        ${sl.tag ? `<div class="slide-tag">${esc(sl.tag)}</div>` : ''}
+        <div class="slide-h">${safeHeadline(sl.h)}</div>
+        ${sl.p ? `<div class="slide-p">${esc(sl.p)}</div>` : ''}</div>`;
+    if (sl.bg && SAFE_BG.test(sl.bg)) d.querySelector('.slide-bg').style.backgroundImage = `url("${sl.bg}")`;
+    ss.insertBefore(d, dots);
+  });
+  dots.innerHTML = slides.map((_, i) => `<div class="sdot${i === 0 ? ' active' : ''}" data-si="${i}"></div>`).join('');
+  scheduleSlide();
+}
+function slideMs(i) {
+  const own = Number((slides[i] || {}).seconds) || 0;
+  return (own > 0 ? own : (Number(CFG.slide_seconds) || 10)) * 1000;
+}
+function scheduleSlide() {
+  clearTimeout(sTimer);
+  if (slides.length > 1) sTimer = setTimeout(() => { gotoSlide(sIdx + 1); scheduleSlide(); }, slideMs(sIdx));
+}
+function gotoSlide(i) {
+  const all = document.querySelectorAll('.slide'), dots = document.querySelectorAll('.sdot');
+  if (!all.length) return;
+  all[sIdx].classList.remove('active'); dots[sIdx].classList.remove('active');
+  sIdx = i % all.length;
+  all[sIdx].classList.add('active'); dots[sIdx].classList.add('active');
+}
+
+/* ─── DATA LOAD ─── */
+function render(d) {
+  // "Refresh all TVs" from the editor bumps this token → every TV fully reloads.
+  if (!PREVIEW && (d.reload_now || (reloadToken !== null && d.reload_token !== reloadToken))) { location.reload(); return; }
+  reloadToken = d.reload_token;
+  setPoll(d.poll_seconds);
+  if (d.server_ms) {
+    const sk = d.server_ms - Date.now();
+    if (Math.abs(sk - SKEW) > 1500) SKEW = sk;
+  }
+  if (d.hours_ms) {
+    // The arena was closed by hand (master switch) before its scheduled close — show "Closed" now.
+    if (!PREVIEW && OVERLAYS_AUTO && prevIsOpen === true && d.hours_ms.is_open === false
+        && !(d.hours_ms.close && nowMs() >= d.hours_ms.close)) showOverlay('ovClosed', CLOSED_SCREEN_MS, true);
+    prevIsOpen = d.hours_ms.is_open;
+    HOURS = d.hours_ms;
+  }
+  if (PREVIEW && DRAFT) d.content = DRAFT;
+  DATA = d;
+  applyConfig(d.content);
+  renderStats(d.pcs || {});
+  renderHours(d);
+  renderWeather(d.weather);
+  renderEvents(d.events);
+  renderSponsors(d.content.sponsors);
+  renderTicker(d);
+  renderRadio(d.content);
+  buildSlideshow(d.content.slides);
+  tick();
+}
+function load() {
+  const q = PREVIEW ? '&preview=1'
+    : `&screen=${encodeURIComponent(SCREEN_ID)}${SCREEN_NAME ? '&name=' + encodeURIComponent(SCREEN_NAME) : ''}`;
+  const x = new XMLHttpRequest();
+  x.open('GET', API + '?_=' + Date.now() + q, true);
+  x.onload = () => { try { const d = JSON.parse(x.responseText); if (d.success) render(d); } catch (e) {} };
+  x.send();
+}
+
+/* ─── EDITOR LIVE PREVIEW (same-origin postMessage only) ─── */
+window.addEventListener('message', e => {
+  if (!PREVIEW || e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'signage-goto') { const i = Number(e.data.index); if (i >= 0 && i < slides.length && i !== sIdx) { gotoSlide(i); scheduleSlide(); } return; }
+  if (e.data.type === 'signage-overlay') {
+    if (e.data.id && document.getElementById(e.data.id)) { ovManual = true; showOverlay(e.data.id, 0, false); }
+    else hideOverlay();
+    return;
+  }
+  if (e.data.type !== 'signage-draft') return;
+  DRAFT = e.data.content && typeof e.data.content === 'object' ? e.data.content : null;
+  if (DATA) render(Object.assign({}, DATA, { content: DRAFT || DATA.content }));
+});
+if (PREVIEW && window.parent !== window) window.parent.postMessage({ type: 'signage-ready' }, location.origin);
+
+/* ─── CLOCK + CLOSING SCREENS — driven by Arena Manager's hours and the server clock:
+   30 min before close, 15 min before close, and the Closed screen at close time. ─── */
+let ovTimer = null, ovManual = false;
+const FIRED = {};
+function showOverlay(id, ms, chime) {
+  document.querySelectorAll('.clov').forEach(el => el.classList.toggle('on', el.id === id));
+  clearTimeout(ovTimer);
+  if (chime && !PREVIEW) { try { playLoudPAChimeSequence(); } catch (e) {} }
+  if (ms > 0) ovTimer = setTimeout(hideOverlay, ms);
+}
+function hideOverlay() {
+  clearTimeout(ovTimer);
+  ovManual = false;
+  document.querySelectorAll('.clov').forEach(el => el.classList.remove('on'));
+}
+function autoOverlays(now) {
+  if (PREVIEW || ovManual || !OVERLAYS_AUTO || !HOURS || !HOURS.close || HOURS.master_open === false) return;
+  const close = HOURS.close;
+  // Fire once per mark per day. A TV (re)loaded partway through a window shows what's left of it.
+  [[30, 'ov30'], [15, 'ov15']].forEach(([mark, id]) => {
+    const at = close - mark * 60000, key = close + ':' + mark;
+    if (!FIRED[key] && now >= at && now < at + WARN_MS && now < close) { FIRED[key] = 1; showOverlay(id, at + WARN_MS - now, true); }
+  });
+  const ck = close + ':closed';
+  if (!FIRED[ck] && CLOSED_SCREEN_MS > 0 && now >= close && now < close + CLOSED_SCREEN_MS) {
+    FIRED[ck] = 1; showOverlay('ovClosed', close + CLOSED_SCREEN_MS - now, true);
+  }
+}
+function tick() {
+  const ms = nowMs(), now = new Date(ms);
+  const t = fmt(now);
+  document.getElementById('hClock').innerHTML = `${t.s}<span class="sec">:${t.sec}</span><em>${t.ap}</em>`;
+  document.getElementById('hDate').textContent = dateStr(now, { weekday: 'long', month: 'long', day: 'numeric' });
+  setText('ovCS', CLOSED_SUB.replace(/\{day\}/g, dateStr(now, { weekday: 'long' })));
+  if (HOURS && HOURS.close) {
+    const ct = fmt(new Date(HOURS.close));
+    setText('ovTm', 'Closing at ' + ct.s + ' ' + ct.ap);
+    setText('ovTm30', 'Closing at ' + ct.s + ' ' + ct.ap);
+  }
+  // Status badge: OPEN → CLOSES IN N MIN (last 30 min) → CLOSED
+  const st = document.getElementById('arena-status');
+  const left = (ARENA_OPEN && HOURS && HOURS.close) ? Math.ceil((HOURS.close - ms) / 60000) : null;
+  const closing = left !== null && left > 0 && left <= 30;
+  const label = !ARENA_OPEN ? 'CLOSED' : closing ? `CLOSES IN ${left} MIN` : 'OPEN';
+  if (st.textContent !== label) st.textContent = label;
+  st.className = 'status-badge ' + (!ARENA_OPEN ? 'closed' : closing ? 'closing' : 'open');
+  autoOverlays(ms);
+}
+
+/* ─── FIT 1920×1080 DESIGN TO ANY TV BROWSER ─── */
+function fitScreen() {
+  const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  document.body.style.transformOrigin = '0 0';
+  document.body.style.transform = s > 0 && Math.abs(s - 1) > 0.01 ? `scale(${s})` : '';
+}
+window.addEventListener('resize', fitScreen);
+
+/* ══════════════════════════════════════════════════════════════
+   MANUAL CLOSING TRIGGERS & 3X LOUD AUDIO  (Alt+3 / Alt+1 / Alt+C)
+══════════════════════════════════════════════════════════════ */
+window.manualOverlayActive = false;
+
+function playLoudPAChimeSequence() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
+
+  function playSingleTone(startTime) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.type = 'triangle';
+
+    osc.frequency.setValueAtTime(659.25, startTime);
+    osc.frequency.setValueAtTime(523.25, startTime + 0.4);
+
+    gain.gain.setValueAtTime(0, startTime);
+    gain.gain.linearRampToValueAtTime(0.8, startTime + 0.05);
+    gain.gain.setValueAtTime(0.8, startTime + 0.35);
+    gain.gain.linearRampToValueAtTime(0, startTime + 0.8);
+
+    osc.start(startTime);
+    osc.stop(startTime + 1);
+  }
+
+  playSingleTone(ctx.currentTime);
+  playSingleTone(ctx.currentTime + 1.2);
+  playSingleTone(ctx.currentTime + 2.4);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!e.altKey) return;
+
+  let targetId = null;
+  let durationMs = 0;
+
+  if (e.key === '3') {
+    targetId = 'ov30';
+    durationMs = 30000;
+  } else if (e.key === '1') {
+    targetId = 'ov15';
+    durationMs = 30000;
+  } else if (e.key.toLowerCase() === 'c') {
+    targetId = 'ovClosed';
+    durationMs = 60000;
+  }
+
+  if (targetId) {
+    ovManual = true;
+    showOverlay(targetId, durationMs, true);
+  }
+});
+
+// Start
+fitScreen();
+tick();
+load();
+setInterval(tick, 1000);
+pollTimer = setInterval(load, pollMs);
+// Poll as often as the server says (shared PC refresh setting), capped at 5 s.
+function setPoll(sec) {
+  const ms = Math.max(3, Math.min(10, Number(sec) || 5)) * 1000;
+  if (ms !== pollMs) { pollMs = ms; clearInterval(pollTimer); pollTimer = setInterval(load, pollMs); }
+}
+// Full reload every 6h so a TV left on for days picks up design updates.
+if (!PREVIEW) setTimeout(() => location.reload(), 6 * 3600 * 1000);
+</script>
+</body>
+</html>

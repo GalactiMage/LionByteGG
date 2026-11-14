@@ -1,0 +1,179 @@
+{# Shared start-screen ("attract") polish for every kiosk.
+   Adds an ambient animated background, the PNW emblem, a live "Open now" status,
+   a clear "Tap to check in" button and a 3-step hint. Only touches #attractPanel,
+   so the rest of each kiosk's flow is unchanged. Kiosk-specific bits (PC count on
+   Kiosk 1, room name on Kiosk 2) are restyled in place. #}
+<style>
+  .attract-fx { position:absolute; inset:0; pointer-events:none; overflow:hidden; opacity:0; transition:opacity .7s ease; }
+  .attract-fx.on { opacity:1; }
+  .attract-fx .orb { position:absolute; border-radius:50%; will-change:transform; }
+  .attract-fx .o1 { width:80vmax; height:80vmax; left:-30vmax; top:-28vmax; background:radial-gradient(closest-side, rgba(207,185,145,.16), rgba(207,185,145,0)); animation:akOrb1 26s ease-in-out infinite alternate; }
+  .attract-fx .o2 { width:70vmax; height:70vmax; right:-32vmax; top:18vh; background:radial-gradient(closest-side, rgba(56,104,220,.22), rgba(56,104,220,0)); animation:akOrb2 30s ease-in-out infinite alternate; }
+  .attract-fx .o3 { width:60vmax; height:60vmax; left:-10vmax; bottom:-34vmax; background:radial-gradient(closest-side, rgba(45,212,191,.12), rgba(45,212,191,0)); animation:akOrb3 34s ease-in-out infinite alternate; }
+  .attract-fx .grid { position:absolute; left:-20%; right:-20%; bottom:-6%; height:42%;
+    background-image:linear-gradient(rgba(207,185,145,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(207,185,145,.10) 1px, transparent 1px);
+    background-size:64px 64px; transform:perspective(520px) rotateX(62deg); transform-origin:50% 100%;
+    -webkit-mask-image:linear-gradient(to top, rgba(0,0,0,.9), transparent 85%); mask-image:linear-gradient(to top, rgba(0,0,0,.9), transparent 85%);
+    animation:akGrid 9s linear infinite; }
+  .attract-fx .spark { position:absolute; width:3px; height:3px; border-radius:50%; background:rgba(232,213,168,.7); box-shadow:0 0 8px rgba(232,213,168,.8); opacity:0; animation:akSpark 9s ease-in-out infinite; }
+  @keyframes akOrb1 { to { transform:translate(14vmax, 10vmax) scale(1.08); } }
+  @keyframes akOrb2 { to { transform:translate(-12vmax, -8vmax) scale(1.12); } }
+  @keyframes akOrb3 { to { transform:translate(10vmax, -6vmax) scale(.95); } }
+  @keyframes akGrid { to { background-position:0 64px, 0 0; } }
+  @keyframes akSpark { 0% { opacity:0; transform:translateY(0); } 15% { opacity:.9; } 70% { opacity:.5; } 100% { opacity:0; transform:translateY(-34vh); } }
+  .attract-fx:not(.on) *, #attractPanel:not(.show) .ak-emblem::before, #attractPanel:not(.show) .attract-signin::after { animation-play-state:paused !important; }
+
+  #attractPanel .attract-wrap { position:relative; z-index:1; gap:clamp(16px,2.6vh,28px) !important; width:min(92vw,760px); }
+  .ak-emblem { position:relative; width:clamp(92px,13vw,128px); height:clamp(92px,13vw,128px); border-radius:50%; display:grid; place-items:center; margin-bottom:2px; }
+  .ak-emblem::before { content:''; position:absolute; inset:-5px; border-radius:50%;
+    background:conic-gradient(from 0deg, rgba(232,213,168,0) 0 20%, rgba(232,213,168,.95) 42%, rgba(207,185,145,.15) 60%, rgba(232,213,168,0) 80%);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    animation:akSpin 6s linear infinite; }
+  .ak-emblem::after { content:''; position:absolute; inset:0; border-radius:50%; border:1px solid rgba(207,185,145,.28); background:radial-gradient(circle at 50% 35%, rgba(207,185,145,.16), rgba(14,19,34,.85) 70%); box-shadow:0 20px 60px -20px rgba(207,185,145,.45), inset 0 1px 0 rgba(255,255,255,.08); }
+  .ak-emblem img { position:relative; z-index:1; width:62%; height:62%; object-fit:contain; filter:drop-shadow(0 4px 14px rgba(0,0,0,.5)); }
+  .ak-emblem .ak-fallback { position:relative; z-index:1; font-weight:900; font-size:clamp(26px,3.6vw,36px); letter-spacing:.04em; color:var(--gold-bright); }
+  @keyframes akSpin { to { transform:rotate(360deg); } }
+
+  #attractPanel .attract-eyebrow { letter-spacing:.42em !important; color:var(--gold) !important; opacity:.85; }
+  #attractPanel .attract-title { font-size:clamp(46px,8.6vw,110px) !important; filter:drop-shadow(0 10px 40px rgba(207,185,145,.18)); }
+
+  .ak-status { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
+  .ak-chip { display:inline-flex; align-items:center; gap:9px; padding:9px 16px; border-radius:999px; font-size:clamp(13px,1.7vw,16px); font-weight:700; letter-spacing:.02em;
+    background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.09); color:var(--text-secondary); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+  .ak-chip .dot { width:9px; height:9px; border-radius:50%; background:#34d399; box-shadow:0 0 0 4px rgba(52,211,153,.18); animation:akDot 2s ease-in-out infinite; }
+  .ak-chip.soon .dot { background:#fbbf24; box-shadow:0 0 0 4px rgba(251,191,36,.18); }
+  .ak-chip b { color:var(--text-primary); }
+  .ak-chip svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; opacity:.8; }
+  @keyframes akDot { 50% { box-shadow:0 0 0 7px rgba(52,211,153,0); } }
+
+  /* Kiosk 1: PC availability as a glass card with a meter */
+  #attractPanel .attract-avail { display:grid; grid-template-columns:auto auto; column-gap:12px; row-gap:10px; align-items:end; justify-content:center;
+    padding:18px 28px 18px; border-radius:22px; background:linear-gradient(160deg, rgba(52,211,153,.08), rgba(255,255,255,.02)); border:1px solid rgba(52,211,153,.22);
+    box-shadow:0 24px 60px -28px rgba(16,185,129,.5), inset 0 1px 0 rgba(255,255,255,.06); margin-top:4px !important; }
+  #attractPanel .attract-avail .n { grid-row:1; grid-column:1; font-size:clamp(52px,9vw,104px) !important; font-variant-numeric:tabular-nums; }
+  #attractPanel .attract-avail .of { grid-row:1; grid-column:2; align-self:end; padding-bottom:.6em; text-align:left; }
+  #attractPanel .attract-avail .lbl { grid-row:2; grid-column:1 / -1; text-align:center; letter-spacing:.2em !important; margin-top:-4px; }
+  #attractPanel .attract-avail .ak-meter { grid-row:3; grid-column:1 / -1; height:7px; border-radius:9px; background:rgba(255,255,255,.07); overflow:hidden; min-width:220px; }
+  #attractPanel .attract-avail .ak-meter i { display:block; height:100%; width:0; border-radius:9px; background:linear-gradient(90deg,#34d399,#2dd4bf); transition:width .8s cubic-bezier(.2,.8,.2,1); box-shadow:0 0 14px rgba(52,211,153,.6); }
+  #attractPanel .attract-avail.low { border-color:rgba(251,191,36,.3); background:linear-gradient(160deg, rgba(251,191,36,.08), rgba(255,255,255,.02)); }
+  #attractPanel .attract-avail.low .n { color:#fbbf24 !important; text-shadow:0 0 40px rgba(251,191,36,.35) !important; }
+  #attractPanel .attract-avail.low .ak-meter i { background:linear-gradient(90deg,#fbbf24,#f97316); }
+
+  /* Kiosk 2: room name as a chip */
+  #attractPanel .attract-room { display:inline-flex; align-items:center; gap:12px; padding:10px 22px; border-radius:999px; font-size:clamp(15px,2.2vw,24px) !important; letter-spacing:.16em !important;
+    color:var(--text-primary) !important; background:rgba(56,104,220,.12); border:1px solid rgba(120,150,255,.25); }
+  #attractPanel .attract-room svg { width:1.3em; height:1.3em; stroke:#a5b4fc; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* The call to action */
+  #attractPanel .attract-cta { margin-top:clamp(6px,1.4vh,16px) !important; gap:18px !important; }
+  #attractPanel .attract-signin { position:relative; display:inline-flex; align-items:center; gap:14px; padding:clamp(16px,2.2vh,22px) clamp(34px,5vw,52px) !important;
+    border-radius:999px !important; border:none !important; color:#1B1706 !important; letter-spacing:.12em !important; font-size:clamp(17px,2.4vw,24px) !important;
+    background:linear-gradient(180deg, #F1E2BC, #CFB991 60%, #B49D6E) !important;
+    box-shadow:0 18px 44px -14px rgba(207,185,145,.7), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.12); }
+  #attractPanel .attract-signin::after { content:''; position:absolute; inset:-2px; border-radius:inherit; border:2px solid rgba(232,213,168,.7); animation:akRing 2.4s ease-out infinite; pointer-events:none; }
+  #attractPanel .attract-signin svg { width:1.25em; height:1.25em; fill:none; stroke:#1B1706; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; animation:akTap 2.4s ease-in-out infinite; transform-origin:50% 80%; }
+  @keyframes akRing { 0% { transform:scale(1); opacity:.9; } 100% { transform:scale(1.22, 1.5); opacity:0; } }
+  @keyframes akTap { 0%, 60%, 100% { transform:translateY(0) scale(1); } 70% { transform:translateY(2px) scale(.9); } 80% { transform:translateY(0) scale(1); } }
+  #attractPanel .attract-touch { display:none !important; }
+
+  .ak-steps { display:flex; align-items:stretch; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:4px; }
+  .ak-step { display:flex; align-items:center; gap:11px; padding:11px 16px 11px 12px; border-radius:16px; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.07); text-align:left; }
+  .ak-step .k { width:30px; height:30px; flex-shrink:0; border-radius:10px; display:grid; place-items:center; font-weight:800; font-size:14px; color:var(--gold-bright); background:rgba(207,185,145,.12); border:1px solid rgba(207,185,145,.25); }
+  .ak-step .t { font-size:clamp(12.5px,1.6vw,15px); color:var(--text-secondary); font-weight:600; line-height:1.25; }
+  .ak-step .t b { display:block; color:var(--text-primary); font-size:1.05em; }
+  body.scan-kiosk .ak-steps { display:none; }
+
+  @media (max-width:640px) { .ak-steps { flex-direction:column; align-items:center; } .ak-step { width:min(86vw,340px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .attract-fx *, .ak-emblem::before, #attractPanel .attract-signin::after, #attractPanel .attract-signin svg, .ak-chip .dot { animation:none !important; }
+  }
+</style>
+<script>
+(function () {
+  const panel = document.getElementById('attractPanel');
+  if (!panel) return;
+  const wrap = panel.querySelector('.attract-wrap');
+  if (!wrap) return;
+  const LOGO = {{ url_for('static', filename='images/pnw-logo.png')|tojson }};
+  const TXT = {
+    en: { tap: 'Tap to check in', open: 'Open now', closing: 'Closing soon', today: 'Today',
+          s1: ['Tap the screen', 'to get started'], s2: ['Enter your info', 'name &amp; Purdue email'], s3: ['Head in &amp; play', 'have fun!'] },
+    es: { tap: 'Toca para registrarte', open: 'Abierto ahora', closing: 'Cierra pronto', today: 'Hoy',
+          s1: ['Toca la pantalla', 'para empezar'], s2: ['Ingresa tus datos', 'nombre y correo Purdue'], s3: ['Entra y juega', '¡diviértete!'] }
+  };
+  const lang = () => { try { return localStorage.getItem('arena_lang') === 'es' ? 'es' : 'en'; } catch (e) { return 'en'; } };
+  const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+
+  // Ambient background
+  const fx = document.createElement('div');
+  fx.className = 'attract-fx';
+  let sparks = '';
+  for (let i = 0; i < 14; i++) sparks += `<span class="spark" style="left:${(i * 37) % 100}%;bottom:${8 + (i * 13) % 30}%;animation-delay:${(i * 0.65).toFixed(2)}s;animation-duration:${8 + (i % 5)}s"></span>`;
+  fx.innerHTML = '<span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="grid"></span>' + sparks;
+  // Lives on the full-screen stage (the start panel itself can be 0px tall), behind everything,
+  // and only fades in while the start screen is showing.
+  const stage = document.getElementById('stage') || panel.parentElement;
+  const glow = stage.querySelector('.screen-glow');
+  stage.insertBefore(fx, glow ? glow.nextSibling : stage.firstChild);
+  const syncFx = () => fx.classList.toggle('on', panel.classList.contains('show'));
+  new MutationObserver(syncFx).observe(panel, { attributes: true, attributeFilter: ['class'] });
+  syncFx();
+
+  // Emblem above the title
+  const em = document.createElement('div');
+  em.className = 'ak-emblem';
+  em.innerHTML = `<img src="${LOGO}" alt="" onerror="this.outerHTML='<span class=&quot;ak-fallback&quot;>PNW</span>'">`;
+  wrap.insertBefore(em, wrap.firstChild);
+
+  // Live status chips (open now + today's hours), placed right under the title
+  const status = document.createElement('div');
+  status.className = 'ak-status';
+  const title = wrap.querySelector('.attract-title');
+  (title ? title.nextSibling : null) ? wrap.insertBefore(status, title.nextSibling) : wrap.appendChild(status);
+
+  // Kiosk 1: PC meter
+  const avail = wrap.querySelector('.attract-avail');
+  let meter = null;
+  if (avail) { meter = document.createElement('div'); meter.className = 'ak-meter'; meter.innerHTML = '<i></i>'; avail.appendChild(meter); }
+  // Kiosk 2: icon in the room chip
+  const room = wrap.querySelector('.attract-room');
+  if (room) room.insertAdjacentHTML('afterbegin', svg('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/>'));
+
+  // CTA + steps
+  const cta = wrap.querySelector('.attract-signin');
+  const steps = document.createElement('div');
+  steps.className = 'ak-steps';
+  const ctaWrap = wrap.querySelector('.attract-cta');
+  if (ctaWrap) ctaWrap.appendChild(steps);
+
+  function render() {
+    const L = TXT[lang()];
+    if (cta) cta.innerHTML = svg('<path d="M9 11V5.5a1.5 1.5 0 013 0V10"/><path d="M12 10V8.5a1.5 1.5 0 013 0V11"/><path d="M15 10.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-4.6-2.2L4 15.5a1.6 1.6 0 012.4-2.1L9 15.5"/>') + '<span>' + L.tap + '</span>';
+    steps.innerHTML = [L.s1, L.s2, L.s3].map((s, i) => `<div class="ak-step"><span class="k">${i + 1}</span><span class="t"><b>${s[0]}</b>${s[1]}</span></div>`).join('');
+    paintStatus();
+  }
+  function paintStatus() {
+    const L = TXT[lang()];
+    const today = window.__kioskToday;
+    const soon = !!document.querySelector('#closingSoonNote.show, #closingSoonNote[style*="block"], #closingSoonNote[style*="flex"]') || !!window.__kioskClosingSoon;
+    const hours = today && today.open && today.hours ? today.hours : '';
+    status.innerHTML = `<span class="ak-chip${soon ? ' soon' : ''}"><span class="dot"></span><b>${soon ? L.closing : L.open}</b></span>`
+      + (hours ? `<span class="ak-chip">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}${L.today} · ${hours}</span>` : '');
+  }
+  function paintMeter() {
+    if (!avail || !meter) return;
+    const a = parseInt((document.getElementById('attractAvail') || {}).textContent, 10) || 0;
+    const t = parseInt((document.getElementById('attractTotal') || {}).textContent, 10) || 0;
+    const pct = t ? Math.round(a * 100 / t) : 0;
+    meter.firstChild.style.width = pct + '%';
+    avail.classList.toggle('low', t > 0 && a <= Math.max(2, Math.round(t * 0.15)));
+  }
+  render(); paintMeter();
+  ['attractAvail', 'attractTotal'].forEach(id => { const el = document.getElementById(id); if (el) new MutationObserver(paintMeter).observe(el, { childList: true, characterData: true, subtree: true }); });
+  // Language switch (EN/ES) re-labels the start screen too.
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.lang-opt')) setTimeout(render, 0); }, true);
+  // Keep the status fresh (hours arrive with the kiosk config; "closing soon" can flip any time).
+  setInterval(paintStatus, 15000);
+  window._kioskAttract = { refresh: render };
+})();
+</script>

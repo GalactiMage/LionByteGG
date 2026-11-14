@@ -25,14 +25,35 @@ const client = new Client({
     ]
 });
 
-const PREFIX = '!';
+// ============ Configuration (all overridable from bot/.env) ============
+const CONFIG = {
+    prefix: process.env.PREFIX || '!',
+    lavalinkHost: process.env.LAVALINK_HOST || '127.0.0.1',
+    lavalinkPort: parseInt(process.env.LAVALINK_PORT, 10) || 2333,
+    lavalinkPassword: process.env.LAVALINK_PASSWORD || '',
+    lavalinkSecure: process.env.LAVALINK_SECURE === 'true',
+    // Dashboard API: only Nova on this machine should reach it.
+    apiHost: process.env.API_HOST || '127.0.0.1',
+    apiPort: parseInt(process.env.API_PORT, 10) || 3847,
+    apiKey: process.env.MUSIC_BOT_API_KEY || '',
+};
+if (!CONFIG.lavalinkPassword) {
+    console.warn('⚠️  LAVALINK_PASSWORD is not set in bot/.env - the bot will not be able to reach Lavalink.');
+}
+const PREFIX = CONFIG.prefix;
+
+// Display volume (what users see, 0-200%) -> Lavalink volume.
+// 100% display = 40 on Lavalink, which is the loudness the bot has always used.
+const VOLUME_SCALE = 0.4;
+const toLavalinkVolume = (displayVol) => Math.round(Math.max(0, displayVol) * VOLUME_SCALE);
 
 // Music control panel storage
 const musicPanels = new Map(); // guildId -> { channelId, messageId }
 const cooldowns = new Map(); // userId -> { commandName -> timestamp }
 const COOLDOWN_TIME = 5000; // 5 seconds
 const inactivityTimers = new Map(); // guildId -> timeout
-const INACTIVITY_TIMEOUT = 20 * 60 * 1000; // 20 minutes
+// Inactivity timeout comes from Nova's "Auto-Disconnect" setting (minutes).
+const inactivityTimeoutMs = () => (loadBotSettings().autoDisconnectMinutes || 20) * 60 * 1000;
 const bassBoostEnabled = new Map(); // guildId -> boolean
 const activeQuizzes = new Map(); // guildId -> quiz game state
 
@@ -336,22 +357,30 @@ function clearStats() {
 }
 
 // ============ Bot Settings ============
+const DEFAULT_BOT_SETTINGS = Object.freeze({
+    activityText: 'LionBeatsGG 🎵',
+    activityType: 'listening',
+    defaultVolume: 100,
+    maxVolume: 150,
+    autoDisconnectMinutes: 20,
+    djRoleId: null
+});
+let _botSettingsCache = null;
+
+// Settings are cached in memory and merged over the defaults, so a missing or
+// partially-written file never leaves a setting undefined.
 function loadBotSettings() {
+    if (_botSettingsCache) return { ..._botSettingsCache };
+    let stored = {};
     try {
         if (fs.existsSync(BOT_SETTINGS_FILE)) {
-            return JSON.parse(fs.readFileSync(BOT_SETTINGS_FILE, 'utf8'));
+            stored = JSON.parse(fs.readFileSync(BOT_SETTINGS_FILE, 'utf8')) || {};
         }
     } catch (error) {
-        console.error('Error loading bot settings:', error);
+        console.error('Error loading bot settings (using defaults):', error.message);
     }
-    return {
-        activityText: 'LionBeatsGG 🎵',
-        activityType: 'listening',
-        defaultVolume: 100,
-        maxVolume: 150,
-        autoDisconnectMinutes: 20,
-        djRoleId: null
-    };
+    _botSettingsCache = { ...DEFAULT_BOT_SETTINGS, ...stored };
+    return { ..._botSettingsCache };
 }
 
 function saveBotSettings(settings) {
@@ -360,10 +389,112 @@ function saveBotSettings(settings) {
         if (!fs.existsSync(dataDir)) {
             fs.mkdirSync(dataDir, { recursive: true });
         }
-        fs.writeFileSync(BOT_SETTINGS_FILE, JSON.stringify(settings, null, 2));
+        // Write to a temp file then rename, so a crash mid-write can't corrupt settings.
+        const tmp = BOT_SETTINGS_FILE + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify(settings, null, 2));
+        fs.renameSync(tmp, BOT_SETTINGS_FILE);
+        _botSettingsCache = { ...DEFAULT_BOT_SETTINGS, ...settings };
+        return true;
     } catch (error) {
         console.error('Error saving bot settings:', error);
+        return false;
     }
+}
+
+const ACTIVITY_TYPES = {
+    playing: ActivityType.Playing,
+    listening: ActivityType.Listening,
+    watching: ActivityType.Watching,
+    competing: ActivityType.Competing
+};
+
+function applyPresenceFromSettings() {
+    const s = loadBotSettings();
+    client.user?.setPresence({
+        activities: [{ name: s.activityText || DEFAULT_BOT_SETTINGS.activityText, type: ACTIVITY_TYPES[s.activityType] ?? ActivityType.Listening }],
+        status: 'online'
+    });
+}
+
+// Clamp a display volume (0-200) to the configured max volume.
+function clampDisplayVolume(v) {
+    const max = Math.min(200, loadBotSettings().maxVolume || 150);
+    const n = Number.isFinite(v) ? v : 100;
+    return Math.max(0, Math.min(max, Math.round(n)));
+}
+
+// DJ role: when set in Nova, only members with that role (or Manage Server)
+// can use controls that affect everyone (stop, skip, clear, volume, loop...).
+function hasDJAccess(member) {
+    const roleId = loadBotSettings().djRoleId;
+    if (!roleId || !member) return true;
+    if (member.permissions?.has?.('ManageGuild')) return true;
+    return member.roles?.cache?.has(roleId) ?? false;
+}
+const DJ_DENIED_MSG = '🦁 Only members with the DJ role can use this control.';
+
+// One place that creates a player, so every entry point (slash, prefix, panel,
+// quiz) gets the same default volume from Nova's settings.
+function getOrCreatePlayer(guildId, voiceChannelId, textChannelId) {
+    let player = client.lavalink.players.get(guildId);
+    if (!player) {
+        const displayVol = clampDisplayVolume(loadBotSettings().defaultVolume);
+        player = client.lavalink.createPlayer({
+            guildId,
+            voiceChannelId,
+            textChannelId,
+            selfDeaf: true,
+            selfMute: false,
+            volume: toLavalinkVolume(displayVol)
+        });
+        player.displayVolume = displayVol;
+    }
+    return player;
+}
+
+// Shared by /play and !play: connect, search, queue, start playback, and return
+// the reply text. Throws on failure so callers can show friendlyPlayError().
+async function enqueueAndPlay({ guildId, voiceChannelId, textChannelId, query, requester }) {
+    const player = getOrCreatePlayer(guildId, voiceChannelId, textChannelId);
+    if (!player.connected) await player.connect();
+
+    // Strip YouTube mix/playlist params from single-video links, but keep Spotify collections.
+    const isSpotifyCollection = /spotify\.com\/(playlist|album)/.test(query);
+    const finalQuery = isSpotifyCollection ? query : cleanYouTubeUrl(query);
+
+    const result = await player.search({ query: finalQuery }, requester);
+    if (!result?.tracks?.length) {
+        if (result?.loadType === 'error') throw new Error(result.exception?.message || 'Search failed');
+        return '🦁 No results found for that - try different words or paste a link.';
+    }
+
+    const wasIdle = !player.playing && !player.paused && !player.queue.current;
+    let reply;
+    if (result.loadType === 'playlist' && result.playlist) {
+        await player.queue.add(result.tracks);
+        reply = `🦁 Added playlist: **${result.playlist.name}** (${result.tracks.length} songs)`;
+    } else {
+        const track = result.tracks[0];
+        await player.queue.add(track);
+        reply = wasIdle
+            ? `🦁 Now playing: **${track.info.title}**`
+            : `🦁 Added to queue (#${player.queue.tracks.length}): **${track.info.title}**`;
+    }
+    if (wasIdle) await player.play();
+    setTimeout(() => updateMusicPanel(guildId), 150);
+    return reply;
+}
+
+// Turn a Lavalink / lavalink-client error into a message a Discord user understands.
+function friendlyPlayError(error) {
+    const msg = String(error?.message || error || '');
+    if (/no available node|not connected|ECONNREFUSED|fetch failed/i.test(msg)) {
+        return '🦁 The music server (Lavalink) is offline right now. Staff have been notified in the console - try again in a minute.';
+    }
+    if (/sign in|not a bot|requires login/i.test(msg)) {
+        return '🦁 YouTube blocked that request. Try again, or try a different song/link.';
+    }
+    return '🦁 Something went wrong trying to play that song. Please try again.';
 }
 
 // ============ Quiz Songs Management ============
@@ -383,18 +514,35 @@ function saveQuizSongs(songs) {
 client.lavalink = new LavalinkManager({
     nodes: [
         {
-            authorization: 'pnwesports123',
-            host: '127.0.0.1',
-            port: 2333,
+            authorization: CONFIG.lavalinkPassword,
+            host: CONFIG.lavalinkHost,
+            port: CONFIG.lavalinkPort,
             id: 'main',
-            secure: false
+            secure: CONFIG.lavalinkSecure,
+            // Keep retrying forever (every 10s) so music recovers on its own
+            // after Lavalink is restarted or starts slower than the bot.
+            retryAmount: Number.MAX_SAFE_INTEGER,
+            retryDelay: 10_000,
+            heartBeatInterval: 30_000,
+            enablePingOnStatsCheck: true,
+            requestSignalTimeoutMS: 15_000
         }
     ],
     sendToShard: (guildId, payload) => {
         const guild = client.guilds.cache.get(guildId);
         if (guild) guild.shard.send(payload);
     },
-    autoSkip: true
+    autoSkip: true,
+    autoSkipOnResolveError: true,
+    playerOptions: {
+        defaultSearchPlatform: 'ytsearch',
+        clientBasedPositionUpdateInterval: 150,
+        onDisconnect: { autoReconnect: true, autoReconnectOnlyWithTracks: true },
+        // A blocked/broken source can error several tracks in a row; allow a few more
+        // before lavalink-client gives up and destroys the player.
+        maxErrorsPerTime: { threshold: 35_000, maxAmount: 5 }
+    },
+    queueOptions: { maxPreviousTracks: 25 }
 });
 
 // Handle Lavalink errors to prevent crashes
@@ -410,9 +558,14 @@ client.lavalink.nodeManager.on('disconnect', (node, reason) => {
     console.warn(`Lavalink node ${node.options.id} disconnected. Reason:`, reason);
 });
 
+// Log reconnect attempts once per outage instead of every 10 seconds.
+let _lavalinkReconnectLogged = false;
 client.lavalink.nodeManager.on('reconnecting', (node) => {
-    console.log(`Lavalink node ${node.options.id} is reconnecting...`);
+    if (_lavalinkReconnectLogged) return;
+    _lavalinkReconnectLogged = true;
+    console.log(`Lavalink node ${node.options.id} is unreachable - retrying every 10s until it's back...`);
 });
+client.lavalink.nodeManager.on('connect', () => { _lavalinkReconnectLogged = false; });
 
 // --- Slash Command Setup ---
 const commands = [
@@ -424,6 +577,38 @@ const commands = [
                 .setDescription('Song name or URL')
                 .setRequired(true)
         ),
+    new SlashCommandBuilder().setName('stop').setDescription('Stop the music and clear the queue'),
+    new SlashCommandBuilder().setName('skip').setDescription('Skip the current song'),
+    new SlashCommandBuilder().setName('queue').setDescription('Show the current queue'),
+    new SlashCommandBuilder().setName('nowplaying').setDescription('Show the currently playing song'),
+    new SlashCommandBuilder()
+        .setName('loop')
+        .setDescription('Set the loop mode')
+        .addStringOption(option =>
+            option.setName('mode').setDescription('Loop mode').setRequired(true)
+                .addChoices(
+                    { name: 'Off', value: 'off' },
+                    { name: 'Track', value: 'track' },
+                    { name: 'Queue', value: 'queue' }
+                )
+        ),
+    new SlashCommandBuilder().setName('clearqueue').setDescription('Clear all tracks from the queue'),
+    new SlashCommandBuilder()
+        .setName('volume')
+        .setDescription('Set the player volume')
+        .addIntegerOption(option =>
+            option.setName('level').setDescription('Volume level (0-200)').setRequired(true)
+                .setMinValue(0).setMaxValue(200)
+        ),
+    new SlashCommandBuilder().setName('bassboost').setDescription('Toggle bass boost audio filter'),
+    new SlashCommandBuilder().setName('previous').setDescription('Play the previous track'),
+    new SlashCommandBuilder()
+        .setName('lock-channel')
+        .setDescription('Set a dedicated music control channel')
+        .addChannelOption(option =>
+            option.setName('channel').setDescription('The text channel for music controls').setRequired(true)
+        ),
+    new SlashCommandBuilder().setName('unlock-channel').setDescription('Remove the locked music channel (admin only)'),
     new SlashCommandBuilder()
         .setName('restart')
         .setDescription('Restart the bot (admin only)'),
@@ -479,12 +664,45 @@ const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
 
 client.on('raw', d => client.lavalink.sendRawData(d));
 
-client.once('ready', async () => {
+async function registerCommandsForGuild(guildId) {
+    await rest.put(Routes.applicationGuildCommands(client.user.id, guildId), { body: commands });
+}
+
+async function registerCommandsEverywhere() {
+    let ok = 0;
+    for (const guild of client.guilds.cache.values()) {
+        try {
+            await registerCommandsForGuild(guild.id);
+            ok++;
+        } catch (error) {
+            console.error(`Error registering commands in ${guild.name}:`, error.message);
+        }
+    }
+    console.log(`✅ ${commands.length} slash commands registered in ${ok} server(s)`);
+    // Old builds also registered a global copy (the removed deploy-commands.js) - clear it so
+    // users don't see every command twice.
+    try {
+        const globalCmds = await rest.get(Routes.applicationCommands(client.user.id));
+        if (Array.isArray(globalCmds) && globalCmds.length) {
+            await rest.put(Routes.applicationCommands(client.user.id), { body: [] });
+            console.log(`🧹 Removed ${globalCmds.length} duplicate global command(s)`);
+        }
+    } catch (error) {
+        console.error('Could not check global commands:', error.message);
+    }
+}
+
+// New server joined -> give it the commands right away.
+client.on('guildCreate', (guild) => {
+    registerCommandsForGuild(guild.id)
+        .then(() => console.log(`✅ Commands registered in new server ${guild.name}`))
+        .catch((e) => console.error(`Error registering commands in ${guild.name}:`, e.message));
+});
+
+client.once('clientReady', async () => {
     console.log(`🦁 LionBeatsGG is online as ${client.user.tag}`);
-    client.user.setPresence({
-        activities: [{ name: 'LionBeatsGG 🎵', type: ActivityType.Listening }],
-        status: 'online'
-    });
+    // Use the activity saved from Nova (it used to reset to a hardcoded one on every restart).
+    applyPresenceFromSettings();
 
     // Load saved music panels
     loadMusicPanels();
@@ -492,36 +710,31 @@ client.once('ready', async () => {
     // Initialize Lavalink
     client.lavalink.init({ ...client.user });
 
-    // Register slash commands
-    try {
-        const guildId = '728274695673348140';
-        await rest.put(Routes.applicationGuildCommands(client.user.id, guildId), { body: commands });
-        console.log('✅ Slash commands registered!');
-    } catch (error) {
-        console.error('Error registering commands:', error);
-    }
+    // Register slash commands per-guild (instant) for every server the bot is in,
+    // and remove the old global copies that caused duplicate commands.
+    await registerCommandsEverywhere();
 
-    // Start HTTP API server for web dashboard integration
-    const API_PORT = process.env.API_PORT || 3847;
+    // Start HTTP API server for web dashboard integration.
+    // Bound to localhost by default; if MUSIC_BOT_API_KEY is set, every request must carry it.
+    const API_PORT = CONFIG.apiPort;
     const httpServer = http.createServer(async (req, res) => {
-        // Set CORS headers
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
         res.setHeader('Content-Type', 'application/json');
 
-        if (req.method === 'OPTIONS') {
-            res.writeHead(200);
-            res.end();
+        if (CONFIG.apiKey && req.headers['x-api-key'] !== CONFIG.apiKey) {
+            res.writeHead(401);
+            res.end(JSON.stringify({ error: 'Unauthorized' }));
             return;
         }
 
-        // Helper to parse JSON body
+        // Helper to parse JSON body (capped at 1MB so a bad request can't eat memory)
         const parseBody = () => new Promise((resolve) => {
             let body = '';
-            req.on('data', chunk => body += chunk);
+            req.on('data', chunk => {
+                body += chunk;
+                if (body.length > 1_000_000) { body = ''; req.destroy(); }
+            });
             req.on('end', () => {
-                try { resolve(JSON.parse(body)); } 
+                try { resolve(JSON.parse(body)); }
                 catch { resolve({}); }
             });
         });
@@ -546,7 +759,7 @@ client.once('ready', async () => {
                     playing: player.playing,
                     paused: player.paused,
                     position: player.position,
-                    volume: player.volume,
+                    volume: player.displayVolume ?? Math.round(player.volume / VOLUME_SCALE),
                     currentTrack: track ? {
                         title: track.info.title,
                         author: track.info.author,
@@ -576,7 +789,14 @@ client.once('ready', async () => {
                 guilds: client.guilds.cache.size,
                 activePlayers: players.length,
                 players: players,
-                uptime: process.uptime()
+                uptime: process.uptime(),
+                // Lets Nova show "bot online but music server down" instead of a vague error.
+                lavalink: [...client.lavalink.nodeManager.nodes.values()].map(n => ({
+                    id: n.options.id,
+                    connected: n.connected,
+                    playingPlayers: n.stats?.playingPlayers ?? 0,
+                    uptimeMs: n.stats?.uptime ?? 0
+                }))
             }));
         }
         
@@ -739,34 +959,64 @@ client.once('ready', async () => {
         else if (pathname === '/api/settings' && req.method === 'PUT') {
             const body = await parseBody();
             const settings = loadBotSettings();
-            
-            // Update only provided fields
-            if (body.activityText !== undefined) settings.activityText = body.activityText;
-            if (body.activityType !== undefined) settings.activityType = body.activityType;
-            if (body.defaultVolume !== undefined) settings.defaultVolume = Math.max(0, Math.min(200, body.defaultVolume));
-            if (body.maxVolume !== undefined) settings.maxVolume = Math.max(0, Math.min(200, body.maxVolume));
-            if (body.autoDisconnectMinutes !== undefined) settings.autoDisconnectMinutes = Math.max(1, body.autoDisconnectMinutes);
-            if (body.djRoleId !== undefined) settings.djRoleId = body.djRoleId;
-            
-            saveBotSettings(settings);
-            
-            // Apply activity change immediately
-            if (body.activityText !== undefined || body.activityType !== undefined) {
-                const typeMap = {
-                    'playing': ActivityType.Playing,
-                    'listening': ActivityType.Listening,
-                    'watching': ActivityType.Watching,
-                    'competing': ActivityType.Competing
-                };
-                client.user.setPresence({
-                    activities: [{ 
-                        name: settings.activityText, 
-                        type: typeMap[settings.activityType] || ActivityType.Listening 
-                    }],
-                    status: 'online'
-                });
+            const errors = [];
+            const int = (v) => (typeof v === 'number' ? v : parseInt(v, 10));
+
+            // Update only provided fields, rejecting bad values instead of saving NaN.
+            if (body.activityText !== undefined) {
+                const t = String(body.activityText).trim().slice(0, 128);
+                if (t) settings.activityText = t; else errors.push('Activity text cannot be empty.');
             }
-            
+            if (body.activityType !== undefined) {
+                if (ACTIVITY_TYPES[body.activityType] !== undefined) settings.activityType = body.activityType;
+                else errors.push('Unknown activity type.');
+            }
+            if (body.maxVolume !== undefined) {
+                const v = int(body.maxVolume);
+                if (Number.isFinite(v) && v >= 10 && v <= 200) settings.maxVolume = v;
+                else errors.push('Max volume must be between 10 and 200.');
+            }
+            if (body.defaultVolume !== undefined) {
+                const v = int(body.defaultVolume);
+                if (Number.isFinite(v) && v >= 0 && v <= 200) settings.defaultVolume = v;
+                else errors.push('Default volume must be between 0 and 200.');
+            }
+            if (settings.defaultVolume > settings.maxVolume) {
+                errors.push('Default volume cannot be higher than max volume.');
+            }
+            if (body.autoDisconnectMinutes !== undefined) {
+                const v = int(body.autoDisconnectMinutes);
+                if (Number.isFinite(v) && v >= 1 && v <= 240) settings.autoDisconnectMinutes = v;
+                else errors.push('Auto-disconnect must be between 1 and 240 minutes.');
+            }
+            if (body.djRoleId !== undefined) {
+                const id = body.djRoleId === null ? '' : String(body.djRoleId).trim();
+                if (id === '' ) settings.djRoleId = null;
+                else if (/^\d{17,20}$/.test(id)) settings.djRoleId = id;
+                else errors.push('DJ role must be a Discord role ID (numbers only), or blank for everyone.');
+            }
+
+            if (errors.length) {
+                res.writeHead(400);
+                res.end(JSON.stringify({ success: false, error: errors.join(' ') }));
+                return;
+            }
+            if (!saveBotSettings(settings)) {
+                res.writeHead(500);
+                res.end(JSON.stringify({ success: false, error: 'Could not write the settings file on the server.' }));
+                return;
+            }
+
+            // Apply live: presence now; volume cap to players already running.
+            applyPresenceFromSettings();
+            for (const player of client.lavalink.players.values()) {
+                const capped = clampDisplayVolume(player.displayVolume ?? 100);
+                if (capped !== player.displayVolume) {
+                    player.displayVolume = capped;
+                    await player.setVolume(toLavalinkVolume(capped)).catch(() => {});
+                }
+            }
+
             res.writeHead(200);
             res.end(JSON.stringify({ success: true, settings }));
         }
@@ -810,8 +1060,9 @@ client.once('ready', async () => {
                         break;
                     case 'volume':
                         const body = await parseBody();
-                        const volume = Math.max(0, Math.min(200, body.volume || 100));
-                        await player.setVolume(volume);
+                        const volume = clampDisplayVolume(parseInt(body.volume, 10));
+                        player.displayVolume = volume;
+                        await player.setVolume(toLavalinkVolume(volume));
                         res.writeHead(200);
                         res.end(JSON.stringify({ success: true, volume }));
                         break;
@@ -848,13 +1099,12 @@ client.once('ready', async () => {
             res.writeHead(200);
             res.end(JSON.stringify({
                 prefix: PREFIX,
-                slashCommands: [
-                    { name: '/play', description: 'Play a song in your voice channel', usage: '/play <song name or URL>' },
-                    { name: '/quiz', description: 'Start a music quiz game', usage: '/quiz <genre> [rounds]' },
-                    { name: '/set-activity', description: 'Set bot activity status (Admin)', usage: '/set-activity <text> [type]' },
-                    { name: '/set-default', description: 'Reset bot activity (Admin)', usage: '/set-default' },
-                    { name: '/restart', description: 'Restart the bot (Admin)', usage: '/restart' }
-                ],
+                // Built from the real registered command list so it never goes out of date.
+                slashCommands: commands.map(c => ({
+                    name: `/${c.name}`,
+                    description: c.description,
+                    usage: `/${c.name}` + (c.options || []).map(o => o.required ? ` <${o.name}>` : ` [${o.name}]`).join('')
+                })),
                 prefixCommands: [
                     { name: '!play', description: 'Play a song', usage: '!play <song name or URL>' },
                     { name: '!skip', description: 'Skip current song', usage: '!skip' },
@@ -882,8 +1132,12 @@ client.once('ready', async () => {
         }
     });
 
-    httpServer.listen(API_PORT, () => {
-        console.log(`🌐 HTTP API server running on port ${API_PORT}`);
+    httpServer.on('error', (err) => {
+        // e.g. port already in use by an old copy of the bot - log it instead of crashing music.
+        console.error(`🌐 Dashboard API could not start on ${CONFIG.apiHost}:${API_PORT}: ${err.message}`);
+    });
+    httpServer.listen(API_PORT, CONFIG.apiHost, () => {
+        console.log(`🌐 Dashboard API running on http://${CONFIG.apiHost}:${API_PORT}${CONFIG.apiKey ? ' (API key required)' : ''}`);
     });
 
     // Set request timeout to prevent hanging connections
@@ -1138,7 +1392,7 @@ function createControlButtons(player) {
                 .setDisabled(!player || player.queue.tracks.length === 0),
             new ButtonBuilder()
                 .setCustomId('music_volume')
-                .setLabel(`Volume: ${player?.displayVolume || 100}%`)
+                .setLabel(`Volume: ${player?.displayVolume ?? 100}%`)
                 .setEmoji('🔊')
                 .setStyle(ButtonStyle.Secondary)
                 .setDisabled(!player || !player.queue.current),
@@ -1293,7 +1547,7 @@ function startInactivityTimer(guildId) {
 
         }
         inactivityTimers.delete(guildId);
-    }, INACTIVITY_TIMEOUT);
+    }, inactivityTimeoutMs());
     
     inactivityTimers.set(guildId, timer);
 }
@@ -1610,7 +1864,8 @@ client.on('voiceStateUpdate', async (oldState, newState) => {
 
 // --- Prefix Command & Message Listener ---
 client.on('messageCreate', async (message) => {
-    if (message.author.bot) return;
+    // DMs have no guild/member - every handler below assumes a server message.
+    if (message.author.bot || !message.guild || !message.member) return;
 
     // Check if this is a locked music channel
     const panelData = musicPanels.get(message.guild.id);
@@ -1650,24 +1905,14 @@ client.on('messageCreate', async (message) => {
 
             // Treat the message as a song request
             const query = message.content.trim();
-            let currentPlayer = client.lavalink.players.get(message.guild.id);
-            if (!currentPlayer) {
-                console.log(`[DEBUG panel-play] Creating player for guild ${message.guild.id}`);
-                currentPlayer = client.lavalink.createPlayer({
-                    guildId: message.guild.id,
-                    voiceChannelId: voiceChannel.id,
-                    textChannelId: message.channel.id,
-                    selfDeaf: true,
-                    selfMute: false,
-                    volume: 40 // 40% actual volume = 100% display volume
-                });
-                currentPlayer.displayVolume = 100; // Track display volume separately
-                await currentPlayer.connect();
-                console.log(`[DEBUG panel-play] Connected: ${currentPlayer.connected}`);
-                startInactivityTimer(message.guild.id); // Start inactivity timer for new player
-            }
+            const isNewPlayer = !client.lavalink.players.get(message.guild.id);
+            const currentPlayer = getOrCreatePlayer(message.guild.id, voiceChannel.id, message.channel.id);
+            if (!currentPlayer.connected) await currentPlayer.connect();
+            if (isNewPlayer) startInactivityTimer(message.guild.id);
 
-            const cleanedQuery = cleanYouTubeUrl(query);
+            // Keep Spotify playlist/album links intact; only strip YouTube mix params.
+            const isSpotifyCollection = /spotify\.com\/(playlist|album)/.test(query);
+            const cleanedQuery = isSpotifyCollection ? query : cleanYouTubeUrl(query);
             const searchQuery = cleanedQuery.startsWith('http') ? cleanedQuery : `ytsearch:${cleanedQuery}`;
             const result = await currentPlayer.search({ query: searchQuery }, message.author);
 
@@ -1701,7 +1946,7 @@ client.on('messageCreate', async (message) => {
             }
         } catch (error) {
             console.error('Error playing from locked channel:', error);
-            message.reply('🦁 Failed to play the song!').then(msg => {
+            message.reply(friendlyPlayError(error)).then(msg => {
                 setTimeout(() => msg.delete().catch(() => {}), 5000);
             });
         } finally {
@@ -1718,6 +1963,10 @@ client.on('messageCreate', async (message) => {
 
     const args = message.content.slice(PREFIX.length).trim().split(/ +/);
     const command = args.shift().toLowerCase();
+
+    if ((command === 'stop' || command === 'skip') && !hasDJAccess(message.member)) {
+        return message.reply(DJ_DENIED_MSG);
+    }
 
     if (command === 'play') {
         // Check cooldown
@@ -1739,60 +1988,17 @@ client.on('messageCreate', async (message) => {
         }
 
         try {
-            let player = client.lavalink.players.get(message.guild.id);
-            if (!player) {
-                player = client.lavalink.createPlayer({
-                    guildId: message.guild.id,
-                    voiceChannelId: voiceChannel.id,
-                    textChannelId: message.channel.id,
-                    selfDeaf: true,
-                    selfMute: false,
-                    volume: 40 // 40% actual volume = 100% display volume
-                });
-                player.displayVolume = 100; // Track display volume separately
-            }
-            
-            // Ensure player is connected to voice
-            if (!player.connected) {
-                await player.connect();
-            }
-
-            // Clean YouTube URLs to remove playlist/mix parameters (but keep Spotify playlists)
-            if (!query.includes('spotify.com/playlist') && !query.includes('spotify.com/album')) {
-                query = cleanYouTubeUrl(query);
-            }
-
-            const result = await player.search({ query }, message.author);
-            
-            if (!result || !result.tracks || result.tracks.length === 0) {
-                return message.reply('🦁 No results found! Make sure Lavalink server is running.');
-            }
-
-            // Handle playlists
-            if (result.loadType === 'playlist' && result.playlist) {
-                await player.queue.add(result.tracks);
-                if (!player.playing) {
-                    await player.play();
-                    // Force immediate panel update
-                    setTimeout(() => updateMusicPanel(message.guild.id), 100);
-                }
-                await message.reply(`🦁 Added playlist: **${result.playlist.name}** (${result.tracks.length} songs)`);
-            } else {
-                // Single track
-                await player.queue.add(result.tracks[0]);
-                if (!player.playing) {
-                    await player.play();
-                    // Force immediate panel update
-                    setTimeout(() => updateMusicPanel(message.guild.id), 100);
-                }
-                await message.reply(`🦁 Now playing: **${result.tracks[0].info.title}**`);
-            }
+            const reply = await enqueueAndPlay({
+                guildId: message.guild.id,
+                voiceChannelId: voiceChannel.id,
+                textChannelId: message.channel.id,
+                query,
+                requester: message.author
+            });
+            await message.reply(reply);
         } catch (error) {
             console.error('Play command error:', error);
-            const errorMsg = error.message.includes('spotify') 
-                ? '🦁 Spotify links are not supported. Please use YouTube links or search terms instead!'
-                : '🦁 An error occurred while trying to play the song!';
-            message.reply(errorMsg);
+            message.reply(friendlyPlayError(error));
         }
     }
 
@@ -1919,8 +2125,16 @@ client.on('messageCreate', async (message) => {
 });
 
 // --- Slash Command Handler ---
+const DJ_COMMANDS = new Set(['stop', 'skip', 'loop', 'clearqueue', 'bassboost', 'previous']);
+
 client.on('interactionCreate', async (interaction) => {
     if (!interaction.isChatInputCommand()) return;
+    if (!interaction.guild) {
+        return interaction.reply({ content: '🦁 Music commands only work inside a server.', flags: 64 }).catch(() => {});
+    }
+    if (DJ_COMMANDS.has(interaction.commandName) && !hasDJAccess(interaction.member)) {
+        return interaction.reply({ content: DJ_DENIED_MSG, flags: 64 }).catch(() => {});
+    }
 
     if (interaction.commandName === 'play') {
         const cooldown = checkCooldown(interaction.user.id, 'play');
@@ -1952,70 +2166,21 @@ client.on('interactionCreate', async (interaction) => {
 
         try {
             await interaction.deferReply({ flags: 64 });
-
-            let player = client.lavalink.players.get(interaction.guild.id);
-            if (!player) {
-                console.log(`[DEBUG /play] Creating new player for guild ${interaction.guild.id}, voice ${voiceChannel.id}`);
-                player = client.lavalink.createPlayer({
-                    guildId: interaction.guild.id,
-                    voiceChannelId: voiceChannel.id,
-                    textChannelId: interaction.channel.id,
-                    selfDeaf: true,
-                    selfMute: false,
-                    volume: 40 // 40% actual volume = 100% display volume
-                });
-                player.displayVolume = 100; // Track display volume separately
-            }
-            
-            // Ensure player is connected to voice
-            if (!player.connected) {
-                console.log(`[DEBUG /play] Connecting player to voice...`);
-                await player.connect();
-                console.log(`[DEBUG /play] Connected: ${player.connected}`);
-            }
-
-            // Clean YouTube URLs to remove playlist/mix parameters (but keep Spotify playlists)
-            if (!query.includes('spotify.com/playlist') && !query.includes('spotify.com/album')) {
-                query = cleanYouTubeUrl(query);
-            }
-
-            console.log(`[DEBUG /play] Searching for: ${query}`);
-            const result = await player.search({ query }, interaction.user);
-            console.log(`[DEBUG /play] Search result - loadType: ${result?.loadType}, tracks: ${result?.tracks?.length || 0}`);
-            
-            if (!result || !result.tracks || result.tracks.length === 0) {
-                return interaction.editReply('🦁 No results found! Make sure Lavalink server is running.');
-            }
-
-            // Handle playlists
-            if (result.loadType === 'playlist' && result.playlist) {
-                await player.queue.add(result.tracks);
-                if (!player.playing) {
-                    await player.play();
-                    // Force immediate panel update
-                    setTimeout(() => updateMusicPanel(interaction.guild.id), 100);
-                }
-                await interaction.editReply(`🦁 Added playlist: **${result.playlist.name}** (${result.tracks.length} songs)`);
-            } else {
-                // Single track
-                await player.queue.add(result.tracks[0]);
-                if (!player.playing) {
-                    await player.play();
-                    // Force immediate panel update
-                    setTimeout(() => updateMusicPanel(interaction.guild.id), 100);
-                }
-                await interaction.editReply(`🦁 Now playing: **${result.tracks[0].info.title}**`);
-            }
+            const reply = await enqueueAndPlay({
+                guildId: interaction.guild.id,
+                voiceChannelId: voiceChannel.id,
+                textChannelId: interaction.channel.id,
+                query,
+                requester: interaction.user
+            });
+            await interaction.editReply(reply);
         } catch (error) {
             console.error('Slash play error:', error);
-            const errorMsg = error.message.includes('spotify') 
-                ? '🦁 Spotify links are not supported. Please use YouTube links or search terms instead!'
-                : '🦁 An error occurred while trying to play the song!';
-            
+            const errorMsg = friendlyPlayError(error);
             if (interaction.deferred) {
-                await interaction.editReply(errorMsg);
+                await interaction.editReply(errorMsg).catch(() => {});
             } else {
-                await interaction.reply({ content: errorMsg, flags: 64 });
+                await interaction.reply({ content: errorMsg, flags: 64 }).catch(() => {});
             }
         }
     }
@@ -2048,19 +2213,8 @@ client.on('interactionCreate', async (interaction) => {
         
         try {
             // Create or get player
-            let player = client.lavalink.players.get(guildId);
-            if (!player) {
-                player = client.lavalink.createPlayer({
-                    guildId: guildId,
-                    voiceChannelId: voiceChannel.id,
-                    textChannelId: interaction.channel.id,
-                    selfDeaf: true,
-                    selfMute: false,
-                    volume: 40 // 40% actual volume = 100% display volume
-                });
-                player.displayVolume = 100; // Track display volume separately
-            }
-            
+            const player = getOrCreatePlayer(guildId, voiceChannel.id, interaction.channel.id);
+
             if (!player.connected) {
                 await player.connect();
             }
@@ -2422,9 +2576,16 @@ client.on('interactionCreate', async (interaction) => {
             return interaction.reply({ content: '🦁 Nothing is playing!', flags: 64 });
         }
 
-        const volume = interaction.options.getInteger('level');
-        await player.setVolume(volume);
-        await interaction.reply({ content: `🔊 Volume set to ${volume}%`, flags: 64 });
+        if (!hasDJAccess(interaction.member)) {
+            return interaction.reply({ content: DJ_DENIED_MSG, flags: 64 });
+        }
+
+        const requested = interaction.options.getInteger('level');
+        const volume = clampDisplayVolume(requested);
+        player.displayVolume = volume;
+        await player.setVolume(toLavalinkVolume(volume));
+        const capNote = volume < requested ? ` (max allowed is ${volume}%)` : '';
+        await interaction.reply({ content: `🔊 Volume set to ${volume}%${capNote}`, flags: 64 });
         await updateMusicPanel(interaction.guild.id);
     }
 
@@ -2682,9 +2843,16 @@ client.on('interactionCreate', async (interaction) => {
     // Check if user is in voice channel with bot
     if (!isUserInBotVoiceChannel(interaction.member, guildId)) {
         return interaction.reply({ 
-            content: '🦁 You need to be in the same voice channel as the bot to use controls!', 
-            flags: 64 
+            content: '🦁 You need to be in the same voice channel as the bot to use controls!',
+            flags: 64
         });
+    }
+
+    // Controls that affect everyone in the channel respect the DJ role from Nova.
+    const DJ_BUTTONS = new Set(['music_stop', 'music_skip', 'music_loop', 'music_clearqueue', 'music_volume',
+        'music_previous', 'music_bassboost', 'music_shuffle', 'music_disconnect', 'music_playpause']);
+    if (DJ_BUTTONS.has(interaction.customId) && !hasDJAccess(interaction.member)) {
+        return interaction.reply({ content: DJ_DENIED_MSG, flags: 64 });
     }
 
     try {
@@ -2862,18 +3030,14 @@ client.on('interactionCreate', async (interaction) => {
                     return interaction.reply({ content: '🦁 Nothing is playing!', flags: 64 });
                 }
 
-                // Cycle through display volume levels: 100 -> 75 -> 50 -> 25 -> 100
-                // Actual volume is scaled to 60% max (so 100% display = 60% actual)
-                const currentDisplayVol = player.displayVolume || 100;
-                let newDisplayVol = 100;
-                if (currentDisplayVol === 100) newDisplayVol = 75;
-                else if (currentDisplayVol === 75) newDisplayVol = 50;
-                else if (currentDisplayVol === 50) newDisplayVol = 25;
-                else newDisplayVol = 100;
+                // Cycle display volume 100 -> 75 -> 50 -> 25 -> 100 (anything else, e.g. a
+                // custom /volume level, steps down to the next level below it).
+                const currentDisplayVol = player.displayVolume ?? 100;
+                const steps = [100, 75, 50, 25];
+                const newDisplayVol = clampDisplayVolume(steps.find(s => s < currentDisplayVol) ?? 100);
 
-                const actualVolume = Math.round(newDisplayVol * 0.4); // Scale to 40% max
                 player.displayVolume = newDisplayVol;
-                await player.setVolume(actualVolume);
+                await player.setVolume(toLavalinkVolume(newDisplayVol));
                 await interaction.reply({ content: `🔊 Volume set to ${newDisplayVol}%`, flags: 64 });
                 await updateMusicPanel(guildId);
                 break;
@@ -3152,8 +3316,16 @@ client.lavalink.on('trackEnd', async (player) => {
 });
 
 // Handle track errors (e.g. YouTube stream failures)
+let _ytBlockWarnedAt = 0;
 client.lavalink.on('trackError', async (player, track, payload) => {
-    console.error(`Track error for "${track?.info?.title}": ${payload?.message || payload?.exception?.message || 'Unknown error'}`);
+    const errText = payload?.exception?.message || payload?.message || 'Unknown error';
+    console.error(`Track error for "${track?.info?.title}": ${errText.split('\n')[0]}`);
+    // YouTube flags server/campus IPs as bots. Explain the fix once every 30 min instead of spamming stack traces.
+    if (/not a bot|requires login|All clients failed/i.test(errText) && Date.now() - _ytBlockWarnedAt > 30 * 60 * 1000) {
+        _ytBlockWarnedAt = Date.now();
+        console.error('⚠️  YouTube is blocking this server\'s IP. Link a YouTube account to Lavalink:');
+        console.error('    see LionBeatsGG/lavalink/YOUTUBE_LOGIN.md (one-time, ~2 minutes).');
+    }
     const panelData = musicPanels.get(player.guildId);
     if (panelData) {
         try {

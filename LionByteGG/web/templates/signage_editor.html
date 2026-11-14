@@ -1,0 +1,833 @@
+{% extends "base.html" %}
+
+{% block title %}Signage Editor{% endblock %}
+{% block page_title %}Signage Editor{% endblock %}
+
+{% block extra_head %}
+<style>
+@keyframes seFade { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+.se-hero { display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:20px 24px;margin-bottom:18px;border-radius:20px;
+    background:radial-gradient(120% 160% at 100% 0%,rgba(206,184,136,.16),transparent 55%),linear-gradient(135deg,#17140d,#0d0d0d);border:1px solid rgba(206,184,136,.28);animation:seFade .35s ease; }
+.se-hero h2 { margin:0;font-size:23px;font-weight:800;letter-spacing:-.4px;display:flex;align-items:center;gap:12px;color:#fff; }
+.se-hero h2 .ico { width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:19px;color:#0d0d0d;background:linear-gradient(145deg,#e6d3a3,#CEB888); }
+.se-hero p { margin:6px 0 0 56px;color:var(--text-secondary);font-size:13.5px; }
+.se-chips { display:flex;gap:10px;flex-wrap:wrap; }
+.se-chip { display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:13px;background:rgba(255,255,255,.04);border:1px solid var(--border);font-size:12.5px;color:var(--text-secondary);min-width:0; }
+.se-chip b { color:var(--text-primary);font-size:15px; }
+.se-dot { width:9px;height:9px;border-radius:50%;background:#555;flex-shrink:0; }
+.se-dot.on { background:#2ECC8F;animation:sePulse 2s infinite; }
+@keyframes sePulse { 0% { box-shadow:0 0 0 0 rgba(46,204,143,.6); } 70% { box-shadow:0 0 0 8px rgba(46,204,143,0); } 100% { box-shadow:0 0 0 0 rgba(46,204,143,0); } }
+.se-url { font-family:'Space Grotesk',monospace;color:#CEB888;font-weight:700;word-break:break-all; }
+.se-copy { background:none;border:1px solid var(--border);border-radius:8px;color:var(--text-secondary);padding:4px 8px;cursor:pointer;font-size:12px; }
+.se-copy:hover { color:#CEB888;border-color:rgba(206,184,136,.5); }
+
+.se-layout { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:start; }
+.se-col { min-width:0;display:flex;flex-direction:column;gap:16px; }
+.se-tabs { display:flex;gap:4px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:5px; }
+.se-tab { display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:10px;border:none;background:transparent;color:var(--text-secondary);font-size:13px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif; }
+.se-tab:hover { color:var(--text-primary);background:rgba(206,184,136,.07); }
+.se-tab.active { background:linear-gradient(135deg,#e6d3a3,#CEB888);color:#0d0d0d; }
+.se-pane { display:none;flex-direction:column;gap:16px; }
+.se-pane.active { display:flex;animation:seFade .25s ease; }
+.se-card { background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px 20px; }
+.se-card h3 { margin:0 0 14px;font-size:15px;font-weight:800;display:flex;align-items:center;gap:10px; }
+.se-card h3 > i { color:#CEB888;width:18px;text-align:center; }
+.se-card h3 .se-h-actions { margin-left:auto;display:flex;gap:8px; }
+.se-field { margin-bottom:12px;min-width:0; }
+.se-field:last-child { margin-bottom:0; }
+.se-field > label, .se-lbl { display:block;font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px; }
+.se-in, .se-field input[type=text], .se-field input[type=number], .se-field textarea, .se-field select {
+    width:100%;background:var(--surface-light);border:1px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text-primary);font-size:13.5px;font-family:'Inter',sans-serif;transition:border-color .15s,box-shadow .15s; }
+.se-field textarea { min-height:68px;resize:vertical;line-height:1.5; }
+.se-in:focus, .se-field input:focus, .se-field textarea:focus { outline:none;border-color:rgba(206,184,136,.6);box-shadow:0 0 0 3px rgba(206,184,136,.12); }
+.se-hint { font-size:12px;color:var(--text-muted);margin-top:5px;line-height:1.45; }
+.se-hint code { background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px;color:#e6d3a3; }
+.se-row { display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px; }
+.se-range { display:flex;align-items:center;gap:12px; }
+.se-range input[type=range] { flex:1;accent-color:#CEB888; }
+.se-range .v { min-width:58px;text-align:right;font-weight:800;color:var(--text-primary);font-size:13px; }
+
+.se-toggles { display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px; }
+.se-tog { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:11px;background:var(--surface-light);border:1px solid var(--border);font-size:13px;font-weight:600;cursor:pointer; }
+.se-tog i { color:var(--text-muted);width:16px;text-align:center;margin-right:6px; }
+.se-switch { position:relative;width:38px;height:22px;flex-shrink:0; }
+.se-switch input { opacity:0;width:0;height:0;position:absolute; }
+.se-switch span { position:absolute;inset:0;border-radius:999px;background:#3a3a3a;transition:background .2s; }
+.se-switch span::after { content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s; }
+.se-switch input:checked + span { background:#CEB888; }
+.se-switch input:checked + span::after { transform:translateX(16px); }
+
+.se-color { display:flex;align-items:center;gap:8px; }
+.se-color input[type=color] { width:44px;height:38px;border:1px solid var(--border);border-radius:10px;background:var(--surface-light);padding:3px;cursor:pointer; }
+.se-color input[type=text] { font-family:'Space Grotesk',monospace;text-transform:uppercase; }
+.se-swatches { display:flex;gap:8px;flex-wrap:wrap; }
+.se-swatch { display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:10px;border:1px solid var(--border);background:var(--surface-light);color:var(--text-secondary);font-size:12.5px;font-weight:700;cursor:pointer; }
+.se-swatch b { width:16px;height:16px;border-radius:5px;display:block; }
+.se-swatch:hover { border-color:var(--border-light);color:var(--text-primary); }
+.se-designs { display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px; }
+.se-design { display:flex;align-items:center;gap:13px;padding:12px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface-light);color:var(--text-secondary);cursor:pointer;text-align:left;font-family:inherit;transition:border-color .15s,box-shadow .15s; }
+.se-design:hover { border-color:var(--border-light); }
+.se-design.on { border-color:#CEB888;box-shadow:0 0 0 1px #CEB888;color:var(--text-primary); }
+.se-design.on.hw { border-color:#FF7A1A;box-shadow:0 0 0 1px #FF7A1A,0 10px 30px -14px rgba(255,122,26,.6); }
+.se-design .sw { width:64px;height:40px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;letter-spacing:.06em;border:1px solid rgba(255,255,255,.08); }
+.se-design b { display:block;font-size:14px;color:var(--text-primary); }
+.se-design small { display:block;font-size:11.5px;color:var(--text-muted);margin-top:2px;line-height:1.35; }
+.se-design .ck { margin-left:auto;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border-light);display:flex;align-items:center;justify-content:center;font-size:10px;color:transparent;flex-shrink:0; }
+.se-design.on .ck { background:#CEB888;border-color:#CEB888;color:#111; }
+.se-design.on.hw .ck { background:#FF7A1A;border-color:#FF7A1A; }
+.se-design.on.xm { border-color:#C8102E;box-shadow:0 0 0 1px #C8102E,0 10px 30px -14px rgba(200,16,46,.6); }
+.se-design.on.xm .ck { background:#C8102E;border-color:#C8102E;color:#fff; }
+
+/* Image picker with drag & drop */
+.se-img { position:relative;display:flex;align-items:center;gap:12px;padding:10px;border:1.5px dashed var(--border-light);border-radius:12px;background:var(--surface-light);transition:border-color .15s,background .15s; }
+.se-img.drag { border-color:#CEB888;background:rgba(206,184,136,.08); }
+.se-img.busy::after { content:'Uploading…';position:absolute;inset:0;border-radius:11px;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#CEB888; }
+.se-img-thumb { width:96px;height:58px;border-radius:9px;flex-shrink:0;background:#0d0d0d center/cover no-repeat;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:18px; }
+.se-img-thumb.contain { background-size:contain;background-color:#1a1a1a; }
+.se-img-body { flex:1;min-width:0; }
+.se-img-body .t { font-size:12.5px;color:var(--text-secondary);line-height:1.4; }
+.se-img-body .t b { color:var(--text-primary); }
+.se-img-btns { display:flex;gap:6px;margin-top:7px;flex-wrap:wrap; }
+
+.se-list { display:flex;flex-direction:column;gap:12px; }
+.se-item { display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);transition:border-color .15s; }
+.se-item:focus-within { border-color:rgba(206,184,136,.55); }
+.se-num { width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:rgba(206,184,136,.16);color:#CEB888; }
+.se-item-tools { display:flex;flex-direction:column;gap:5px;margin-top:6px;align-items:center; }
+.se-item-f { display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px; }
+.se-item-f .full { grid-column:1/-1; }
+.se-item-f input, .se-item-f textarea { width:100%;background:var(--surface-light);border:1px solid var(--border);border-radius:9px;padding:8px 11px;color:var(--text-primary);font-size:13px;font-family:'Inter',sans-serif; }
+.se-item-f textarea { min-height:46px;resize:vertical; }
+.se-item-f input:focus, .se-item-f textarea:focus { outline:none;border-color:rgba(206,184,136,.6); }
+.se-item-f input.bad { border-color:rgba(239,68,68,.6); }
+.se-ibtn { width:28px;height:28px;border-radius:8px;border:1px solid var(--border);background:var(--surface-light);color:var(--text-muted);cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center; }
+.se-ibtn:hover:not(:disabled) { color:var(--text-primary);border-color:var(--border-light); }
+.se-ibtn.del:hover:not(:disabled) { color:#f87171;border-color:rgba(239,68,68,.5); }
+.se-ibtn:disabled { opacity:.35;cursor:default; }
+.se-drop { padding:22px;text-align:center;color:var(--text-muted);font-size:13px;border:1.5px dashed var(--border-light);border-radius:14px;transition:border-color .15s,background .15s;cursor:pointer; }
+.se-drop i { display:block;font-size:24px;margin-bottom:8px;color:#CEB888; }
+.se-drop.drag { border-color:#CEB888;background:rgba(206,184,136,.08);color:var(--text-primary); }
+
+.se-media { display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:14px; }
+.se-m { position:relative;aspect-ratio:16/10;border-radius:11px;overflow:hidden;border:1px solid var(--border);background:#0d0d0d center/cover no-repeat;cursor:grab; }
+.se-m .use { position:absolute;left:6px;top:6px;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(46,204,143,.9);color:#04130c; }
+.se-m button { position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:8px;border:none;background:rgba(0,0,0,.7);color:#f87171;cursor:pointer;opacity:0;transition:opacity .15s; }
+.se-m:hover button { opacity:1; }
+.se-empty { padding:18px;text-align:center;color:var(--text-muted);font-size:13px; }
+
+.se-preview-wrap { position:sticky;top:84px;display:flex;flex-direction:column;gap:16px; }
+.se-preview { position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--border);box-shadow:0 30px 60px -30px rgba(0,0,0,.8); }
+.se-preview iframe { position:absolute;top:0;left:0;width:1920px;height:1080px;border:0;transform-origin:0 0; }
+.se-preview-head { display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px; }
+.se-preview-head .lbl { font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--text-muted);display:flex;align-items:center;gap:8px; }
+.se-draft-pill { font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(245,158,11,.14);color:#fbbf24;border:1px solid rgba(245,158,11,.35);display:none; }
+.se-draft-pill.on { display:inline-flex; }
+.se-screen { display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;background:var(--surface-light);border:1px solid var(--border); }
+.se-screen .ico { width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(206,184,136,.12);color:#CEB888;flex-shrink:0; }
+.se-screen .nm { font-weight:700;font-size:14px; }
+.se-screen .meta { font-size:12px;color:var(--text-muted); }
+.se-badge { font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;border-radius:999px;color:#34d399;background:rgba(16,185,129,.14); }
+
+.se-bar { position:sticky;bottom:14px;z-index:20;margin-top:20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-radius:16px;background:rgba(17,17,17,.92);backdrop-filter:blur(12px);border:1px solid var(--border);box-shadow:0 18px 40px -20px rgba(0,0,0,.8); }
+.se-bar .state { font-size:13px;color:var(--text-secondary);display:flex;align-items:center;gap:8px;margin-right:auto; }
+.se-bar .state.dirty { color:#fbbf24; }
+.se-btn { display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:11px;font-size:13.5px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--surface-light);color:var(--text-primary);font-family:'Inter',sans-serif;transition:transform .12s,filter .12s,border-color .12s;text-decoration:none;white-space:nowrap; }
+.se-btn:hover:not(:disabled) { transform:translateY(-1px);border-color:var(--border-light); }
+.se-btn:disabled { opacity:.5;cursor:default;transform:none; }
+.se-btn.gold { background:linear-gradient(135deg,#e6d3a3,#CEB888);color:#0d0d0d;border-color:transparent; }
+.se-btn.sm { padding:6px 11px;font-size:12.5px;border-radius:9px; }
+.se-btn.xs { padding:4px 9px;font-size:12px;border-radius:8px; }
+.se-readonly { margin-bottom:16px;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--border);color:var(--text-muted);font-size:13px; }
+
+.se-modal { position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:20px; }
+.se-modal.on { display:flex; }
+.se-modal-box { width:min(860px,100%);max-height:85vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:20px; }
+
+@media (max-width:1250px) { .se-layout { grid-template-columns:minmax(0,1fr); } .se-preview-wrap { position:static;order:-1; } }
+@media (max-width:640px) { .se-item-f { grid-template-columns:minmax(0,1fr); } .se-hero p { margin-left:0; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="se-hero">
+    <div style="min-width:0;">
+        <h2><span class="ico"><i class="fas fa-display"></i></span> Arena TV Signage</h2>
+        <p>Customize everything the arena TVs show, preview it live, then publish to every screen at once.</p>
+    </div>
+    <div class="se-chips">
+        <div class="se-chip"><span class="se-dot" id="se-online-dot"></span><span><b id="se-online">0</b> screen<span id="se-online-s">s</span> online</span></div>
+        <div class="se-chip"><i class="fas fa-link" style="color:#CEB888;"></i><span class="se-url" id="se-url">{{ signage_url }}</span><button class="se-copy" type="button" onclick="seCopyUrl()" title="Copy URL"><i class="fas fa-copy"></i></button></div>
+    </div>
+</div>
+
+{% if not can_edit %}
+<div class="se-readonly"><i class="fas fa-lock"></i> You have view-only access. Ask an admin for <b>Arena Manage</b> to publish signage changes.</div>
+{% endif %}
+
+<div class="se-layout">
+    <div class="se-col">
+        <div class="se-tabs" id="se-tabs">
+            <button class="se-tab active" type="button" data-pane="slides"><i class="fas fa-images"></i> Slides</button>
+            <button class="se-tab" type="button" data-pane="brand"><i class="fas fa-palette"></i> Brand &amp; Theme</button>
+            <button class="se-tab" type="button" data-pane="layout"><i class="fas fa-table-columns"></i> Layout</button>
+            <button class="se-tab" type="button" data-pane="ticker"><i class="fas fa-newspaper"></i> Ticker &amp; Sponsors</button>
+            <button class="se-tab" type="button" data-pane="radio"><i class="fas fa-music"></i> Radio</button>
+            <button class="se-tab" type="button" data-pane="info"><i class="fas fa-cloud-sun"></i> Weather &amp; Events</button>
+            <button class="se-tab" type="button" data-pane="closing"><i class="fas fa-door-closed"></i> Closing</button>
+            <button class="se-tab" type="button" data-pane="media"><i class="fas fa-photo-film"></i> Media</button>
+        </div>
+
+        <!-- SLIDES -->
+        <div class="se-pane active" data-pane="slides">
+            <div class="se-card">
+                <h3><i class="fas fa-images"></i> Slideshow
+                    <span class="se-h-actions"><button class="se-btn sm" type="button" data-edit onclick="seAddSlide()"><i class="fas fa-plus"></i> Add Slide</button></span></h3>
+                <div class="se-row" style="margin-bottom:14px;">
+                    <div class="se-field"><label>Seconds per slide</label><div class="se-range"><input type="range" min="4" max="60" data-path="slide_seconds" data-type="int"><span class="v" data-show="slide_seconds" data-suffix=" s"></span></div></div>
+                    <div class="se-field"><label>Background darkness</label><div class="se-range"><input type="range" min="0" max="90" data-path="slide_dim" data-type="int"><span class="v" data-show="slide_dim" data-suffix="%"></span></div></div>
+                </div>
+                <div class="se-hint" style="margin:-4px 0 14px;">Headline styling: wrap words in <code>&lt;em&gt;…&lt;/em&gt;</code> for the accent color, <code>&lt;br&gt;</code> for a new line. Drag images from your computer or the Media tab onto any slide.</div>
+                <div class="se-list" id="se-slides"></div>
+                <div class="se-drop" id="se-slide-drop" data-edit style="margin-top:12px;"><i class="fas fa-cloud-arrow-up"></i>Drop images here to create new slides — or click to choose files</div>
+            </div>
+        </div>
+
+        <!-- BRAND & THEME -->
+        <div class="se-pane" data-pane="brand">
+            <div class="se-card">
+                <h3><i class="fas fa-wand-magic-sparkles"></i> Screen design</h3>
+                <div class="se-designs" id="se-designs">
+                    <button type="button" class="se-design" data-edit data-tpl="default">
+                        <span class="sw" style="background:linear-gradient(135deg,#000,#1c1c1c);color:#CEB888;">PNW</span>
+                        <span><b>Default</b><small>Clean Purdue gold — the everyday look</small></span><span class="ck"><i class="fas fa-check"></i></span></button>
+                    <button type="button" class="se-design hw" data-edit data-tpl="halloween">
+                        <span class="sw" style="background:radial-gradient(circle at 50% 30%,#3a0f45,#0a0410);color:#FF7A1A;font-size:20px;">&#127875;</span>
+                        <span><b>Halloween</b><small>Swinging spiders, bats, lightning &amp; horror sounds</small></span><span class="ck"><i class="fas fa-check"></i></span></button>
+                    <button type="button" class="se-design xm" data-edit data-tpl="christmas">
+                        <span class="sw" style="background:linear-gradient(135deg,#0E5A3A,#04100b);color:#E8C26A;font-size:20px;">&#127876;</span>
+                        <span><b>Christmas</b><small>Falling snow, twinkling lights, Santa &amp; carols</small></span><span class="ck"><i class="fas fa-check"></i></span></button>
+                </div>
+                <div id="se-fx-opts" style="margin-top:14px;">
+                    <div class="se-toggles" style="margin-bottom:12px;">
+                        <label class="se-tog"><span><i class="fas fa-ghost" id="se-fx-ico"></i><span id="se-fx-lbl">Spooky sounds (wind, moans, creaks, thunder)</span></span><span class="se-switch"><input type="checkbox" data-path="fx_sounds"><span></span></span></label>
+                    </div>
+                    <div class="se-field"><label id="se-fx-vol-lbl">Spooky sound volume</label><div class="se-range"><input type="range" min="0" max="100" data-path="fx_volume" data-type="int"><span class="v" data-show="fx_volume" data-suffix="%"></span></div></div>
+                    <div class="se-field"><label>Effects quality</label>
+                        <select class="se-in" data-path="fx_quality">
+                            <option value="auto">Auto (recommended): lighter effects on Smart TVs and slow screens</option>
+                            <option value="high">High: every effect, for PCs and fast screens</option>
+                            <option value="lite">Lite: smoother on Samsung/LG TVs</option>
+                            <option value="off">Off: no moving effects</option>
+                        </select>
+                    </div>
+                    <div class="se-hint" style="margin-top:6px;">One TV still stutters? Add <code>?fx=lite</code> (or <code>?fx=off</code>) to the end of that TV's signage address. That overrides this setting for that screen only.</div>
+                </div>
+                <div class="se-hint">The preview on the right shows the selected design. Publishing a different design reloads every TV into it automatically. Sounds play alongside Arena Radio and stay muted in this preview.</div>
+            </div>
+            <div class="se-card">
+                <h3><i class="fas fa-id-badge"></i> Branding</h3>
+                <div class="se-row">
+                    <div class="se-field"><label>Top line</label><input type="text" maxlength="40" data-path="brand.uni" placeholder="Purdue Northwest"></div>
+                    <div class="se-field"><label>Arena name</label><input type="text" maxlength="40" data-path="brand.name" placeholder="Esports Arena"></div>
+                </div>
+                <div class="se-field"><label>Logo</label><div data-img="brand.logo" data-contain></div><div class="se-hint">Replaces the hexagon. A transparent PNG looks best.</div></div>
+            </div>
+            <div class="se-card">
+                <h3><i class="fas fa-palette"></i> Colors <span class="se-h-actions"><button class="se-btn sm" type="button" data-edit onclick="seResetTheme()"><i class="fas fa-rotate-left"></i> Reset</button></span></h3>
+                <div class="se-hint" id="se-colors-note" style="margin:-4px 0 12px;display:none;">The Halloween design uses its own colors — these apply to the Default design.</div>
+                <div class="se-row">
+                    <div class="se-field"><label>Accent</label><div class="se-color"><input type="color" data-path="theme.accent"><input type="text" class="se-in" maxlength="7" data-path="theme.accent"></div></div>
+                    <div class="se-field"><label>Background</label><div class="se-color"><input type="color" data-path="theme.bg"><input type="text" class="se-in" maxlength="7" data-path="theme.bg"></div></div>
+                    <div class="se-field"><label>Cards</label><div class="se-color"><input type="color" data-path="theme.card"><input type="text" class="se-in" maxlength="7" data-path="theme.card"></div></div>
+                </div>
+                <div class="se-lbl" style="margin-top:6px;">Quick presets</div>
+                <div class="se-swatches" id="se-presets"></div>
+            </div>
+        </div>
+
+        <!-- LAYOUT -->
+        <div class="se-pane" data-pane="layout">
+            <div class="se-card">
+                <h3><i class="fas fa-gauge"></i> Header counters</h3>
+                <div class="se-toggles" id="se-tog-stats"></div>
+                <div class="se-hint" style="margin-top:10px;">Counters include every station — Islands 1–5 and the Stage. A PC pulled for maintenance counts as offline.</div>
+            </div>
+            <div class="se-card">
+                <h3><i class="fas fa-table-columns"></i> Sections</h3>
+                <div class="se-toggles" id="se-tog-sections"></div>
+            </div>
+            <div class="se-card">
+                <h3><i class="fas fa-heading"></i> Section titles</h3>
+                <div class="se-row" id="se-labels"></div>
+            </div>
+        </div>
+
+        <!-- TICKER & SPONSORS -->
+        <div class="se-pane" data-pane="ticker">
+            <div class="se-card">
+                <h3><i class="fas fa-newspaper"></i> News Ticker</h3>
+                <div class="se-field"><textarea maxlength="600" data-path="ticker" placeholder="Separate items with ·"></textarea></div>
+                <div class="se-field"><label>Scroll speed</label><div class="se-range"><span style="font-size:12px;color:var(--text-muted);">Fast</span><input type="range" min="15" max="300" data-path="ticker_speed" data-type="int"><span style="font-size:12px;color:var(--text-muted);">Slow</span><span class="v" data-show="ticker_speed" data-suffix=" s"></span></div></div>
+                <div class="se-toggles">
+                    <label class="se-tog"><span><i class="fas fa-bullhorn"></i>Include kiosk announcement</span><span class="se-switch"><input type="checkbox" data-path="ticker_announcement"><span></span></span></label>
+                    <label class="se-tog"><span><i class="fab fa-discord"></i>Include next 3 Discord events</span><span class="se-switch"><input type="checkbox" data-path="ticker_events"><span></span></span></label>
+                </div>
+            </div>
+            <div class="se-card">
+                <h3><i class="fas fa-handshake"></i> Sponsors <span class="se-h-actions"><button class="se-btn sm" type="button" data-edit onclick="seAddSponsor()"><i class="fas fa-plus"></i> Add Sponsor</button></span></h3>
+                <div class="se-list" id="se-sponsors"></div>
+                <div class="se-hint" style="margin-top:10px;">Give a sponsor a logo to show the image instead of its name. Up to 16.</div>
+            </div>
+        </div>
+
+        <!-- RADIO -->
+        <div class="se-pane" data-pane="radio">
+            <div class="se-card">
+                <h3><i class="fas fa-music"></i> Arena Radio</h3>
+                <div class="se-row">
+                    <div class="se-field"><label>YouTube link or video ID</label><input type="text" maxlength="200" id="se-radio-video" data-path="radio_video" placeholder="e.g. 4xDzrJKXOOY"></div>
+                    <div class="se-field"><label>"Now Playing" label</label><input type="text" maxlength="60" data-path="radio_label" placeholder="e.g. Synthwave Lofi"></div>
+                </div>
+                <div class="se-field"><label>Volume</label><div class="se-range"><input type="range" min="0" max="100" data-path="radio_volume" data-type="int"><span class="v" data-show="radio_volume" data-suffix="%"></span></div></div>
+                <div class="se-hint">Starts automatically on the TVs and loops forever. Leave the link blank to turn the radio off. If a TV's browser blocks sound until someone interacts, pressing any key on it turns sound on.</div>
+            </div>
+        </div>
+
+        <!-- WEATHER & EVENTS -->
+        <div class="se-pane" data-pane="info">
+            <div class="se-card">
+                <h3><i class="fas fa-cloud-sun"></i> Weather</h3>
+                <div class="se-field"><label>Card title</label><input type="text" maxlength="40" data-path="labels.weather"></div>
+                <div class="se-row">
+                    <div class="se-field"><label>Latitude</label><input type="number" step="0.0001" min="-90" max="90" data-path="weather_lat" data-type="float"></div>
+                    <div class="se-field"><label>Longitude</label><input type="number" step="0.0001" min="-180" max="180" data-path="weather_lon" data-type="float"></div>
+                </div>
+                <button class="se-btn sm" type="button" data-edit onclick="seWeatherPNW()"><i class="fas fa-location-dot"></i> Use PNW Hammond campus</button>
+            </div>
+            <div class="se-card">
+                <h3><i class="fab fa-discord"></i> Upcoming Events</h3>
+                <div class="se-field"><label>Card title</label><input type="text" maxlength="40" data-path="labels.events"></div>
+                <div class="se-field"><label>How to show events</label>
+                    <select class="se-in" data-path="events_mode">
+                        <option value="scroll">Show every event — scroll through them when they don't fit</option>
+                        <option value="limit">Show only a set number of events</option>
+                    </select></div>
+                <div class="se-field" id="se-ev-speed"><label>Scroll speed</label><div class="se-range"><span style="font-size:12px;color:var(--text-muted);">Slow</span><input type="range" min="10" max="120" data-path="events_scroll_speed" data-type="int"><span style="font-size:12px;color:var(--text-muted);">Fast</span></div></div>
+                <div class="se-field" id="se-ev-max"><label>Events to show</label><div class="se-range"><input type="range" min="1" max="8" data-path="events_max" data-type="int"><span class="v" data-show="events_max"></span></div></div>
+                <div class="se-hint">Updates within seconds of an event being created, edited, started or deleted in the PNW Esports Discord (full re-sync every 2 minutes as a backup). Times are shown in Central time.</div>
+            </div>
+        </div>
+
+        <!-- CLOSING -->
+        <div class="se-pane" data-pane="closing">
+            <div class="se-card">
+                <h3><i class="fas fa-door-closed"></i> Closing Screens</h3>
+                <div class="se-toggles" style="margin-bottom:14px;">
+                    <label class="se-tog"><span><i class="fas fa-clock"></i>Show automatically</span><span class="se-switch"><input type="checkbox" data-path="overlays.auto"><span></span></span></label>
+                </div>
+                <div class="se-field"><label>30 / 15-minute warning stays up for</label><div class="se-range"><input type="range" min="10" max="300" step="5" data-path="overlays.warn_seconds" data-type="int"><span class="v" data-show="overlays.warn_seconds" data-suffix=" s"></span></div></div>
+                <div class="se-field"><label>"Closed" screen stays up for</label><div class="se-range"><input type="range" min="0" max="120" data-path="overlays.closed_minutes" data-type="int"><span class="v" data-show="overlays.closed_minutes" data-suffix=" min"></span></div></div>
+                <div class="se-hint" style="margin:-4px 0 12px;">Timed from today's hours in Arena Manager: the 30-minute warning, the 15-minute warning, then the Closed screen at closing time. Closing early with the Open/Closed switch shows the Closed screen right away.</div>
+                <div class="se-row">
+                    <div class="se-field"><label>30-minute warning title</label><input type="text" maxlength="120" data-path="overlays.closing30_title"></div>
+                    <div class="se-field"><label>15-minute warning title</label><input type="text" maxlength="120" data-path="overlays.closing_title"></div>
+                </div>
+                <div class="se-field"><label>Warning message</label><input type="text" maxlength="120" data-path="overlays.closing_sub"></div>
+                <div class="se-row">
+                    <div class="se-field"><label>Closed title</label><input type="text" maxlength="120" data-path="overlays.closed_title"></div>
+                    <div class="se-field"><label>Closed message</label><input type="text" maxlength="120" data-path="overlays.closed_sub"></div>
+                </div>
+                <div class="se-hint" style="margin-bottom:12px;"><code>{day}</code> becomes today's weekday. Staff can also trigger the screens on a TV with <code>Alt+3</code>, <code>Alt+1</code> and <code>Alt+C</code>.</div>
+                <div class="se-lbl">Preview in the live preview</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button class="se-btn sm" type="button" onclick="seOverlay('ov30')">30 min</button>
+                    <button class="se-btn sm" type="button" onclick="seOverlay('ov15')">15 min</button>
+                    <button class="se-btn sm" type="button" onclick="seOverlay('ovClosed')">Closed</button>
+                    <button class="se-btn sm" type="button" onclick="seOverlay(null)"><i class="fas fa-eye-slash"></i> Hide</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MEDIA -->
+        <div class="se-pane" data-pane="media">
+            <div class="se-card">
+                <h3><i class="fas fa-photo-film"></i> Media Library</h3>
+                <div class="se-drop" id="se-media-drop" data-edit><i class="fas fa-cloud-arrow-up"></i>Drag &amp; drop images here (PNG, JPG, WEBP, GIF — up to 12 MB each) or click to choose</div>
+                <div class="se-hint" style="margin-top:8px;">Drag any image below onto a slide, the logo, or a sponsor. Images marked <b>IN USE</b> are on the screen right now.</div>
+                <div class="se-media" id="se-media"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="se-col se-preview-wrap">
+        <div class="se-card" style="padding:16px;">
+            <div class="se-preview-head">
+                <span class="lbl"><i class="fas fa-eye"></i> Live Preview <span class="se-draft-pill" id="se-draft-pill">UNPUBLISHED CHANGES</span></span>
+                <a class="se-btn sm" id="se-fullscreen" href="/signage" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> Full screen</a>
+            </div>
+            <div class="se-preview" id="se-preview"><iframe id="se-frame" src="/signage?preview=1" title="Signage preview" tabindex="-1"></iframe></div>
+            <div class="se-hint" id="se-published" style="margin-top:10px;"></div>
+        </div>
+        <div class="se-card">
+            <h3><i class="fas fa-tv"></i> Screens
+                {% if can_edit %}<span class="se-h-actions"><button class="se-btn sm" type="button" onclick="seRefreshTVs()"><i class="fas fa-rotate"></i> Reload All</button></span>{% endif %}</h3>
+            <div class="se-list" id="se-screens"></div>
+            <div class="se-hint" style="margin-top:10px;">Name a TV by adding <code>?name=Lobby%20TV</code> to the end of its URL.</div>
+        </div>
+    </div>
+</div>
+
+<div class="se-bar">
+    <span class="state" id="se-state"><i class="fas fa-circle-check"></i> Loading…</span>
+    {% if can_edit %}
+    <button class="se-btn" type="button" id="se-discard" onclick="seDiscard()" disabled><i class="fas fa-rotate-left"></i> Discard</button>
+    <button class="se-btn" type="button" onclick="seRefreshTVs()"><i class="fas fa-rotate"></i> Reload All TVs</button>
+    <button class="se-btn gold" type="button" id="se-publish" onclick="sePublish()" disabled><i class="fas fa-satellite-dish"></i> Publish to TVs</button>
+    {% endif %}
+</div>
+
+<div class="se-modal" id="se-picker" onclick="if (event.target === this) sePickerClose()">
+    <div class="se-modal-box">
+        <h3 style="margin:0 0 12px;display:flex;align-items:center;gap:10px;"><i class="fas fa-photo-film" style="color:#CEB888;"></i> Choose an image
+            <button class="se-btn sm" type="button" style="margin-left:auto;" onclick="sePickerClose()"><i class="fas fa-times"></i></button></h3>
+        <div class="se-media" id="se-picker-grid"></div>
+    </div>
+</div>
+<input type="file" id="se-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden multiple>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const CAN_EDIT = {{ 'true' if can_edit else 'false' }};
+    const frame = document.getElementById('se-frame');
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const SAFE_IMG = /^(https:\/\/[^\s"'()<>\\]{1,500}|\/signage\/media\/[a-f0-9]{32}\.(png|jpg))$/;
+    const DEFAULT_THEME = { accent: '#CEB888', bg: '#000000', card: '#0F0F0F' };
+    const PRESETS = [
+        ['Purdue Gold', { accent: '#CEB888', bg: '#000000', card: '#0F0F0F' }],
+        ['Arena Cyan', { accent: '#22D3EE', bg: '#03080C', card: '#0A1218' }],
+        ['Royal Purple', { accent: '#A78BFA', bg: '#07040F', card: '#110C1C' }],
+        ['Crimson', { accent: '#F87171', bg: '#0A0303', card: '#160909' }],
+        ['Emerald', { accent: '#34D399', bg: '#020A06', card: '#08140E' }],
+    ];
+    const STAT_TOGGLES = [['stat_available', 'fa-circle-check', 'Available'], ['stat_in_use', 'fa-user', 'In Use'], ['stat_reserved', 'fa-bookmark', 'Reserved'],
+        ['stat_offline', 'fa-power-off', 'Offline'], ['stat_consoles', 'fa-gamepad', 'Consoles'], ['stat_total', 'fa-desktop', 'Total PCs'], ['clock', 'fa-clock', 'Clock & date']];
+    const SECTION_TOGGLES = [['hours', 'fa-calendar-days', 'Arena hours'], ['weather', 'fa-cloud-sun', 'Weather'], ['radio', 'fa-music', 'Arena Radio'],
+        ['events', 'fa-calendar-check', 'Upcoming events'], ['sponsors', 'fa-handshake', 'Sponsors bar'], ['ticker', 'fa-newspaper', 'News ticker']];
+    const LABELS = [['hours', 'Hours card'], ['radio', 'Radio card'], ['sponsors', 'Sponsors bar'], ['ticker', 'Ticker badge'], ['powered', '"Powered by" name']];
+
+    let saved = null, draft = null, frameReady = false, media = [];
+
+    // ── path helpers ("slides.0.bg") ──
+    const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+    function setPath(o, p, v) {
+        const ks = p.split('.'), last = ks.pop();
+        const tgt = ks.reduce((a, k) => (a[k] = a[k] == null ? {} : a[k]), o);
+        tgt[last] = v;
+    }
+    function ytId(v) {
+        v = String(v || '').trim();
+        if (/^[A-Za-z0-9_-]{6,20}$/.test(v)) return v;
+        const m = v.match(/(?:v=|youtu\.be\/|\/embed\/|\/live\/|\/shorts\/)([A-Za-z0-9_-]{6,20})/);
+        return m ? m[1] : '';
+    }
+    function canon(v) {
+        if (Array.isArray(v)) return v.map(canon);
+        if (v && typeof v === 'object') return Object.keys(v).sort().reduce((o, k) => (o[k] = canon(v[k]), o), {});
+        return v;
+    }
+
+    // ── preview bridge ──
+    function fitPreview() { frame.style.transform = `scale(${$('se-preview').clientWidth / 1920})`; }
+    window.addEventListener('resize', fitPreview);
+    const post = msg => { if (frameReady && frame.contentWindow) frame.contentWindow.postMessage(msg, location.origin); };
+    function pushPreview() { post({ type: 'signage-draft', content: collect() }); }
+    window.addEventListener('message', e => {
+        if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data) return;
+        if (e.data.type === 'signage-ready') { frameReady = true; if (draft) pushPreview(); }
+    });
+    // The preview can finish loading before this script runs and miss its 'ready' message.
+    function markFrameReady() { frameReady = true; if (draft) pushPreview(); }
+    frame.addEventListener('load', markFrameReady);
+    try { if (frame.contentDocument && frame.contentDocument.readyState === 'complete' && frame.contentWindow.location.pathname === '/signage') markFrameReady(); } catch (e) {}
+    window.seOverlay = id => post({ type: 'signage-overlay', id });
+
+    // ── tabs ──
+    document.getElementById('se-tabs').addEventListener('click', e => {
+        const b = e.target.closest('.se-tab'); if (!b) return;
+        document.querySelectorAll('.se-tab').forEach(t => t.classList.toggle('active', t === b));
+        document.querySelectorAll('.se-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === b.dataset.pane));
+        try { localStorage.setItem('signageEditorTab', b.dataset.pane); } catch (err) {}
+        if (b.dataset.pane === 'media') renderMedia();
+    });
+
+    // ── static toggle/label builders ──
+    const tog = (path, icon, label) => `<label class="se-tog"><span><i class="fas ${icon}"></i>${esc(label)}</span><span class="se-switch"><input type="checkbox" data-path="${path}"><span></span></span></label>`;
+    $('se-tog-stats').innerHTML = STAT_TOGGLES.map(([k, i, l]) => tog('show.' + k, i, l)).join('');
+    $('se-tog-sections').innerHTML = SECTION_TOGGLES.map(([k, i, l]) => tog('show.' + k, i, l)).join('');
+    $('se-labels').innerHTML = LABELS.map(([k, l]) => `<div class="se-field"><label>${esc(l)}</label><input type="text" maxlength="40" data-path="labels.${k}"></div>`).join('');
+    $('se-presets').innerHTML = PRESETS.map(([n, t], i) => `<button class="se-swatch" type="button" data-edit data-preset="${i}"><b style="background:${t.accent}"></b>${esc(n)}</button>`).join('');
+    $('se-presets').addEventListener('click', e => {
+        const b = e.target.closest('[data-preset]'); if (!b || !CAN_EDIT) return;
+        draft.theme = Object.assign({}, PRESETS[+b.dataset.preset][1]); syncFields(); onChange();
+    });
+
+    // ── image field component ──
+    function imgFieldHTML(path, contain) {
+        const v = getPath(draft, path) || '';
+        const ok = SAFE_IMG.test(v);
+        return `<div class="se-img" data-imgpath="${path}">
+            <div class="se-img-thumb ${contain ? 'contain' : ''}" style="${ok ? `background-image:url('${v}')` : ''}">${ok ? '' : '<i class="fas fa-image"></i>'}</div>
+            <div class="se-img-body"><div class="t">${ok ? '<b>Image set</b> — drop a new one to replace' : 'Drop an image here'}</div>
+                ${CAN_EDIT ? `<div class="se-img-btns"><button class="se-btn xs" type="button" data-imgact="upload"><i class="fas fa-upload"></i> Upload</button>
+                <button class="se-btn xs" type="button" data-imgact="library"><i class="fas fa-photo-film"></i> Library</button>
+                <button class="se-btn xs" type="button" data-imgact="url"><i class="fas fa-link"></i> URL</button>
+                ${v ? '<button class="se-btn xs" type="button" data-imgact="clear"><i class="fas fa-xmark"></i> Remove</button>' : ''}</div>` : ''}
+            </div></div>`;
+    }
+    function renderImgFields() {
+        document.querySelectorAll('[data-img]').forEach(el => { el.innerHTML = imgFieldHTML(el.dataset.img, el.hasAttribute('data-contain')); });
+    }
+    function setImage(path, url) {
+        setPath(draft, path, url);
+        if (path.startsWith('slides.')) renderSlides(); else if (path.startsWith('sponsors.')) renderSponsors(); else renderImgFields();
+        onChange();
+    }
+
+    let filePurpose = null;   // {path} | 'slides' | 'media'
+    $('se-file').addEventListener('change', async e => {
+        const files = [...e.target.files]; e.target.value = '';
+        if (files.length) await handleFiles(files, filePurpose);
+    });
+    function pickFiles(purpose, multiple) { filePurpose = purpose; $('se-file').multiple = !!multiple; $('se-file').click(); }
+
+    async function uploadOne(file) {
+        const fd = new FormData(); fd.append('file', file);
+        const r = await fetch('/api/arena/signage/upload', { method: 'POST', body: fd });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.success) throw new Error(d.error || 'Upload failed');
+        return d.url;
+    }
+    async function handleFiles(files, purpose, busyEl) {
+        files = files.filter(f => /^image\//.test(f.type));
+        if (!files.length) { showToast('Only image files can be used', 'warning'); return; }
+        if (busyEl) busyEl.classList.add('busy');
+        let n = 0;
+        try {
+            for (const f of (purpose && purpose.path ? files.slice(0, 1) : files)) {
+                const url = await uploadOne(f); n++;
+                if (purpose && purpose.path) setImage(purpose.path, url);
+                else if (purpose === 'slides') { draft.slides.push({ tag: '', h: '', p: '', bg: url, seconds: 0 }); }
+            }
+            if (purpose === 'slides') { renderSlides(); onChange(); showToast(`${n} slide${n === 1 ? '' : 's'} added — give ${n === 1 ? 'it' : 'them'} a headline`, 'success'); }
+            else if (purpose === 'media') showToast(`${n} image${n === 1 ? '' : 's'} uploaded`, 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            if (busyEl) busyEl.classList.remove('busy');
+            loadMedia();
+        }
+    }
+
+    // Image buttons
+    document.addEventListener('click', e => {
+        const b = e.target.closest('[data-imgact]'); if (!b || !CAN_EDIT) return;
+        const path = b.closest('[data-imgpath]').dataset.imgpath, act = b.dataset.imgact;
+        if (act === 'upload') pickFiles({ path });
+        else if (act === 'library') openPicker(path);
+        else if (act === 'clear') setImage(path, '');
+        else if (act === 'url') {
+            const u = prompt('Paste an https:// image link:', getPath(draft, path) || '');
+            if (u == null) return;
+            if (u && !/^https:\/\/[^\s"'()<>\\]{1,500}$/.test(u.trim())) { showToast('Image links must start with https://', 'warning'); return; }
+            setImage(path, u.trim());
+        }
+    });
+    $('se-slide-drop').addEventListener('click', () => CAN_EDIT && pickFiles('slides', true));
+    $('se-media-drop').addEventListener('click', () => CAN_EDIT && pickFiles('media', true));
+
+    // Drag & drop: files from the computer, or images dragged from the media library.
+    const dropTarget = el => el && el.closest('[data-imgpath], #se-slide-drop, #se-media-drop');
+    document.addEventListener('dragover', e => {
+        const t = dropTarget(e.target);
+        if (!t || !CAN_EDIT) return;
+        e.preventDefault();
+        document.querySelectorAll('.drag').forEach(x => x !== t && x.classList.remove('drag'));
+        t.classList.add('drag');
+    });
+    document.addEventListener('dragleave', e => { const t = dropTarget(e.target); if (t && !t.contains(e.relatedTarget)) t.classList.remove('drag'); });
+    document.addEventListener('drop', async e => {
+        const t = dropTarget(e.target);
+        if (!t || !CAN_EDIT) return;
+        e.preventDefault(); t.classList.remove('drag');
+        const lib = e.dataTransfer.getData('text/x-signage-media');
+        if (lib && SAFE_IMG.test(lib)) {
+            if (t.dataset.imgpath) setImage(t.dataset.imgpath, lib);
+            else if (t.id === 'se-slide-drop') { draft.slides.push({ tag: '', h: '', p: '', bg: lib, seconds: 0 }); renderSlides(); onChange(); }
+            return;
+        }
+        const files = [...(e.dataTransfer.files || [])];
+        if (!files.length) return;
+        if (t.dataset.imgpath) await handleFiles(files, { path: t.dataset.imgpath }, t);
+        else await handleFiles(files, t.id === 'se-slide-drop' ? 'slides' : 'media', t);
+    });
+
+    // ── slides ──
+    function renderSlides() {
+        const box = $('se-slides'), sl = draft.slides;
+        if (!sl.length) { box.innerHTML = '<div class="se-empty"><i class="fas fa-image"></i> No slides yet — add one or drop images below.</div>'; return; }
+        box.innerHTML = sl.map((s, i) => `<div class="se-item" data-slide="${i}">
+            <div><div class="se-num">${i + 1}</div><div class="se-item-tools">
+                <button class="se-ibtn" type="button" title="Move up" data-sact="up" data-i="${i}" ${i === 0 || !CAN_EDIT ? 'disabled' : ''}><i class="fas fa-arrow-up"></i></button>
+                <button class="se-ibtn" type="button" title="Move down" data-sact="down" data-i="${i}" ${i === sl.length - 1 || !CAN_EDIT ? 'disabled' : ''}><i class="fas fa-arrow-down"></i></button>
+                <button class="se-ibtn" type="button" title="Duplicate" data-sact="dup" data-i="${i}" ${!CAN_EDIT ? 'disabled' : ''}><i class="fas fa-clone"></i></button>
+                <button class="se-ibtn del" type="button" title="Remove" data-sact="del" data-i="${i}" ${!CAN_EDIT ? 'disabled' : ''}><i class="fas fa-trash"></i></button>
+            </div></div>
+            <div class="se-item-f">
+                <div class="full">${imgFieldHTML('slides.' + i + '.bg')}</div>
+                <input type="text" maxlength="40" placeholder="Tag (e.g. COMMUNITY)" data-path="slides.${i}.tag">
+                <input type="number" min="0" max="120" placeholder="Secs" title="Seconds on screen (0 = default)" data-path="slides.${i}.seconds" data-type="int">
+                <input type="text" class="full ${String(s.h || '').trim() ? '' : 'bad'}" maxlength="160" placeholder="Headline (required)" data-path="slides.${i}.h">
+                <textarea class="full" maxlength="300" placeholder="Body text" data-path="slides.${i}.p"></textarea>
+            </div></div>`).join('');
+        syncFields(box);
+    }
+    $('se-slides').addEventListener('click', e => {
+        const b = e.target.closest('[data-sact]'); if (!b || b.disabled) return;
+        const i = +b.dataset.i, sl = draft.slides;
+        if (b.dataset.sact === 'del') { if ((sl[i].h || sl[i].bg) && !confirm('Remove slide ' + (i + 1) + '?')) return; sl.splice(i, 1); }
+        else if (b.dataset.sact === 'dup') sl.splice(i + 1, 0, JSON.parse(JSON.stringify(sl[i])));
+        else { const j = b.dataset.sact === 'up' ? i - 1 : i + 1; [sl[i], sl[j]] = [sl[j], sl[i]]; }
+        renderSlides(); onChange();
+    });
+    $('se-slides').addEventListener('focusin', e => { const it = e.target.closest('[data-slide]'); if (it) post({ type: 'signage-goto', index: +it.dataset.slide }); });
+    window.seAddSlide = function () {
+        if (draft.slides.length >= 20) { showToast('Maximum of 20 slides', 'warning'); return; }
+        draft.slides.push({ tag: '', h: '', p: '', bg: '', seconds: 0 });
+        renderSlides(); onChange();
+        const hs = $('se-slides').querySelectorAll('[data-path$=".h"]'); if (hs.length) hs[hs.length - 1].focus();
+    };
+
+    // ── sponsors ──
+    function renderSponsors() {
+        const box = $('se-sponsors'), sp = draft.sponsors;
+        if (!sp.length) { box.innerHTML = '<div class="se-empty">No sponsors — the sponsors bar will be empty.</div>'; return; }
+        box.innerHTML = sp.map((s, i) => `<div class="se-item"><div><div class="se-num">${i + 1}</div><div class="se-item-tools">
+                <button class="se-ibtn" type="button" data-pact="up" data-i="${i}" ${i === 0 || !CAN_EDIT ? 'disabled' : ''}><i class="fas fa-arrow-up"></i></button>
+                <button class="se-ibtn del" type="button" data-pact="del" data-i="${i}" ${!CAN_EDIT ? 'disabled' : ''}><i class="fas fa-trash"></i></button></div></div>
+            <div class="se-item-f"><input type="text" class="full" maxlength="30" placeholder="Sponsor name" data-path="sponsors.${i}.name">
+                <div class="full">${imgFieldHTML('sponsors.' + i + '.logo', true)}</div></div></div>`).join('');
+        syncFields(box);
+    }
+    $('se-sponsors').addEventListener('click', e => {
+        const b = e.target.closest('[data-pact]'); if (!b || b.disabled) return;
+        const i = +b.dataset.i, sp = draft.sponsors;
+        if (b.dataset.pact === 'del') sp.splice(i, 1); else [sp[i - 1], sp[i]] = [sp[i], sp[i - 1]];
+        renderSponsors(); onChange();
+    });
+    window.seAddSponsor = function () {
+        if (draft.sponsors.length >= 16) { showToast('Maximum of 16 sponsors', 'warning'); return; }
+        draft.sponsors.push({ name: '', logo: '' }); renderSponsors(); onChange();
+    };
+
+    // ── generic field binding ──
+    function readField(el) {
+        if (el.type === 'checkbox') return el.checked;
+        if (el.dataset.type === 'int') return el.value === '' ? 0 : parseInt(el.value, 10) || 0;
+        if (el.dataset.type === 'float') return el.value === '' ? 0 : parseFloat(el.value) || 0;
+        return el.value;
+    }
+    function syncFields(scope) {
+        (scope || document).querySelectorAll('[data-path]').forEach(el => {
+            if (el === document.activeElement && scope !== el) return;
+            const v = getPath(draft, el.dataset.path);
+            if (el.type === 'checkbox') el.checked = v !== false;
+            else if (el.type === 'color') el.value = /^#[0-9a-fA-F]{6}$/.test(v || '') ? v : '#000000';
+            else el.value = v == null ? '' : v;
+            if (!CAN_EDIT) el.disabled = true;
+        });
+        updateShows();
+    }
+    function updateShows() {
+        document.querySelectorAll('[data-show]').forEach(el => { el.textContent = (getPath(draft, el.dataset.show) ?? '') + (el.dataset.suffix || ''); });
+        const scroll = draft && draft.events_mode !== 'limit';
+        $('se-ev-speed').style.display = scroll ? '' : 'none';
+        $('se-ev-max').style.display = scroll ? 'none' : '';
+        const tpl = (draft && draft.template) || 'default';
+        document.querySelectorAll('#se-designs [data-tpl]').forEach(b => b.classList.toggle('on', b.dataset.tpl === tpl));
+        $('se-fx-opts').style.display = tpl !== 'default' ? '' : 'none';
+        $('se-colors-note').style.display = tpl !== 'default' ? '' : 'none';
+        $('se-colors-note').textContent = `The ${tpl === 'christmas' ? 'Christmas' : 'Halloween'} design uses its own colors — these apply to the Default design.`;
+        const xm = tpl === 'christmas';
+        $('se-fx-lbl').textContent = xm ? 'Holiday sounds (fireplace, sleigh bells, music-box carols)' : 'Spooky sounds (wind, moans, creaks, thunder)';
+        $('se-fx-vol-lbl').textContent = xm ? 'Holiday sound volume' : 'Spooky sound volume';
+        $('se-fx-ico').className = 'fas ' + (xm ? 'fa-bell' : 'fa-ghost');
+        $('se-fullscreen').href = '/signage?template=' + encodeURIComponent(tpl);
+        setPreviewTemplate(tpl);
+    }
+    // The preview iframe loads the selected design's page; drafts are pushed into it once it's ready.
+    let previewTpl = null;
+    function setPreviewTemplate(tpl) {
+        if (tpl === previewTpl) return;
+        const first = previewTpl === null;
+        previewTpl = tpl;
+        if (first && tpl === 'default') return;   // the iframe already starts on the default design
+        frameReady = false;
+        frame.src = '/signage?preview=1&template=' + encodeURIComponent(tpl);
+    }
+    $('se-designs').addEventListener('click', e => {
+        const b = e.target.closest('[data-tpl]'); if (!b || !CAN_EDIT || !draft) return;
+        draft.template = b.dataset.tpl; updateShows(); onChange();
+    });
+    document.querySelector('.se-layout').addEventListener('input', e => {
+        const el = e.target;
+        if (!el.dataset || !el.dataset.path || !draft) return;
+        let v = readField(el);
+        if (el.dataset.path.startsWith('theme.') && el.type === 'text') { if (!/^#[0-9a-fA-F]{6}$/.test(v)) return; v = v.toUpperCase(); }
+        setPath(draft, el.dataset.path, v);
+        document.querySelectorAll(`[data-path="${el.dataset.path}"]`).forEach(o => { if (o !== el) { if (o.type === 'checkbox') o.checked = !!v; else o.value = v; } });
+        if (/^slides\.\d+\.h$/.test(el.dataset.path)) el.classList.toggle('bad', !String(v).trim());
+        updateShows(); onChange();
+    });
+    document.querySelector('.se-layout').addEventListener('change', e => { if (e.target.type === 'checkbox' && e.target.dataset.path) { setPath(draft, e.target.dataset.path, e.target.checked); onChange(); } });
+    $('se-radio-video').addEventListener('blur', e => { const id = ytId(e.target.value); if (id && id !== e.target.value) { e.target.value = id; setPath(draft, 'radio_video', id); onChange(); } });
+
+    window.seResetTheme = () => { draft.theme = Object.assign({}, DEFAULT_THEME); syncFields(); onChange(); };
+    window.seWeatherPNW = () => { draft.weather_lat = 41.5834; draft.weather_lon = -87.5; draft.labels.weather = 'Weather · Hammond, IN'; syncFields(); onChange(); };
+
+    // ── media library ──
+    function inUse(url) { const s = JSON.stringify(saved || {}) + JSON.stringify(draft || {}); return s.includes(url); }
+    function renderMedia() {
+        const box = $('se-media');
+        box.innerHTML = media.length ? media.map(m => `<div class="se-m" draggable="true" data-url="${m.url}" style="background-image:url('${m.url}')" title="Drag onto a slide, the logo or a sponsor">
+            ${inUse(m.url) ? '<span class="use">IN USE</span>' : ''}${CAN_EDIT ? `<button type="button" data-del="${m.name}" title="Delete"><i class="fas fa-trash"></i></button>` : ''}</div>`).join('')
+            : '<div class="se-empty" style="grid-column:1/-1;">No images uploaded yet.</div>';
+    }
+    document.addEventListener('dragstart', e => {
+        const m = e.target.closest && e.target.closest('.se-m[data-url]');
+        if (m) { e.dataTransfer.setData('text/x-signage-media', m.dataset.url); e.dataTransfer.effectAllowed = 'copy'; }
+    });
+    $('se-media').addEventListener('click', async e => {
+        const b = e.target.closest('[data-del]'); if (!b) return;
+        const url = '/signage/media/' + b.dataset.del;
+        if (!confirm(inUse(url) ? 'This image is in use on the signage. Delete it anyway? It will disappear from the screens.' : 'Delete this image?')) return;
+        const r = await fetch('/api/arena/signage/media/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' });
+        const d = await r.json().catch(() => ({}));
+        if (d.success) { showToast('Image deleted', 'success'); loadMedia(); } else showToast(d.error || 'Delete failed', 'error');
+    });
+    async function loadMedia() {
+        try { const d = await (await fetch('/api/arena/signage/media')).json(); if (d.success) { media = d.media; renderMedia(); } } catch (e) {}
+    }
+    let pickerPath = null;
+    function openPicker(path) {
+        pickerPath = path;
+        $('se-picker-grid').innerHTML = media.length ? media.map(m => `<div class="se-m" data-pick="${m.url}" style="background-image:url('${m.url}');cursor:pointer;"></div>`).join('')
+            : '<div class="se-empty" style="grid-column:1/-1;">No images yet — upload some in the Media tab or drop one onto the field.</div>';
+        $('se-picker').classList.add('on');
+    }
+    window.sePickerClose = () => $('se-picker').classList.remove('on');
+    $('se-picker-grid').addEventListener('click', e => { const m = e.target.closest('[data-pick]'); if (m && pickerPath) { setImage(pickerPath, m.dataset.pick); sePickerClose(); } });
+
+    // ── state ──
+    function fill(c) {
+        draft = JSON.parse(JSON.stringify(c));
+        draft.slides = (draft.slides || []).map(s => Object.assign({ tag: '', h: '', p: '', bg: '', seconds: 0 }, s));
+        draft.sponsors = (draft.sponsors || []).map(s => typeof s === 'string' ? { name: s, logo: '' } : Object.assign({ name: '', logo: '' }, s));
+        renderSlides(); renderSponsors(); renderImgFields(); syncFields();
+        if (!CAN_EDIT) document.querySelectorAll('[data-edit]').forEach(el => { el.disabled = true; el.style.pointerEvents = 'none'; el.style.opacity = '.5'; });
+    }
+    function collect() {
+        const c = JSON.parse(JSON.stringify(draft));
+        c.radio_video = ytId(c.radio_video);
+        return c;
+    }
+    function isDirty() { return !!saved && JSON.stringify(canon(collect())) !== JSON.stringify(canon(saved)); }
+    function updateState() {
+        const dirty = isDirty(), st = $('se-state');
+        st.className = 'state' + (dirty ? ' dirty' : '');
+        st.innerHTML = dirty ? '<i class="fas fa-pen"></i> Unpublished changes — the TVs still show the published version'
+                             : '<i class="fas fa-circle-check" style="color:#2ECC8F;"></i> TVs are showing the latest published content';
+        $('se-draft-pill').classList.toggle('on', dirty);
+        if ($('se-publish')) $('se-publish').disabled = !dirty;
+        if ($('se-discard')) $('se-discard').disabled = !dirty;
+    }
+    let pushTimer = null;
+    function onChange() { updateState(); clearTimeout(pushTimer); pushTimer = setTimeout(pushPreview, 200); }
+
+    window.seDiscard = () => { if (saved) { fill(saved); onChange(); } };
+    window.seCopyUrl = () => { const u = $('se-url').textContent.trim(); if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => showToast('Signage URL copied', 'success')); };
+
+    window.sePublish = async function () {
+        const content = collect();
+        const missing = content.slides.findIndex(s => !String(s.h || '').trim());
+        if (missing >= 0) { showToast(`Slide ${missing + 1} needs a headline`, 'warning'); document.querySelector('.se-tab[data-pane="slides"]').click(); return; }
+        if (!content.slides.length) { showToast('Add at least one slide', 'warning'); return; }
+        const btn = $('se-publish');
+        btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Publishing…';
+        try {
+            const r = await fetch('/api/arena/signage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }) });
+            const d = await r.json();
+            if (!r.ok || !d.success) throw new Error(d.error || 'Publish failed');
+            saved = d.content; fill(saved);
+            showToast('Published — TVs update within 10 seconds', 'success');
+            loadMeta();
+        } catch (err) {
+            showToast(err.message || 'Publish failed', 'error');
+        } finally {
+            btn.innerHTML = '<i class="fas fa-satellite-dish"></i> Publish to TVs';
+            onChange();
+        }
+    };
+
+    window.seRefreshTVs = async function () {
+        if (isDirty() && !confirm('You have unpublished changes. Reload the TVs anyway? (They reload with the currently published content.)')) return;
+        try {
+            const d = await (await fetch('/api/arena/signage/refresh', { method: 'POST' })).json();
+            if (!d.success) throw new Error(d.error || 'Reload failed');
+            showToast('Reload sent to all TVs — they refresh within 10 seconds', 'success');
+        } catch (err) { showToast(err.message || 'Reload failed', 'error'); }
+    };
+    async function reloadScreen(id) {
+        try {
+            const d = await (await fetch('/api/arena/signage/screens/' + encodeURIComponent(id) + '/reload', { method: 'POST' })).json();
+            if (!d.success) throw new Error(d.error || 'Reload failed');
+            showToast('Reload sent — that TV refreshes within 10 seconds', 'success');
+        } catch (err) { showToast(err.message || 'Reload failed', 'error'); }
+    }
+    $('se-screens').addEventListener('click', e => { const b = e.target.closest('[data-reload]'); if (b) reloadScreen(b.dataset.reload); });
+
+    function renderMeta(d) {
+        const sc = d.screens || [], n = sc.length;
+        $('se-online').textContent = n; $('se-online-s').textContent = n === 1 ? '' : 's';
+        $('se-online-dot').classList.toggle('on', n > 0);
+        $('se-screens').innerHTML = n ? sc.map(s => `<div class="se-screen"><div class="ico"><i class="fas fa-tv"></i></div>
+                <div style="min-width:0;flex:1;"><div class="nm">${esc(s.name)}</div><div class="meta">Last check-in ${s.seen_seconds_ago}s ago</div></div>
+                <span class="se-badge">Online</span>
+                ${CAN_EDIT ? `<button class="se-btn sm" type="button" data-reload="${esc(s.id)}"><i class="fas fa-rotate"></i> Reload</button>` : ''}</div>`).join('')
+            : '<div class="se-empty"><i class="fas fa-tv"></i> No TVs connected right now.</div>';
+        if (d.url) $('se-url').textContent = d.url;
+        $('se-published').textContent = d.published_at
+            ? `Last published ${new Date(d.published_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${d.published_by ? ' by ' + d.published_by : ''}.` : '';
+        if (d.media) { media = d.media; renderMedia(); }
+    }
+    async function loadMeta() { try { const d = await (await fetch('/api/arena/signage')).json(); if (d.success) renderMeta(d); } catch (e) {} }
+
+    async function init() {
+        fitPreview();
+        try { const t = localStorage.getItem('signageEditorTab'); const b = t && document.querySelector(`.se-tab[data-pane="${t}"]`); if (b) b.click(); } catch (e) {}
+        try {
+            const d = await (await fetch('/api/arena/signage')).json();
+            if (!d.success) throw new Error();
+            saved = d.content; fill(saved); renderMeta(d); onChange();
+        } catch (e) {
+            $('se-state').innerHTML = '<i class="fas fa-triangle-exclamation" style="color:#f87171;"></i> Could not load signage settings';
+        }
+        setInterval(loadMeta, 10000);
+    }
+    window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+    init();
+})();
+</script>
+{% endblock %}

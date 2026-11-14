@@ -6,6 +6,7 @@ Handles users, groups, and permissions using SQLite + bcrypt.
 import sqlite3
 import os
 import bcrypt
+import re
 from datetime import datetime, timezone
 from contextlib import contextmanager
 
@@ -59,7 +60,6 @@ ALL_PERMISSIONS = [
     "vc.manage",                          # Kick/move users, manage channels
     "vc.generators",                      # Add/remove generator channels
 
-    "page.ggleap",                        # View GGLeap arena
 
     "page.settings",                      # View bot settings
     "settings.manage",                    # Manage games, team roles, arena hours
@@ -85,8 +85,12 @@ ALL_PERMISSIONS = [
     "page.arena_live",                    # View live sign-in feed
     "page.arena_sessions",                # View & control the PC Sessions room map
     "page.arena_logs",                    # View sign-in logs
-    "page.arena_controls",                # View Kiosk Manager (admin-only kiosk controls)
-    "arena.manage",                       # Manage kiosk settings, force sign-out, reload, clear logs
+    "page.arena_controls",                # View Arena Manager (admin-only kiosk controls)
+    "arena.manage",                       # Control PCs & kiosks: lock/unlock, restart, check-in, force sign-out, reload kiosks
+    "arena.settings",                     # Change Arena Manager settings (hours, kiosks, sign-in, PCs, wellness, security)
+    "arena.signage",                      # Edit & publish arena TV signage
+    "arena.booking_settings",             # Change booking settings (booking site, rules, bookable stations)
+    "arena.webclock",                     # Clock in / out button (Purdue WebClock) in the top bar
     "arena.unlock",                       # Remotely unlock a locked kiosk
     "page.arena_inventory",               # View & use the Arena inventory (equipment)
     "equipment.use",                      # Check out / check in equipment
@@ -98,6 +102,11 @@ ALL_PERMISSIONS = [
     "page.arena_reports",                 # View incident reports (own by default)
     "arena.reports_all",                  # View ALL incident reports (not just your own)
     "arena.reports",                      # File / resolve / delete incident reports
+    "page.arena_wellness",                # View the Wellness Checks tab
+    "arena.wellness",                     # Resolve / push back wellness checks
+    "arena.staff_log",                    # View the admin-only Staff Log
+    "page.arena_bookings",                # View the Bookings tab (timeline, event requests)
+    "arena.bookings",                     # Check in / cancel / extend / create bookings
 
     # =======================================================
     # LIONBEATSGG — Music Bot
@@ -226,7 +235,7 @@ def resolve_perm(key):
 @contextmanager
 def get_db():
     """Context manager for database connections."""
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
@@ -275,6 +284,19 @@ def init_db():
                 UNIQUE(group_id, permission_key)
             );
         """)
+
+        # Nova account <-> LionShift worker (Discord) link. One worker per account and
+        # one account per worker; deleting the Nova account removes its link.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS worker_links (
+                user_id INTEGER PRIMARY KEY,
+                discord_id TEXT NOT NULL UNIQUE,
+                discord_name TEXT DEFAULT '',
+                linked_by TEXT DEFAULT '',
+                linked_at TEXT NOT NULL,
+                method TEXT DEFAULT 'manual',
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )""")
 
         # Create master admin if no users exist
         row = conn.execute("SELECT COUNT(*) as cnt FROM users").fetchone()
@@ -370,7 +392,6 @@ PRESET_GROUPS = [
             "page.onduty_dashboard",
             "page.onduty_equipment",
             "equipment.use",
-            "page.ggleap",
             "page.arena_sessions",
             "arena.manage",
         ],
@@ -392,6 +413,10 @@ PRESET_GROUPS = [
             "page.arena_logs",
             "page.arena_controls",
             "arena.manage",
+            "arena.settings",
+            "arena.signage",
+            "arena.booking_settings",
+            "arena.webclock",
             # LionByteGG — operational pages
             "section.lionbyte",
             "page.dashboard",
@@ -412,7 +437,6 @@ PRESET_GROUPS = [
             "page.tickets",
             "tickets.manage",
             "tickets.admin",
-            "page.ggleap",
             "page.vc_system",
             "vc.manage",
             "vc.generators",
@@ -503,7 +527,6 @@ PRESET_GROUPS = [
             "page.vc_system",
             "vc.manage",
             "vc.generators",
-            "page.ggleap",
             "page.settings",
             "settings.manage",
             # Worker On Duty
@@ -519,6 +542,10 @@ PRESET_GROUPS = [
             "page.arena_logs",
             "page.arena_controls",
             "arena.manage",
+            "arena.settings",
+            "arena.signage",
+            "arena.booking_settings",
+            "arena.webclock",
             # LionShiftGG
             "section.lionshift",
             "page.shift_dashboard",
@@ -717,6 +744,56 @@ def _row_to_user(row, include_group_name=False):
     return d
 
 
+# ============ Worker links (Nova account <-> LionShift / Discord worker) ============
+
+def _link_row(r):
+    return {"user_id": r["user_id"], "discord_id": r["discord_id"], "discord_name": r["discord_name"] or "",
+            "linked_by": r["linked_by"] or "", "linked_at": r["linked_at"], "method": r["method"] or "manual"}
+
+
+def get_worker_link(user_id):
+    with get_db() as conn:
+        r = conn.execute("SELECT * FROM worker_links WHERE user_id = ?", (user_id,)).fetchone()
+    return _link_row(r) if r else None
+
+
+def get_worker_link_by_discord(discord_id):
+    with get_db() as conn:
+        r = conn.execute("SELECT * FROM worker_links WHERE discord_id = ?", (str(discord_id),)).fetchone()
+    return _link_row(r) if r else None
+
+
+def all_worker_links():
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM worker_links").fetchall()
+    return [_link_row(r) for r in rows]
+
+
+def set_worker_link(user_id, discord_id, discord_name="", linked_by="", method="manual"):
+    """Link an account to a worker. Any previous link on EITHER side is replaced, atomically.
+    Returns (previous_link_for_user, previous_link_for_worker)."""
+    discord_id = str(discord_id).strip()
+    if not discord_id.isdigit():
+        raise ValueError("Discord ID must be numeric")
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        if not conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone():
+            raise ValueError("Nova account not found")
+        prev_u = conn.execute("SELECT * FROM worker_links WHERE user_id = ?", (user_id,)).fetchone()
+        prev_w = conn.execute("SELECT * FROM worker_links WHERE discord_id = ?", (discord_id,)).fetchone()
+        conn.execute("DELETE FROM worker_links WHERE user_id = ? OR discord_id = ?", (user_id, discord_id))
+        conn.execute("INSERT INTO worker_links (user_id, discord_id, discord_name, linked_by, linked_at, method) VALUES (?,?,?,?,?,?)",
+                     (user_id, discord_id, discord_name or "", linked_by or "", now, method or "manual"))
+    return (_link_row(prev_u) if prev_u else None, _link_row(prev_w) if prev_w else None)
+
+
+def remove_worker_link(user_id):
+    with get_db() as conn:
+        r = conn.execute("SELECT * FROM worker_links WHERE user_id = ?", (user_id,)).fetchone()
+        conn.execute("DELETE FROM worker_links WHERE user_id = ?", (user_id,))
+    return _link_row(r) if r else None
+
+
 # ============ Group Functions ============
 
 def get_all_groups():
@@ -766,6 +843,53 @@ def get_group_permissions(group_id):
             (group_id,),
         ).fetchall()
     return [r["permission_key"] for r in rows]
+
+
+def run_once(key):
+    """True the first time it's called for `key`, False ever after. Lets startup
+    grants happen exactly once, so an admin who later removes a permission from a
+    group doesn't see it come back on the next restart."""
+    with get_db() as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS migrations (key TEXT PRIMARY KEY, done_at TEXT)")
+        if conn.execute("SELECT 1 FROM migrations WHERE key = ?", (key,)).fetchone():
+            return False
+        conn.execute("INSERT INTO migrations (key, done_at) VALUES (?, ?)", (key, datetime.now(timezone.utc).isoformat()))
+        return True
+
+
+def grant_to_holders(source_perms, new_perms):
+    """Give `new_perms` to every group that currently holds any of `source_perms`
+    (used when a permission is split in two, so nobody loses access). Returns count."""
+    source_perms = [source_perms] if isinstance(source_perms, str) else list(source_perms)
+    added = 0
+    with get_db() as conn:
+        marks = ",".join("?" * len(source_perms))
+        gids = [r["group_id"] for r in conn.execute(
+            f"SELECT DISTINCT group_id FROM group_permissions WHERE granted = 1 AND permission_key IN ({marks})", source_perms)]
+        for gid in gids:
+            for perm in new_perms:
+                if perm in ALL_PERMISSIONS:
+                    added += conn.execute("INSERT OR IGNORE INTO group_permissions (group_id, permission_key, granted) VALUES (?, ?, 1)",
+                                          (gid, perm)).rowcount
+    return added
+
+
+def permission_catalog():
+    """Every permission with its section and description, parsed from ALL_PERMISSIONS'
+    own comments so the catalog can never drift from the real list."""
+    import inspect
+    src = inspect.getsource(__import__(__name__))
+    block = src[src.index("ALL_PERMISSIONS = ["):]
+    block = block[:block.index("\n]")]
+    out, section = [], ""
+    for line in block.splitlines():
+        m = re.match(r'\s*#\s*([A-Z][A-Z0-9 &/\-]+?)(?:\s+[\u2014-].*)?$', line)
+        if m and not line.strip().startswith('# ='):
+            _raw = m.group(1).strip(); section = {'LIONBYTEGG': 'LionByteGG', 'LIONSHIFTGG': 'LionShiftGG', 'ARENA STAFF': 'Arena Staff', 'LIONBEATSGG': 'LionBeatsGG', 'BOILERCRAFTGG': 'BoilerCraftGG', 'ADMINISTRATION': 'Administration'}.get(_raw, _raw.title())
+        m = re.match(r'\s*"([a-z_]+\.[a-z0-9_]+)",\s*#\s*(.+)$', line)
+        if m:
+            out.append({"key": m.group(1), "section": section, "description": m.group(2).strip()})
+    return out
 
 
 def ensure_group_permissions(group_name, perms):

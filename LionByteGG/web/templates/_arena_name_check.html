@@ -1,0 +1,74 @@
+<!-- Name-mismatch notice: shown when a returning email is used with a different
+     name than the one on file. Shared by both kiosks. Never shows the name on file. -->
+<style>
+  .nmx-ov{ position:fixed; inset:0; z-index:9100; display:none; align-items:center; justify-content:center; padding:24px;
+    background:rgba(5,6,10,.82); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .nmx-ov.show{ display:flex; animation:nmxFade .25s ease-out; }
+  .nmx-ov.show .nmx-card{ animation:nmxRise .32s cubic-bezier(.2,.9,.3,1.15); }
+  @keyframes nmxFade{ from{ opacity:0 } to{ opacity:1 } }
+  @keyframes nmxRise{ from{ opacity:0; transform:translateY(18px) scale(.97) } to{ opacity:1; transform:none } }
+  .nmx-card{ position:relative; overflow:hidden; width:min(600px,100%); text-align:center;
+    background:linear-gradient(180deg,var(--surface-raised,#161D33),var(--surface,#10162A));
+    border:1.5px solid var(--border-strong,rgba(207,185,145,.35)); border-radius:26px;
+    padding:38px 36px 30px; box-shadow:0 36px 90px -24px rgba(0,0,0,.85); }
+  .nmx-card::before{ content:""; position:absolute; left:0; right:0; top:0; height:4px;
+    background:linear-gradient(90deg,transparent,var(--gold-bright,#E8D5A8),transparent); opacity:.85; }
+  .nmx-ico{ width:84px; height:84px; margin:0 auto 18px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    color:var(--gold-bright,#E8D5A8); background:radial-gradient(circle at 50% 35%,rgba(207,185,145,.22),rgba(207,185,145,.06));
+    border:1.5px solid rgba(207,185,145,.4); box-shadow:0 0 0 8px rgba(207,185,145,.05); }
+  .nmx-ico svg{ width:40px; height:40px; }
+  .nmx-eyebrow{ font-size:12.5px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--gold-dim,#B8A47C); margin-bottom:8px; }
+  .nmx-card h3{ margin:0 0 12px; font-size:29px; line-height:1.2; color:var(--text-primary,#F3EFE6); }
+  .nmx-card p{ margin:0 auto; max-width:470px; font-size:17.5px; line-height:1.55; color:var(--text-secondary,#C9C3B6); }
+  .nmx-steps{ margin:24px 0 26px; padding:6px 0; border-radius:16px; text-align:left;
+    background:rgba(255,255,255,.03); border:1px solid var(--border,rgba(255,255,255,.08)); }
+  .nmx-step{ display:flex; align-items:center; gap:14px; padding:12px 18px; font-size:16px; color:var(--text-secondary,#C9C3B6); }
+  .nmx-step + .nmx-step{ border-top:1px solid var(--border,rgba(255,255,255,.07)); }
+  .nmx-step b{ color:var(--text-primary,#F3EFE6); font-weight:700; }
+  .nmx-num{ flex:none; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:14px; font-weight:800; color:#1B1706; background:var(--gold-bright,#E8D5A8); }
+  .nmx-btn{ width:100%; margin:0; padding:17px 20px; font-size:18px; }
+  .nmx-timer{ margin-top:16px; height:3px; border-radius:3px; background:rgba(255,255,255,.07); overflow:hidden; }
+  .nmx-timer i{ display:block; height:100%; width:100%; background:var(--gold-dim,#B8A47C); transform-origin:left; }
+  .nmx-foot{ margin-top:9px; font-size:12.5px; color:var(--text-muted,#8A8473); }
+  @media (max-width:560px){ .nmx-card{ padding:30px 22px 24px; } .nmx-card h3{ font-size:24px; } }
+</style>
+<div class="nmx-ov" id="nameMismatch" role="alertdialog" aria-modal="true" aria-labelledby="nmxTitle" aria-describedby="nmxBody">
+  <div class="nmx-card">
+    <div class="nmx-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10.5" r="2.4"/><path d="M5.6 16.2c.7-1.6 2-2.4 3.4-2.4s2.7.8 3.4 2.4M14.5 9.5h3.5M14.5 13h2.5"/></svg></div>
+    <div class="nmx-eyebrow">Verification needed</div>
+    <h3 id="nmxTitle">We couldn't verify your name</h3>
+    <p id="nmxBody">The name you entered doesn't match the name we have on file for this email address.</p>
+    <div class="nmx-steps">
+      <div class="nmx-step"><span class="nmx-num">1</span><span>Please see a <b>student worker</b> at the front desk.</span></div>
+      <div class="nmx-step"><span class="nmx-num">2</span><span>They'll confirm your details and get you <b>checked in</b>.</span></div>
+    </div>
+    <button class="kbtn kbtn-primary nmx-btn" id="nmxOk" type="button">Back to sign-in</button>
+    <div class="nmx-timer"><i id="nmxBar"></i></div>
+    <div class="nmx-foot" id="nmxFoot">This message closes automatically.</div>
+  </div>
+</div>
+<script>
+(function(){
+  const SECS = 30;
+  let timer = null, anim = null;
+  function close(){
+    const ov = document.getElementById('nameMismatch');
+    if (ov) ov.classList.remove('show');
+    clearTimeout(timer); timer = null;
+    try { if (anim) anim.cancel(); } catch (e) {}
+  }
+  window._arenaNameMismatch = function(){
+    const ov = document.getElementById('nameMismatch'); if (!ov) return;
+    try { if (typeof hideBanner === 'function') hideBanner(); } catch (e) {}
+    try { if (typeof playScanErrorSound === 'function') playScanErrorSound(); } catch (e) {}
+    ov.classList.add('show');
+    clearTimeout(timer); timer = setTimeout(close, SECS * 1000);
+    const bar = document.getElementById('nmxBar');
+    try { if (anim) anim.cancel(); anim = bar.animate([{ transform:'scaleX(1)' }, { transform:'scaleX(0)' }], { duration: SECS * 1000, easing:'linear', fill:'forwards' }); } catch (e) {}
+    setTimeout(() => { try { document.getElementById('nmxOk').focus(); } catch (e) {} }, 60);
+  };
+  window._arenaNameMismatchClose = close;
+  document.getElementById('nmxOk').addEventListener('click', close);
+})();
+</script>

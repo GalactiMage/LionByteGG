@@ -1,0 +1,65 @@
+<!-- Kiosk inactivity reset (all kiosks).
+     After 30 s with no touches on any screen past the start screen, the kiosk returns to
+     the start. A gentle "Still there?" countdown shows for the last 10 s. The timer is
+     paused while a sign-in disclaimer is on screen (so it can be read) and starts fresh
+     the moment the disclaimer closes. Each kiosk registers what "busy" and "reset" mean:
+       KioskIdle.register({ active: () => bool, reset: () => void, paused: () => bool }) -->
+<style>
+  .ki-warn{ position:fixed; left:50%; bottom:34px; transform:translate(-50%, 160%); z-index:9500; display:flex; align-items:center; gap:16px;
+    padding:14px 14px 14px 20px; border-radius:20px; background:linear-gradient(160deg,var(--surface-raised,#161D33),var(--surface,#10162A));
+    border:1.5px solid var(--border-strong,rgba(207,185,145,.4)); box-shadow:0 24px 60px -16px rgba(0,0,0,.85); transition:transform .3s cubic-bezier(.2,.9,.3,1.1); max-width:calc(100vw - 32px); }
+  .ki-warn.show{ transform:translate(-50%, 0); }
+  .ki-ring{ position:relative; width:44px; height:44px; flex:none; }
+  .ki-ring svg{ width:44px; height:44px; transform:rotate(-90deg); }
+  .ki-ring circle{ fill:none; stroke-width:4; }
+  .ki-ring .bg{ stroke:rgba(255,255,255,.1); }
+  .ki-ring .fg{ stroke:var(--gold-bright,#E8D5A8); stroke-linecap:round; transition:stroke-dashoffset 1s linear; }
+  .ki-ring b{ position:absolute; inset:0; display:grid; place-items:center; font-size:16px; font-weight:800; color:var(--text-primary,#F3EFE6); }
+  .ki-txt b{ display:block; font-size:16.5px; color:var(--text-primary,#F3EFE6); }
+  .ki-txt span{ font-size:13.5px; color:var(--text-secondary,#C9C3B6); }
+  .ki-warn .kbtn{ margin:0; padding:13px 20px; font-size:15.5px; white-space:nowrap; }
+</style>
+<div class="ki-warn" id="kioskIdleWarn" role="alert" aria-live="assertive">
+  <div class="ki-ring"><svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="19"/><circle class="fg" id="kiRing" cx="22" cy="22" r="19" stroke-dasharray="119.4" stroke-dashoffset="0"/></svg><b id="kiSecs">10</b></div>
+  <div class="ki-txt"><b>Still there?</b><span>Going back to the start screen…</span></div>
+  <button class="kbtn kbtn-primary" id="kiStay" type="button">I'm still here</button>
+</div>
+<script>
+window.KioskIdle = (function(){
+  const IDLE_MS = 30000, WARN_MS = 10000;
+  let last = Date.now(), cfg = null, warned = false;
+  const warn = document.getElementById('kioskIdleWarn'), secsEl = document.getElementById('kiSecs'), ring = document.getElementById('kiRing');
+  function poke(){ last = Date.now(); if (warned) hideWarn(); }
+  function hideWarn(){ warned = false; warn.classList.remove('show'); }
+  // Any touch, click, key or typing on the kiosk counts as activity (capture phase, so nothing can swallow it).
+  ['pointerdown', 'touchstart', 'keydown', 'input', 'wheel'].forEach(ev => document.addEventListener(ev, poke, { capture: true, passive: true }));
+  document.getElementById('kiStay').addEventListener('click', e => { e.stopPropagation(); poke(); });
+  function disclaimerOpen(){
+    const d = document.getElementById('disclaimerOverlay');
+    return !!(d && (d.classList.contains('show') || getComputedStyle(d).display !== 'none'));
+  }
+  setInterval(() => {
+    if (!cfg) return;
+    let active = false;
+    try { active = !!cfg.active(); } catch (e) { active = false; }
+    // Paused: disclaimer being read (or the kiosk says so). Keep the clock fresh so it
+    // starts a full 30 s again once the disclaimer is dismissed.
+    let paused = disclaimerOpen();
+    try { paused = paused || !!(cfg.paused && cfg.paused()); } catch (e) {}
+    if (!active || paused || document.hidden) { last = Date.now(); if (warned) hideWarn(); return; }
+    const idle = Date.now() - last, left = IDLE_MS - idle;
+    if (left <= 0) {
+      hideWarn(); last = Date.now();
+      try { cfg.reset(); } catch (e) { console.warn('[kiosk idle] reset failed', e); }
+      return;
+    }
+    if (left <= WARN_MS) {
+      const s = Math.ceil(left / 1000);
+      secsEl.textContent = s;
+      ring.style.strokeDashoffset = String(119.4 * (1 - left / WARN_MS));
+      if (!warned) { warned = true; warn.classList.add('show'); }
+    } else if (warned) hideWarn();
+  }, 250);
+  return { register(c){ cfg = c; last = Date.now(); }, poke };
+})();
+</script>

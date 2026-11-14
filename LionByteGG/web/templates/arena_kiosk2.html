@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script>
   // Runs before the page paints. Decides lockout state up front so a refresh
   // can never show the sign-in form for even a frame — no bypass window.
@@ -864,6 +865,10 @@
         <span id="errorBannerText"></span>
       </div>
 
+      <div class="form-nav-row">
+        <button type="button" class="form-nav-btn" id="formBackBtn">← Back</button>
+        <button type="button" class="form-nav-btn ghost" id="formStartOverBtn">Start over</button>
+      </div>
       <form id="checkinForm" novalidate>
         <div class="field" id="nameWrap">
           <label for="fullName">Full name</label>
@@ -925,6 +930,12 @@
       .choose-h{ font-size:clamp(26px,4vw,48px); font-weight:800; margin-bottom:6px; color:var(--text-primary); }
       .choose-sub{ font-size:clamp(13px,1.6vw,18px); color:var(--text-secondary); margin-bottom:34px; }
       .choose-cards{ display:flex; gap:26px; flex-wrap:wrap; justify-content:center; }
+      .form-nav-row{ display:flex; gap:10px; justify-content:center; margin-bottom:16px; }
+      .form-nav-btn{ padding:9px 18px; border-radius:11px; border:1.5px solid var(--border-soft); background:var(--surface); color:var(--text-secondary); font-family:inherit; font-weight:700; font-size:13px; cursor:pointer; transition:transform .12s, border-color .12s, color .12s; }
+      .form-nav-btn:active{ transform:scale(.96); }
+      .form-nav-btn:hover{ border-color:var(--gold); color:var(--text-primary); }
+      .form-nav-btn.ghost{ background:transparent; }
+      .choose-card.bq-card .choose-ico{ filter:drop-shadow(0 0 10px rgba(207,185,145,.45)); }
       .choose-card{ width:min(300px,42vw); padding:34px 26px; border:1.5px solid var(--border); border-radius:24px; background:linear-gradient(160deg,var(--surface-raised),var(--surface));
         display:flex; flex-direction:column; align-items:center; gap:14px; cursor:pointer; transition:transform .15s, border-color .15s, box-shadow .15s; color:var(--text-primary); font-family:inherit; }
       .choose-card:active{ transform:scale(.97); }
@@ -973,6 +984,11 @@
           <div class="d">Console gaming</div>
           <div class="cs-tag">Closed — closing soon</div>
         </button>
+        <button class="choose-card bq-card" id="chooseBookNew" type="button">
+          <div class="choose-ico">📲</div>
+          <div class="t">Book a visit</div>
+          <div class="d">Scan a QR code to reserve</div>
+        </button>
       </div>
       <button class="kbtn kbtn-back reveal" id="chooseBack" type="button" style="margin-top:30px;animation-delay:.26s">← Back</button>
     </div>
@@ -1003,6 +1019,38 @@
         <svg viewBox="0 0 34 20"><path d="M4 16 L17 4 L30 16"/></svg>
       </div>
     </div>
+
+    <!-- SIGN-IN DISCLAIMER — shown after check-in, before the success screen -->
+    <div class="disc-overlay" id="disclaimerOverlay">
+      <div class="disc-card" id="disclaimerCard">
+        <div class="disc-ico" id="discIcon"><i class="fas fa-circle-info"></i></div>
+        <div class="disc-title" id="discTitle">Notice</div>
+        <div class="disc-body" id="discBody"></div>
+        <button type="button" class="disc-btn" id="discBtn">Continue</button>
+        <button type="button" class="disc-skip" id="discSkip" style="display:none;">Skip</button>
+      </div>
+    </div>
+    <style>
+      .disc-overlay{ position:fixed; inset:0; z-index:9000; display:none; align-items:center; justify-content:center; background:rgba(4,7,16,.82); backdrop-filter:blur(6px); }
+      .disc-overlay.show{ display:flex; animation:discFade .25s ease; }
+      @keyframes discFade{ from{ opacity:0; } to{ opacity:1; } }
+      .disc-card{ --disc-c:#22d3ee; width:min(480px,88vw); background:linear-gradient(165deg,var(--navy-2),var(--void-2)); border:1px solid rgba(255,255,255,.09); border-top:4px solid var(--disc-c); border-radius:22px; padding:36px 34px 30px; text-align:center; box-shadow:0 30px 70px -20px rgba(0,0,0,.75); animation:discPop .3s cubic-bezier(.2,.9,.3,1.2); }
+      @keyframes discPop{ from{ opacity:0; transform:scale(.94) translateY(10px); } to{ opacity:1; transform:none; } }
+      .disc-card.theme-info{ --disc-c:#22d3ee; }
+      .disc-card.theme-success{ --disc-c:#34d399; }
+      .disc-card.theme-warning{ --disc-c:#fbbf24; }
+      .disc-card.theme-danger{ --disc-c:#f87171; }
+      .disc-ico{ width:64px; height:64px; border-radius:18px; background:color-mix(in srgb, var(--disc-c) 18%, transparent); color:var(--disc-c); display:flex; align-items:center; justify-content:center; font-size:26px; margin:0 auto 18px; }
+      .disc-title{ font-size:22px; font-weight:800; color:#f4f6fb; margin-bottom:10px; }
+      .disc-body{ font-size:15px; line-height:1.6; color:var(--text-secondary); white-space:pre-wrap; margin-bottom:26px; max-height:38vh; overflow-y:auto; }
+      .disc-btn{ width:100%; padding:16px; border-radius:14px; border:none; background:var(--disc-c); color:#08121a; font-weight:800; font-size:16px; cursor:pointer; font-family:inherit; }
+      .disc-skip{ margin-top:12px; background:none; border:none; color:var(--text-secondary); font-size:13px; font-weight:600; cursor:pointer; text-decoration:underline; font-family:inherit; }
+      .form-nav-row{ display:flex; gap:10px; justify-content:center; margin-bottom:16px; }
+      .form-nav-btn{ padding:9px 18px; border-radius:11px; border:1.5px solid var(--border-soft); background:var(--surface); color:var(--text-secondary); font-family:inherit; font-weight:700; font-size:13px; cursor:pointer; transition:transform .12s, border-color .12s, color .12s; }
+      .form-nav-btn:active{ transform:scale(.96); }
+      .form-nav-btn:hover{ border-color:var(--gold); color:var(--text-primary); }
+      .form-nav-btn.ghost{ background:transparent; }
+    </style>
 
     <!-- VARSITY CHECK-IN -->
     <div class="overlay varsity-overlay" id="varsityPanel">
@@ -1319,6 +1367,8 @@
     set('label[for="fullName"]', T('full_name'));
     set('label[for="email"]', T('email_label'));
     set('#emailWrap .field-hint', T('email_hint'));
+    set('#formBackBtn', T('back'));
+    set('#formStartOverBtn', T('start_over'));
     set('.agreetext', (LANG === 'en' && SRV_RULES) ? SRV_RULES : T('agree'));
     const bl = document.getElementById('btnLabel');
     if (bl){ const svg = bl.querySelector('svg'); bl.textContent = T('sign_in'); if (svg) bl.appendChild(svg); }
@@ -1345,7 +1395,9 @@
       const d = await r.json();
       if (d.success){ window._arenaPin = pin; return true; }
       return false;
-    }catch(e){ return pin === STAFF_PASSCODE; }
+    // No offline fallback: the PIN can only be checked by the server (it used to accept a
+    // hardcoded '1234' whenever the server was unreachable, which let anyone in during a restart).
+    }catch(e){ return false; }
   }
 
   function showReloading(){
@@ -1398,6 +1450,7 @@
       SERVER_CLOSED_MSG = c.closed_message || '';
       if (c.hours_summary) SERVER_HOURS_SUMMARY = c.hours_summary;
       if (Array.isArray(c.schedule)){ SERVER_SCHEDULE = c.schedule; renderClosedSchedule(c.schedule); }
+      window.__kioskToday = Array.isArray(c.schedule) ? c.schedule.find(x => x.today) : null; window.__kioskClosingSoon = !!c.closing_soon; if (window._kioskAttract) window._kioskAttract.refresh();
       applyAnnouncement(c.announcement);
       set('#closedMessage', c.closed_message);
       evaluateKioskState();
@@ -1560,7 +1613,6 @@
   const keypadGrid = document.getElementById('keypadGrid');
   let pinTarget = null;
   let pinValue = '';
-  let STAFF_PASSCODE = '1234';
 
   function renderKeypad(){
     keypadGrid.innerHTML = '';
@@ -1739,6 +1791,7 @@
   let currentState = 'init';
   let _intent = 'visiting';                // 'visiting' | 'play' (console)
   function setPanelVisibility(state){
+    if (state !== 'choose' && window._kioskBookQr) _kioskBookQr.hide();
     // Tear down any on-screen keyboard first so it can never linger over the
     // wrong panel if a state change (auto-close, lockout, success) fires while
     // someone is mid-typing. Callers that need a keypad (admin gate / lockout
@@ -1822,6 +1875,7 @@
   // Whole-screen tap: begin from the attract screen, or reset from the success
   // screen — so a guest can tap ANYWHERE, not just the centered text.
   stage.addEventListener('click', (e) => {
+    if (e.target.closest('#disclaimerOverlay')) return;   // disclaimer has its own buttons — never treat as a screen tap
     if (e.target.closest('#adminBtn')) return;
     if (e.target.closest('#varsityBtn') || e.target.closest('#varsityPanel')) return;   // varsity has its own flow
     if (currentState === 'attract') setPanelVisibility('choose');
@@ -1830,6 +1884,16 @@
   document.getElementById('chooseVisiting') && document.getElementById('chooseVisiting').addEventListener('click', (e) => { e.stopPropagation(); _intent = 'visiting'; setPanelVisibility('form'); });
   document.getElementById('choosePlay') && document.getElementById('choosePlay').addEventListener('click', (e) => { e.stopPropagation(); if (CLOSING_SOON) return; _intent = 'play'; setPanelVisibility('form'); });
   document.getElementById('chooseBack') && document.getElementById('chooseBack').addEventListener('click', (e) => { e.stopPropagation(); setPanelVisibility('attract'); });
+  document.getElementById('formBackBtn') && document.getElementById('formBackBtn').addEventListener('click', (e) => {
+    e.stopPropagation(); closeKeyboard(); hideBanner(); setPanelVisibility('choose');
+  });
+  document.getElementById('formStartOverBtn') && document.getElementById('formStartOverBtn').addEventListener('click', (e) => {
+    e.stopPropagation(); closeKeyboard(); hideBanner(); _doKioskReset();
+  });
+  document.getElementById('chooseBookNew') && document.getElementById('chooseBookNew').addEventListener('click', (e) => {
+    e.stopPropagation();
+    window._kioskBookQr && _kioskBookQr.show(() => setPanelVisibility('choose'), () => _doKioskReset());
+  });
 
   evaluateKioskState();
   document.documentElement.classList.remove('kiosk-lockout-boot');
@@ -1980,7 +2044,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     }).then(r => r.json())
-      .then(d => ({ ok: !!d.success, error: d.error, returning: !!d.returning }))
+      .then(d => ({ ok: !!d.success, error: d.error, reason: d.reason, returning: !!d.returning }))
       .catch(() => ({ ok: false, error: 'network' }));
   }
 
@@ -2038,6 +2102,7 @@
     if (!res.ok){
       submitBtn.disabled = false;
       submitBtn.innerHTML = '<span id="btnLabel" style="display:flex;align-items:center;gap:10px;">' + T('sign_in') + '<svg viewBox="0 0 24 24" style="width:19px;height:19px;stroke:#1B1706;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>';
+      if (res.reason === 'name_mismatch' && window._arenaNameMismatch){ const _a = getAttempts() + 1; setAttempts(_a); if (_a >= MAX_ATTEMPTS){ showLockout(); return; } _arenaNameMismatch(); return; }
       showBanner(res.error === 'network' ? 'Connection error. Please try again.' : (res.error || 'Sign-in failed. Please try again.'));
       formPanel.classList.remove('shake');
       void formPanel.offsetWidth;
@@ -2049,13 +2114,69 @@
     const _wl = document.querySelector('#successPanel .welcome-label'); if (_wl) _wl.textContent = T('welcome');
     const _sEnter = document.getElementById('successEnter'); if (_sEnter) _sEnter.textContent = T('enter');
     const _sMach = document.getElementById('successMachine'); if (_sMach) _sMach.style.display = 'none';
-    const _hv = document.getElementById('unlockHeroVisit'); if (_hv){ _hv.classList.remove('go'); void _hv.offsetWidth; _hv.classList.add('go'); }
-    if (_resetTimer) clearTimeout(_resetTimer);
-    _resetTimer = setTimeout(_doKioskReset, 5000);
-    setPanelVisibility('success');
-
-    playWelcomeSound();
+    const _hv = document.getElementById('unlockHeroVisit');
+    // Don't start the auto-reset countdown (or play the unlock animation/sound) until
+    // any disclaimer has actually been dismissed — otherwise the kiosk could reset
+    // itself while the student is still reading it, cutting the success screen short.
+    await _arenaRunDisclaimers(payload.email, KIOSK_CONFIG.id, () => {
+      if (_hv){ _hv.classList.remove('go'); void _hv.offsetWidth; _hv.classList.add('go'); }
+      setPanelVisibility('success');
+      if (_resetTimer) clearTimeout(_resetTimer);
+      _resetTimer = setTimeout(_doKioskReset, 5000);
+      playWelcomeSound();
+    });
   });
+
+  // ── Sign-in disclaimers: fetched right after a successful check-in, shown one
+  // at a time before the success screen. Required ones must be accepted; optional
+  // ones can be skipped. Fails open (never blocks check-in on a network hiccup).
+  let _arenaDisclaimerQueue = [];
+  let _arenaDisclaimerDone = null;
+  let _arenaDisclaimerCtx = { email: '', kioskId: '' };
+  async function _arenaRunDisclaimers(email, kioskId, onDone, tier){
+    _arenaDisclaimerDone = onDone;
+    _arenaDisclaimerCtx = { email: email || '', kioskId: kioskId || '' };
+    try {
+      const r = await fetch('/api/arena/kiosk/' + kioskId + '/disclaimers', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email: email || '', tier: tier || '' })
+      });
+      const d = await r.json();
+      _arenaDisclaimerQueue = (d && d.success && Array.isArray(d.disclaimers)) ? d.disclaimers.slice() : [];
+    } catch(e) { _arenaDisclaimerQueue = []; }
+    _arenaShowNextDisclaimer();
+  }
+  function _arenaEsc(s){ const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+  function _arenaShowNextDisclaimer(){
+    const overlay = document.getElementById('disclaimerOverlay');
+    if (!_arenaDisclaimerQueue.length){
+      if (overlay) overlay.classList.remove('show');
+      const done = _arenaDisclaimerDone; _arenaDisclaimerDone = null;
+      if (done) done();
+      return;
+    }
+    const dz = _arenaDisclaimerQueue.shift();
+    const card = document.getElementById('disclaimerCard');
+    card.className = 'disc-card theme-' + (dz.theme || 'info');
+    if (dz.theme === 'custom' && dz.color) card.style.setProperty('--disc-c', dz.color);
+    else card.style.removeProperty('--disc-c');
+    document.getElementById('discIcon').innerHTML = '<i class="fas ' + (/^fa-[a-z0-9-]{1,40}$/.test(dz.icon || '') ? dz.icon : 'fa-circle-info') + '"></i>';
+    document.getElementById('discTitle').textContent = dz.title || 'Notice';
+    document.getElementById('discBody').innerHTML = _arenaEsc(dz.body || '').replace(/\n/g, '<br>');
+    const btn = document.getElementById('discBtn');
+    const skip = document.getElementById('discSkip');
+    btn.textContent = dz.required ? 'I Accept & Continue' : 'Continue';
+    skip.style.display = dz.required ? 'none' : 'block';
+    const ack = () => {
+      fetch('/api/arena/kiosk/disclaimer-ack', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ disclaimer_id: dz.id, email: _arenaDisclaimerCtx.email, kioskId: _arenaDisclaimerCtx.kioskId })
+      }).catch(()=>{});
+      _arenaShowNextDisclaimer();
+    };
+    btn.onclick = ack;
+    skip.onclick = ack;
+    overlay.classList.add('show');
+  }
 
   /* ================= VARSITY CHECK-IN ================= */
   let VARSITY_ENABLED = false;
@@ -2101,15 +2222,17 @@
     btn.disabled = false; btn.innerHTML = _btnHtml;
     closeVarsity();
     // Show the success screen with a team-check-in flavour (tier-aware label).
-    successName.textContent = d.first_name || first;
-    const _wl = document.querySelector('#successPanel .welcome-label'); if (_wl) _wl.textContent = d.tier === 'jv' ? 'JV' : 'Varsity';
-    const _sEnter = document.getElementById('successEnter'); if (_sEnter) _sEnter.textContent = 'After-hours access granted';
-    const _sMach = document.getElementById('successMachine'); if (_sMach) _sMach.style.display = 'none';
-    const _hv = document.getElementById('unlockHeroVisit'); if (_hv){ _hv.classList.remove('go'); void _hv.offsetWidth; _hv.classList.add('go'); }
-    if (_resetTimer) clearTimeout(_resetTimer);
-    _resetTimer = setTimeout(_doKioskReset, 6000);
-    setPanelVisibility('success');
-    playWelcomeSound();
+    await _arenaRunDisclaimers(email, KIOSK_CONFIG.id, () => {
+      successName.textContent = d.first_name || first;
+      const _wl = document.querySelector('#successPanel .welcome-label'); if (_wl) _wl.textContent = d.tier === 'jv' ? 'JV' : 'Varsity';
+      const _sEnter = document.getElementById('successEnter'); if (_sEnter) _sEnter.textContent = 'After-hours access granted';
+      const _sMach = document.getElementById('successMachine'); if (_sMach) _sMach.style.display = 'none';
+      const _hv = document.getElementById('unlockHeroVisit'); if (_hv){ _hv.classList.remove('go'); void _hv.offsetWidth; _hv.classList.add('go'); }
+      if (_resetTimer) clearTimeout(_resetTimer);
+      _resetTimer = setTimeout(_doKioskReset, 6000);
+      setPanelVisibility('success');
+      playWelcomeSound();
+    }, d.tier);
   }
   { const vf = document.getElementById('varsityForm'); if (vf) vf.addEventListener('submit', (e) => { e.preventDefault(); submitVarsity(); }); }
 
@@ -2120,6 +2243,27 @@
   _kioskBootStart();
 </script>
 
+{% include '_arena_name_check.html' %}
+{% include '_arena_kiosk_booking_qr.html' %}
+{% include '_arena_kiosk_idle.html' %}
+{% include '_arena_kiosk_attract.html' %}
+<script>
+  // 30 s of no touches on any screen past the start screen -> back to the start.
+  KioskIdle.register({
+    active: () => ['choose', 'form'].includes(currentState)
+      || document.getElementById('varsityPanel').classList.contains('show')
+      || (window._kioskBookQr && _kioskBookQr.isOpen())
+      || document.getElementById('nameMismatch').classList.contains('show'),
+    reset: () => {
+      try { closeKeyboard(); } catch (e) {}
+      try { window._kioskBookQr && _kioskBookQr.hide(); } catch (e) {}
+      try { window._arenaNameMismatchClose && _arenaNameMismatchClose(); } catch (e) {}
+      try { closeVarsity(); } catch (e) {}
+      try { hideBanner(); } catch (e) {}
+      _doKioskReset();
+    },
+  });
+</script>
 <div class="powered-by">Powered by <span>LionByte Services</span></div>
 <style>
   .powered-by{ position:fixed; right:18px; bottom:13px; z-index:100; pointer-events:none;

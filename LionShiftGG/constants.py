@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
 
 TOKEN = os.environ.get("DISCORD_BOT_TOKEN", "")
-DIRECTOR_ID = 321343879444037633
+DIRECTOR_ID = 413332783394586642   # Shaun Doyle (director since 2026-10-11)
 STUDENT_WORKER_ROLE_ID = 1308228847552041080
 
 PURDUE_CLOCKIN_URL = "https://one.purdue.edu/launch-task/all/webclock"

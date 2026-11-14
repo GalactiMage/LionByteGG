@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import requests  # Make sure to install with: pip install requests
 import discord
 from discord.ext import commands, tasks
@@ -12,6 +13,12 @@ if not GGLEAP_AUTH_TOKEN:
     print("[GGLEAP] WARNING: GGLEAP_AUTH_TOKEN_STATUS is not set in the environment/.env — GGLeap status calls will fail.")
 BASE_URL = "https://api.ggleap.com/beta"  # Updated base URL
 PANEL_STORE_FILE = os.path.join("data", "ggleap_panels.json")
+# Nova's public PC feed is served from its shared GGLeap cache, so reading it costs
+# no GGLeap API calls. GGLeap is only called directly if Nova is unreachable.
+NOVA_PCS_URL = os.environ.get("NOVA_LOCAL_URL", "http://127.0.0.1:5000").rstrip("/") + "/api/arena/pcs"
+_NOVA_STATUS = {"available": "Available", "in-use": "Not Available", "reserved": "Not Available", "offline": "Off"}
+_DIRECT_MIN_INTERVAL = 60
+_direct_state = {"at": 0.0, "data": []}
 
 jwt_token = None
 
@@ -43,6 +50,26 @@ def is_pc(device):
     return device.get("Type") in {"WindowsPC", "PC", "Other"}
 
 def get_pc_status():
+    """PC status for the Discord panel/commands, read from Nova's shared cache."""
+    try:
+        r = requests.get(NOVA_PCS_URL, timeout=5)
+        r.raise_for_status()
+        d = r.json()
+        # Nova answered: use it even if GGLeap is erroring (calling GGLeap here would only add load).
+        pcs = [{"name": p.get("name", ""), "type": "PC", "status": _NOVA_STATUS.get(p.get("status"), "Unknown")}
+               for p in d.get("pcs", [])]
+        if pcs:
+            _direct_state["data"] = pcs
+        return pcs or _direct_state["data"]
+    except Exception as e:
+        print(f"[GGLeapStatus] Nova unreachable, using GGLeap directly: {e}")
+    if time.time() - _direct_state["at"] < _DIRECT_MIN_INTERVAL:
+        return _direct_state["data"]
+    _direct_state["at"] = time.time()
+    _direct_state["data"] = _get_pc_status_direct()
+    return _direct_state["data"]
+
+def _get_pc_status_direct():
     global jwt_token
     # If JWT is missing, try to refresh it
     if not jwt_token:
@@ -213,7 +240,6 @@ class ReservePCButtonView(discord.ui.View):
 class GGLeapStatus(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.refresh_jwt.start()
         self.panel_messages = {}  # {guild_id: message}
         self.panel_channels = {}  # {guild_id: channel_id}
         self.panel_store = load_panel_store()
@@ -236,10 +262,6 @@ class GGLeapStatus(commands.Cog):
                         self.panel_channels[guild_id] = channel_id
                     except Exception as e:
                         print(f"[GGLeapStatus] Could not restore panel for guild {guild_id}: {e}")
-
-    @tasks.loop(minutes=5)
-    async def refresh_jwt(self):
-        get_jwt()
 
     @commands.command()
     async def pcstatus(self, ctx):

@@ -1493,6 +1493,10 @@
                                 <span><strong>Removes</strong> team roles from non-roster users (opt-in)</span>
                             </div>
                             <div class="sync-info-item">
+                                <i class="fas fa-user-shield"></i>
+                                <span>Can also sync Varsity/JV players' <strong>GGLeap</strong> group access (opt-in below)</span>
+                            </div>
+                            <div class="sync-info-item">
                                 <i class="fas fa-robot"></i>
                                 <span>Processed by the Discord bot with rate limiting</span>
                             </div>
@@ -1538,6 +1542,38 @@
                     </div>
                     <label class="sync-toggle-switch">
                         <input type="checkbox" id="sync-confirm-removal">
+                        <span class="sync-toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="sync-removal-toggle" style="border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.06);">
+                    <div class="sync-removal-left">
+                        <div class="sync-removal-icon" style="color:#fbbf24;">
+                            <i class="fas fa-user-shield"></i>
+                        </div>
+                        <div class="sync-removal-text">
+                            <strong>Sync GGLeap Groups</strong>
+                            <span>Move current Varsity AND JV players into their GGLeap Esports (after-hours) group, matched by roster email. GGLeap allows only 20 requests/minute, so this can take a few extra minutes on a full roster.</span>
+                        </div>
+                    </div>
+                    <label class="sync-toggle-switch">
+                        <input type="checkbox" id="sync-ggleap-enabled" onchange="onSyncGgleapToggle()">
+                        <span class="sync-toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div id="sync-ggleap-removal-row" class="sync-removal-toggle" style="display:none;">
+                    <div class="sync-removal-left">
+                        <div class="sync-removal-icon">
+                            <i class="fas fa-user-minus"></i>
+                        </div>
+                        <div class="sync-removal-text">
+                            <strong>Remove from GGLeap if Not on Roster</strong>
+                            <span>Move players previously synced into the GGLeap Esports group back to Default once they're no longer a current Varsity/JV player. Leave off to only add.</span>
+                        </div>
+                    </div>
+                    <label class="sync-toggle-switch">
+                        <input type="checkbox" id="sync-ggleap-removal">
                         <span class="sync-toggle-slider"></span>
                     </label>
                 </div>
@@ -1598,7 +1634,7 @@
                         <span id="sync-bot-warning-text">Waiting for bot to respond...</span>
                     </div>
                 </div>
-                
+
                 <div id="sync-rate-limit-warning" class="sync-alert rate" style="display: none;">
                     <div class="sync-alert-icon"><i class="fas fa-hourglass-half"></i></div>
                     <div class="sync-alert-text">
@@ -1678,6 +1714,28 @@
                     <p id="sync-error-message">An error occurred during synchronization.</p>
                 </div>
             </div>
+
+            <!-- ─── GGLeap Group Sync status — a persistent sibling, NOT inside any of the
+                 states above, so it stays visible even after the (much faster) Discord
+                 role sync finishes and shows its own Setup/Progress/Success/Failed screen.
+                 GGLeap is rate-limited to 20 req/min and can still be running for minutes
+                 after Discord is done. ─── -->
+            <div id="sync-ggleap-progress" class="sync-alert" style="display:none;background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.35);margin-top:12px;flex-direction:column;align-items:stretch;gap:8px;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <div class="sync-alert-icon" id="sync-ggleap-icon" style="color:#fbbf24;"><i class="fas fa-user-shield"></i></div>
+                    <div class="sync-alert-text" style="flex:1;min-width:0;">
+                        <strong id="sync-ggleap-title">GGLeap Group Sync</strong>
+                        <span id="sync-ggleap-progress-text">Starting…</span>
+                    </div>
+                    <div id="sync-ggleap-percent" class="sync-pct" style="font-size:12px;color:#fbbf24;font-weight:700;">0%</div>
+                </div>
+                <div class="sync-bar-track" style="height:6px;">
+                    <div id="sync-ggleap-bar" class="sync-bar-fill" style="width:0%;background:linear-gradient(90deg,#fbbf24,#f59e0b);"></div>
+                </div>
+                <button id="sync-ggleap-view-issues-btn" class="btn btn-secondary btn-sm" style="display:none;align-self:flex-start;" onclick="openGgIssuesModal()">
+                    <i class="fas fa-triangle-exclamation"></i> <span id="sync-ggleap-view-issues-text">View Issues</span>
+                </button>
+            </div>
         </div>
         <div class="modal-footer-enhanced" id="sync-footer">
             <button class="btn-enhanced secondary" onclick="closeSyncModal()">
@@ -1686,6 +1744,61 @@
             <button class="btn-enhanced cyan" id="sync-execute-btn" onclick="executeRoleSync()">
                 <i class="fas fa-sync-alt"></i> Sync Roles
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- GGLeap Sync Issues Modal — lets staff review who/why right from the Rosters
+     page instead of having to navigate to Settings to see the same list. -->
+<div class="roster-modal" id="gg-issues-modal">
+    <div class="roster-modal-content enhanced-modal" style="max-width: 720px;">
+        <div class="modal-header-enhanced" style="background: linear-gradient(135deg, rgba(251, 191, 36, 0.15), var(--background-secondary)); color: #fbbf24;">
+            <div class="modal-icon">
+                <i class="fas fa-triangle-exclamation"></i>
+            </div>
+            <div class="modal-title-section">
+                <h3>GGLeap Sync Issues</h3>
+                <p>Players a sync couldn't find or move, and why</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeModalWithAnimation(document.getElementById('gg-issues-modal'))">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;">
+                <select id="gg-issues-modal-filter" class="form-select-enhanced" style="min-width:140px;" onchange="loadGgIssuesModal()">
+                    <option value="open">Open</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="dismissed">Dismissed</option>
+                    <option value="all">All</option>
+                </select>
+                <div style="display:flex;gap:8px;">
+                    <button class="btn-enhanced secondary" style="padding:6px 12px;font-size:12px;" onclick="clearResolvedGgIssues()">
+                        <i class="fas fa-broom"></i> Clear Resolved/Dismissed
+                    </button>
+                    <button class="btn-enhanced secondary" style="padding:6px 12px;font-size:12px;" onclick="loadGgIssuesModal()">
+                        <i class="fas fa-rotate"></i> Refresh
+                    </button>
+                </div>
+            </div>
+            <div class="table-container" style="max-height:50vh;overflow-y:auto;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Player</th>
+                            <th>Email</th>
+                            <th>Reason</th>
+                            <th>Last Seen</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gg-issues-modal-body">
+                        <tr><td colspan="7" style="text-align:center;color:var(--text-muted);">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
@@ -10991,6 +11104,8 @@ let syncStartTime = null;
 let syncLastChangedAt = null;         // Client timestamp of when updated_at last CHANGED
 let syncLastSeenUpdatedAt = null;     // Last seen server updated_at string (for change detection)
 let syncPollErrors = 0;
+let ggleapProgressInterval = null;
+let currentGgleapJobId = null;
 const SYNC_BOT_TIMEOUT_SEC = 60;       // How long to wait for bot to pick up job
 const SYNC_STALE_TIMEOUT_SEC = 120;    // How long with no progress change before considering stalled
 const SYNC_MAX_DURATION_SEC = 600;     // 10 minute max total duration
@@ -11022,6 +11137,22 @@ function openSyncRolesModal() {
     document.getElementById('sync-type-select').onchange = updateSyncSummary;
     
     document.getElementById('sync-roles-modal').classList.add('active');
+
+    // Pre-fill the GGLeap switch with the saved default (still changeable per-run)
+    fetch('/api/settings/ggleap-groupsync').then(r => r.json()).then(data => {
+        const cb = document.getElementById('sync-ggleap-enabled');
+        if (cb) {
+            cb.checked = !!data.enabled;
+            onSyncGgleapToggle();
+        }
+    }).catch(() => {});
+}
+
+function onSyncGgleapToggle() {
+    const enabled = document.getElementById('sync-ggleap-enabled').checked;
+    const removalRow = document.getElementById('sync-ggleap-removal-row');
+    if (removalRow) removalRow.style.display = enabled ? 'flex' : 'none';
+    if (!enabled) document.getElementById('sync-ggleap-removal').checked = false;
 }
 
 function resetSyncModal() {
@@ -11030,6 +11161,34 @@ function resetSyncModal() {
         clearInterval(syncProgressInterval);
         syncProgressInterval = null;
     }
+    if (ggleapProgressInterval) {
+        clearInterval(ggleapProgressInterval);
+        ggleapProgressInterval = null;
+    }
+    currentGgleapJobId = null;
+    const ggProgress = document.getElementById('sync-ggleap-progress');
+    if (ggProgress) {
+        ggProgress.style.display = 'none';
+        ggProgress.classList.remove('rate');
+        ggProgress.style.background = 'rgba(251,191,36,.08)';
+        ggProgress.style.borderColor = 'rgba(251,191,36,.35)';
+    }
+    const ggTitle = document.getElementById('sync-ggleap-title');
+    if (ggTitle) ggTitle.textContent = 'GGLeap Group Sync';
+    const ggIcon = document.getElementById('sync-ggleap-icon');
+    if (ggIcon) ggIcon.innerHTML = '<i class="fas fa-user-shield"></i>';
+    const ggBar = document.getElementById('sync-ggleap-bar');
+    if (ggBar) { ggBar.style.width = '0%'; ggBar.style.background = 'linear-gradient(90deg,#fbbf24,#f59e0b)'; }
+    const ggPct = document.getElementById('sync-ggleap-percent');
+    if (ggPct) ggPct.textContent = '0%';
+    const ggIssuesBtn = document.getElementById('sync-ggleap-view-issues-btn');
+    if (ggIssuesBtn) ggIssuesBtn.style.display = 'none';
+    const ggEnabled = document.getElementById('sync-ggleap-enabled');
+    if (ggEnabled) ggEnabled.checked = false;
+    const ggRemoval = document.getElementById('sync-ggleap-removal');
+    if (ggRemoval) ggRemoval.checked = false;
+    const ggRemovalRow = document.getElementById('sync-ggleap-removal-row');
+    if (ggRemovalRow) ggRemovalRow.style.display = 'none';
     currentSyncJobId = null;
     syncStartTime = null;
     syncLastChangedAt = null;
@@ -11099,8 +11258,8 @@ function resetSyncModal() {
 }
 
 function closeSyncModal() {
-    // If job is still running, warn user
-    if (currentSyncJobId && syncProgressInterval) {
+    // If either job is still running, warn user
+    if ((currentSyncJobId && syncProgressInterval) || (currentGgleapJobId && ggleapProgressInterval)) {
         // Job still in progress - ask for confirmation
         if (!confirm('A sync is still in progress. Close anyway? (The sync will continue in the background)')) {
             return;
@@ -11111,6 +11270,10 @@ function closeSyncModal() {
     if (syncProgressInterval) {
         clearInterval(syncProgressInterval);
         syncProgressInterval = null;
+    }
+    if (ggleapProgressInterval) {
+        clearInterval(ggleapProgressInterval);
+        ggleapProgressInterval = null;
     }
     
     closeModalWithAnimation(document.getElementById('sync-roles-modal'));
@@ -11152,6 +11315,8 @@ async function executeRoleSync() {
     const game = document.getElementById('sync-game-select').value;
     const type = document.getElementById('sync-type-select').value;
     const allowRemoval = document.getElementById('sync-confirm-removal').checked;
+    const ggleapSyncEnabled = document.getElementById('sync-ggleap-enabled').checked;
+    const ggleapAllowRemoval = document.getElementById('sync-ggleap-removal').checked;
     
     // Disable button and show progress view
     document.getElementById('sync-execute-btn').disabled = true;
@@ -11169,7 +11334,11 @@ async function executeRoleSync() {
         const response = await fetch('/api/rosters/sync-roles/execute', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ game, type, allow_removal: allowRemoval })
+            body: JSON.stringify({
+                game, type, allow_removal: allowRemoval,
+                ggleap_sync_enabled: ggleapSyncEnabled,
+                ggleap_allow_removal: ggleapAllowRemoval
+            })
         });
         
         if (!response.ok) {
@@ -11185,11 +11354,180 @@ async function executeRoleSync() {
             
             // Start polling for progress
             startProgressPolling(result.job_id);
+
+            // If GGLeap Varsity group sync is enabled and matched players, poll it too
+            if (result.ggleap_job_id) {
+                currentGgleapJobId = result.ggleap_job_id;
+                const ggProgress = document.getElementById('sync-ggleap-progress');
+                if (ggProgress) {
+                    ggProgress.style.display = 'flex';
+                    document.getElementById('sync-ggleap-progress-text').textContent =
+                        `Queued for ${result.ggleap_player_count || 0} player(s) \u2014 rate-limited, may take a few minutes\u2026`;
+                }
+                startGgleapProgressPolling(result.ggleap_job_id);
+            }
         } else {
             showSyncFailed(result.error || 'Failed to queue sync job');
         }
     } catch (error) {
         showSyncFailed('Failed to start sync: ' + error.message);
+    }
+}
+
+function startGgleapProgressPolling(jobId) {
+    if (ggleapProgressInterval) clearInterval(ggleapProgressInterval);
+    const textEl = document.getElementById('sync-ggleap-progress-text');
+    const boxEl = document.getElementById('sync-ggleap-progress');
+    const iconEl = document.getElementById('sync-ggleap-icon');
+    const titleEl = document.getElementById('sync-ggleap-title');
+    const barEl = document.getElementById('sync-ggleap-bar');
+    const pctEl = document.getElementById('sync-ggleap-percent');
+    ggleapProgressInterval = setInterval(async () => {
+        try {
+            const res = await fetch(`/api/jobs/progress/${jobId}`);
+            if (!res.ok) return;
+            const p = await res.json();
+            if (!p || !textEl) return;
+
+            // Live progress bar: lookup phase counts toward the first half, moving/removing the rest
+            const total = Math.max(p.total_players || 0, 1);
+            let pct = 0;
+            if (p.phase === 'lookup') pct = ((p.completed_operations || 0) / total) * 50;
+            else if (p.phase === 'moving') pct = 50 + ((p.moved_count || 0) / total) * 30;
+            else if (p.phase === 'removing') pct = 80 + Math.min((p.removed_count || 0) / total, 1) * 15;
+            else if (p.status === 'completed') pct = 100;
+            if (barEl) barEl.style.width = `${Math.min(Math.round(pct), 100)}%`;
+            if (pctEl) pctEl.textContent = `${Math.min(Math.round(pct), 100)}%`;
+
+            if (p.rate_limit_cooldown) {
+                // GGLeap's real 20 req/min cap was hit — make this impossible to miss.
+                const secs = p.rate_limit_wait_until ? Math.max(0, Math.ceil((new Date(p.rate_limit_wait_until) - new Date()) / 1000)) : (p.rate_limit_wait_seconds || null);
+                textEl.textContent = secs != null ? `Rate limited by GGLeap (20 req/min) \u2014 resuming in ${secs}s\u2026` : 'Rate limited by GGLeap (20 req/min) \u2014 resuming shortly\u2026';
+                if (titleEl) titleEl.textContent = 'GGLeap Group Sync — Rate Limited';
+                if (iconEl) iconEl.innerHTML = '<i class="fas fa-hourglass-half"></i>';
+                boxEl.classList.add('rate');
+            } else {
+                boxEl.classList.remove('rate');
+                if (titleEl) titleEl.textContent = 'GGLeap Group Sync';
+                if (iconEl) iconEl.innerHTML = '<i class="fas fa-user-shield"></i>';
+                textEl.textContent = p.current_step || 'Working\u2026';
+            }
+
+            if (p.status === 'completed') {
+                textEl.textContent = p.current_step || `Done \u2014 moved ${p.moved_count || 0} player(s)`;
+                if (titleEl) titleEl.textContent = 'GGLeap Group Sync — Done';
+                if (iconEl) iconEl.innerHTML = '<i class="fas fa-check"></i>';
+                boxEl.classList.remove('rate');
+                const hasIssues = (p.open_issues || 0) > 0;
+                boxEl.style.background = hasIssues ? 'rgba(251,191,36,.08)' : 'rgba(34,197,94,.08)';
+                boxEl.style.borderColor = hasIssues ? 'rgba(251,191,36,.35)' : 'rgba(34,197,94,.35)';
+                if (barEl) barEl.style.background = hasIssues ? 'linear-gradient(90deg,#fbbf24,#f59e0b)' : 'linear-gradient(90deg,#22c55e,#16a34a)';
+                const issuesBtn = document.getElementById('sync-ggleap-view-issues-btn');
+                if (issuesBtn) {
+                    issuesBtn.style.display = hasIssues ? 'inline-flex' : 'none';
+                    document.getElementById('sync-ggleap-view-issues-text').textContent = `View ${p.open_issues} Issue${p.open_issues !== 1 ? 's' : ''}`;
+                }
+                clearInterval(ggleapProgressInterval);
+                ggleapProgressInterval = null;
+                currentGgleapJobId = null;
+            } else if (p.status === 'failed') {
+                textEl.textContent = `Failed: ${p.error || p.current_step || 'Unknown error'}`;
+                if (titleEl) titleEl.textContent = 'GGLeap Group Sync — Failed';
+                if (iconEl) iconEl.innerHTML = '<i class="fas fa-triangle-exclamation"></i>';
+                boxEl.classList.remove('rate');
+                boxEl.style.background = 'rgba(239,68,68,.08)';
+                boxEl.style.borderColor = 'rgba(239,68,68,.35)';
+                if (barEl) barEl.style.background = 'linear-gradient(90deg,#ef4444,#b91c1c)';
+                const issuesBtn = document.getElementById('sync-ggleap-view-issues-btn');
+                if (issuesBtn) issuesBtn.style.display = 'none';
+                clearInterval(ggleapProgressInterval);
+                ggleapProgressInterval = null;
+                currentGgleapJobId = null;
+            }
+        } catch (e) {
+            // ignore transient poll errors, next tick will retry
+        }
+    }, 1000);
+}
+
+// ============ GGLeap Sync Issues Modal ============
+const GG_ISSUE_LABELS_ROSTERS = {
+    lookup_failed: { icon: 'fa-user-magnifying-glass', text: 'Not Found', color: '#fbbf24' },
+    move_failed: { icon: 'fa-user-plus', text: 'Add Failed', color: '#f87171' },
+    removal_failed: { icon: 'fa-user-minus', text: 'Removal Failed', color: '#f87171' }
+};
+
+function openGgIssuesModal() {
+    document.getElementById('gg-issues-modal').classList.add('active');
+    loadGgIssuesModal();
+}
+
+async function loadGgIssuesModal() {
+    const tbody = document.getElementById('gg-issues-modal-body');
+    const filter = document.getElementById('gg-issues-modal-filter').value;
+    try {
+        const res = await fetch('/api/settings/ggleap-groupsync/issues');
+        const data = await res.json();
+        const issues = (data.issues || []).filter(i => filter === 'all' || (i.status || 'open') === filter);
+        if (!issues.length) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);">No ${filter === 'all' ? '' : filter + ' '}issues \ud83c\udf89</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = issues.map(i => {
+            const label = GG_ISSUE_LABELS_ROSTERS[i.type] || { icon: 'fa-circle-question', text: i.type, color: '#94a3b8' };
+            const when = i.updated_at ? new Date(i.updated_at).toLocaleString() : '';
+            const statusColor = i.status === 'resolved' ? '#22c55e' : (i.status === 'dismissed' ? '#94a3b8' : '#fbbf24');
+            const actions = i.status === 'open'
+                ? `<button class="btn btn-secondary btn-sm" onclick="updateGgIssueModal('${i.id}','resolved')"><i class="fas fa-check"></i></button>
+                   <button class="btn btn-secondary btn-sm" onclick="updateGgIssueModal('${i.id}','dismissed')"><i class="fas fa-eye-slash"></i></button>`
+                : `<button class="btn btn-secondary btn-sm" onclick="updateGgIssueModal('${i.id}','open')"><i class="fas fa-rotate-left"></i></button>`;
+            return `<tr>
+                <td><i class="fas ${label.icon}" style="color:${label.color};margin-right:6px;"></i>${label.text}</td>
+                <td>${(i.username || 'Unknown').replace(/</g, '&lt;')}</td>
+                <td style="font-family:'Courier New',monospace;font-size:12px;">${(i.email || '').replace(/</g, '&lt;')}</td>
+                <td style="font-size:12px;color:var(--text-secondary);">${(i.reason || '').replace(/</g, '&lt;')}</td>
+                <td style="font-size:12px;color:var(--text-muted);white-space:nowrap;">${when}</td>
+                <td><span style="color:${statusColor};font-weight:600;text-transform:capitalize;">${i.status}</span></td>
+                <td style="white-space:nowrap;">${actions}</td>
+            </tr>`;
+        }).join('');
+    } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#f87171;">Failed to load: ${e.message}</td></tr>`;
+    }
+}
+
+async function updateGgIssueModal(issueId, status) {
+    try {
+        const res = await fetch(`/api/settings/ggleap-groupsync/issues/${issueId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`Issue marked ${status}`, 'success');
+            loadGgIssuesModal();
+        } else {
+            showToast(data.error || 'Failed to update issue', 'error');
+        }
+    } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+async function clearResolvedGgIssues() {
+    if (!confirm('Remove every resolved/dismissed issue from the list? Open issues are never affected.')) return;
+    try {
+        const res = await fetch('/api/settings/ggleap-groupsync/issues/clear-resolved', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`Cleared ${data.removed} issue(s)`, 'success');
+            loadGgIssuesModal();
+        } else {
+            showToast(data.error || 'Failed to clear issues', 'error');
+        }
+    } catch (e) {
+        showToast('Error: ' + e.message, 'error');
     }
 }
 

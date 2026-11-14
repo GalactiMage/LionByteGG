@@ -4,187 +4,20 @@
 {% block page_title %}Dashboard{% endblock %}
 
 {% block content %}
-<!-- Patch Notes Banner -->
-<div id="patchNotesBanner" style="
-    background: linear-gradient(135deg, rgba(124, 58, 237, 0.12) 0%, rgba(109, 40, 217, 0.08) 100%);
-    border: 1px solid rgba(124, 58, 237, 0.35);
-    border-radius: 16px;
-    padding: 0;
-    margin-bottom: 24px;
-    overflow: hidden;
-    position: relative;
-">
-    <!-- Animated top stripe -->
-    <div style="height: 3px; background: linear-gradient(90deg, #7c3aed, #a78bfa, #10b981, #a78bfa, #7c3aed); background-size: 200% 100%; animation: novaStripe 3s linear infinite;"></div>
-
-    <style>
-        @keyframes novaStripe {
-            0% { background-position: 0% 0%; }
-            100% { background-position: 200% 0%; }
-        }
-        @keyframes novaGlow {
-            0%, 100% { box-shadow: 0 0 12px rgba(124,58,237,0.4); }
-            50% { box-shadow: 0 0 24px rgba(167,139,250,0.7); }
-        }
-        #patchNotesBanner .pn-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-        #patchNotesBanner .pn-feats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-        @media (max-width: 1200px) { #patchNotesBanner .pn-grid, #patchNotesBanner .pn-feats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 720px) { #patchNotesBanner .pn-grid, #patchNotesBanner .pn-feats { grid-template-columns: 1fr; } }
-    </style>
-
-    <div style="
-        background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 50%, #7c3aed 100%);
-        padding: 11px 18px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    ">
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <div style="
-                width: 34px; height: 34px;
-                background: rgba(255,255,255,0.15);
-                border-radius: 10px;
-                display: flex; align-items: center; justify-content: center;
-                font-size: 17px;
-                animation: novaGlow 2.5s ease-in-out infinite;
-            ">🛡️</div>
-            <div>
-                <h3 style="font-size: 14.5px; font-weight: 900; color: #fff; margin: 0; letter-spacing: 0.6px; text-transform: uppercase;">
-                    NOVA SECURITY CHECK-IN
-                </h3>
-                <p style="font-size: 11px; color: rgba(255,255,255,0.6); margin: 2px 0 0 0; letter-spacing: 0.3px;">
-                    Arena Kiosk System &nbsp;•&nbsp; <strong style="color: #a78bfa;">v26.9.22</strong> &nbsp;•&nbsp; August 2026
-                </p>
-            </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="
-                background: rgba(167,139,250,0.2);
-                border: 1px solid rgba(167,139,250,0.4);
-                color: #a78bfa;
-                font-size: 11px;
-                font-weight: 700;
-                padding: 4px 10px;
-                border-radius: 20px;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
-            ">New System</span>
-            <button onclick="document.getElementById('patchNotesBanner').style.display='none'" style="
-                background: rgba(255,255,255,0.1);
-                border: 1px solid rgba(255,255,255,0.2);
-                color: rgba(255,255,255,0.8);
-                width: 32px; height: 32px;
-                border-radius: 8px;
-                cursor: pointer;
-                font-size: 16px;
-                display: flex; align-items: center; justify-content: center;
-                transition: all 0.2s;
-            " onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-    </div>
-
-    <div style="padding: 14px 18px 16px;">
-        <p style="color: var(--text-primary); font-size: 13px; line-height: 1.55; margin: 0 0 14px;">
-            <strong>Nova Security Check-In is live.</strong> A complete <strong>Arena Kiosk Sign-In System</strong> for the PNW Esports Arena — members check in on locked-down iPads, staff run it all from Nova, and every visit is tracked. <span style="color: #a78bfa; font-weight: 600;">Secure · Automated · Tracked.</span>
-        </p>
-
-        <!-- Arena Kiosk Security Check-In (headline) -->
-        <div style="background: rgba(6, 182, 212, 0.09); border: 1px solid rgba(6, 182, 212, 0.38); border-radius: 12px; padding: 13px 15px; margin-bottom: 12px;">
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
-                <div style="width: 24px; height: 24px; background: rgba(6,182,212,0.22); border-radius: 7px; display: flex; align-items: center; justify-content: center;">
-                    <i class="fas fa-id-badge" style="color: #22d3ee; font-size: 11px;"></i>
-                </div>
-                <span style="font-weight: 800; font-size: 11.5px; color: #22d3ee; text-transform: uppercase; letter-spacing: 0.6px;">Arena Security Check-In</span>
-                <span style="margin-left: auto; background: rgba(6,182,212,0.18); border: 1px solid rgba(6,182,212,0.4); color: #22d3ee; font-size: 9.5px; font-weight: 700; padding: 2px 8px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.5px;">Brand New</span>
-            </div>
-            <div class="pn-feats">
-                <div style="display: flex; gap: 9px; align-items: center; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.2); border-radius: 9px; padding: 9px 11px;">
-                    <i class="fas fa-tablet-alt" style="color: #22d3ee; font-size: 13px;"></i>
-                    <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">iPad Kiosk Sign-In</div>
-                </div>
-                <div style="display: flex; gap: 9px; align-items: center; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.2); border-radius: 9px; padding: 9px 11px;">
-                    <i class="fas fa-lock" style="color: #22d3ee; font-size: 13px;"></i>
-                    <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Anti-Tamper Lockdown</div>
-                </div>
-                <div style="display: flex; gap: 9px; align-items: center; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.2); border-radius: 9px; padding: 9px 11px;">
-                    <i class="fas fa-clock" style="color: #22d3ee; font-size: 13px;"></i>
-                    <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Per-Day Hours</div>
-                </div>
-                <div style="display: flex; gap: 9px; align-items: center; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.2); border-radius: 9px; padding: 9px 11px;">
-                    <i class="fas fa-bullhorn" style="color: #22d3ee; font-size: 13px;"></i>
-                    <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Live Announcements</div>
-                </div>
-                <div style="display: flex; gap: 9px; align-items: center; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.2); border-radius: 9px; padding: 9px 11px;">
-                    <i class="fas fa-signal" style="color: #22d3ee; font-size: 13px;"></i>
-                    <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Live Feed &amp; Logs</div>
-                </div>
-                <div style="display: flex; gap: 9px; align-items: center; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.2); border-radius: 9px; padding: 9px 11px;">
-                    <i class="fas fa-chart-line" style="color: #22d3ee; font-size: 13px;"></i>
-                    <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Activity Analytics</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="pn-grid">
-            <!-- Nova Core Rebuild -->
-            <div style="background: rgba(124, 58, 237, 0.1); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 12px; padding: 13px 15px;">
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 9px;">
-                    <div style="width: 24px; height: 24px; background: rgba(124,58,237,0.25); border-radius: 7px; display: flex; align-items: center; justify-content: center;">
-                        <i class="fas fa-bolt" style="color: #a78bfa; font-size: 11px;"></i>
-                    </div>
-                    <span style="font-weight: 800; font-size: 11.5px; color: #a78bfa; text-transform: uppercase; letter-spacing: 0.6px;">Nova — Core Rebuild</span>
-                </div>
-                <ul style="margin: 0; padding-left: 16px; font-size: 12px; color: var(--text-secondary); line-height: 1.7;">
-                    <li>Rebuilt from the ground up for reliability</li>
-                    <li>Fault-tolerant moderation — no silent failures</li>
-                    <li>Self-recovers from errors, no restarts needed</li>
-                </ul>
-            </div>
-
-            <!-- Discord API -->
-            <div style="background: rgba(88, 101, 242, 0.08); border: 1px solid rgba(88, 101, 242, 0.28); border-radius: 12px; padding: 13px 15px;">
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 9px;">
-                    <div style="width: 24px; height: 24px; background: rgba(88,101,242,0.18); border-radius: 7px; display: flex; align-items: center; justify-content: center;">
-                        <i class="fab fa-discord" style="color: #7289da; font-size: 11px;"></i>
-                    </div>
-                    <span style="font-weight: 800; font-size: 11.5px; color: #7289da; text-transform: uppercase; letter-spacing: 0.6px;">Discord API — Current</span>
-                </div>
-                <ul style="margin: 0; padding-left: 16px; font-size: 12px; color: var(--text-secondary); line-height: 1.7;">
-                    <li>Updated to the latest Discord API spec</li>
-                    <li>Full intent coverage — no missed events</li>
-                    <li>Smarter rate-limit handling under load</li>
-                </ul>
-            </div>
-
-            <!-- New Hardware -->
-            <div style="background: rgba(16, 185, 129, 0.07); border: 1px solid rgba(16, 185, 129, 0.28); border-radius: 12px; padding: 13px 15px;">
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 9px;">
-                    <div style="width: 24px; height: 24px; background: rgba(16,185,129,0.15); border-radius: 7px; display: flex; align-items: center; justify-content: center;">
-                        <i class="fas fa-server" style="color: #10b981; font-size: 11px;"></i>
-                    </div>
-                    <span style="font-weight: 800; font-size: 11.5px; color: #10b981; text-transform: uppercase; letter-spacing: 0.6px;">New Hardware — HP EliteBook</span>
-                </div>
-                <ul style="margin: 0; padding-left: 16px; font-size: 12px; color: var(--text-secondary); line-height: 1.7;">
-                    <li>64GB DDR5 RAM · Intel Core i7 Pro</li>
-                    <li>3TB storage for logs, media &amp; growth</li>
-                    <li>Enterprise-grade 24/7 reliability</li>
-                </ul>
-            </div>
-        </div>
-    </div>
-</div>
 
 <!-- Live Status Header -->
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-    <div>
-        <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 4px;">Welcome back!</h2>
-        <p style="color: var(--text-secondary);">Here's what's happening with your server today.</p>
+{% set _du = session.get('dashboard_user') or {} %}
+<div class="dash-welcome">
+    <div class="dw-left">
+        <div class="dw-ico"><i class="fas fa-hand-sparkles"></i></div>
+        <div style="min-width: 0;">
+            <h2 class="dw-title" data-nova-greet data-name="{{ _du.get('display_name') or _du.get('username') or '' }}">Welcome back!</h2>
+            <p class="dw-sub" data-nova-greet-sub>Here's what's happening with your server today.</p>
+        </div>
     </div>
     <div class="live-indicator" style="display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: rgba(16, 185, 129, 0.1); border-radius: 20px; border: 1px solid rgba(16, 185, 129, 0.3);">
         <span class="live-dot" style="width: 8px; height: 8px; background: #10b981; border-radius: 50%; animation: livePulse 2s ease-in-out infinite;"></span>
-        <span style="color: #10b981; font-size: 12px; font-weight: 500;">LIVE</span>
+        <span style="color: #10b981; font-size: 12px; font-weight: 600;">LIVE</span>
         <span id="dashboardLastUpdated" style="color: var(--text-secondary); font-size: 11px; margin-left: 8px;">Updating...</span>
     </div>
 </div>
@@ -194,10 +27,24 @@
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.5; transform: scale(1.2); }
 }
+.dash-welcome { display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px;padding:0 0 16px;border-bottom:1px solid var(--border); }
+.dw-left { display:flex;align-items:center;gap:16px;min-width:0; }
+.dw-ico { display:none; }
+.dw-title { margin:0;font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.2; }
+.dw-sub { margin:2px 0 0;font-size:13px;color:var(--text-muted); }
+.dash-stats { grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px; }
+.dash-stats.five { grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:24px; }
+.dash-stats .stat-card { display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;padding:14px 16px; }
+.dash-stats .stat-header { grid-row:1 / span 2;margin:0; }
+.dash-stats .stat-value { font-size:22px;line-height:1.15;margin:0; }
+.dash-stats .stat-label { font-size:12.5px;line-height:1.3; }
+@media (max-width:1350px) { .dash-stats.five { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:1050px) { .dash-stats, .dash-stats.five { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:520px) { .dash-stats, .dash-stats.five { grid-template-columns:minmax(0,1fr); } }
 </style>
 
 <!-- Stats Grid -->
-<div class="stats-grid" id="stats-grid">
+<div class="stats-grid dash-stats" id="stats-grid">
     <div class="stat-card purple">
         <div class="stat-header">
             <div class="stat-icon">
@@ -240,7 +87,7 @@
 </div>
 
 <!-- Second Row Stats -->
-<div class="stats-grid mb-4">
+<div class="stats-grid dash-stats five mb-4">
     <div class="stat-card purple">
         <div class="stat-header">
             <div class="stat-icon">
@@ -401,18 +248,6 @@
                 <button class="btn btn-primary" onclick="openActivityModal()" style="justify-content: flex-start;">
                     <i class="fas fa-gamepad"></i>
                     Set Bot Activity
-                </button>
-                {% endif %}
-                {% if has_perm('dashboard.bot_restart') %}
-                <button class="btn btn-success" onclick="confirmRestart()" style="justify-content: flex-start;">
-                    <i class="fas fa-redo"></i>
-                    Restart Bot
-                </button>
-                {% endif %}
-                {% if has_perm('dashboard.bot_stop') %}
-                <button class="btn btn-danger" onclick="confirmStopBot()" style="justify-content: flex-start; grid-column: span 2;">
-                    <i class="fas fa-power-off"></i>
-                    Stop Bot
                 </button>
                 {% endif %}
             </div>

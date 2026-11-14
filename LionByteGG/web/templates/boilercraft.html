@@ -185,7 +185,7 @@
             {% endif %}
             {% if 'boilercraft.settings' in bc_perms %}
             <button class="ticket-tab-btn" data-tab="settings-tab">
-                <i class="fas fa-cog"></i><span>Settings</span>
+                <i class="fas fa-rocket"></i><span>Panel &amp; Settings</span>
             </button>
             {% endif %}
         </div>
@@ -374,73 +374,7 @@
 {% if 'boilercraft.settings' in bc_perms %}
 <!-- Settings Tab -->
 <div id="settings-tab" class="ticket-tab-content">
-    <div class="card mb-3">
-        <div class="card-header">
-            <h3 style="margin: 0;"><i class="fas fa-cog" style="color: #CFB991; margin-right: 8px;"></i>Bot Configuration</h3>
-        </div>
-        <div class="card-body">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                <div class="form-group">
-                    <label style="font-weight: 600; color: var(--text-primary); margin-bottom: 6px; display: block;">Staff Role ID</label>
-                    <input type="text" id="cfg-staff-role-id" placeholder="e.g. 1234567890123456789" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font-size: 14px;">
-                    <small style="color: var(--text-secondary); margin-top: 4px; display: block;">Discord role ID for ticket staff members</small>
-                </div>
-                <div class="form-group">
-                    <label style="font-weight: 600; color: var(--text-primary); margin-bottom: 6px; display: block;">Ticket Panel Channel ID</label>
-                    <input type="text" id="cfg-panel-channel-id" placeholder="e.g. 1234567890123456789" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font-size: 14px;">
-                    <small style="color: var(--text-secondary); margin-top: 4px; display: block;">Channel where the support panel will be posted</small>
-                </div>
-                <div class="form-group">
-                    <label style="font-weight: 600; color: var(--text-primary); margin-bottom: 6px; display: block;">Ticket Category Name</label>
-                    <input type="text" id="cfg-category-name" placeholder="e.g. MC Tickets" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font-size: 14px;">
-                    <small style="color: var(--text-secondary); margin-top: 4px; display: block;">Discord category name for ticket channels</small>
-                </div>
-                <div class="form-group">
-                    <label style="font-weight: 600; color: var(--text-primary); margin-bottom: 6px; display: block;">Ticket Channel Prefix</label>
-                    <input type="text" id="cfg-channel-prefix" placeholder="e.g. mc-ticket-" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font-size: 14px;">
-                    <small style="color: var(--text-secondary); margin-top: 4px; display: block;">Prefix for new ticket channel names</small>
-                </div>
-                <div class="form-group">
-                    <label style="font-weight: 600; color: var(--text-primary); margin-bottom: 6px; display: block;">Announce Channel ID</label>
-                    <input type="text" id="cfg-announce-channel-id" placeholder="e.g. 1234567890123456789" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font-size: 14px;">
-                    <small style="color: var(--text-secondary); margin-top: 4px; display: block;">Channel where maintenance announcements are posted</small>
-                </div>
-                <div class="form-group">
-                    <label style="font-weight: 600; color: var(--text-primary); margin-bottom: 6px; display: block;">Minecraft Role ID</label>
-                    <input type="text" id="cfg-minecraft-role-id" placeholder="e.g. 1234567890123456789" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font-size: 14px;">
-                    <small style="color: var(--text-secondary); margin-top: 4px; display: block;">Discord role ID pinged for Minecraft announcements</small>
-                </div>
-            </div>
-            <div style="margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end;">
-                <button onclick="saveSettings()" style="padding: 10px 24px; border-radius: 8px; background: #CFB991; color: #000; border: none; font-weight: 600; cursor: pointer; font-size: 14px;">
-                    <i class="fas fa-save"></i> Save Settings
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Support Categories -->
-    <div class="card mb-3">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="margin: 0;"><i class="fas fa-list" style="color: #CFB991; margin-right: 8px;"></i>Support Categories</h3>
-            <button onclick="addCategory()" class="btn btn-primary btn-sm" style="padding: 6px 14px; border-radius: 6px; font-size: 13px; background: #CFB991; color: #000; border: none; cursor: pointer;">
-                <i class="fas fa-plus"></i> Add Category
-            </button>
-        </div>
-        <div class="card-body" style="padding: 0;">
-            <table class="ticket-table">
-                <thead>
-                    <tr><th>Emoji</th><th>Label</th><th>Description</th><th style="width: 100px;">Actions</th></tr>
-                </thead>
-                <tbody id="categories-body"></tbody>
-            </table>
-        </div>
-        <div style="padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end;">
-            <button onclick="saveCategories()" style="padding: 10px 24px; border-radius: 8px; background: #CFB991; color: #000; border: none; font-weight: 600; cursor: pointer; font-size: 14px;">
-                <i class="fas fa-save"></i> Save Categories
-            </button>
-        </div>
-    </div>
+    <div style="max-width:680px;margin:24px auto;padding:22px 24px;border-radius:16px;border:1px solid rgba(124,108,242,.35);background:rgba(124,108,242,.07);display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="width:46px;height:46px;border-radius:12px;background:rgba(124,108,242,.18);color:#a99ff7;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none"><i class="fas fa-gear"></i></div><div style="flex:1;min-width:220px"><b style="font-size:15px;color:var(--text-primary)">BoilerCraft settings have moved to Settings</b><p style="margin:4px 0 0;font-size:13px;color:var(--text-secondary);line-height:1.55">Every bot and the arena now share one Settings page, with search, change history and reset-to-default. Panel deployment stays here.</p></div>{% if can_view_settings() %}<a href="/settings#boilercraft" class="btn btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:8px"><i class="fas fa-arrow-right"></i> Open Settings</a>{% else %}<span style="font-size:12.5px;color:var(--text-muted)"><i class="fas fa-lock"></i> Admins only</span>{% endif %}</div>
 
     <!-- Deploy Panel -->
     <div class="card mb-3">
