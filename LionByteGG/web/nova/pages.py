@@ -565,6 +565,16 @@ def smart_landing():
         return redirect(url_for('dashboard'))
     # Use the unioned permission set (group perms + captain/coach baseline, if applicable)
     perms = set(auth_db.resolve_perm(p) for p in get_user_perms())
+    # Student workers start on My Shift (their shift, clock in/out, tasks and the team schedule).
+    uid = (session.get('dashboard_user') or {}).get('id')
+    if uid and 'arena.webclock' in perms and 'section.arena' in perms:
+        from .shift_clock import _nova_student_worker_account
+        try:
+            is_worker = _nova_student_worker_account(uid) or bool(auth_db.get_worker_link(uid))
+        except Exception:
+            is_worker = False
+        if is_worker:
+            return redirect('/arena/my-shift')
     # (section_perm, [(page_perm, url), ...]) — first section the user can access wins; within
     # that section, the first page permission they actually hold wins (not just the dashboard).
     section_fallbacks = [
