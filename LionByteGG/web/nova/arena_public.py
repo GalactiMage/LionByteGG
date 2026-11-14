@@ -1,0 +1,435 @@
+"""Public kiosk endpoints and sign-in protection (guards, ban/watch list, flags).
+
+Part of Nova (see app.py). Moved here verbatim from the old single app.py."""
+
+from datetime import datetime, timezone
+from flask import jsonify, request, session
+import os
+import time
+import uuid
+
+import arena_db
+
+from .core import api_perm_required, app, DATA_DIR, has_perm, _is_full_access_user, log_activity
+from .ggleap import (
+    _arena_pc_holds, _arena_push_system_event, _fetch_ggleap_status, _ggleap_set_screen_lock,
+    _pc_human_unlocked, _pc_kiosk_unlocked, _pc_session_ended, _pc_we_locked,
+)
+from .arena_kiosk import (
+    _arena_closed_message, _arena_disclaimers_for_kiosk, _arena_is_open_now, _arena_kiosk_cfg,
+    _arena_kiosk_public, _arena_parse_dt, _arena_pin_attempt, _arena_prune_signins, _clean_str,
+    load_arena_config, load_arena_signins, load_arena_state, save_arena_config, save_arena_state,
+)
+
+
+# -- Arena API — public kiosk endpoints (no login) -------------------------
+
+@app.route('/api/arena/kiosk/<kid>/config')
+def api_arena_kiosk_config(kid):
+    """Public per-kiosk display config (no passcode). Doubles as a heartbeat."""
+    cfg = load_arena_config()
+    state = load_arena_state()
+    ks = state.setdefault(kid, {})
+    ks["last_seen"] = datetime.now(timezone.utc).isoformat()
+    # Kiosk reports its own lockout state so staff can see/unlock it remotely.
+    if request.args.get("locked") is not None:
+        reported_locked = request.args.get("locked") == "1"
+        # Ignore a stale locked=1 from a kiosk that hasn't yet processed the latest
+        # remote unlock (prevents the alert from re-appearing right after unlocking).
+        try:
+            kiosk_utok = int(request.args.get("utok", 0))
+        except (ValueError, TypeError):
+            kiosk_utok = 0
+        server_utok = int(_arena_kiosk_cfg(cfg, kid).get("unlock_token", 0))
+        if reported_locked and kiosk_utok < server_utok:
+            reported_locked = False
+        ks["locked"] = reported_locked
+        try:
+            ks["attempts"] = int(request.args.get("attempts", 0))
+        except (ValueError, TypeError):
+            ks["attempts"] = 0
+    save_arena_state(state)
+    return jsonify({"success": True, "config": _arena_kiosk_public(cfg, kid)})
+
+
+@app.route('/api/arena/kiosk/<kid>/disclaimers', methods=['POST'])
+def api_arena_kiosk_disclaimers(kid):
+    """Public: which sign-in disclaimers this kiosk should show right now for this
+    student (post-checkin, before they proceed). 'once'-frequency disclaimers this
+    student has already acknowledged are excluded."""
+    cfg = load_arena_config()
+    if kid not in cfg.get("kiosks", {}):
+        return jsonify({"success": False, "error": "Unknown kiosk"}), 404
+    data = request.get_json(silent=True) or {}
+    email = _norm_email(data.get("email"))
+    tier = _clean_str(data.get("tier"), 20).lower() or None
+    if tier not in ("varsity", "jv"):
+        tier = None
+    out = []
+    for d in _arena_disclaimers_for_kiosk(cfg, kid, tier=tier):
+        if d.get("frequency") == "once" and email and arena_db.has_seen_disclaimer(d["id"], email):
+            continue
+        out.append({
+            "id": d["id"], "title": d.get("title", ""), "body": d.get("body", ""),
+            "theme": d.get("theme", "info"), "color": d.get("color", "#22d3ee"),
+            "icon": d.get("icon", "fa-circle-info"), "required": bool(d.get("required")),
+            "frequency": d.get("frequency", "every"),
+        })
+    return jsonify({"success": True, "disclaimers": out})
+
+
+@app.route('/api/arena/kiosk/disclaimer-ack', methods=['POST'])
+def api_arena_kiosk_disclaimer_ack():
+    """Public: record that a student saw/accepted a disclaimer at a kiosk."""
+    data = request.get_json(silent=True) or {}
+    disclaimer_id = _clean_str(data.get("disclaimer_id"), 40)
+    email = _norm_email(data.get("email"))
+    kiosk_id = _clean_str(data.get("kioskId") or data.get("kiosk_id"), 40)
+    if not disclaimer_id:
+        return jsonify({"success": False, "error": "Missing disclaimer_id"}), 400
+    cfg = load_arena_config()
+    matched = next((d for d in cfg.get("disclaimers") or [] if d.get("id") == disclaimer_id), None)
+    arena_db.record_disclaimer_ack(disclaimer_id, email, kiosk_id, required=bool(matched and matched.get("required")))
+    return jsonify({"success": True})
+
+
+@app.route('/api/arena/kiosk/<kid>/reload', methods=['POST'])
+@api_perm_required('arena.manage')
+def api_arena_kiosk_reload(kid):
+    """Remotely tell a kiosk (or all) to reload — kiosks pick this up within seconds."""
+    cfg = load_arena_config()
+    targets = list(cfg.get("kiosks", {}).keys()) if kid == "all" else [kid]
+    if kid != "all" and kid not in cfg.get("kiosks", {}):
+        return jsonify({"success": False, "error": "Unknown kiosk"}), 404
+    for t in targets:
+        cfg["kiosks"][t]["reload_token"] = int(cfg["kiosks"][t].get("reload_token", 0)) + 1
+    save_arena_config(cfg)
+    return jsonify({"success": True})
+
+
+@app.route('/api/arena/kiosk/<kid>/unlock', methods=['POST'])
+@api_perm_required('arena.unlock')
+def api_arena_kiosk_unlock(kid):
+    """Remotely clear a kiosk's failed-attempt lockout so the visitor can retry."""
+    cfg = load_arena_config()
+    targets = list(cfg.get("kiosks", {}).keys()) if kid == "all" else [kid]
+    if kid != "all" and kid not in cfg.get("kiosks", {}):
+        return jsonify({"success": False, "error": "Unknown kiosk"}), 404
+    for t in targets:
+        cfg["kiosks"][t]["unlock_token"] = int(cfg["kiosks"][t].get("unlock_token", 0)) + 1
+    save_arena_config(cfg)
+    # Optimistically clear the reported lock state so the UI updates immediately.
+    state = load_arena_state()
+    for t in targets:
+        if t in state:
+            state[t]["locked"] = False
+            state[t]["attempts"] = 0
+    save_arena_state(state)
+    return jsonify({"success": True})
+
+
+
+
+@app.route('/api/arena/verify-pin', methods=['POST'])
+def api_arena_verify_pin():
+    """Public: verify the staff passcode for the on-kiosk admin panel."""
+    cfg = load_arena_config()
+    entered = (request.get_json(silent=True) or {}).get("pin", "")
+    denied = _arena_pin_attempt(cfg, entered)
+    return denied if denied else jsonify({"success": True})
+
+
+@app.route('/api/arena/kiosk-unlock', methods=['POST'])
+def api_arena_kiosk_bypass_unlock():
+    """PIN-gated (or staff): unlock a station from the on-kiosk 'Unlock System'
+    map. Posts a 'System Unlocked · BYPASS ADMIN' event to the Live Feed."""
+    cfg = load_arena_config()
+    data = request.get_json(silent=True) or {}
+    if not (_is_full_access_user() or has_perm('arena.manage')):
+        denied = _arena_pin_attempt(cfg, data.get("pin", ""))
+        if denied:
+            return denied
+    uid = _clean_str(data.get("machineUuid") or data.get("machine_uuid"), 60)
+    kid = _clean_str(data.get("kioskId") or data.get("kiosk_id") or "kiosk-1", 40)
+    status = _fetch_ggleap_status()
+    machine = next((p for p in status.get("pcs", []) if p.get("uuid") == uid), None)
+    if not machine:
+        return jsonify({"success": False, "error": "That station is no longer listed."}), 404
+    name = machine.get("name", "the station")
+    _pc_we_locked.discard(uid)
+    _pc_human_unlocked.add(uid)
+    _pc_kiosk_unlocked.add(uid)
+    _pc_session_ended.pop(uid, None)
+    ok, err = _ggleap_set_screen_lock(uid, False)
+    if not ok:
+        return jsonify({"success": False, "error": (err or "GGLeap error") + " Could not unlock the machine."}), 502
+    kcfg = _arena_kiosk_cfg(cfg, kid)
+    _arena_push_system_event({
+        "id": uuid.uuid4().hex,
+        "name": "System Unlocked",
+        "email": "",
+        "kiosk_id": kid, "kiosk_label": kcfg.get("label"),
+        "room": name,
+        "kind": "unlock",
+        "system_event": True,
+        "reason": "BYPASS ADMIN",
+        "machine": name, "machine_uuid": uid,
+        "signed_in_at": datetime.now().isoformat(timespec="seconds"),
+    })
+    log_activity("arena_kiosk_unlock", "arena", f"System Unlocked (BYPASS ADMIN): {name}")
+    return jsonify({"success": True, "machine": name})
+
+
+@app.route('/api/arena/kiosk/<kid>/bypass', methods=['POST'])
+def api_arena_kiosk_bypass(kid):
+    """Toggle a kiosk's arena-hours bypass. Staff session OR correct passcode."""
+    cfg = load_arena_config()
+    data = request.get_json(silent=True) or {}
+    if not (_is_full_access_user() or has_perm('arena.manage')):
+        denied = _arena_pin_attempt(cfg, data.get("pin", ""))
+        if denied:
+            return denied
+    if kid not in cfg.get("kiosks", {}):
+        return jsonify({"success": False, "error": "Unknown kiosk"}), 404
+    cfg["kiosks"][kid]["bypass"] = bool(data.get("value"))
+    save_arena_config(cfg)
+    kcfg = _arena_kiosk_cfg(cfg, kid)
+    return jsonify({"success": True, "bypass": kcfg.get("bypass"), "open": _arena_is_open_now(cfg, kcfg)})
+
+
+# -- Sign-in protection: rate/duplicate guards + ban/watch list + flags feed --
+_ARENA_FLAGS_FILE = os.path.join(DATA_DIR, "arena_signin_flags.json")  # legacy — migrated to DB
+
+def _as_int(v, d=0):
+    try:
+        return int(v)
+    except (ValueError, TypeError):
+        return d
+
+def _norm_email(e):
+    return (e or "").strip().lower()
+
+def _arena_watch_entry(cfg, email):
+    """Ban/watch entry for an email (read from the encrypted DB; cfg unused)."""
+    return arena_db.watchlist_get(_norm_email(email))
+
+def _arena_add_flag(kind, severity, email, name, kid, kcfg, reason):
+    """Record a sign-in flag (ban / watch / blocked attempt) in the encrypted DB."""
+    entry = arena_db.add_flag(kind, severity, _norm_email(email), name or "",
+                              kid, (kcfg or {}).get("label") or kid, reason or "")
+    try:
+        log_activity("arena_signin_flag", "arena",
+                     f"[{severity}] {kind}: {name} <{_norm_email(email)}> — {reason}")
+    except Exception:
+        pass
+    return entry
+
+def _arena_recent_flags(limit=60, since_minutes=None):
+    return arena_db.recent_flags(limit, since_minutes)
+
+def _arena_name_key(name):
+    """Normalise a name for comparison: case, accents, spacing and punctuation
+    are ignored, so 'José  O'Neil' == 'jose oneil'. Letters only."""
+    import unicodedata as _ud
+    s = _ud.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower()
+    return "".join(ch for ch in s if ch.isalnum())
+
+
+_arena_name_fails = {}   # email -> [monotonic timestamps of recent mismatches]
+_NAME_FAIL_LIMIT, _NAME_FAIL_WINDOW = 5, 15 * 60
+
+
+def _arena_name_check(cfg, email, name, kid):
+    """Returns None when the name is fine, else a dict describing the mismatch.
+    A returning email must use the same name it was first registered with (the
+    name on file, which staff can correct from the Students page). Typos and
+    swapped names are stopped at the kiosk and sent to a student worker."""
+    g = cfg.get("signin_guard") or {}
+    if g.get("name_match", True) is False or not email or not name:
+        return None
+    try:
+        prior = arena_db.find_recent_guest(email)
+    except Exception:
+        prior = None
+    on_file = (prior or {}).get("name") or ""
+    now = time.monotonic()
+    key = (email or "").strip().lower()
+    recent = [t for t in _arena_name_fails.get(key, []) if now - t < _NAME_FAIL_WINDOW]
+    if len(recent) >= _NAME_FAIL_LIMIT:
+        _arena_name_fails[key] = recent
+        return {"on_file": on_file, "locked": True}
+    if not on_file or _arena_name_key(on_file) == _arena_name_key(name):
+        return None
+    recent.append(now)
+    _arena_name_fails[key] = recent
+    if len(_arena_name_fails) > 5000:   # keep memory bounded
+        for k in list(_arena_name_fails)[:1000]:
+            _arena_name_fails.pop(k, None)
+    kcfg = _arena_kiosk_cfg(cfg, kid)
+    if len(recent) == _NAME_FAIL_LIMIT:
+        _arena_add_flag("name_mismatch", "high", email, name, kid, kcfg,
+                        f"{_NAME_FAIL_LIMIT} wrong names in a row for this email; kiosk check-in paused 15 min")
+    _arena_add_flag("name_mismatch", "med", email, name, kid, kcfg,
+                    f"Entered \"{name}\" but this email is on file as \"{on_file}\"")
+    return {"on_file": on_file}
+
+
+def _arena_name_mismatch_response():
+    # Deliberately never echoes the name on file - typing someone else's email
+    # must not reveal who they are.
+    return jsonify({
+        "success": False, "reason": "name_mismatch", "blocked": True,
+        "error": "The name you entered doesn't match our records for this email. "
+                 "Please see a student worker at the front desk.",
+    }), 403
+
+
+def _signin_guard(cfg, email, name, kid, is_pc):
+    """Enforce the ban/watch list + rate/duplicate limits. Returns (allowed, message).
+    Bans, watches and blocked attempts are recorded as flags so staff see them in Nova."""
+    kcfg = _arena_kiosk_cfg(cfg, kid)
+    email = _norm_email(email)
+    # Ban / watch list applies even when the numeric guards are turned off.
+    w = _arena_watch_entry(cfg, email)
+    if w:
+        if (w.get("mode") or "watch") == "ban":
+            _arena_add_flag("ban", "high", email, name, kid, kcfg, w.get("reason") or "Banned email attempted check-in")
+            g = cfg.get("signin_guard") or {}
+            return False, (g.get("ban_message") or "").strip() or "Please see the front desk to check in."
+        _arena_add_flag("watch", "med", email, name, kid, kcfg, w.get("reason") or "Watch-listed guest checked in")
+        # watched ? allowed, but the desk is alerted
+    g = cfg.get("signin_guard") or {}
+    if not g.get("enabled", True) or not email:
+        return True, None
+    now = datetime.now()
+    records = load_arena_signins()
+    mine = [r for r in records if _norm_email(r.get("email")) == email]
+    cd = _as_int(g.get("cooldown_minutes"), 0)
+    if cd > 0 and mine:
+        last = max((_arena_parse_dt(r.get("signed_in_at", "")) or datetime.min) for r in mine)
+        if last and (now - last).total_seconds() < cd * 60:
+            _arena_add_flag("cooldown", "low", email, name, kid, kcfg, f"Re-check-in within {cd} min")
+            return False, "You just checked in a moment ago — please wait a bit before signing in again."
+    mx = _as_int(g.get("max_per_day"), 0)
+    if mx > 0:
+        today = now.strftime("%Y-%m-%d")
+        cnt = sum(1 for r in mine if (r.get("signed_in_at") or "")[:10] == today)
+        if cnt >= mx:
+            _arena_add_flag("daily_cap", "low", email, name, kid, kcfg, f"Reached {mx} check-ins today")
+            return False, "You've reached today's check-in limit. Please see the front desk."
+    if is_pc:
+        mxpc = _as_int(g.get("max_active_pc"), 0)
+        if mxpc > 0:
+            import time as _t
+            nowts = _t.time()
+            active = sum(1 for h in _arena_pc_holds.values()
+                         if _norm_email(h.get("email")) == email and h.get("until", 0) > nowts)
+            if active >= mxpc:
+                _arena_add_flag("dup_pc", "med", email, name, kid, kcfg, "Already holds a station")
+                return False, "You already have a station reserved — head to that one, or ask the front desk."
+    return True, None
+
+
+@app.route('/api/arena/signin', methods=['POST'])
+def api_arena_signin():
+    """Public: log a visitor entering the arena from a kiosk."""
+    cfg = load_arena_config()
+    data = request.get_json(silent=True) or {}
+    kid = _clean_str(data.get("kioskId") or data.get("kiosk_id") or "kiosk-1", 40)
+    kcfg = _arena_kiosk_cfg(cfg, kid)
+
+    if not kcfg.get("enabled", True):
+        return jsonify({"success": False, "error": "This kiosk is disabled."}), 403
+    if not _arena_is_open_now(cfg, kcfg):
+        return jsonify({"success": False, "error": _arena_closed_message(cfg)}), 403
+
+    first = _clean_str(data.get("firstName") or data.get("first_name"), 60)
+    last = _clean_str(data.get("lastName") or data.get("last_name"), 60)
+    name = _clean_str(data.get("name"), 120) or (first + " " + last).strip()
+    if not name:
+        return jsonify({"success": False, "error": "Please enter your full name."}), 400
+
+    email = _clean_str(data.get("email"), 120).lower()
+    if cfg.get("require_email", True):
+        domains = [d.lower().lstrip("@") for d in (cfg.get("email_domains") or [])]
+        if not email or (domains and not any(email.endswith("@" + d) for d in domains)):
+            allowed = " or ".join("@" + d for d in domains) if domains else "a valid email"
+            return jsonify({"success": False, "error": f"Please use {allowed}."}), 400
+
+    guard_ok, guard_msg = _signin_guard(cfg, email, name, kid, is_pc=False)
+    if not guard_ok:
+        return jsonify({"success": False, "error": guard_msg, "blocked": True}), 403
+    if _arena_name_check(cfg, email, name, kid):
+        return _arena_name_mismatch_response()
+
+    records = load_arena_signins()
+    records, _ = _arena_prune_signins(records)
+    # Every kiosk sign-in creates its own entry (a person can enter more than once).
+
+    prior = arena_db.find_recent_guest(email) if email else None
+    returning = bool(prior)
+
+    record = {
+        "id": uuid.uuid4().hex,
+        "name": name,
+        "first_name": first,
+        "last_name": last,
+        "email": email,
+        "kiosk_id": kid,
+        "kiosk_label": kcfg.get("label"),
+        "room": _clean_str(data.get("room"), 60) or kcfg.get("room", ""),
+        "accepted_rules": bool(data.get("acceptedRules") or data.get("accepted_rules")),
+        "reason": _clean_str(data.get("reason"), 60),
+        "signed_in_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    arena_db.add_signin(record)
+    record["returning"] = returning
+    return jsonify({"success": True, "record": record, "returning": returning})
+
+
+@app.route('/api/arena/manual-signin', methods=['POST'])
+@api_perm_required('page.arena_live')
+def api_arena_manual_signin():
+    """Staff fallback: check a visitor in from the dashboard when a kiosk is unavailable.
+    Bypasses open-hours / kiosk-enabled / email-domain checks (trusted staff action)."""
+    cfg = load_arena_config()
+    data = request.get_json(silent=True) or {}
+    kid = _clean_str(data.get("kioskId") or data.get("kiosk_id") or "kiosk-1", 40)
+    if kid not in cfg.get("kiosks", {}):
+        kid = next(iter(cfg.get("kiosks", {})), "kiosk-1")
+    kcfg = _arena_kiosk_cfg(cfg, kid)
+
+    first = _clean_str(data.get("firstName") or data.get("first_name"), 60)
+    last = _clean_str(data.get("lastName") or data.get("last_name"), 60)
+    name = _clean_str(data.get("name"), 120) or (first + " " + last).strip()
+    if not name:
+        return jsonify({"success": False, "error": "Please enter the visitor's full name."}), 400
+    email = _clean_str(data.get("email"), 120).lower()
+    reason = _clean_str(data.get("reason"), 200)
+    _u = session.get('dashboard_user') or {}
+    staff_name = _u.get('display_name') or _u.get('username') or 'Staff'
+
+    records = load_arena_signins()
+    records, _ = _arena_prune_signins(records)
+    # Staff check-in is a deliberate action — always create a fresh entry so the same
+    # person can be checked in again (e.g. they left and returned).
+
+    record = {
+        "id": uuid.uuid4().hex,
+        "name": name,
+        "first_name": first,
+        "last_name": last,
+        "email": email,
+        "kiosk_id": kid,
+        "kiosk_label": kcfg.get("label"),
+        "room": _clean_str(data.get("room"), 60) or kcfg.get("room", ""),
+        "accepted_rules": True,
+        "manual": True,
+        "reason": reason,
+        "checked_in_by": staff_name,
+        "signed_in_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    arena_db.add_signin(record)
+    log_activity("arena_manual_signin", "arena",
+                 f"{staff_name} manually checked in {name}" + (f" — {reason}" if reason else ""))
+    return jsonify({"success": True, "record": record})
