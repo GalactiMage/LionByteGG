@@ -4772,15 +4772,15 @@
         {% endif %}
 
         <div class="sidebar-footer">
-            <div class="nova-brand">
+            <button type="button" class="nova-brand nova-brand-btn" onclick="openAboutNova()" title="About Nova" aria-haspopup="dialog">
                 <div class="nova-brand-icon">
                     <img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt="Nova">
                 </div>
                 <div class="nova-brand-text">
                     <h4>Nova</h4>
-                    <span>v26.9.22</span>
+                    <span>{{ NOVA_VERSION|default('v26.12.9') }}</span>
                 </div>
-            </div>
+            </button>
         </div>
     </aside>
 
@@ -4993,7 +4993,7 @@
                                 <i class="fas fa-arrow-right-from-bracket"></i> Log Out
                             </a>
                         </div>
-                        <div class="pd-foot">Nova v26.9.22</div>
+                        <div class="pd-foot">Nova {{ NOVA_VERSION|default('v26.12.9') }}</div>
                     </div>
                 </div>
             </div>
@@ -8264,5 +8264,69 @@
     </div>
 
     {% block scripts %}{% endblock %}
+
+<style id="about-nova-css">
+.nova-brand-btn { width:100%; border:0; background:none; font:inherit; color:inherit; text-align:left; cursor:pointer; padding:6px; margin:-6px; border-radius:12px; transition:background .15s; }
+.nova-brand-btn:hover, .nova-brand-btn:focus-visible { background:rgba(124,108,242,.1); outline:none; }
+.nova-brand-btn:hover .nova-brand-text span::after { content:' · About'; color:#a99ff7; }
+#about-nova { position:fixed; inset:0; z-index:10070; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(5,6,10,.72); backdrop-filter:blur(5px); }
+#about-nova.show { display:flex; animation:anIn .2s ease; }
+@keyframes anIn { from { opacity:0; } to { opacity:1; } }
+.an-box { position:relative; width:100%; max-width:430px; border-radius:22px; overflow:hidden; text-align:center; color:var(--text-primary,#ededf0);
+  background:radial-gradient(120% 70% at 50% 0%, rgba(124,108,242,.28), transparent 60%), var(--surface,#131317); border:1px solid rgba(124,108,242,.35);
+  box-shadow:0 40px 90px -30px rgba(0,0,0,.9); animation:anPop .25s cubic-bezier(.2,.8,.2,1); }
+@keyframes anPop { from { transform:translateY(10px) scale(.97); } to { transform:none; } }
+.an-stripe { height:4px; background:linear-gradient(90deg,#7c6cf2,#cfb991,#7c6cf2); }
+.an-x { position:absolute; top:14px; right:14px; width:34px; height:34px; border-radius:10px; border:1px solid var(--border,#24242b); background:rgba(0,0,0,.2); color:var(--text-secondary,#a0a0ab); cursor:pointer; }
+.an-body { padding:30px 28px 24px; }
+.an-logo { width:84px; height:84px; margin:0 auto 14px; border-radius:22px; overflow:hidden; box-shadow:0 18px 40px -16px rgba(124,108,242,.95); border:1px solid rgba(255,255,255,.08); }
+.an-logo img { width:100%; height:100%; object-fit:cover; }
+.an-body h3 { margin:0; font-size:26px; font-weight:800; letter-spacing:-.02em; }
+.an-sub { margin:4px 0 0; font-size:13px; color:var(--text-muted,#6b6b76); }
+.an-ver { display:inline-block; margin-top:10px; padding:4px 12px; border-radius:999px; font-size:12px; font-weight:700; color:#d6d0ff; background:rgba(124,108,242,.2); }
+.an-rows { margin:22px 0 0; display:flex; flex-direction:column; gap:10px; text-align:left; }
+.an-row { display:flex; align-items:center; gap:13px; padding:13px 14px; border-radius:14px; background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.06); }
+.an-row i { width:36px; height:36px; border-radius:10px; display:grid; place-items:center; flex-shrink:0; font-size:15px; }
+.an-row small { display:block; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted,#6b6b76); }
+.an-row b { display:block; font-size:14.5px; margin-top:1px; }
+.an-legal { margin:18px 0 0; font-size:11.5px; line-height:1.55; color:var(--text-muted,#6b6b76); }
+.an-acts { display:flex; gap:8px; justify-content:center; margin-top:18px; flex-wrap:wrap; }
+.an-btn { display:inline-flex; align-items:center; gap:8px; height:38px; padding:0 16px; border-radius:10px; font:600 13px/1 inherit; cursor:pointer; border:1px solid var(--border-light,#2f2f38); background:transparent; color:var(--text-primary,#ededf0); }
+.an-btn.pri { border-color:transparent; color:#fff; background:linear-gradient(135deg,#9a8ef7,#7c6cf2); }
+</style>
+<div id="about-nova" role="dialog" aria-modal="true" aria-labelledby="an-title" onclick="if (event.target === this) closeAboutNova()">
+  <div class="an-box">
+    <div class="an-stripe"></div>
+    <button type="button" class="an-x" onclick="closeAboutNova()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+    <div class="an-body">
+      <div class="an-logo"><img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt="Nova"></div>
+      <h3 id="an-title">Nova</h3>
+      <p class="an-sub">The LionByteGG staff dashboard</p>
+      <span class="an-ver">Version {{ (NOVA_VERSION|default('v26.12.9')).lstrip('v') }}</span>
+      <div class="an-rows">
+        <div class="an-row"><i class="fas fa-building-columns" style="color:#cfb991;background:rgba(207,185,145,.15)"></i><div><small>Licensed &amp; owned by</small><b>Purdue University</b></div></div>
+        <div class="an-row"><i class="fas fa-code" style="color:#a99ff7;background:rgba(124,108,242,.16)"></i><div><small>Created by</small><b>Jay Moon</b></div></div>
+      </div>
+      <p class="an-legal">Nova and LionByteGG are licensed and owned by Purdue University. &copy; 2026 Purdue University.</p>
+      <div class="an-acts">
+        <button type="button" class="an-btn pri" onclick="aboutNovaReleaseNotes()"><i class="fas fa-wand-magic-sparkles"></i> What's new in {{ (NOVA_VERSION|default('v26.12.9')).lstrip('v') }}</button>
+        <button type="button" class="an-btn" onclick="closeAboutNova()">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function openAboutNova() { var m = document.getElementById('about-nova'); if (m) { m.classList.add('show'); var x = m.querySelector('.an-x'); if (x) x.focus(); } }
+function closeAboutNova() { var m = document.getElementById('about-nova'); if (m) m.classList.remove('show'); }
+function novaOpenWhatsNew() {
+  try { localStorage.setItem('novaGuideLastPage', 'getting-started/whats-new'); } catch (e) {}
+  if (window.novaGuide) { window.novaGuide.open(); setTimeout(function () { try { window.novaGuide.openPage('getting-started/whats-new'); } catch (e) {} }, 350); }
+}
+function aboutNovaReleaseNotes() {
+  closeAboutNova();
+  if (window.novaReleaseShow) window.novaReleaseShow(); else novaOpenWhatsNew();
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAboutNova(); });
+</script>
 </body>
 </html>

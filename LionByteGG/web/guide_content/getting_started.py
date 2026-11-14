@@ -24,6 +24,17 @@ you'll spend most of your time on shift.</p>
     page("whats-new", "What's New in Nova", "fa-wand-magic-sparkles", f"""
 <h2>What's New in Nova</h2>
 <p>A quick tour of the biggest recent changes. Each one links to its full guide page.</p>
+<h3>Nova 26.12.9: the new and improved Nova engine</h3>
+<ul>
+  <li><b>My Shift.</b> Your shift, a clock in/out button, your tasks and your hours now have their own tab in Arena Staff,
+      separate from everything else. {link("arena-staff/my-shift", "My Shift")}</li>
+  <li><b>Faster and more reliable.</b> Nova keeps working through updates and restarts, PC session timers survive a
+      restart, and problems get found and fixed faster.</li>
+  <li><b>Redesigned from the inside.</b> Nova's engine went from one 20,000-line file to 24 focused parts, one per area,
+      so every update is safer and each part can be tested on its own.</li>
+  <li><b>About Nova.</b> Click the Nova logo in the bottom-left corner to see the version, that Nova/LionByteGG is
+      licensed and owned by Purdue University, and that it was created by Jay Moon.</li>
+</ul>
 <h3>For everyone on shift</h3>
 <ul>
   <li><b>My Shift.</b> A new page at the top of the Arena Staff sidebar with your shift, a big clock in/out button,

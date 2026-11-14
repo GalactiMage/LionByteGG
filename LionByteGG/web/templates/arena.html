@@ -1965,6 +1965,7 @@ html.density-compact .pcm-floor { grid-template-columns:repeat(auto-fill,minmax(
 
 {% block content %}
 
+{% include '_nova_release_banner.html' %}
 {% set _du = session.get('dashboard_user') or {} %}
 <div class="ar-welcome">
     <div class="aw-left">

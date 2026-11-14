@@ -5,6 +5,7 @@
 
 {% block content %}
 
+{% include '_nova_release_banner.html' %}
 <!-- Live Status Header -->
 {% set _du = session.get('dashboard_user') or {} %}
 <div class="dash-welcome">

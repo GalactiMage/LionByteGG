@@ -45,7 +45,8 @@ except ImportError:  # the console degrades to logs-only without it
 
 CONSOLE_DIR = os.path.join(DATA_DIR, "console")
 CONSOLE_SOURCES = {"lionbytegg": "LionByteGG bot", "nova": "Nova server"}
-NOVA_VERSION = "v26.9.22"
+NOVA_VERSION = "v26.12.9"
+app.jinja_env.globals["NOVA_VERSION"] = NOVA_VERSION   # shown in the sidebar, account menu and About Nova
 _WS_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_APP_FILE))))
 CONSOLE_SERVICES = [
     {"id": "lionbytegg", "name": "LionByteGG", "role": "Main Discord bot", "match": "main.py", "cwd": os.path.join(_WS_ROOT, "LionByteGG"), "log": "lionbytegg"},
