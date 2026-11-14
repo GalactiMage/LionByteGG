@@ -30,13 +30,19 @@ def _env(key, default=""):
     return (os.environ.get(key) or default).strip()
 
 
+def _password(host):
+    pw = os.environ.get("EMAIL_PASSWORD", "")
+    # Google shows app passwords as "abcd efgh ijkl mnop"; the real password has no spaces.
+    return pw.replace(" ", "").strip() if "gmail" in (host or "").lower() else pw
+
+
 def config():
     return {
         "enabled": _env("EMAIL_ENABLED") in ("1", "true", "yes", "on"),
         "host": _env("EMAIL_SMTP_HOST"),
         "port": int(_env("EMAIL_SMTP_PORT", "587") or 587),
         "username": _env("EMAIL_USERNAME"),
-        "password": os.environ.get("EMAIL_PASSWORD", ""),
+        "password": _password(_env("EMAIL_SMTP_HOST")),
         "from_name": _env("EMAIL_FROM_NAME", "PNW Esports Arena"),
         "reply_to": _env("EMAIL_REPLY_TO"),
         "notify_incidents": _env("EMAIL_NOTIFY_INCIDENTS") in ("1", "true", "yes", "on"),
