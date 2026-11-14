@@ -47,9 +47,11 @@
         .status { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px;
                   border: 1px solid var(--line-2); background: rgba(0,0,0,.25); font-size: 12px; font-weight: 600; color: var(--t2); white-space: nowrap; }
         .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--t3); }
-        .status.up .dot { background: var(--ok); box-shadow: 0 0 0 0 rgba(47,182,124,.55); animation: pulse 2.2s infinite; }
+        .status .dot { position: relative; }
+        .status.up .dot { background: var(--ok); }
+        .status.up .dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: ping 2.4s ease-out infinite; will-change: transform, opacity; }
         .status.down .dot { background: var(--bad); }
-        @keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(47,182,124,0); } 100% { box-shadow: 0 0 0 0 rgba(47,182,124,0); } }
+        @keyframes ping { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
 
         .hero { margin: auto 0; padding: 48px 0; max-width: 560px; }
         .hero .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
@@ -132,10 +134,11 @@
         .auth-foot { display: none; margin-top: 28px; font-size: 12px; line-height: 1.6; color: var(--t3); text-align: center; }
 
         /* ---------- Access notice ---------- */
-        .notice { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(5,5,9,.72); backdrop-filter: blur(6px); }
-        .notice.show { display: flex; animation: fade .2s ease; }
+        .notice { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(4,4,8,.82); overscroll-behavior: contain; }
+        .notice.show { display: flex; animation: fade .15s ease; }
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-        .notice-box { width: 100%; max-width: 480px; border-radius: 18px; border: 1px solid var(--line-2); background: var(--card); box-shadow: 0 40px 90px -30px rgba(0,0,0,.9); overflow: hidden; animation: rise .25s ease; }
+        .notice-box { width: 100%; max-width: 480px; border-radius: 18px; border: 1px solid var(--line-2); background: var(--card); box-shadow: 0 30px 70px -30px rgba(0,0,0,.9); overflow: hidden; animation: pop .18s ease-out; will-change: transform, opacity; }
+        @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
         .notice-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
         .notice-head i { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: var(--warn); background: rgba(224,161,58,.13); }
         .notice-head b { font-size: 16px; }
@@ -145,30 +148,21 @@
         .notice-body li { display: flex; gap: 11px; }
         .notice-body li i { color: var(--acc-2); margin-top: 3px; width: 14px; text-align: center; }
         .notice-foot { padding: 0 20px 20px; }
-        .notice-foot button { width: 100%; height: 44px; border-radius: 11px; border: 1px solid var(--line-2); background: var(--field); color: var(--t1); font: 600 14px 'Inter'; cursor: pointer; }
-        .notice-foot button:hover { border-color: rgba(var(--acc-rgb), .6); }
+        .notice-foot button { width: 100%; height: 46px; border-radius: 11px; border: 0; color: #fff; font: 700 14.5px 'Inter'; cursor: pointer;
+                               background: linear-gradient(180deg, #8a7cf5, #6f5fe8); box-shadow: 0 1px 0 rgba(255,255,255,.18) inset; }
+        .notice-foot button:hover { filter: brightness(1.07); }
+        .notice-foot button:focus-visible { outline: 2px solid rgba(var(--acc-rgb), .55); outline-offset: 3px; }
+        .notice-foot button:focus:not(:focus-visible) { outline: none; }
 
         /* ---------- Welcome (after a successful sign-in) ---------- */
-        .welcome { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 24px;
-                   background: radial-gradient(60% 50% at 50% 40%, rgba(var(--acc-rgb), .2), transparent 70%), var(--bg); }
-        .welcome.show { display: flex; animation: fade .3s ease; }
-        .welcome.leave { animation: leave .35s ease forwards; }
-        @keyframes leave { to { opacity: 0; transform: scale(1.02); } }
-        .w-logo { width: 76px; height: 76px; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 44px -18px rgba(var(--acc-rgb), 1); animation: rise .5s ease; }
-        .w-logo img { width: 100%; height: 100%; }
-        .w-hello { margin-top: 22px; font-size: 14px; font-weight: 600; color: var(--acc-2); }
-        .w-name { margin-top: 4px; font-size: clamp(26px, 4vw, 34px); font-weight: 800; letter-spacing: -.02em; }
-        .w-role { margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--t2); border: 1px solid var(--line-2); }
-        .w-role .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-        .w-steps { margin-top: 26px; display: grid; gap: 10px; text-align: left; min-width: 250px; }
-        .w-step { display: flex; align-items: center; gap: 11px; font-size: 13.5px; color: var(--t3); transition: color .2s; }
-        .w-step .ic { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line-2); display: grid; place-items: center; font-size: 9px; color: transparent; transition: all .2s; }
-        .w-step.active { color: var(--t1); }
-        .w-step.active .ic { border-color: var(--acc-2); border-top-color: transparent; animation: spin .8s linear infinite; }
-        .w-step.done { color: var(--t2); }
-        .w-step.done .ic { background: var(--ok); border-color: var(--ok); color: #fff; animation: none; }
-        .w-bar { margin-top: 26px; width: 250px; height: 3px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
-        .w-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--acc), var(--gold)); transition: width .35s ease; }
+        .welcome { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 22px;
+                   text-align: center; padding: 24px; background: var(--bg); }
+        .welcome.show { display: flex; }
+        .welcome .ring { width: 54px; height: 54px; border-radius: 50%; border: 3px solid rgba(var(--acc-rgb), .2); border-top-color: var(--acc-2);
+                         animation: spin .8s linear infinite; will-change: transform; }
+        .welcome h2 { font-size: clamp(22px, 3.2vw, 28px); font-weight: 700; letter-spacing: -.01em; color: var(--t1); opacity: 0; animation: wIn .35s ease .05s forwards; }
+        .welcome h2 span { color: var(--acc-2); }
+        @keyframes wIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
         /* ---------- Responsive ---------- */
         @media (max-width: 1020px) {
@@ -303,18 +297,9 @@
 </div>
 
 <!-- Welcome (after a successful sign-in) -->
-<div class="welcome" id="loadingOverlay" aria-live="polite">
-    <div class="w-logo"><img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt="Nova"></div>
-    <div class="w-hello" id="welcomeHello">Welcome back</div>
-    <div class="w-name" id="welcomeTitle">Nova</div>
-    <div class="w-role" id="welcomeRole" hidden><span class="dot"></span><span id="welcomeRoleText"></span></div>
-    <div class="w-steps">
-        <div class="w-step" id="chk1"><span class="ic"><i class="fas fa-check"></i></span>Identity verified</div>
-        <div class="w-step" id="chk2"><span class="ic"><i class="fas fa-check"></i></span>Loading your permissions</div>
-        <div class="w-step" id="chk3"><span class="ic"><i class="fas fa-check"></i></span>Preparing your dashboard</div>
-    </div>
-    <div class="w-bar"><i id="loadingBarFill"></i></div>
-    <p class="sr-only" id="loadingStatus">Signing you in…</p>
+<div class="welcome" id="loadingOverlay" role="status" aria-live="polite">
+    <div class="ring" aria-hidden="true"></div>
+    <h2>Welcome, <span id="welcomeTitle">back</span></h2>
 </div>
 
 <script>
@@ -411,7 +396,7 @@
                 var left = res.attempts_left;
                 showError('Couldn\'t sign you in', (res.error || 'The username or password is incorrect') +
                     (typeof left === 'number' && left <= 3 ? '. ' + left + ' attempt' + (left === 1 ? '' : 's') + ' left before a short lockout.' : '.'));
-                pass.select();
+                pass.focus();
                 return;
             }
             try { if (remember.checked) localStorage.setItem(REMEMBER_KEY, u); else localStorage.removeItem(REMEMBER_KEY); } catch (err) {}
@@ -422,26 +407,18 @@
         }
     });
 
-    // Short welcome, then the real sign-in (the server checks everything again)
+    // Welcome screen, then the real sign-in (the server checks everything again).
+    // The overlay is never hidden: it stays on screen until the browser shows the dashboard,
+    // so the login page never flashes back in between.
     function welcome(res, u) {
-        var ov = $('loadingOverlay'), bar = $('loadingBarFill'), status = $('loadingStatus');
-        $('welcomeHello').textContent = greeting + ',';
         $('welcomeTitle').textContent = res.display_name || u;
-        if (res.role) { $('welcomeRoleText').textContent = res.role; $('welcomeRole').hidden = false; }
-        ov.classList.add('show');
-        var chk = [$('chk1'), $('chk2'), $('chk3')];
-        var step = function (i, pct, txt) {
-            if (i > 0) { chk[i - 1].classList.remove('active'); chk[i - 1].classList.add('done'); }
-            if (chk[i]) chk[i].classList.add('active');
-            bar.style.width = pct + '%'; status.textContent = txt;
-        };
-        [[250, function () { step(0, 30, 'Verifying identity'); }],
-         [600, function () { step(1, 60, 'Loading your permissions'); }],
-         [950, function () { step(2, 85, 'Preparing your dashboard'); }],
-         [1300, function () { step(3, 100, 'Opening Nova'); }],
-         [1500, function () { ov.classList.add('leave'); }],
-         [1700, function () { form.submit(); }]].forEach(function (s) { setTimeout(s[1], s[0]); });
+        $('loadingOverlay').classList.add('show');
+        setTimeout(function () { form.submit(); }, 450);
     }
+    // Coming back with the browser's Back button: don't leave the welcome screen stuck on.
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) { $('loadingOverlay').classList.remove('show'); setBusy(false); pass.value = ''; }
+    });
 
     // Failed-attempt cooldown (enforced on the server; this only shows it)
     var lockedUntil = 0, lockTimer = null, lockTotal = 0;
