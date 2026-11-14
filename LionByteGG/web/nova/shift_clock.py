@@ -725,6 +725,74 @@ def arena_my_shift():
     return render_template('my_shift.html')
 
 
+def _ls_iso_date(d):
+    """Shift dates are ISO, but older board entries can be m/d/yy."""
+    d = str(d or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+        return d
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{2,4})", d)
+    if m:
+        y = int(m.group(3)); y = y + 2000 if y < 100 else y
+        return f"{y:04d}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
+    return d
+
+
+def _team_schedule(my_did=None, days=7):
+    """The published LionShift schedule for the next `days` days (today first), with who's
+    actually working each shift after picked-up offers and approved trades."""
+    from datetime import date as _date
+    today = _date.fromisoformat(_ls_today())
+    dates = [(today + timedelta(days=i)).isoformat() for i in range(days)]
+    schedules = [s for s in (load_json_file(LIONSHIFT_SCHEDULES, []) or []) if isinstance(s, dict) and s.get("status", "published") != "draft"]
+    board = list(((load_json_file(LIONSHIFT_SHIFT_BOARD, {}) or {}).get("shift_board", {}) or {}).values())
+    trades = [t for t in (load_json_file(LIONSHIFT_TRADES, []) or []) if isinstance(t, dict) and t.get("status") == "approved"]
+    workers = {str(w.get("id") or w.get("discord_id")): w for w in (load_json_file(LIONSHIFT_WORKERS, []) or []) if isinstance(w, dict)}
+    me = str(my_did) if my_did else None
+    out_days, mine_days, sched_name = [], [], None
+    for d in dates:
+        items, seen = [], set()
+        for s in schedules:
+            for sh in s.get("shifts") or []:
+                if sh.get("date") != d:
+                    continue
+                wid, stype = str(sh.get("worker_id") or ""), sh.get("type") or "mid"
+                key = (wid, stype, sh.get("start"), sh.get("end"))
+                if key in seen:
+                    continue
+                seen.add(key)
+                if d == dates[0] and not sched_name:
+                    sched_name = s.get("name")
+                offer = next((o for o in board if str(o.get("worker_id")) == wid and _ls_iso_date(o.get("date")) == d
+                              and (o.get("shift_type") or stype) == stype), None)
+                trade = next((t for t in trades if str(t.get("requester_id")) == wid and _ls_iso_date(t.get("date")) == d), None)
+                cover_id, cover_name = None, None
+                if offer and offer.get("taken_by"):
+                    cover_id = str(offer["taken_by"])
+                    cover_name = offer.get("taken_by_name") or (workers.get(cover_id) or {}).get("name")
+                elif trade:
+                    cover_id = str(trade.get("target_id") or "")
+                    cover_name = trade.get("target_name") or (workers.get(cover_id) or {}).get("name")
+                actual = cover_id or wid
+                w = workers.get(wid) or {}
+                aw = workers.get(actual) or {}
+                v = _ls_shift_view(sh, "schedule")
+                _ls_add_timing(v)
+                v.update(worker_id=wid, worker_name=sh.get("worker_name") or w.get("name") or "Unassigned",
+                         avatar_url=w.get("avatar_url"), notes=sh.get("notes") or "",
+                         covered_by=cover_name if cover_id else None, cover_avatar=aw.get("avatar_url") if cover_id else None,
+                         offered=bool(offer and not offer.get("taken_by")),
+                         mine=bool(me and actual == me), gave_away=bool(me and wid == me and cover_id),
+                         on_shift=bool(d == dates[0] and aw.get("clocked_in")))
+                v.pop("schedule", None)
+                items.append(v)
+        items.sort(key=lambda x: (x.get("start") or "", x.get("worker_name") or ""))
+        if any(i["mine"] for i in items):
+            mine_days.append(d)
+        out_days.append({"date": d, "shifts": items})
+    return {"today": dates[0], "days": out_days, "mine_days": mine_days, "schedule_name": sched_name,
+            "has_any": any(dd["shifts"] for dd in out_days)}
+
+
 @app.route('/api/my-shift')
 @api_auth_required
 @api_perm_required('arena.webclock')
@@ -734,6 +802,11 @@ def api_my_shift():
            "is_student_worker": me["is_student_worker"], "enforce": me["enforce"], "status": me["status"],
            "tasks_left": me["tasks_left"], "tasks_block": me["tasks_block"], "session": None, "tasks": [], "preview": [],
            "history": [], "stats": None, "wellness": None, "now": shift_track_db.utcnow()}
+    try:
+        out["schedule"] = _team_schedule(me["worker"]["discord_id"] if me["linked"] else None)
+    except Exception as e:
+        logger.warning(f"[MYSHIFT] schedule widget: {e}")
+        out["schedule"] = None
     if me["linked"]:
         did = me["worker"]["discord_id"]
         if me["session_id"]:
