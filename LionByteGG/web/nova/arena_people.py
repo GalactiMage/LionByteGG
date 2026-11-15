@@ -46,10 +46,12 @@ def api_arena_students():
     students = arena_db.list_students(query)
     watch = {(_norm_email(w.get("email"))): w.get("mode") for w in arena_db.watchlist_all()}
     live = _arena_live_sessions_by_email()
+    suspended = arena_db.suspended_hashes()
     for s in students:
         em = _norm_email(s.get("email"))
         s["status"] = watch.get(em, "")  # '', 'watch', or 'ban'
         s["live"] = em in live           # currently logged in on a station
+        s["suspended"] = arena_db._email_hash(em) in suspended
     return jsonify({"success": True, "students": students})
 
 
@@ -108,6 +110,9 @@ def api_arena_student():
             "wellness_refusal_count": wellness_refusal_count,
             "wellness_reset_info": wellness_reset_info,
             "equipment_checkouts": equipment_checkouts,
+            "suspension": arena_db.suspension_active(email),
+            "suspension_history": arena_db.suspension_history(email),
+            "can_suspend": _is_full_access_user(),
         },
     })
 
@@ -166,6 +171,9 @@ def api_arena_student_edit():
         return jsonify({"success": False, "error": "Enter a valid new email."}), 400
     if not new_name and not new_email:
         return jsonify({"success": False, "error": "Nothing to update."}), 400
+    if new_email and new_email != email and arena_db.suspension_active(email):
+        return jsonify({"success": False, "error": "This student is suspended. An admin needs to lift the suspension "
+                                                   "before their email can be changed."}), 409
     arena_db.update_student(email, new_name=new_name or None, new_email=new_email)
     try:
         puid_db.update_by_email(email, new_name=new_name or None, new_email=new_email)
@@ -195,6 +203,154 @@ def api_arena_student_reset():
     log_activity("arena_student_reset", "arena", f"{_arena_staff_name()} reset account for {email}")
     arena_db.log_staff_action(_arena_staff_name(), "student_reset", email, f"Reset PUID registration for {email}")
     return jsonify({"success": True, "reset": bool(removed), "email": email})
+
+
+# -- Suspensions (admins only) ------------------------------------------------
+# A suspended student can't check in at a kiosk, sign in on a PC, redeem a booking code or
+# book online, and staff can't sign them in or book for them, until an admin lifts it.
+
+SUSPENDED_KIOSK_MESSAGE = "Your arena access is suspended. Please speak with a staff member at the front desk."
+
+
+def _student_name_for(email):
+    for v in arena_db.get_visits(email, limit=10):
+        if v.get("name"):
+            return v["name"]
+    return ""
+
+
+def _live_machine_uuid(email):
+    """The PC this student is logged in on right now, if any."""
+    from .arena_public import _norm_email
+    from .ggleap import _arena_session_track
+    for uid, tr in list(_arena_session_track.items()):
+        if _norm_email(tr.get("email")) == email:
+            return uid
+    return None
+
+
+def _suspend_cancel_bookings(email, staff):
+    """Cancel every upcoming booking / event request for this email. Returns how many."""
+    import time as _time
+    import booking_db
+    now_ts, n = int(_time.time()), 0
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    for bk in booking_db.history_for_email(email, limit=100):
+        if bk.get("status") in ("booked", "pending", "approved") and int(bk.get("end_ts") or 0) > now_ts:
+            booking_db.update(bk["id"], status="cancelled", cancelled_at=now_iso, cancelled_by=staff,
+                              cancel_reason="Arena access suspended")
+            n += 1
+    return n
+
+
+def _send_now_then_retry(to, subject, text, html_body, kind):
+    """Try once right away so the admin sees the real result; if that fails, keep
+    retrying in the background. Returns (sent_now, error)."""
+    if not mailer.is_ready():
+        return False, "Email isn't set up on this server, so no email was sent."
+    ok, err = mailer.send_now(to, subject, text, html_body, kind=kind, attempts=1)
+    if not ok and err and "refused" not in err and "rejected" not in err:
+        mailer.send_async(to, subject, text, html_body, kind=kind)
+        err += " (Nova will keep retrying in the background.)"
+    return ok, err
+
+
+@app.route('/api/arena/student/suspend', methods=['POST'])
+@api_auth_required
+def api_arena_student_suspend():
+    """Admins: lock a student's arena access, with a reason, and email them about it."""
+    from .arena_public import _norm_email
+    from .ggleap import _arena_cancel_session_internal
+    import email_templates
+    if not _is_full_access_user():
+        return jsonify({"success": False, "error": "Only admins can suspend students."}), 403
+    data = request.get_json(silent=True) or {}
+    email = _norm_email(data.get("email"))
+    if not email or "@" not in email:
+        return jsonify({"success": False, "error": "A valid email is required."}), 400
+    reason = _clean_str(data.get("reason"), 500)
+    if len(reason) < 5:
+        return jsonify({"success": False, "error": "Please write the reason. The student will see it in their email."}), 400
+    if arena_db.suspension_active(email):
+        return jsonify({"success": False, "error": "This student is already suspended."}), 409
+    name = _clean_str(data.get("name"), 120) or _student_name_for(email)
+    staff = _arena_staff_name()
+    rec = arena_db.suspension_add(email, name, reason, staff)
+    if not rec:
+        return jsonify({"success": False, "error": "This student is already suspended."}), 409
+
+    cancelled = 0
+    if data.get("cancel_bookings", True) is not False:
+        try:
+            cancelled = _suspend_cancel_bookings(email, staff)
+        except Exception as e:
+            logger.warning(f"[SUSPEND] cancelling bookings for {email} failed: {e}")
+    session_result = None
+    if data.get("end_session"):
+        uid = _live_machine_uuid(email)
+        if uid:
+            ok, action, mname, err = _arena_cancel_session_internal(uid)
+            session_result = {"ok": bool(ok), "machine": mname, "action": action, "error": err}
+    emailed, email_error = False, None
+    if data.get("notify", True) is not False:
+        subject, text, html_body = email_templates.student_suspended(name=name, reason=reason, bookings_cancelled=cancelled)
+        emailed, email_error = _send_now_then_retry(email, subject, text, html_body, "suspension")
+    arena_db.suspension_update(rec["id"], emailed=emailed, bookings_cancelled=cancelled)
+
+    detail = f"Suspended {name or email}: {reason}" + (f" ({cancelled} booking(s) cancelled)" if cancelled else "")
+    log_activity("arena_student_suspend", "arena", f"{staff} suspended {email}")
+    arena_db.log_staff_action(staff, "student_suspend", email, detail)
+    return jsonify({"success": True, "suspension": arena_db.suspension_active(email), "emailed": emailed,
+                    "email_error": email_error, "bookings_cancelled": cancelled, "session": session_result})
+
+
+@app.route('/api/arena/student/suspend/preview')
+@api_auth_required
+def api_arena_student_suspend_preview():
+    """Admins: the exact email the student will get, with the reason typed so far."""
+    import email_templates
+    if not _is_full_access_user():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    name = _clean_str(request.args.get("name"), 120) or "Student"
+    if request.args.get("kind") == "lift":
+        _s, _t, html_body = email_templates.student_reinstated(name=name, note=_clean_str(request.args.get("note"), 500),
+                                                               logo_src="/static/images/pnw-logo.png")
+    else:
+        _s, _t, html_body = email_templates.student_suspended(
+            name=name, reason=_clean_str(request.args.get("reason"), 500) or "(The reason you write will appear here.)",
+            bookings_cancelled=int(request.args.get("bookings") or 0) if str(request.args.get("bookings") or "0").isdigit() else 0,
+            logo_src="/static/images/pnw-logo.png")
+    resp = make_response(html_body)
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route('/api/arena/student/unsuspend', methods=['POST'])
+@api_auth_required
+def api_arena_student_unsuspend():
+    """Admins: lift a suspension (optionally with a note), and let the student know."""
+    from .arena_public import _norm_email
+    import email_templates
+    if not _is_full_access_user():
+        return jsonify({"success": False, "error": "Only admins can lift a suspension."}), 403
+    data = request.get_json(silent=True) or {}
+    email = _norm_email(data.get("email"))
+    if not email or "@" not in email:
+        return jsonify({"success": False, "error": "A valid email is required."}), 400
+    note = _clean_str(data.get("note"), 500)
+    staff = _arena_staff_name()
+    rec = arena_db.suspension_lift(email, staff, note)
+    if not rec:
+        return jsonify({"success": False, "error": "This student isn't suspended."}), 404
+    emailed, email_error = False, None
+    if data.get("notify", True) is not False:
+        subject, text, html_body = email_templates.student_reinstated(name=rec.get("name") or _student_name_for(email), note=note)
+        emailed, email_error = _send_now_then_retry(email, subject, text, html_body, "reinstated")
+    log_activity("arena_student_unsuspend", "arena", f"{staff} lifted the suspension for {email}")
+    arena_db.log_staff_action(staff, "student_unsuspend", email,
+                              f"Lifted suspension for {rec.get('name') or email}" + (f": {note}" if note else ""))
+    return jsonify({"success": True, "emailed": emailed, "email_error": email_error})
 
 
 # -- Arena incident reports ------------------------------------------------
@@ -324,7 +480,7 @@ def _email_incident_to_student(rid, email, name, title, itype, when, location, a
     import email_templates
     subject, text, html_body = email_templates.incident_student(rid=rid, name=name, title=title, itype=itype, when=when,
                                                                 location=location, action_taken=action_taken)
-    ok = mailer.send_async(email, subject, text, html_body)
+    ok = mailer.send_async(email, subject, text, html_body, kind="incident_student")
     if ok:
         arena_db.log_staff_action(_arena_staff_name(), "incident_emailed", title, f"Incident notice emailed to {email}")
     return ok
@@ -362,7 +518,7 @@ def _email_incident_all(rid, data, title, itype, severity, priority, desc, actio
                 students_emailed=emailed, include_description=bool(s.get("director_include_description", True)),
                 nova_url=SIGNAGE_PUBLIC_URL)
             for d in directors:
-                mailer.send_async(d, subject, text, html_body)
+                mailer.send_async(d, subject, text, html_body, kind="incident_director")
             arena_db.log_staff_action(_arena_staff_name(), "incident_emailed_directors", title,
                                        f"Incident report emailed to {len(directors)} director(s)")
         return bool(emailed)
@@ -392,21 +548,35 @@ def api_email_test():
     if not _is_full_access_user():
         return jsonify({"success": False, "error": "Admins only"}), 403
     data = request.get_json(silent=True) or {}
-    to = _norm_email(data.get("to"))
-    if not to or "@" not in to:
-        return jsonify({"success": False, "error": "Enter an email address to send the test to"}), 400
     kind = data.get("kind") or "test"
     if kind != "test" and kind not in EMAIL_SAMPLE_KINDS:
         return jsonify({"success": False, "error": "Unknown email type"}), 400
+    if data.get("to") == "directors":
+        targets = list(mailer.email_settings().get("director_emails") or [])
+        if not targets:
+            return jsonify({"success": False, "error": "Add at least one director email first (Incident reports card)."}), 400
+    else:
+        to = _norm_email(data.get("to"))
+        if not to or "@" not in to:
+            return jsonify({"success": False, "error": "Enter an email address to send the test to"}), 400
+        targets = [to]
     if kind == "test":
-        ok, err = mailer.send_now(to, "Nova email test", "Email from Nova is working." + mailer.text_footer(),
-                                  mailer.render("Email is working", mailer.paragraph(
-                                      "This is a test email from Nova. If you can read this, email notifications are set up correctly.")))
+        subject, text, html_body = ("Nova email test", "Email from Nova is working." + mailer.text_footer(),
+                                    mailer.render("Email is working", mailer.paragraph(
+                                        "This is a test email from Nova. If you can read this, email notifications are set up correctly.")))
     else:
         subject, text, html_body = _email_sample(kind)
-        ok, err = mailer.send_now(to, "[Sample] " + subject, text, html_body)
-    log_activity("email_test", "settings", f"Test email ({kind}) to {to}: {'sent' if ok else 'failed: ' + str(err)}")
-    return jsonify({"success": ok, "error": err})
+        subject = "Sample: " + subject
+    results = []
+    for t in targets[:25]:
+        ok, err = mailer.send_now(t, subject, text, html_body, kind="test" if kind == "test" else "sample")
+        results.append({"to": t, "ok": ok, "error": err})
+    sent = [r["to"] for r in results if r["ok"]]
+    failed = [r for r in results if not r["ok"]]
+    log_activity("email_test", "settings", f"Test email ({kind}) to {', '.join(targets)}: "
+                 + (f"{len(sent)} sent" + (f", {len(failed)} failed" if failed else "")))
+    return jsonify({"success": not failed, "error": "; ".join(f"{r['to']}: {r['error']}" for r in failed) or None,
+                    "results": results, "sent": sent})
 
 
 # ---- Email settings (Settings > Nova > Email & Notifications) + previews ----
@@ -419,6 +589,8 @@ EMAIL_SAMPLE_KINDS = {
     "event_approved": "Event approved",
     "event_declined": "Event declined",
     "booking_cancelled": "Booking cancelled",
+    "student_suspended": "Access suspended (to the student)",
+    "student_reinstated": "Access restored (to the student)",
 }
 
 
@@ -448,6 +620,12 @@ def _email_sample(kind, logo_src=None):
         return T.event_decided(bk=bk, details=ev, approved=kind == "event_approved",
                                reason="" if kind == "event_approved" else "The arena is booked for a Varsity match that night.",
                                manage_url=url, logo_src=logo_src)
+    if kind == "student_suspended":
+        return T.student_suspended(name="Jordan Blake", reason="Repeated violations of the arena's food and drink policy after two written warnings.",
+                                   bookings_cancelled=1, logo_src=logo_src)
+    if kind == "student_reinstated":
+        return T.student_reinstated(name="Jordan Blake", note="Thanks for meeting with Shaun. Please review the arena rules posted at the front desk.",
+                                    logo_src=logo_src)
     return T.booking_cancelled(bk=bk, by_staff=True, reason="The arena is closing early for maintenance.", manage_url=url, logo_src=logo_src)
 
 
@@ -462,7 +640,16 @@ def api_settings_email():
             return jsonify({"success": False, "error": err}), 400
         log_activity("email_settings", "settings", "Updated email & notification settings")
     return jsonify({"success": True, "settings": mailer.email_settings(), "status": mailer.status(),
-                    "samples": [[k, v] for k, v in EMAIL_SAMPLE_KINDS.items()]})
+                    "samples": [[k, v] for k, v in EMAIL_SAMPLE_KINDS.items()], "log": mailer.recent_sends(40)})
+
+
+@app.route('/api/settings/email/log')
+@api_auth_required
+def api_settings_email_log():
+    """Admins: the last emails Nova tried to send, newest first."""
+    if not _is_full_access_user():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    return jsonify({"success": True, "log": mailer.recent_sends(40)})
 
 
 @app.route('/api/email/preview/<kind>')

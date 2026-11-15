@@ -289,6 +289,13 @@ def _signin_guard(cfg, email, name, kid, is_pc):
     Bans, watches and blocked attempts are recorded as flags so staff see them in Nova."""
     kcfg = _arena_kiosk_cfg(cfg, kid)
     email = _norm_email(email)
+    # Suspensions (set by an admin) come first and can't be bypassed by any setting.
+    susp = arena_db.suspension_active(email) if email else None
+    if susp:
+        from .arena_people import SUSPENDED_KIOSK_MESSAGE
+        _arena_add_flag("suspended", "high", email, name, kid, kcfg,
+                        f"Suspended account (by {susp.get('suspended_by') or 'an admin'})")
+        return False, SUSPENDED_KIOSK_MESSAGE
     # Ban / watch list applies even when the numeric guards are turned off.
     w = _arena_watch_entry(cfg, email)
     if w:
@@ -408,6 +415,9 @@ def api_arena_manual_signin():
     reason = _clean_str(data.get("reason"), 200)
     _u = session.get('dashboard_user') or {}
     staff_name = _u.get('display_name') or _u.get('username') or 'Staff'
+    if email and arena_db.suspension_active(_norm_email(email)):
+        return jsonify({"success": False, "error": f"{name}'s arena access is suspended. An admin has to lift the "
+                                                   "suspension (Students, open their profile) before they can check in."}), 403
 
     records = load_arena_signins()
     records, _ = _arena_prune_signins(records)

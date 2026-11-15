@@ -21,17 +21,21 @@ import io
 import os
 import ssl
 import json
+import time
 import smtplib
 import logging
 import threading
 import html as _html
+from datetime import datetime
 from email.message import EmailMessage
-from email.utils import formataddr, make_msgid
+from email.utils import formataddr, make_msgid, formatdate
 
 logger = logging.getLogger("LionByteGG")
 
 _WEB_DIR = os.path.dirname(os.path.abspath(__file__))
 SETTINGS_FILE = os.path.join(os.path.dirname(_WEB_DIR), "data", "email_settings.json")
+LOG_FILE = os.path.join(os.path.dirname(_WEB_DIR), "data", "email_log.json")
+LOG_KEEP = 300
 LOGO_FILE = os.path.join(_WEB_DIR, "static", "images", "pnw-logo.png")
 LOGO_CID = "pnwlogo"
 
@@ -182,7 +186,9 @@ def _build(to, subject, text, html_body=None):
     msg["To"] = to
     if c["reply_to"]:
         msg["Reply-To"] = c["reply_to"]
+    msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=(c["username"].split("@")[-1] or "nova.local"))
+    msg["Auto-Submitted"] = "auto-generated"
     msg["X-Auto-Response-Suppress"] = "OOF, AutoReply"
     msg.set_content(text)
     if html_body:
@@ -195,13 +201,13 @@ def _build(to, subject, text, html_body=None):
     return msg
 
 
-def send_now(to, subject, text, html_body=None):
-    """Send immediately (blocking). Returns (ok, error)."""
-    if not is_ready():
-        return False, "Email isn't set up yet (see EMAIL_* in the server's .env file)"
-    to = (to or "").strip()
-    if "@" not in to or "\n" in to or "\r" in to:
-        return False, "Invalid recipient address"
+# Errors worth retrying (the server was busy or the connection dropped). A wrong password or
+# a refused address won't fix itself, so those fail straight away.
+_TRANSIENT = (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, ConnectionError, TimeoutError, OSError)
+
+
+def _send_once(to, subject, text, html_body):
+    """One attempt. Returns (ok, error, retry_makes_sense)."""
     c = config()
     try:
         msg = _build(to, subject, text, html_body)
@@ -215,22 +221,82 @@ def send_now(to, subject, text, html_body=None):
                 s.starttls(context=ctx)
                 s.login(c["username"], c["password"])
                 s.send_message(msg)
-        logger.info(f"[EMAIL] sent '{subject}' to {to}")
-        return True, None
+        return True, None, False
     except smtplib.SMTPAuthenticationError:
-        err = "The mail server rejected the username/password (use an app password)"
+        return False, "The mail server rejected the username/password (use an app password)", False
+    except smtplib.SMTPRecipientsRefused:
+        return False, "The mail server refused this address", False
+    except smtplib.SMTPResponseException as e:
+        # 4xx = try again later, 5xx = permanent
+        return False, f"Mail server said {e.smtp_code}: {(e.smtp_error or b'').decode('utf-8', 'replace')[:160]}", 400 <= e.smtp_code < 500
+    except _TRANSIENT as e:
+        return False, f"{type(e).__name__}: {e}", True
     except Exception as e:
-        err = f"{type(e).__name__}: {e}"
-    logger.warning(f"[EMAIL] failed to send '{subject}' to {to}: {err}")
-    return False, err
+        return False, f"{type(e).__name__}: {e}", False
 
 
-def send_async(to, subject, text, html_body=None):
-    """Fire-and-forget. Returns False straight away if email isn't configured."""
+def send_now(to, subject, text, html_body=None, *, kind="", attempts=1):
+    """Send (blocking). Retries temporary failures up to `attempts` times. Returns (ok, error).
+    Every result goes in the delivery log (Settings > Email & Notifications)."""
+    if not is_ready():
+        return False, "Email isn't set up yet (see EMAIL_* in the server's .env file)"
+    to = (to or "").strip()
+    if "@" not in to or "\n" in to or "\r" in to:
+        return False, "Invalid recipient address"
+    ok, err, tries = False, None, 0
+    for tries in range(1, max(1, attempts) + 1):
+        ok, err, again = _send_once(to, subject, text, html_body)
+        if ok or not again or tries >= attempts:
+            break
+        time.sleep(min(60, 5 * 3 ** (tries - 1)))        # 5s, 15s, 45s
+    if ok:
+        logger.info(f"[EMAIL] sent '{subject}' to {to}" + (f" (after {tries} tries)" if tries > 1 else ""))
+    else:
+        logger.warning(f"[EMAIL] failed to send '{subject}' to {to}: {err}")
+    _log_send(to, subject, ok, err, kind, tries)
+    return ok, err
+
+
+def send_async(to, subject, text, html_body=None, kind=""):
+    """Send in the background (with retries), so the page that triggered it never waits.
+    Returns False straight away if email isn't configured."""
     if not is_ready():
         return False
-    threading.Thread(target=send_now, args=(to, subject, text, html_body), daemon=True).start()
+    threading.Thread(target=send_now, args=(to, subject, text, html_body),
+                     kwargs={"kind": kind, "attempts": 4}, daemon=True).start()
     return True
+
+
+# ---------------------------------------------------------------- delivery log
+
+_log_lock = threading.Lock()
+
+
+def _log_send(to, subject, ok, err, kind, tries):
+    try:
+        with _log_lock:
+            rows = recent_sends(LOG_KEEP)
+            rows.insert(0, {"at": datetime.now().isoformat(timespec="seconds"), "to": to, "subject": subject[:200],
+                            "ok": bool(ok), "error": (err or "")[:240], "kind": kind or "", "tries": tries})
+            os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
+            tmp = LOG_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(rows[:LOG_KEEP], f)
+            os.replace(tmp, LOG_FILE)
+    except Exception as e:
+        logger.warning(f"[EMAIL] could not write the delivery log: {e}")
+
+
+def recent_sends(limit=50):
+    """Newest first: [{at, to, subject, ok, error, kind, tries}]."""
+    try:
+        with open(LOG_FILE, encoding="utf-8") as f:
+            rows = json.load(f)
+        return rows[:limit] if isinstance(rows, list) else []
+    except FileNotFoundError:
+        return []
+    except Exception:
+        return []
 
 
 # ---------------------------------------------------------------- the email layout
@@ -319,7 +385,6 @@ def layout(*, heading, intro_html, body_html="", badge=None, badge_color="gray",
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{esc(heading)}</title></head>
 <body style="margin:0;padding:0;background:#f3f4f6;-webkit-text-size-adjust:100%;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f3f4f6;font-size:1px;line-height:1px;">{esc(preheader)}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f4f6" style="background:#f3f4f6;">
 <tr><td align="center" style="padding:28px 12px;">
   <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid {LINE};border-radius:16px;border-collapse:separate;overflow:hidden;">

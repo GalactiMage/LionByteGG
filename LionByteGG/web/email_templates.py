@@ -109,7 +109,7 @@ def incident_director(*, rid, title, itype, severity, priority, description, fil
     text = _text([f"{filed_by or 'A staff member'} filed a new incident report{' (URGENT)' if urgent else ''}: {title}"], text_rows)
     if nova_url:
         text += f"\nOpen it in Nova: {nova_url.rstrip('/')}/arena/reports\n"
-    return f"{'[URGENT] ' if urgent else ''}New incident report: {title}", text, html
+    return f"{'Urgent incident report' if urgent else 'New incident report'}: {title}", text, html
 
 
 # ---------------------------------------------------------------- bookings
@@ -193,3 +193,56 @@ def booking_cancelled(*, bk, by_staff=False, reason="", manage_url="", logo_src=
     text = _text([f"Hi {first},", "", "Arena staff cancelled your booking." if by_staff else "Your booking was cancelled."]
                  + ([f"Reason: {reason}"] if reason and by_staff else []), rows)
     return f"Booking cancelled: {bk.get('day_nice')} at {bk.get('start_label')}", text, html
+
+
+# ---------------------------------------------------------------- account suspension
+
+def _now_label():
+    return datetime.now().strftime("%b %d, %Y at %I:%M %p").replace(" 0", " ")
+
+
+def student_suspended(*, name, reason, when="", bookings_cancelled=0, logo_src=None):
+    """Sent when an admin suspends a student's arena access."""
+    first = _first(name)
+    when = when or _now_label()
+    rows = [("Status", "Suspended"), ("Effective", when),
+            ("Applies to", "Kiosk check-in, PC sign-in and online booking")]
+    if bookings_cancelled:
+        rows.append(("Upcoming bookings", f"{bookings_cancelled} cancelled"))
+    intro = (paragraph(f"Hi {esc(first)},")
+             + paragraph("Your access to the <b>PNW Esports Arena</b> has been <b>suspended</b>, effective immediately."))
+    body = (note_box("Reason", reason, "#dc2626", "#fef2f2")
+            + details_table(rows)
+            + note_box("What you need to do",
+                       "Please meet with the arena staff to get this situated. Stop by the front desk during open hours, "
+                       "or reply to this email to set up a time.\n"
+                       "Until then, you won't be able to check in at the kiosks, sign in on a PC or book a station."))
+    html = layout(heading="Your arena access is suspended", badge="Access suspended", badge_color="red",
+                  intro_html=intro, body_html=body,
+                  reason="You're receiving this because your arena access was suspended.", logo_src=logo_src)
+    text = _text([f"Hi {first},", "",
+                  "Your access to the PNW Esports Arena has been suspended, effective immediately.", "",
+                  f"Reason: {reason}", "",
+                  "Please meet with the arena staff to get this situated. Stop by the front desk during open hours, "
+                  "or reply to this email to set up a time. Until then, you won't be able to check in at the kiosks, "
+                  "sign in on a PC or book a station."], rows)
+    return "Your PNW Esports Arena access is suspended", text, html
+
+
+def student_reinstated(*, name, note="", logo_src=None):
+    """Sent when an admin lifts a suspension."""
+    first = _first(name)
+    intro = (paragraph(f"Hi {esc(first)},")
+             + paragraph("Good news: your access to the <b>PNW Esports Arena</b> has been <b>restored</b>. "
+                         "You can check in at the kiosks, sign in on a PC and book stations again."))
+    body = (note_box("Note from staff", note, "#16a34a", "#f0fdf4") if (note or "").strip() else "")
+    body += paragraph("Thanks for meeting with us. We'll see you at the arena!")
+    html = layout(heading="Your arena access is restored", badge="Access restored", badge_color="green",
+                  intro_html=intro, body_html=body,
+                  reason="You're receiving this because your arena access was restored.", logo_src=logo_src)
+    text = _text([f"Hi {first},", "",
+                  "Your access to the PNW Esports Arena has been restored. You can check in at the kiosks, "
+                  "sign in on a PC and book stations again."]
+                 + (["", f"Note from staff: {note}"] if (note or "").strip() else [])
+                 + ["", "Thanks for meeting with us. We'll see you at the arena!"])
+    return "Your PNW Esports Arena access is restored", text, html

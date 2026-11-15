@@ -127,6 +127,20 @@
 .sh input:disabled, .sh select:disabled, .sh textarea:disabled { opacity:.6; cursor:not-allowed; }
 .sh input.bad { border-color:var(--sh-bad); box-shadow:0 0 0 3px rgba(229,83,75,.15); }
 .sh-in-text { width:300px; max-width:100%; }
+.em-log-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 10px; font-size:12.5px; color:var(--sh-t3); }
+.em-log { display:flex; flex-direction:column; border:1px solid var(--sh-line); border-radius:12px; overflow:hidden; max-height:420px; overflow-y:auto; }
+.em-log-row { display:flex; align-items:flex-start; gap:12px; padding:10px 14px; border-bottom:1px solid var(--sh-line); }
+.em-log-row:last-child { border-bottom:0; }
+.em-log-st { flex:none; width:70px; font-size:12px; font-weight:700; color:#4ade80; padding-top:1px; white-space:nowrap; }
+.em-log-row.bad .em-log-st { color:#f87171; }
+.em-log-row.bad { background:rgba(239,68,68,.05); }
+.em-log-main { flex:1; min-width:0; }
+.em-log-sub { font-size:13px; font-weight:600; color:var(--sh-t1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.em-log-meta { font-size:12px; color:var(--sh-t3); margin-top:2px; overflow-wrap:anywhere; }
+.em-log-meta b { color:var(--sh-t2); font-weight:600; }
+.em-log-err { color:#fca5a5; margin-top:3px; }
+.em-log-when { flex:none; font-size:12px; color:var(--sh-t3); white-space:nowrap; padding-top:1px; }
+@media (max-width:640px) { .em-log-row { flex-wrap:wrap; } .em-log-when { width:100%; padding-left:82px; } }
 .sh-in-num { display:inline-flex; align-items:center; border:1px solid var(--sh-line2); border-radius:8px; background:var(--background-secondary, #111115); overflow:hidden; }
 .sh-in-num input { border:none !important; box-shadow:none !important; width:84px; text-align:right; background:transparent !important; }
 .sh-in-num span { padding:0 11px 0 2px; color:var(--sh-t3); font-size:12.5px; white-space:nowrap; }
@@ -437,7 +451,7 @@ const STORES = {
                   save: (keys, c) => api('/api/rosters/notification-settings', { method: 'POST', body: pick(c, keys) }) },
     watch:      { area: 'LionByteGG', hp: 'watchlist_alerts.', edit: 'lbg_watch', view: 'lbg_watch', load: async () => { const d = await api('/api/watchlist'); if (d.error) throw new Error(d.error); return Object.assign({}, DEFAULTS.watch || {}, d.settings || {}); },
                   save: (keys, c) => api('/api/watchlist/settings', { method: 'PUT', body: c }) },
-    email:      { area: 'Nova', hp: 'email.', edit: 'full', view: 'full', load: async () => { const d = await api('/api/settings/email'); if (!d.success) throw new Error(d.error || 'Could not load email settings'); EXTRA.emailStatus = d.status; EXTRA.emailSamples = d.samples || []; return d.settings; },
+    email:      { area: 'Nova', hp: 'email.', edit: 'full', view: 'full', load: async () => { const d = await api('/api/settings/email'); if (!d.success) throw new Error(d.error || 'Could not load email settings'); EXTRA.emailStatus = d.status; EXTRA.emailSamples = d.samples || []; EXTRA.emailLog = d.log || []; return d.settings; },
                   save: (keys, c) => api('/api/settings/email', { method: 'POST', body: pick(c, keys) }) },
     groupsync:  { area: 'Nova', hp: 'groupsync.', edit: 'nova', load: async () => { const d = await api('/api/settings/ggleap-groupsync'); if (d.error) throw new Error(d.error); return d; },
                   save: (keys, c) => api('/api/settings/ggleap-groupsync', { method: 'POST', body: c }) },
@@ -507,7 +521,8 @@ const PAGES = [
       ] },
     { id: 'nova-email', group: 'nova', icon: 'fa-envelope', title: 'Email & Notifications', desc: 'Who gets emailed about incident reports and bookings, and what the emails look like.', view: 'full', stores: ['email'],
       cards: [
-        { title: 'Email account', icon: 'fa-paper-plane', custom: 'emailstatus', keywords: 'gmail smtp test send app password' },
+        { title: 'Email account', icon: 'fa-paper-plane', custom: 'emailstatus', keywords: 'gmail smtp test send app password directors' },
+        { title: 'Delivery log', icon: 'fa-list-check', custom: 'emaillog', keywords: 'sent failed delivery log history spam junk not received' },
         { title: 'Incident reports', icon: 'fa-file-shield', store: 'email', fields: [
             TOG('student_incident', 'Email the student', 'When a report names a student (or a second person) with an email, they get a notice. The staff description is never included.'),
             TOG('director_incident', 'Email the directors', 'Every new incident report is emailed to the addresses below, with all the details and a link to open it in Nova.'),
@@ -971,8 +986,30 @@ function renderPage(p){
     refreshDirty(); paintStatus();
     startPagePoll(p.id);
 }
+function renderEmailLog(){
+    const box = document.getElementById('em-log-box'); if (!box) return;
+    const rows = EXTRA.emailLog || [];
+    const KIND = { incident_student: 'Incident notice', incident_director: 'Incident report (director)', test: 'Test', sample: 'Sample',
+                   suspension: 'Suspension', reinstated: 'Access restored', booking_confirmed: 'Booking confirmed', booking_event_received: 'Event request',
+                   booking_event_decided: 'Event decision', booking_cancelled: 'Booking cancelled' };
+    const when = iso => { const d = new Date(iso); return isNaN(d) ? (iso || '') : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+    const head = `<div class="em-log-head"><span>${rows.length ? `Last ${rows.length} email${rows.length === 1 ? '' : 's'}` : ''}</span>
+        <button class="sh-btn sm" id="em-log-refresh"><i class="fas fa-rotate-right"></i> Refresh</button></div>`;
+    box.innerHTML = head + (rows.length ? `<div class="em-log">${rows.map(r => `<div class="em-log-row ${r.ok ? '' : 'bad'}">
+            <span class="em-log-st">${r.ok ? '<i class="fas fa-circle-check"></i> Sent' : '<i class="fas fa-circle-xmark"></i> Failed'}</span>
+            <div class="em-log-main"><div class="em-log-sub">${esc(r.subject || '')}</div>
+              <div class="em-log-meta">To <b>${esc(r.to || '')}</b>${r.kind && KIND[r.kind] ? ' · ' + esc(KIND[r.kind]) : ''}${r.tries > 1 ? ' · ' + r.tries + ' tries' : ''}${r.error ? '<div class="em-log-err">' + esc(r.error) + '</div>' : ''}</div></div>
+            <span class="em-log-when">${esc(when(r.at))}</span></div>`).join('')}</div>`
+        : '<div class="sh-empty" style="padding:14px 0">Nothing yet. Emails show up here as Nova sends them.</div>');
+    const rb = document.getElementById('em-log-refresh'); if (rb) rb.addEventListener('click', refreshEmailLog);
+}
+async function refreshEmailLog(){
+    const d = await api('/api/settings/email/log');
+    if (d && d.success) { EXTRA.emailLog = d.log || []; renderEmailLog(); }
+}
 const CARD_INFO = {
     emailstatus: 'Nova sends email from the Gmail account in the server\'s <code>LionByteGG/.env</code> file (<code>EMAIL_USERNAME</code> and <code>EMAIL_PASSWORD</code>, a Gmail app password). Replies go to <code>EMAIL_REPLY_TO</code>. Use the test box to send yourself any email to check it.',
+    emaillog: 'Every email Nova tried to send, newest first. <b>Sent</b> means the mail server accepted it. If someone says they never got it, it was delivered to their mail system, so ask them to check <b>Junk</b> and Purdue\'s <b>quarantine</b>, and to add the sender to their safe senders.',
     emailpreview: 'These are the real email designs filled with made-up details, so you can see exactly what students and directors receive.',
     ggkeys: 'GGLeap\'s API keys let Nova read PC status, lock and unlock PCs, and load the games list. Get them from <code>admin.ggleap.com/settings/api</code>. Paste a new key and press <b>Test</b> to check it works before saving. Saving writes it to the server\'s .env file and applies it right away.',
     ggissues: 'Players a Rosters GGLeap sync couldn\'t find or move, with the exact reason. Fix the cause (usually the email on the roster), then mark it <b>Resolved</b>. Issues also resolve themselves when a later sync works.',
@@ -1396,14 +1433,26 @@ const CUSTOM = {
             <div class="sh-row wide"><div class="sh-row-l"><div class="sh-lbl">Send a test</div><div class="sh-desc">Sends a real email so you can check it in your inbox.</div></div>
               <div class="sh-row-r" style="flex-wrap:wrap;gap:8px"><input type="email" id="em-to" placeholder="you@purdue.edu" autocomplete="off" style="width:220px;max-width:100%">
                 <select id="em-kind" style="width:250px;max-width:100%"><option value="test">Simple test email</option>${samples.map(([k, v]) => `<option value="${esc(k)}">Sample: ${esc(v)}</option>`).join('')}</select>
-                <button class="sh-btn pri" id="em-send" ${ok ? '' : 'disabled'}><i class="fas fa-paper-plane"></i> Send</button></div></div>`;
-        $('#em-send', el).addEventListener('click', async () => {
-            const to = $('#em-to').value.trim(); if (!to) { toast('Enter an email address', 'error'); return; }
-            const b = $('#em-send'); b.disabled = true; b.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Sending…';
+                <button class="sh-btn pri" id="em-send" ${ok ? '' : 'disabled'}><i class="fas fa-paper-plane"></i> Send</button>
+                <button class="sh-btn" id="em-send-dir" ${ok ? '' : 'disabled'} title="Send the selected email to every director on the incident list"><i class="fas fa-users"></i> Send to all directors</button></div></div>`;
+        const send = async (to, btn, label) => {
+            btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Sending…';
             const d = await api('/api/email/test', { method: 'POST', body: { to, kind: $('#em-kind').value } });
-            b.disabled = false; b.innerHTML = '<i class="fas fa-paper-plane"></i> Send';
-            toast(d.success ? 'Sent to ' + to + '. Check the inbox (and spam the first time).' : (d.error || 'Could not send'), d.success ? 'success' : 'error');
+            btn.disabled = false; btn.innerHTML = label;
+            const n = (d.sent || []).length;
+            if (d.success) toast(to === 'directors' ? `Sent to ${n} director${n === 1 ? '' : 's'}. Ask them to check Junk if it isn't in their inbox.` : 'Sent to ' + to + '. Check the inbox (and Junk the first time).', 'success');
+            else toast(d.error || 'Could not send', 'error');
+            refreshEmailLog();
+        };
+        $('#em-send', el).addEventListener('click', () => {
+            const to = $('#em-to').value.trim(); if (!to) { toast('Enter an email address', 'error'); return; }
+            send(to, $('#em-send'), '<i class="fas fa-paper-plane"></i> Send');
         });
+        $('#em-send-dir', el).addEventListener('click', () => send('directors', $('#em-send-dir'), '<i class="fas fa-users"></i> Send to all directors'));
+    },
+    emaillog(el){
+        el.innerHTML = '<div id="em-log-box"></div>';
+        renderEmailLog();
     },
     emailpreview(el){
         const samples = Object.fromEntries(EXTRA.emailSamples || []), keys = (EXTRA.emailSamples || []).map(x => x[0]);

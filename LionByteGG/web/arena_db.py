@@ -310,6 +310,7 @@ def init_arena_db(legacy_json=None):
             CREATE INDEX IF NOT EXISTS idx_disclaimer_ack_hash ON disclaimer_acks(student_hash);
             CREATE INDEX IF NOT EXISTS idx_disclaimer_ack_disc ON disclaimer_acks(disclaimer_id);
         """)
+        conn.executescript(_SUSPENSIONS_SQL)
         wc_cols = [r[1] for r in conn.execute("PRAGMA table_info(wellness_checks)").fetchall()]
         if "pushback_used" not in wc_cols:
             conn.execute("ALTER TABLE wellness_checks ADD COLUMN pushback_used INTEGER DEFAULT 0")
@@ -930,6 +931,119 @@ def watchlist_remove(email):
     with get_db() as conn:
         cur = conn.execute("DELETE FROM watchlist WHERE email_hash=?", (h,))
         return cur.rowcount
+
+
+# ───────────────────────── Suspensions (encrypted) ─────────────────────────
+# An admin suspends a student: they can't check in at a kiosk, sign in on a PC or book
+# online until an admin lifts it. Every suspension is kept as history; at most one is active
+# per email (enforced by the partial unique index).
+
+_SUSPENSIONS_SQL = """
+    CREATE TABLE IF NOT EXISTS suspensions (
+        id             TEXT PRIMARY KEY,
+        email_hash     TEXT NOT NULL,
+        email_enc      TEXT,
+        name_enc       TEXT,
+        reason_enc     TEXT,
+        suspended_by   TEXT DEFAULT '',
+        suspended_at   TEXT,
+        emailed        INTEGER DEFAULT 0,
+        bookings_cancelled INTEGER DEFAULT 0,
+        lifted_at      TEXT,
+        lifted_by      TEXT DEFAULT '',
+        lift_note_enc  TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_susp_hash ON suspensions(email_hash);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_susp_one_active ON suspensions(email_hash) WHERE lifted_at IS NULL;
+"""
+_susp_ready = set()     # DB paths whose table is known to exist
+
+
+def _susp_conn():
+    """get_db() that makes sure the table exists (also works before a restart)."""
+    if DB_PATH not in _susp_ready:
+        with get_db() as conn:
+            conn.executescript(_SUSPENSIONS_SQL)
+        _susp_ready.add(DB_PATH)
+    return get_db()
+
+
+def _susp_to_dict(r):
+    return {
+        "id": r["id"], "email": _dec(r["email_enc"]), "name": _dec(r["name_enc"]),
+        "reason": _dec(r["reason_enc"]), "suspended_by": r["suspended_by"] or "",
+        "suspended_at": r["suspended_at"], "emailed": bool(r["emailed"]),
+        "bookings_cancelled": r["bookings_cancelled"] or 0,
+        "lifted_at": r["lifted_at"], "lifted_by": r["lifted_by"] or "",
+        "lift_note": _dec(r["lift_note_enc"]) if r["lift_note_enc"] else "",
+        "active": r["lifted_at"] is None,
+    }
+
+
+def suspension_active(email):
+    """The current suspension for this email, or None."""
+    h = _email_hash(email)
+    if not h:
+        return None
+    with _susp_conn() as conn:
+        r = conn.execute("SELECT * FROM suspensions WHERE email_hash=? AND lifted_at IS NULL", (h,)).fetchone()
+    return _susp_to_dict(r) if r else None
+
+
+def suspension_add(email, name, reason, by):
+    """Suspend. Returns the new record, or None if they're already suspended."""
+    h = _email_hash(email)
+    if not h:
+        return None
+    sid = uuid.uuid4().hex
+    try:
+        with _susp_conn() as conn:
+            conn.execute(
+                """INSERT INTO suspensions (id, email_hash, email_enc, name_enc, reason_enc, suspended_by, suspended_at)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (sid, h, _enc(email), _enc(name or ""), _enc(reason or ""), by or "",
+                 datetime.now().isoformat(timespec="seconds")))
+    except sqlite3.IntegrityError:
+        return None
+    return suspension_active(email)
+
+
+def suspension_update(sid, **fields):
+    """Record follow-up facts (emailed, bookings_cancelled)."""
+    allowed = {k: v for k, v in fields.items() if k in ("emailed", "bookings_cancelled")}
+    if not allowed:
+        return
+    with _susp_conn() as conn:
+        conn.execute(f"UPDATE suspensions SET {', '.join(k + '=?' for k in allowed)} WHERE id=?",
+                     (*[int(v) for v in allowed.values()], sid))
+
+
+def suspension_lift(email, by, note=""):
+    """Lift the active suspension. Returns the lifted record, or None if there wasn't one."""
+    cur = suspension_active(email)
+    if not cur:
+        return None
+    with _susp_conn() as conn:
+        conn.execute("UPDATE suspensions SET lifted_at=?, lifted_by=?, lift_note_enc=? WHERE id=? AND lifted_at IS NULL",
+                     (datetime.now().isoformat(timespec="seconds"), by or "", _enc(note or ""), cur["id"]))
+        r = conn.execute("SELECT * FROM suspensions WHERE id=?", (cur["id"],)).fetchone()
+    return _susp_to_dict(r) if r else None
+
+
+def suspension_history(email, limit=25):
+    h = _email_hash(email)
+    if not h:
+        return []
+    with _susp_conn() as conn:
+        rows = conn.execute("SELECT * FROM suspensions WHERE email_hash=? ORDER BY suspended_at DESC LIMIT ?",
+                            (h, limit)).fetchall()
+    return [_susp_to_dict(r) for r in rows]
+
+
+def suspended_hashes():
+    """Email hashes of everyone suspended right now (for the Students list)."""
+    with _susp_conn() as conn:
+        return {r[0] for r in conn.execute("SELECT email_hash FROM suspensions WHERE lifted_at IS NULL")}
 
 
 # ───────────────────────── Sign-in flags (encrypted) ─────────────────────────

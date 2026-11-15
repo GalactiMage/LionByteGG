@@ -201,6 +201,18 @@ their profile → <b>Unban</b>. Use <b>Reset Wellness Strikes / Ban</b> to also 
 <h3>Banning &amp; unbanning</h3>
 <p>Use <b>Ban / Unban</b> on a profile to block or restore kiosk access. To also clear wellness refusal strikes, use
 <b>Reset Wellness Strikes / Ban</b>.</p>
+<h3>Suspending a student (admins only)</h3>
+<p>Admins see a red <b>Suspend</b> button on every profile. Write the reason (the student sees it), then choose whether to
+email them, cancel their upcoming bookings and end the session they're in. A suspension is stronger than a ban:</p>
+<ul>
+  <li>They can't check in at a kiosk, sign in on a PC, use a booking code or book online.</li>
+  <li>Staff can't check them in or book for them, and changing their email is blocked while they're suspended.</li>
+  <li>They get an email with the reason, asking them to meet with staff to get it sorted out.</li>
+  <li>The profile shows a red <b>Account suspended</b> banner, and the Students list has a <b>Suspended</b> filter.</li>
+</ul>
+<p>Once they've met with staff, an admin presses <b>Lift Suspension</b>, adds an optional note and, if they want, emails the student
+that their access is back. Every suspension stays in the profile's <b>Suspension History</b>.</p>
+{tip("If a suspended student tries to check in, the Live Feed shows <b>SUSPENDED student tried to check in</b>. The kiosk only tells them to see the front desk. It never shows the reason.", "fa-user-lock")}
 {warn("<b>Avoid deleting and remaking a student's account</b> to fix a problem. It wipes their history and throws off the arena's check-in numbers. Fix their details on the existing profile instead.", "fa-chart-line")}
 """),
 

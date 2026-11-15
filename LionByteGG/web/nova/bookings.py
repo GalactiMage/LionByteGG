@@ -502,7 +502,7 @@ def _email_booking(kind, bk, **kw):
         else:
             subject, text, html_body = email_templates.booking_cancelled(bk=view, by_staff=kw.get("by_staff", False),
                                                                          reason=kw.get("reason", ""), manage_url=url)
-        return mailer.send_async(email, subject, text, html_body)
+        return mailer.send_async(email, subject, text, html_body, kind="booking_" + kind)
     except Exception as e:
         logger.warning(f"[EMAIL] booking email ({kind}) failed: {e}")
         return False
@@ -525,6 +525,10 @@ def api_booking_create():
     if not _booking_rate_ok("create:" + ip):
         return jsonify({"success": False, "error": "Too many bookings from this device. Please try again later."}), 429
 
+    if arena_db.suspension_active(person["email"]):
+        _arena_add_flag("suspended", "high", person["email"], person["name"], "booking-site", {"label": "Booking site"},
+                        "Suspended account tried to book online")
+        return jsonify({"success": False, "error": "We couldn't complete this booking online. Please visit the front desk."}), 403
     w = _arena_watch_entry(cfg, person["email"])
     if w and (w.get("mode") or "watch") == "ban":
         _arena_add_flag("ban", "high", person["email"], person["name"], "booking-site", {"label": "Booking site"},
@@ -584,6 +588,8 @@ def api_booking_event():
         return jsonify({"success": False, "error": err}), 400
     if not _booking_rate_ok("event:" + _login_client_ip(), limit=4):
         return jsonify({"success": False, "error": "Too many requests from this device. Please try again later."}), 429
+    if arena_db.suspension_active(person["email"]):
+        return jsonify({"success": False, "error": "We couldn't send this request online. Please visit the front desk."}), 403
     title = _clean_str(data.get("event_name"), 100)
     org = _clean_str(data.get("organization"), 100)
     details = _clean_str(data.get("details"), 1000)
@@ -724,6 +730,17 @@ def api_booking_redeem():
             msg = f"Too many wrong codes. Please wait {lock} seconds or see the front desk."
         return jsonify({"success": False, "reason": "not_found", "error": msg}), 404
     _login_register_success(key)
+    from .arena_public import _arena_watch_entry
+    if arena_db.suspension_active(bk.get("email")):
+        _arena_add_flag("suspended", "high", bk.get("email"), bk.get("name"), kid, kcfg, "Suspended account tried to use a booking code")
+        return jsonify({"success": False, "reason": "suspended",
+                        "error": "Your arena access is suspended. Please speak with a staff member at the front desk."}), 403
+    _w = _arena_watch_entry(cfg, bk.get("email"))
+    if _w and (_w.get("mode") or "watch") == "ban":
+        _arena_add_flag("ban", "high", bk.get("email"), bk.get("name"), kid, kcfg, "Banned email tried to use a booking code")
+        g = cfg.get("signin_guard") or {}
+        return jsonify({"success": False, "reason": "banned",
+                        "error": (g.get("ban_message") or "").strip() or "Please see the front desk to check in."}), 403
 
     now_ts = int(time.time())
     first = (bk.get("name") or "").split(" ")[0]
@@ -1007,6 +1024,8 @@ def api_arena_booking_staff_create():
     person, err = _booking_validate_person(b, data, need_phone=False)
     if err:
         return jsonify({"success": False, "error": err}), 400
+    if arena_db.suspension_active(person["email"]):
+        return jsonify({"success": False, "error": "This person's arena access is suspended. An admin has to lift the suspension (Students, open their profile) first."}), 409
     uid = _clean_str(data.get("station"), 60)
     start_ts = _as_int(data.get("start_ts"), 0)
     pc = next((p for p in _booking_bookable_pcs(cfg, dict(b, machines=None)) if p["uuid"] == uid), None)
@@ -1043,6 +1062,9 @@ def api_arena_booking_action(bid):
         return jsonify({"success": False, "error": "Booking not found."}), 404
     staff = _booking_staff_name()
     now_iso = datetime.now().isoformat(timespec="seconds")
+    if action in ("checkin", "approve", "restore") and arena_db.suspension_active(bk.get("email")):
+        return jsonify({"success": False, "error": "This person's arena access is suspended. An admin has to lift the "
+                                                   "suspension (Students, open their profile) first."}), 409
     if action == "cancel":
         if bk["status"] not in ("booked", "checked_in", "pending", "approved"):
             return jsonify({"success": False, "error": "This booking is already closed."}), 409

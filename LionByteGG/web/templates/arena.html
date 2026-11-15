@@ -727,7 +727,7 @@ body.arena-modal-open { overflow:hidden; }
 
 /* ── Students list ── */
 .stu-list { display:flex;flex-direction:column;gap:8px; }
-.stu-summary { display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px; }
+.stu-summary { display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px; }
 .stu-sum { background:linear-gradient(160deg,var(--surface),var(--surface-light));border:1px solid var(--border);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;cursor:pointer;transition:transform .15s,border-color .15s; }
 .stu-sum:hover { transform:translateY(-2px); }
 .stu-sum::after { content:'';position:absolute;top:0;left:0;width:100%;height:3px;background:linear-gradient(90deg,#22d3ee,transparent); }
@@ -761,6 +761,77 @@ body.arena-modal-open { overflow:hidden; }
 .stu-badge.watch { background:rgba(245,158,11,.16);color:#fbbf24; }
 .stu-badge.note { background:rgba(34,211,238,.14);color:#22d3ee; }
 .es-banner { min-height:20px;color:#f87171;font-size:13px;font-weight:600;margin:4px 0 2px; }
+/* ---- Suspensions ---- */
+.stu-badge.susp { background:rgba(239,68,68,.2);color:#fca5a5;box-shadow:inset 0 0 0 1px rgba(239,68,68,.4); }
+.stu-badge.susp i, .stu-badge.lifted i { margin-right:4px;font-size:9.5px; }
+.stu-badge.lifted { background:rgba(148,163,184,.14);color:#cbd5e1; }
+.stu-sum:nth-child(5)::after { background:linear-gradient(90deg,#ef4444,#7f1d1d); }
+.pf-susp { display:flex;gap:14px;align-items:flex-start;margin:14px 24px 0;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(239,68,68,.16),rgba(239,68,68,.04));border:1px solid rgba(239,68,68,.38); }
+.pf-susp-ico { width:42px;height:42px;border-radius:12px;background:rgba(239,68,68,.2);color:#f87171;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0; }
+.pf-susp-main { flex:1;min-width:0; }
+.pf-susp-title { font-weight:800;font-size:15px;color:#fecaca;letter-spacing:-.1px; }
+.pf-susp-meta { font-size:12px;color:var(--text-muted);margin-top:2px; }
+.pf-susp-reason { margin-top:9px;font-size:13.5px;line-height:1.55;color:var(--text-primary);white-space:pre-wrap;overflow-wrap:anywhere; }
+.pf-susp-chips { display:flex;gap:6px;flex-wrap:wrap;margin-top:10px; }
+.pf-chip { display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text-secondary); }
+.pf-chip.ok { color:#4ade80;border-color:rgba(74,222,128,.3);background:rgba(74,222,128,.08); }
+.pf-chip.warn { color:#fbbf24;border-color:rgba(251,191,36,.3);background:rgba(251,191,36,.08); }
+.pf-susp > .ar-btn { flex-shrink:0;align-self:center; }
+.pf-susp-h { padding:12px 14px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:var(--surface-light); }
+.pf-susp-h.active { border-color:rgba(239,68,68,.35); }
+.pf-susp-h-top { display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text-muted); }
+.pf-susp-h-reason { font-size:13px;color:var(--text-primary);margin-top:7px;white-space:pre-wrap;overflow-wrap:anywhere; }
+.pf-susp-h-lift { font-size:12.5px;color:#86efac;margin-top:7px; }
+.ar-btn-suspend { background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;border:1px solid rgba(248,113,113,.55);box-shadow:0 6px 18px -8px rgba(220,38,38,.7); }
+.ar-btn-suspend:hover { filter:brightness(1.1); }
+.ar-btn-lift { background:rgba(34,197,94,.14);color:#4ade80;border:1px solid rgba(34,197,94,.38); }
+.ar-btn-lift:hover { background:rgba(34,197,94,.22); }
+.pf-box .ar-modal-actions { flex-wrap:wrap; }
+.pf-box .ar-modal-actions .ar-btn { flex:1 1 auto;white-space:nowrap;padding-left:14px;padding-right:14px; }
+.sp-box { max-width:560px;padding:0;overflow:hidden;display:flex;flex-direction:column; }
+.sp-head { display:flex;align-items:center;gap:14px;padding:22px 24px 18px;background:linear-gradient(135deg,rgba(239,68,68,.18),rgba(239,68,68,.03));border-bottom:1px solid var(--border); }
+.sp-head.lift { background:linear-gradient(135deg,rgba(34,197,94,.16),rgba(34,197,94,.03)); }
+.sp-ico { width:48px;height:48px;border-radius:14px;background:rgba(239,68,68,.2);color:#f87171;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0; }
+.sp-head.lift .sp-ico { background:rgba(34,197,94,.18);color:#4ade80; }
+.sp-head h3 { margin:0;font-size:18px;font-weight:800;overflow-wrap:anywhere; }
+.sp-head .msub { font-size:13px;color:var(--text-muted);margin-top:3px; }
+.sp-x { margin-left:auto;align-self:flex-start;background:none;border:0;color:var(--text-muted);font-size:17px;cursor:pointer;padding:4px;border-radius:8px; }
+.sp-x:hover { color:var(--text-primary);background:rgba(255,255,255,.06); }
+.sp-body { padding:18px 24px 6px;overflow-y:auto;max-height:calc(90vh - 180px); }
+.sp-effects { list-style:none;margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--surface-light);border:1px solid var(--border);display:grid;gap:8px; }
+.sp-effects li { display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--text-secondary);line-height:1.45; }
+.sp-effects li i { color:#f87171;width:16px;text-align:center;margin-top:2px;flex-shrink:0; }
+.sp-label { display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:7px; }
+.sp-label span { font-weight:500;font-size:12px;color:var(--text-muted); }
+.sp-chips { display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px; }
+.sp-chip { font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text-secondary);cursor:pointer;font-family:inherit;transition:border-color .15s,color .15s,background .15s; }
+.sp-chip:hover { border-color:rgba(239,68,68,.55);color:var(--text-primary);background:rgba(239,68,68,.08); }
+.sp-body textarea { width:100%;min-height:96px;resize:vertical;background:var(--surface-light);border:1px solid var(--border);border-radius:12px;padding:11px 13px;color:var(--text-primary);font:14px/1.5 'Inter',sans-serif; }
+.sp-body textarea:focus { outline:none;border-color:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.15); }
+.sp-head.lift ~ .sp-body textarea:focus { border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.15); }
+.sp-count { display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:var(--text-muted);margin:5px 0 14px; }
+.sp-count a { color:#22d3ee;cursor:pointer;text-decoration:none;font-weight:600; }
+.sp-count a:hover { text-decoration:underline; }
+.sp-opt { display:flex;gap:12px;align-items:flex-start;padding:11px 13px;border-radius:12px;border:1px solid var(--border);margin-bottom:8px;cursor:pointer;transition:border-color .15s,background .15s; }
+.sp-opt:hover { background:rgba(255,255,255,.025); }
+.sp-opt input { margin-top:2px;width:17px;height:17px;accent-color:#ef4444;flex-shrink:0;cursor:pointer; }
+.sp-head.lift ~ .sp-body .sp-opt input { accent-color:#22c55e; }
+.sp-opt .t { font-size:13.5px;font-weight:600;color:var(--text-primary); }
+.sp-opt .d { font-size:12px;color:var(--text-muted);margin-top:2px;overflow-wrap:anywhere; }
+.sp-current { padding:12px 14px;border-radius:12px;background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.28);margin-bottom:16px; }
+.sp-current .k { font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#f87171; }
+.sp-current .v { font-size:13.5px;color:var(--text-primary);margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere; }
+.sp-current .m { font-size:12px;color:var(--text-muted);margin-top:6px; }
+.sp-err { color:#f87171;font-size:13px;font-weight:600;min-height:18px;margin:2px 0 6px; }
+.sp-result { display:grid;gap:10px;padding:4px 0 12px; }
+.sp-result .r { display:flex;gap:11px;align-items:flex-start;font-size:13.5px;color:var(--text-primary);line-height:1.45; }
+.sp-result .r i { width:18px;text-align:center;margin-top:2px;flex-shrink:0; }
+.sp-result .r.ok i { color:#4ade80; } .sp-result .r.warn i { color:#fbbf24; } .sp-result .r.off i { color:var(--text-muted); }
+.sp-result .r .sub { color:var(--text-muted);font-size:12.5px; }
+.sp-foot { display:flex;gap:10px;padding:16px 24px;border-top:1px solid var(--border); }
+.sp-foot .ar-btn { flex:1;justify-content:center; }
+.sp-foot .ar-btn[disabled] { opacity:.6;cursor:wait; }
+@media (max-width:560px) { .pf-susp { flex-wrap:wrap; } .pf-susp > .ar-btn { width:100%;justify-content:center; } }
 @media (max-width:720px){ .stu-summary{grid-template-columns:repeat(2,1fr);} .stu-meta .stu-stat:nth-child(2){display:none;} }
 
 /* ── Profile modal ── */
@@ -2423,9 +2494,10 @@ html.density-compact .pcm-floor { grid-template-columns:repeat(auto-fill,minmax(
         <input type="text" class="ar-search" id="stu-search" placeholder="Search by name or email…" oninput="filterStudents()">
         <select class="ar-select" id="stu-status-filter" onchange="filterStudents()">
             <option value="">All Students</option>
+            <option value="suspended">Suspended</option>
             <option value="ban">Banned</option>
             <option value="watch">Watch List</option>
-            <option value="flagged">Banned + Watch</option>
+            <option value="flagged">Suspended, Banned + Watch</option>
             <option value="notes">Has Notes</option>
         </select>
         <button class="ar-btn ar-btn-ghost" onclick="loadStudents()" title="Refresh"><i class="fas fa-rotate-right"></i></button>
@@ -3216,6 +3288,7 @@ window.bkExport = function(){
                 <button class="pf-icon-btn" onclick="closeProfile()" title="Close"><i class="fas fa-xmark"></i></button>
             </div>
         </div>
+        <div id="pf-susp-banner" style="display:none;"></div>
         <div class="pf-stats" id="pf-stats"></div>
         <div class="pf-tabs" id="pf-tabs">
             <button class="pf-tab active" data-pt="overview" onclick="showProfileTab('overview')"><i class="fas fa-chart-simple"></i> Overview</button>
@@ -3233,6 +3306,10 @@ window.bkExport = function(){
                 <div class="pf-section">
                     <div class="pf-sec-head"><i class="fas fa-circle-info"></i> Details</div>
                     <div class="pf-details" id="pf-details"></div>
+                </div>
+                <div class="pf-section" id="pf-susp-hist-sec" style="display:none;">
+                    <div class="pf-sec-head"><i class="fas fa-user-lock"></i> Suspension History</div>
+                    <div id="pf-susp-hist"></div>
                 </div>
                 <div class="pf-section" id="pf-recent-note-sec" style="display:none;">
                     <div class="pf-sec-head"><i class="fas fa-note-sticky"></i> Latest Note</div>
@@ -3318,6 +3395,7 @@ window.bkExport = function(){
             {% if has_perm('arena.students_manage') %}<button class="ar-btn ar-btn-ghost" onclick="deleteStudentRecord()" title="Delete this student & all their records"><i class="fas fa-trash"></i> Delete</button>{% endif %}
             {% if has_perm('arena.reports') %}<button class="ar-btn ar-btn-ghost" onclick="fileReportForProfile()"><i class="fas fa-file-shield"></i> File Report</button>{% endif %}
             {% if has_perm('arena.ban') %}<button class="ar-btn ar-btn-danger" id="pf-ban-btn" onclick="banFromProfile()"><i class="fas fa-ban"></i> Ban</button>{% endif %}
+            {% if session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login')) %}<button class="ar-btn ar-btn-suspend" id="pf-susp-btn" onclick="openSuspend()" title="Admins: lock this student's arena access and email them"><i class="fas fa-user-lock"></i> Suspend</button>{% endif %}
         </div>
     </div>
 </div>
@@ -3338,6 +3416,51 @@ window.bkExport = function(){
         </div>
     </div>
 </div>
+
+{% if session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login')) %}
+<!-- Suspend / lift suspension (admins) -->
+<div class="ar-modal" id="suspend-modal" role="dialog" aria-modal="true" aria-labelledby="sp-title">
+    <div class="ar-modal-box sp-box">
+        <div class="sp-head" id="sp-head">
+            <div class="sp-ico" id="sp-ico"><i class="fas fa-user-lock"></i></div>
+            <div style="min-width:0;"><h3 id="sp-title">Suspend student</h3><div class="msub" id="sp-sub">Locks their arena access until an admin lifts it.</div></div>
+            <button class="sp-x" onclick="closeSuspend()" title="Close" aria-label="Close"><i class="fas fa-xmark"></i></button>
+        </div>
+        <div class="sp-body">
+            <!-- suspend -->
+            <div id="sp-form-suspend">
+                <ul class="sp-effects">
+                    <li><i class="fas fa-lock"></i><span>They can't check in at the kiosks, sign in on a PC, use a booking code or book online.</span></li>
+                    <li><i class="fas fa-user-shield"></i><span>Staff can't check them in or book for them. Only an admin can lift it.</span></li>
+                    <li><i class="fas fa-envelope"></i><span>They get an email with your reason, asking them to meet with staff to get this situated.</span></li>
+                </ul>
+                <div class="sp-label">Reason <span>The student sees this in their email</span></div>
+                <div class="sp-chips" id="sp-chips"></div>
+                <textarea id="sp-reason" maxlength="500" placeholder="e.g. Repeated food and drink violations after two written warnings."></textarea>
+                <div class="sp-count"><a onclick="previewSuspendEmail()"><i class="fas fa-eye"></i> Preview their email</a><span id="sp-reason-count">0 / 500</span></div>
+                <label class="sp-opt"><input type="checkbox" id="sp-notify" checked><div><div class="t">Email the student</div><div class="d" id="sp-notify-to"></div></div></label>
+                <label class="sp-opt"><input type="checkbox" id="sp-cancel" checked><div><div class="t">Cancel their upcoming bookings</div><div class="d">Frees the stations for other students.</div></div></label>
+                <label class="sp-opt" id="sp-opt-session" style="display:none;"><input type="checkbox" id="sp-session" checked><div><div class="t">End their current session</div><div class="d" id="sp-session-d">They're on a PC right now. It restarts and locks.</div></div></label>
+            </div>
+            <!-- lift -->
+            <div id="sp-form-lift" style="display:none;">
+                <div class="sp-current"><div class="k"><i class="fas fa-lock"></i> Current suspension</div><div class="v" id="sp-cur-reason"></div><div class="m" id="sp-cur-meta"></div></div>
+                <div class="sp-label">Note <span>Optional, included in their email</span></div>
+                <textarea id="sp-note" maxlength="500" placeholder="e.g. Met with Shaun on Nov 18. Reviewed the arena rules."></textarea>
+                <div class="sp-count"><a onclick="previewSuspendEmail()"><i class="fas fa-eye"></i> Preview their email</a><span id="sp-note-count">0 / 500</span></div>
+                <label class="sp-opt"><input type="checkbox" id="sp-lift-notify" checked><div><div class="t">Email the student that their access is restored</div><div class="d" id="sp-lift-notify-to"></div></div></label>
+            </div>
+            <!-- result -->
+            <div id="sp-result" class="sp-result" style="display:none;"></div>
+            <div class="sp-err" id="sp-err" role="alert"></div>
+        </div>
+        <div class="sp-foot" id="sp-foot">
+            <button class="ar-btn ar-btn-ghost" id="sp-cancel-btn" onclick="closeSuspend()">Cancel</button>
+            <button class="ar-btn ar-btn-suspend" id="sp-go" onclick="submitSuspend()"><i class="fas fa-user-lock"></i> Suspend</button>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <!-- New incident report -->
 {% if has_perm('arena.reports') %}
@@ -4082,7 +4205,7 @@ async function pollAlerts() {
         if (_flagsPrimed && (f.severity === 'high' || f.severity === 'med')) {
             if (f.severity === 'high') _alertSev = 'high';
             else if (_alertSev !== 'high') _alertSev = 'med';
-            const lbl = f.kind === 'ban' ? 'BANNED email tried to check in' : (f.kind === 'watch' ? 'Watch-listed guest checked in' : 'Sign-in flagged');
+            const lbl = f.kind === 'suspended' ? 'SUSPENDED student tried to check in' : (f.kind === 'ban' ? 'BANNED email tried to check in' : (f.kind === 'watch' ? 'Watch-listed guest checked in' : 'Sign-in flagged'));
             toast(`${lbl}: ${f.name || ''} <${f.email || ''}>`, f.severity === 'high' ? 'error' : '');
         }
     });
@@ -4145,8 +4268,9 @@ function renderLiveFlags(flags) {
     _lastFlagSig = sig;
     box.innerHTML = show.map(f => {
         const sev = f.severity === 'high' ? 'high' : 'med';
-        const ico = f.kind === 'ban' ? 'fa-ban' : (f.kind === 'watch' ? 'fa-user-shield' : 'fa-triangle-exclamation');
-        const title = f.kind === 'ban' ? 'BANNED email tried to check in — deny entry'
+        const ico = f.kind === 'suspended' ? 'fa-user-lock' : (f.kind === 'ban' ? 'fa-ban' : (f.kind === 'watch' ? 'fa-user-shield' : 'fa-triangle-exclamation'));
+        const title = f.kind === 'suspended' ? 'SUSPENDED student tried to check in — deny entry'
+            : f.kind === 'ban' ? 'BANNED email tried to check in — deny entry'
             : (f.kind === 'watch' ? 'Watch-listed guest checked in — keep an eye out' : 'Sign-in flagged');
         const who = esc(f.name || 'Unknown') + (f.email ? ' &lt;' + esc(f.email) + '&gt;' : '');
         const when = _flagWhen(f);
@@ -5457,29 +5581,33 @@ function renderStudents() {
     if (sumEl) {
         const totalVisits = _students.reduce((a, s) => a + (s.visits || 0), 0);
         const bannedCnt = _students.filter(s => s.status === 'ban').length;
+        const suspCnt = _students.filter(s => s.suspended).length;
         const watchCnt = _students.filter(s => s.status === 'watch').length;
         const withNotes = _students.filter(s => s.notes).length;
         sumEl.innerHTML =
               `<div class="stu-sum ${activeFilter === '' ? 'active' : ''}" onclick="setStudentFilter('')"><div class="v">${_students.length}</div><div class="l">Students</div></div>`
             + `<div class="stu-sum"><div class="v">${totalVisits}</div><div class="l">Total Visits</div></div>`
             + `<div class="stu-sum ${activeFilter === 'ban' ? 'active bad' : (bannedCnt ? 'bad' : '')}" onclick="setStudentFilter('ban')"><div class="v">${bannedCnt}</div><div class="l">Banned</div></div>`
-            + `<div class="stu-sum ${activeFilter === 'watch' ? 'active warn' : (watchCnt ? 'warn' : '')}" onclick="setStudentFilter('watch')"><div class="v">${watchCnt}</div><div class="l">Watch List</div></div>`;
+            + `<div class="stu-sum ${activeFilter === 'watch' ? 'active warn' : (watchCnt ? 'warn' : '')}" onclick="setStudentFilter('watch')"><div class="v">${watchCnt}</div><div class="l">Watch List</div></div>`
+            + `<div class="stu-sum ${activeFilter === 'suspended' ? 'active bad' : (suspCnt ? 'bad' : '')}" onclick="setStudentFilter('suspended')"><div class="v">${suspCnt}</div><div class="l">Suspended</div></div>`;
     }
     const q = (document.getElementById('stu-search')?.value || '').trim().toLowerCase();
     let list = _students.filter(s => !q || (s.name || '').toLowerCase().includes(q) || (s.email || '').toLowerCase().includes(q));
     if (activeFilter === 'ban') list = list.filter(s => s.status === 'ban');
+    else if (activeFilter === 'suspended') list = list.filter(s => s.suspended);
     else if (activeFilter === 'watch') list = list.filter(s => s.status === 'watch');
-    else if (activeFilter === 'flagged') list = list.filter(s => s.status === 'ban' || s.status === 'watch');
+    else if (activeFilter === 'flagged') list = list.filter(s => s.suspended || s.status === 'ban' || s.status === 'watch');
     else if (activeFilter === 'notes') list = list.filter(s => s.notes);
     if (!list.length) { box.innerHTML = ''; if (empty) empty.style.display = 'block'; return; }
     if (empty) empty.style.display = 'none';
     box.innerHTML = list.map(s => {
         const badges = [];
         if (s.live) badges.push('<span class="stu-live"><span class="dot"></span> In Session</span>');
+        if (s.suspended) badges.push('<span class="stu-badge susp"><i class="fas fa-lock"></i>Suspended</span>');
         if (s.status === 'ban') badges.push('<span class="stu-badge ban">Banned</span>');
         else if (s.status === 'watch') badges.push('<span class="stu-badge watch">Watch</span>');
         if (s.notes) badges.push(`<span class="stu-badge note"><i class="fas fa-note-sticky"></i> ${s.notes}</span>`);
-        const rowClass = (s.live ? 'is-live ' : '') + (s.status === 'ban' ? 'is-banned' : (s.status === 'watch' ? 'is-watch' : ''));
+        const rowClass = (s.live ? 'is-live ' : '') + ((s.suspended || s.status === 'ban') ? 'is-banned' : (s.status === 'watch' ? 'is-watch' : ''));
         return `<div class="stu-row ${rowClass}" onclick="openProfile('${encodeURIComponent(s.email)}')">
             <div class="stu-av" style="background:${avColor(s.email || s.name)}">${esc(pfInitials(s.name))}</div>
             <div class="stu-main">
@@ -5556,6 +5684,8 @@ function renderProfile(p) {
     else badge.innerHTML = '';
     const banBtn = document.getElementById('pf-ban-btn');
     if (banBtn) banBtn.innerHTML = p.status === 'ban' ? '<i class="fas fa-user-check"></i> Unban' : '<i class="fas fa-ban"></i> Ban';
+    if (p.suspension) badge.insertAdjacentHTML('afterbegin', '<span class="stu-badge susp" style="margin-right:6px;"><i class="fas fa-lock"></i>Suspended</span>');
+    renderSuspension(p);
 
     const times = p.session_times || [];
     const sum = p.session_summary || {};
@@ -5589,14 +5719,14 @@ function renderProfile(p) {
         + `<div class="pf-stat accent4"><i class="fas fa-flag"></i><div><div class="pf-v">${(p.flags || []).length}</div><div class="pf-l">Flags</div></div></div>`;
 
     // Overview → Details grid (the secondary info, tucked out of the header)
-    const statusTxt = p.status === 'ban' ? 'Banned' : (p.status === 'watch' ? 'Watch List' : 'Good standing');
+    const statusTxt = p.suspension ? 'Suspended' : (p.status === 'ban' ? 'Banned' : (p.status === 'watch' ? 'Watch List' : 'Good standing'));
     document.getElementById('pf-details').innerHTML =
           `<div class="pf-detail"><i class="fas fa-hourglass-half"></i><div><div class="k">Avg Session</div><div class="v">${avgSecs ? fmtDuration(avgSecs) : '—'}</div></div></div>`
         + `<div class="pf-detail"><i class="fas fa-star"></i><div><div class="k">Top Station</div><div class="v">${fav ? esc(fav.name) : '—'}</div></div></div>`
         + `<div class="pf-detail"><i class="fas fa-calendar-day"></i><div><div class="k">First Seen</div><div class="v">${p.first_at ? dateLabel(p.first_at) : '—'}</div></div></div>`
         + `<div class="pf-detail"><i class="fas fa-clock"></i><div><div class="k">Last Seen</div><div class="v">${p.last_at ? dateLabel(p.last_at) : '—'}</div></div></div>`
         + `<div class="pf-detail"><i class="fas fa-heart-pulse"></i><div><div class="k">Wellness Refusals</div><div class="v" style="${p.wellness_refusal_count ? 'color:#f87171;' : ''}">${p.wellness_refusal_count || 0}</div></div></div>`
-        + `<div class="pf-detail"><i class="fas fa-user-shield"></i><div><div class="k">Status</div><div class="v" style="${p.status === 'ban' ? 'color:#f87171;' : (p.status === 'watch' ? 'color:#fbbf24;' : '')}">${statusTxt}</div></div></div>`;
+        + `<div class="pf-detail"><i class="fas fa-user-shield"></i><div><div class="k">Status</div><div class="v" style="${(p.suspension || p.status === 'ban') ? 'color:#f87171;' : (p.status === 'watch' ? 'color:#fbbf24;' : '')}">${statusTxt}</div></div></div>`;
 
     // Tab counts
     const setCnt = (id, n) => { const b = document.getElementById(id); if (b) { const ex = b.querySelector('.pf-tab-cnt'); if (ex) ex.remove(); if (n) b.insertAdjacentHTML('beforeend', ` <span class="pf-tab-cnt">${n}</span>`); } };
@@ -5719,7 +5849,7 @@ function printProfile(mode) {
     const sessCount = sum.count || times.length;
     const avgSecs = sessCount ? Math.round(totalSecs / sessCount) : 0;
     const gen = new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-    const statusLabel = p.status === 'ban' ? 'BANNED' : (p.status === 'watch' ? 'WATCH LIST' : 'Good standing');
+    const statusLabel = p.suspension ? 'SUSPENDED' : (p.status === 'ban' ? 'BANNED' : (p.status === 'watch' ? 'WATCH LIST' : 'Good standing'));
     const row = (a, b) => `<tr><td class="k">${a}</td><td>${b}</td></tr>`;
     const sessLimit = full ? times.length : 20;
     const visitLimit = full ? (p.visits || []).length : 15;
@@ -5741,7 +5871,8 @@ function printProfile(mode) {
     </style></head><body>
     <div class="hdr">
       <div><h1>${esc(p.name || 'Unknown Student')}</h1><div class="sub">${esc(p.email || '')}</div>
-        <span class="status ${p.status === 'ban' ? 'ban' : (p.status === 'watch' ? 'watch' : 'ok')}">${statusLabel}</span>
+        <span class="status ${(p.suspension || p.status === 'ban') ? 'ban' : (p.status === 'watch' ? 'watch' : 'ok')}">${statusLabel}</span>
+        ${p.suspension ? `<div class="sub" style="margin-top:6px;">Suspended by ${esc(p.suspension.suspended_by || 'an admin')} on ${esc(_spWhen(p.suspension.suspended_at))}: ${esc(p.suspension.reason || '')}</div>` : ''}
         ${p.status_reason ? `<div class="sub" style="margin-top:6px;">Reason: ${esc(p.status_reason)}</div>` : ''}
       </div>
       <div style="text-align:right;color:#667;font-size:12px;">PNW Esports Arena<br>${full ? 'Full Student History' : 'Student Summary'}</div>
@@ -5818,6 +5949,164 @@ async function banFromProfile() {
         openProfile(encodeURIComponent(_profileEmail)); loadStudents();
     } catch (e) { toast('Network error', 'error'); }
 }
+// ---- Suspensions (admins) ----
+const SUSP_REASONS = ['Repeated violations of arena rules', 'Disrespectful conduct toward staff or players',
+    'Damage to arena equipment', 'Refused required wellness checks', 'Unsportsmanlike behavior'];
+let _spMode = 'suspend', _spBusy = false;
+function _spWhen(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return isNaN(d) ? iso : d.toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+function renderSuspension(p) {
+    const s = p.suspension;
+    const btn = document.getElementById('pf-susp-btn');
+    if (btn) {
+        btn.className = 'ar-btn ' + (s ? 'ar-btn-lift' : 'ar-btn-suspend');
+        btn.innerHTML = s ? '<i class="fas fa-lock-open"></i> Lift Suspension' : '<i class="fas fa-user-lock"></i> Suspend';
+    }
+    const ban = document.getElementById('pf-susp-banner');
+    if (ban) {
+        if (!s) { ban.style.display = 'none'; ban.innerHTML = ''; }
+        else {
+            ban.style.display = '';
+            ban.innerHTML = `<div class="pf-susp">
+                <div class="pf-susp-ico"><i class="fas fa-user-lock"></i></div>
+                <div class="pf-susp-main">
+                    <div class="pf-susp-title">Account suspended</div>
+                    <div class="pf-susp-meta">By ${esc(s.suspended_by || 'an admin')} · ${esc(_spWhen(s.suspended_at))}</div>
+                    <div class="pf-susp-reason">${esc(s.reason || '')}</div>
+                    <div class="pf-susp-chips">
+                        <span class="pf-chip ${s.emailed ? 'ok' : 'warn'}"><i class="fas ${s.emailed ? 'fa-envelope-circle-check' : 'fa-envelope'}"></i> ${s.emailed ? 'Student emailed' : 'Not emailed'}</span>
+                        <span class="pf-chip"><i class="fas fa-ban"></i> Kiosk, PC &amp; booking blocked</span>
+                        ${s.bookings_cancelled ? `<span class="pf-chip"><i class="fas fa-calendar-xmark"></i> ${s.bookings_cancelled} booking${s.bookings_cancelled === 1 ? '' : 's'} cancelled</span>` : ''}
+                    </div>
+                </div>
+                ${(p.can_suspend && document.getElementById('suspend-modal')) ? '<button class="ar-btn ar-btn-lift" onclick="openSuspend()"><i class="fas fa-lock-open"></i> Lift</button>' : ''}
+            </div>`;
+        }
+    }
+    const hs = document.getElementById('pf-susp-hist-sec'), hl = document.getElementById('pf-susp-hist');
+    const hist = p.suspension_history || [];
+    if (hs && hl) {
+        hs.style.display = hist.length ? '' : 'none';
+        hl.innerHTML = hist.map(h => `<div class="pf-susp-h ${h.active ? 'active' : ''}">
+            <div class="pf-susp-h-top"><span class="stu-badge ${h.active ? 'susp' : 'lifted'}">${h.active ? '<i class="fas fa-lock"></i>Active' : '<i class="fas fa-lock-open"></i>Lifted'}</span>
+                <span>Suspended ${esc(_spWhen(h.suspended_at))} by ${esc(h.suspended_by || 'an admin')}${h.emailed ? ' · emailed' : ''}</span></div>
+            <div class="pf-susp-h-reason">${esc(h.reason || '')}</div>
+            ${h.lifted_at ? `<div class="pf-susp-h-lift"><i class="fas fa-lock-open"></i> Lifted ${esc(_spWhen(h.lifted_at))} by ${esc(h.lifted_by || 'an admin')}${h.lift_note ? ': ' + esc(h.lift_note) : ''}</div>` : ''}
+        </div>`).join('');
+    }
+}
+function _spCount(id, out) { const t = document.getElementById(id), c = document.getElementById(out); if (t && c) c.textContent = t.value.length + ' / 500'; }
+function openSuspend() {
+    const p = _profileData;
+    const m = document.getElementById('suspend-modal');
+    if (!p || !_profileEmail || !m) return;
+    _spMode = p.suspension ? 'lift' : 'suspend';
+    const lift = _spMode === 'lift', name = p.name || _profileEmail;
+    document.getElementById('sp-head').classList.toggle('lift', lift);
+    document.getElementById('sp-ico').innerHTML = lift ? '<i class="fas fa-lock-open"></i>' : '<i class="fas fa-user-lock"></i>';
+    document.getElementById('sp-title').textContent = (lift ? 'Lift suspension: ' : 'Suspend ') + name;
+    document.getElementById('sp-sub').textContent = lift ? 'They can check in and book again right away.' : 'Locks their arena access until an admin lifts it.';
+    document.getElementById('sp-form-suspend').style.display = lift ? 'none' : '';
+    document.getElementById('sp-form-lift').style.display = lift ? '' : 'none';
+    document.getElementById('sp-result').style.display = 'none';
+    document.getElementById('sp-err').textContent = '';
+    document.getElementById('sp-cancel-btn').style.display = '';
+    const go = document.getElementById('sp-go');
+    go.disabled = false; go.style.display = '';
+    go.className = 'ar-btn ' + (lift ? 'ar-btn-lift' : 'ar-btn-suspend');
+    go.innerHTML = lift ? '<i class="fas fa-lock-open"></i> Lift Suspension' : '<i class="fas fa-user-lock"></i> Suspend';
+    document.getElementById('sp-cancel-btn').textContent = 'Cancel';
+    if (lift) {
+        const s = p.suspension;
+        document.getElementById('sp-cur-reason').textContent = s.reason || '';
+        document.getElementById('sp-cur-meta').textContent = 'By ' + (s.suspended_by || 'an admin') + ' · ' + _spWhen(s.suspended_at);
+        document.getElementById('sp-note').value = ''; _spCount('sp-note', 'sp-note-count');
+        document.getElementById('sp-lift-notify').checked = true;
+        document.getElementById('sp-lift-notify-to').textContent = _profileEmail;
+    } else {
+        document.getElementById('sp-reason').value = ''; _spCount('sp-reason', 'sp-reason-count');
+        document.getElementById('sp-chips').innerHTML = SUSP_REASONS.map(r => `<button type="button" class="sp-chip">${esc(r)}</button>`).join('');
+        document.querySelectorAll('#sp-chips .sp-chip').forEach(b => b.addEventListener('click', () => {
+            const t = document.getElementById('sp-reason');
+            t.value = (t.value.trim() ? t.value.trim().replace(/[.]?$/, '. ') : '') + b.textContent + '.';
+            _spCount('sp-reason', 'sp-reason-count'); t.focus();
+        }));
+        document.getElementById('sp-notify').checked = true;
+        document.getElementById('sp-notify-to').textContent = _profileEmail;
+        document.getElementById('sp-cancel').checked = true;
+        const live = p.live_session;
+        document.getElementById('sp-opt-session').style.display = live ? '' : 'none';
+        document.getElementById('sp-session').checked = !!live;
+        if (live) document.getElementById('sp-session-d').textContent = `They're on ${live.machine_name || 'a PC'} right now. It restarts and locks.`;
+    }
+    m.classList.add('show');
+    setTimeout(() => { const f = document.getElementById(lift ? 'sp-note' : 'sp-reason'); if (f) f.focus(); }, 60);
+}
+function closeSuspend() { if (_spBusy) return; const m = document.getElementById('suspend-modal'); if (m) m.classList.remove('show'); }
+function previewSuspendEmail() {
+    const p = _profileData || {};
+    const q = new URLSearchParams({ name: p.name || '' });
+    if (_spMode === 'lift') { q.set('kind', 'lift'); q.set('note', document.getElementById('sp-note').value.trim()); }
+    else q.set('reason', document.getElementById('sp-reason').value.trim());
+    window.open('/api/arena/student/suspend/preview?' + q.toString(), '_blank', 'noopener');
+}
+async function submitSuspend() {
+    if (_spBusy || !_profileEmail) return;
+    const err = document.getElementById('sp-err'); err.textContent = '';
+    const lift = _spMode === 'lift', ck = id => !!(document.getElementById(id) || {}).checked;
+    let body;
+    if (lift) body = { email: _profileEmail, note: document.getElementById('sp-note').value.trim(), notify: ck('sp-lift-notify') };
+    else {
+        const reason = document.getElementById('sp-reason').value.trim();
+        if (reason.length < 5) { err.textContent = 'Write the reason first. The student will see it in their email.'; document.getElementById('sp-reason').focus(); return; }
+        body = { email: _profileEmail, name: (_profileData || {}).name || '', reason, notify: ck('sp-notify'), cancel_bookings: ck('sp-cancel'),
+                 end_session: !!(_profileData || {}).live_session && ck('sp-session') };
+    }
+    const go = document.getElementById('sp-go'), label = go.innerHTML;
+    _spBusy = true; go.disabled = true;
+    go.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> ' + (lift ? 'Lifting…' : 'Suspending…');
+    let d;
+    try {
+        const r = await fetch(lift ? '/api/arena/student/unsuspend' : '/api/arena/student/suspend',
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        d = await r.json().catch(() => ({ success: false, error: 'Unexpected response from Nova (' + r.status + ').' }));
+    } catch (e) { d = { success: false, error: 'Network error. Check the connection and try again.' }; }
+    _spBusy = false; go.disabled = false; go.innerHTML = label;
+    if (!d.success) { err.textContent = d.error || 'Something went wrong.'; return; }
+    // show what happened
+    const rows = [];
+    const row = (cls, ico, html) => rows.push(`<div class="r ${cls}"><i class="fas ${ico}"></i><div>${html}</div></div>`);
+    if (lift) row('ok', 'fa-lock-open', '<b>Suspension lifted.</b> <span class="sub">They can check in and book again.</span>');
+    else row('ok', 'fa-lock', '<b>Access locked.</b> <span class="sub">Kiosk check-in, PC sign-in and booking are blocked.</span>');
+    if (!body.notify) row('off', 'fa-envelope', 'No email sent (you chose not to).');
+    else if (d.emailed) row('ok', 'fa-envelope-circle-check', `Email sent to <b>${esc(_profileEmail)}</b>.`);
+    else row('warn', 'fa-triangle-exclamation', `Email not sent yet. <span class="sub">${esc(d.email_error || '')}</span>`);
+    if (!lift) {
+        if (d.bookings_cancelled) row('ok', 'fa-calendar-xmark', `${d.bookings_cancelled} upcoming booking${d.bookings_cancelled === 1 ? '' : 's'} cancelled.`);
+        else if (body.cancel_bookings) row('off', 'fa-calendar', 'No upcoming bookings to cancel.');
+        if (d.session) row(d.session.ok ? 'ok' : 'warn', d.session.ok ? 'fa-power-off' : 'fa-triangle-exclamation',
+            d.session.ok ? `Session ended on <b>${esc(d.session.machine || 'their PC')}</b>.` : `Couldn't end the session on ${esc(d.session.machine || 'their PC')}. <span class="sub">${esc(d.session.error || '')}</span>`);
+    }
+    document.getElementById('sp-form-suspend').style.display = 'none';
+    document.getElementById('sp-form-lift').style.display = 'none';
+    const res = document.getElementById('sp-result'); res.innerHTML = rows.join(''); res.style.display = '';
+    go.style.display = 'none';
+    document.getElementById('sp-cancel-btn').textContent = 'Done';
+    toast(lift ? 'Suspension lifted' : 'Student suspended', 'success');
+    openProfile(encodeURIComponent(_profileEmail));
+    if (typeof loadStudents === 'function') loadStudents();
+}
+document.addEventListener('input', e => {
+    if (e.target && e.target.id === 'sp-reason') _spCount('sp-reason', 'sp-reason-count');
+    if (e.target && e.target.id === 'sp-note') _spCount('sp-note', 'sp-note-count');
+});
+document.addEventListener('keydown', e => {
+    const m = document.getElementById('suspend-modal');
+    if (e.key === 'Escape' && m && m.classList.contains('show')) { e.stopImmediatePropagation(); closeSuspend(); }
+}, true);
 function fileReportForProfile() {
     const name = document.getElementById('pf-name').textContent;
     closeProfile();
@@ -7947,7 +8236,7 @@ if (CAN_VIEW_STUDENTS) {
 }
 
 // Expose only the handlers referenced by inline HTML (keeps everything else off the global scope)
-Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
+Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
 
 // Refresh immediately when the tab regains focus (polling pauses while hidden to save resources)
 document.addEventListener('visibilitychange', () => {
