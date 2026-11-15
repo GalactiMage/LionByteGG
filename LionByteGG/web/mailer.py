@@ -62,6 +62,7 @@ def _default_settings():
         "booking_updates": True,
         "discord_invite": "",
         "footer_note": "",
+        "contact_email": "pnwesports@purdue.edu",
     }
 
 
@@ -111,6 +112,11 @@ def save_email_settings(changes):
         d["discord_invite"] = u[:120]
     if "footer_note" in changes:
         d["footer_note"] = str(changes["footer_note"] or "").strip()[:240]
+    if "contact_email" in changes:
+        ce = _clean_email(changes["contact_email"])
+        if not ce:
+            return None, "The contact email should be a full address, like pnwesports@purdue.edu"
+        d["contact_email"] = ce
     with _settings_lock:
         os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
         tmp = SETTINGS_FILE + ".tmp"
@@ -118,6 +124,11 @@ def save_email_settings(changes):
             json.dump(d, f, indent=2)
         os.replace(tmp, SETTINGS_FILE)
     return d, None
+
+
+def contact_email():
+    """Where emails tell people to write with questions (they're asked not to reply)."""
+    return email_settings().get("contact_email") or "pnwesports@purdue.edu"
 
 
 # ---------------------------------------------------------------- account
@@ -379,7 +390,7 @@ def layout(*, heading, intro_html, body_html="", badge=None, badge_color="gray",
                         f'</td></tr></table>'
                         f'<div style="font:12px/1.5 {FONT};color:#9ca3af;margin-top:8px;"><a href="{esc(discord)}" style="color:#5865F2;text-decoration:underline;">{esc(discord)}</a></div>'
                         f'</td></tr>')
-    reply = c.get("reply_to") or c.get("username") or ""
+    contact = s.get("contact_email") or "pnwesports@purdue.edu"
     footer_note = (s.get("footer_note") or "").strip()
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -404,7 +415,8 @@ def layout(*, heading, intro_html, body_html="", badge=None, badge_color="gray",
     <tr><td style="padding:22px 32px 26px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid {LINE};padding-top:16px;font:12px/1.6 {FONT};color:{MUTED};" align="center">
         <b style="color:#374151;">{brand}</b> &middot; Purdue University Northwest<br>
-        {esc(reason) + '<br>' if reason else ''}{esc(footer_note) + '<br>' if footer_note else ''}Questions? Just reply to this email{(' or write to <a href="mailto:' + esc(reply) + '" style="color:#374151;">' + esc(reply) + '</a>') if reply else ''}.
+        {esc(reason) + '<br>' if reason else ''}{esc(footer_note) + '<br>' if footer_note else ''}Questions? Email <a href="mailto:{esc(contact)}" style="color:#374151;">{esc(contact)}</a> or talk with staff at the arena.<br>
+        <b style="color:#374151;">Please don't reply to this email.</b> This inbox isn't monitored.
       </td></tr></table>
     </td></tr>
   </table>
@@ -425,5 +437,6 @@ def text_footer():
     lines = ["", "--", f"{c['from_name'] or 'PNW Esports Arena'} · Purdue University Northwest"]
     if s.get("discord_invite"):
         lines.append(f"Join our Discord: {s['discord_invite']}")
-    lines.append("Questions? Just reply to this email.")
+    lines.append(f"Questions? Email {s.get('contact_email') or 'pnwesports@purdue.edu'} or talk with staff at the arena.")
+    lines.append("Please don't reply to this email. This inbox isn't monitored.")
     return "\n".join(lines)

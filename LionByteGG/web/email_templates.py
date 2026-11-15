@@ -62,13 +62,15 @@ def incident_student(*, rid, name, title, itype, when, location, action_taken, l
              + paragraph("This is a notice that staff at the <b>PNW Esports Arena</b> filed an incident report involving you. The details are below."))
     body = (details_table(rows)
             + note_box("What happens next", "You don't need to do anything right now. If staff need to follow up, they'll contact you.\n"
-                                            "If you have questions, or think this report is a mistake, reply to this email or talk to a staff member at the front desk."))
+                                            f"If you have questions, or think this report is a mistake, email {M.contact_email()} "
+                                            "or talk with a staff member at the arena."))
     html = layout(heading="Incident report notice", badge="Incident report", badge_color="amber",
                   preheader=f"An incident report was filed on {when}: {title}", intro_html=intro, body_html=body,
                   reason="You're receiving this because you were named in an arena incident report.", logo_src=logo_src)
     text = _text([f"Hi {_first(name)},", "",
                   "This is a notice that staff at the PNW Esports Arena filed an incident report involving you.",
-                  "You don't need to do anything right now. If you have questions, or think this report is a mistake, reply to this email."], rows)
+                  "You don't need to do anything right now. If you have questions, or think this report is a mistake, "
+                  f"email {M.contact_email()} or talk with a staff member at the arena."], rows)
     return f"Incident report notice: {title}", text, html
 
 
@@ -215,8 +217,7 @@ def student_suspended(*, name, reason, when="", bookings_cancelled=0, logo_src=N
     body = (note_box("Reason", reason, "#dc2626", "#fef2f2")
             + details_table(rows)
             + note_box("What you need to do",
-                       "Please meet with the arena staff to get this situated. Stop by the front desk during open hours, "
-                       "or reply to this email to set up a time.\n"
+                       f"Please email {M.contact_email()} or come to the arena and talk with staff to get this situated.\n"
                        "Until then, you won't be able to check in at the kiosks, sign in on a PC or book a station."))
     html = layout(heading="Your arena access is suspended", badge="Access suspended", badge_color="red",
                   intro_html=intro, body_html=body,
@@ -224,8 +225,8 @@ def student_suspended(*, name, reason, when="", bookings_cancelled=0, logo_src=N
     text = _text([f"Hi {first},", "",
                   "Your access to the PNW Esports Arena has been suspended, effective immediately.", "",
                   f"Reason: {reason}", "",
-                  "Please meet with the arena staff to get this situated. Stop by the front desk during open hours, "
-                  "or reply to this email to set up a time. Until then, you won't be able to check in at the kiosks, "
+                  f"Please email {M.contact_email()} or come to the arena and talk with staff to get this situated. "
+                  "Until then, you won't be able to check in at the kiosks, "
                   "sign in on a PC or book a station."], rows)
     return "Your PNW Esports Arena access is suspended", text, html
 

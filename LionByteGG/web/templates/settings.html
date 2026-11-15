@@ -451,7 +451,7 @@ const STORES = {
                   save: (keys, c) => api('/api/rosters/notification-settings', { method: 'POST', body: pick(c, keys) }) },
     watch:      { area: 'LionByteGG', hp: 'watchlist_alerts.', edit: 'lbg_watch', view: 'lbg_watch', load: async () => { const d = await api('/api/watchlist'); if (d.error) throw new Error(d.error); return Object.assign({}, DEFAULTS.watch || {}, d.settings || {}); },
                   save: (keys, c) => api('/api/watchlist/settings', { method: 'PUT', body: c }) },
-    email:      { area: 'Nova', hp: 'email.', edit: 'full', view: 'full', load: async () => { const d = await api('/api/settings/email'); if (!d.success) throw new Error(d.error || 'Could not load email settings'); EXTRA.emailStatus = d.status; EXTRA.emailSamples = d.samples || []; EXTRA.emailLog = d.log || []; return d.settings; },
+    email:      { area: 'Nova', hp: 'email.', edit: 'full', view: 'full', load: async () => { const d = await api('/api/settings/email'); if (!d.success) throw new Error(d.error || 'Could not load email settings'); EXTRA.emailStatus = d.status; EXTRA.emailSamples = d.samples || []; EXTRA.emailLog = d.log || []; EXTRA.emailSettings = d.settings; return d.settings; },
                   save: (keys, c) => api('/api/settings/email', { method: 'POST', body: pick(c, keys) }) },
     groupsync:  { area: 'Nova', hp: 'groupsync.', edit: 'nova', load: async () => { const d = await api('/api/settings/ggleap-groupsync'); if (d.error) throw new Error(d.error); return d; },
                   save: (keys, c) => api('/api/settings/ggleap-groupsync', { method: 'POST', body: c }) },
@@ -532,6 +532,7 @@ const PAGES = [
             TOG('booking_confirm', 'Booking confirmations', 'Code, date, time and station, sent when someone books online or staff book for them, and when an event request comes in.'),
             TOG('booking_updates', 'Cancellations and event decisions', 'Sent when a booking is cancelled, or an event request is approved or declined.') ] },
         { title: 'Links & footer', icon: 'fa-link', store: 'email', fields: [
+            TXT('contact_email', 'Contact email', 'Every email says not to reply and to write here (or talk with staff at the arena) instead.', { wideInput: true, max: 120 }),
             TXT('discord_invite', 'Discord invite link', 'Shown as a "Join our Discord" button at the bottom of every email, e.g. https://discord.gg/yourcode', { wideInput: true, max: 120 }),
             TXT('footer_note', 'Footer note', 'Optional line at the bottom of every email, e.g. the arena\'s hours or location.', { wideInput: true, max: 240 }) ] },
         { title: 'Preview the emails', icon: 'fa-eye', custom: 'emailpreview', keywords: 'preview sample template look booking incident' },
@@ -1008,7 +1009,7 @@ async function refreshEmailLog(){
     if (d && d.success) { EXTRA.emailLog = d.log || []; renderEmailLog(); }
 }
 const CARD_INFO = {
-    emailstatus: 'Nova sends email from the Gmail account in the server\'s <code>LionByteGG/.env</code> file (<code>EMAIL_USERNAME</code> and <code>EMAIL_PASSWORD</code>, a Gmail app password). Replies go to <code>EMAIL_REPLY_TO</code>. Use the test box to send yourself any email to check it.',
+    emailstatus: 'Nova sends email from the Gmail account in the server\'s <code>LionByteGG/.env</code> file (<code>EMAIL_USERNAME</code> and <code>EMAIL_PASSWORD</code>, a Gmail app password). Emails ask people not to reply and to write to the contact email instead. Use the test box to send yourself any email to check it.',
     emaillog: 'Every email Nova tried to send, newest first. <b>Sent</b> means the mail server accepted it. If someone says they never got it, it was delivered to their mail system, so ask them to check <b>Junk</b> and Purdue\'s <b>quarantine</b>, and to add the sender to their safe senders.',
     emailpreview: 'These are the real email designs filled with made-up details, so you can see exactly what students and directors receive.',
     ggkeys: 'GGLeap\'s API keys let Nova read PC status, lock and unlock PCs, and load the games list. Get them from <code>admin.ggleap.com/settings/api</code>. Paste a new key and press <b>Test</b> to check it works before saving. Saving writes it to the server\'s .env file and applies it right away.',
@@ -1429,7 +1430,7 @@ const CUSTOM = {
         el.innerHTML = `<div class="sh-row"><div class="sh-row-l"><div class="sh-lbl">Status <span class="sh-pill ${ok ? 'ok' : 'bad'}" style="padding:2px 9px">${ok ? '<i class="fas fa-circle-check"></i> Connected' : '<i class="fas fa-triangle-exclamation"></i> Not set up'}</span></div>
               <div class="sh-desc">${ok ? 'Emails are sent from this account.' : 'Add the Gmail address and app password to the server\'s .env file, then restart Nova.'}</div></div></div>
             <div class="sh-row"><div class="sh-row-l"><div class="sh-lbl">Sends from</div></div><div class="sh-row-r"><code style="font-size:12.5px;color:var(--sh-t2)">${esc((st.from_name || '') + (st.from ? ' <' + st.from + '>' : ''))}</code></div></div>
-            <div class="sh-row"><div class="sh-row-l"><div class="sh-lbl">Replies go to</div></div><div class="sh-row-r"><code style="font-size:12.5px;color:var(--sh-t2)">${esc(st.reply_to || st.from || '')}</code></div></div>
+            <div class="sh-row"><div class="sh-row-l"><div class="sh-lbl">Questions go to</div><div class="sh-desc">Emails say "Please don't reply" and point here. Change it under Links &amp; footer.</div></div><div class="sh-row-r"><code style="font-size:12.5px;color:var(--sh-t2)">${esc((EXTRA.emailSettings || {}).contact_email || 'pnwesports@purdue.edu')}</code></div></div>
             <div class="sh-row wide"><div class="sh-row-l"><div class="sh-lbl">Send a test</div><div class="sh-desc">Sends a real email so you can check it in your inbox.</div></div>
               <div class="sh-row-r" style="flex-wrap:wrap;gap:8px"><input type="email" id="em-to" placeholder="you@purdue.edu" autocomplete="off" style="width:220px;max-width:100%">
                 <select id="em-kind" style="width:250px;max-width:100%"><option value="test">Simple test email</option>${samples.map(([k, v]) => `<option value="${esc(k)}">Sample: ${esc(v)}</option>`).join('')}</select>
