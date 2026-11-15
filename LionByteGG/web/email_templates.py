@@ -99,17 +99,18 @@ def incident_director(*, rid, title, itype, severity, priority, description, fil
     body = details_table(rows)
     if include_description and (description or "").strip():
         body += note_box("What happened (staff description)", description, "#9ca3af", "#f9fafb")
-    if nova_url:
-        body += button("Open the report in Nova", nova_url.rstrip("/") + "/arena/reports")
+    # No link button: Purdue's Outlook held incident emails that link to an outside site.
+    body += paragraph('<span style="font-size:13.5px;color:#4b5563;">To view or follow up, open <b>Nova</b> and go to '
+                      '<b>Arena Staff &rsaquo; Incident Reports</b>.</span>')
     html = layout(heading=title, badge=badge, badge_color=badge_color,
                   preheader=f"{filed_by or 'Staff'} filed: {title} ({sev} severity)", intro_html=intro, body_html=body,
                   reason="You're receiving this because you're on the incident report list in Nova (Settings > Email & Notifications).",
                   logo_src=logo_src)
     text_rows = rows + ([("Description", description)] if include_description and description else [])
     text = _text([f"{filed_by or 'A staff member'} filed a new incident report{' (URGENT)' if urgent else ''}: {title}"], text_rows)
-    if nova_url:
-        text += f"\nOpen it in Nova: {nova_url.rstrip('/')}/arena/reports\n"
-    return f"{'Urgent incident report' if urgent else 'New incident report'}: {title}", text, html
+    text += "\nTo view or follow up, open Nova and go to Arena Staff > Incident Reports.\n"
+    # Plain subject: one starting with "Urgent" was held by Purdue's mail filter. Urgency shows inside the email.
+    return f"Incident report: {title}", text, html
 
 
 # ---------------------------------------------------------------- bookings
