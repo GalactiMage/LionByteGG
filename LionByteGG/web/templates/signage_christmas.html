@@ -347,8 +347,24 @@ body {
 @keyframes bulbTwinkle { 0%, 100% { opacity: 1; } 45% { opacity: 1; } 55% { opacity: 0.35; } 65% { opacity: 1; } }
 .fx-high .bulb.chase { animation: bulbChase 1.6s steps(1) infinite; animation-delay: var(--cd, 0s); }
 @keyframes bulbChase { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
-/* Lite: a slow two-group chase (a class flip every 1.5 s) instead of 30 running animations */
-.fx-lite #fx-bulbs.alt .bulb:nth-child(odd), .fx-lite #fx-bulbs:not(.alt) .bulb:nth-child(even) { opacity: 0.4; }
+/* Bulbs sit in two groups (every other bulb). Lite fades whole groups: each group is its own
+   GPU layer, so the chase never makes the TV repaint the 30 glowing bulbs. */
+.bulb-grp { position: absolute; left: 0; top: 0; width: 1920px; height: 60px; }
+.fx-lite .bulb-grp { will-change: opacity; transition: opacity 1.4s ease-in-out; }
+.fx-lite #fx-bulbs.alt .bulb-grp.a, .fx-lite #fx-bulbs:not(.alt) .bulb-grp.b { opacity: 0.35; }
+/* ─── Lite / off (Smart TVs) ───
+   Big blurred shadows are re-drawn on every slide crossfade, which weak TV chips can't keep
+   up with. Lite keeps the same look with crisp, cheap shadows. */
+.fx-lite .card, .fx-off .card { box-shadow: 0 6px 10px -6px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+.fx-lite #gallery-card, .fx-off #gallery-card { box-shadow: 0 0 0 1px rgba(232, 194, 106, 0.22); }
+.fx-lite #hdr, .fx-off #hdr { box-shadow: inset 0 -4px 0 -1px rgba(232, 194, 106, 0.55); }
+.fx-lite .brand-txt .arena-name, .fx-off .brand-txt .arena-name { text-shadow: 0 0 6px rgba(232, 194, 106, 0.35); }
+.fx-lite .slide-tag, .fx-off .slide-tag { box-shadow: 0 0 0 2px rgba(232, 194, 106, 0.7); }
+.fx-lite .slide-h, .fx-off .slide-h { text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85); }
+.fx-lite .slide-h em, .fx-off .slide-h em, .fx-lite .clov-big, .fx-off .clov-big { text-shadow: none; }
+.fx-lite .sdot.active, .fx-off .sdot.active { box-shadow: none; }
+.fx-lite .slide.active, .fx-off .slide.active { will-change: opacity; }
+.fx-lite .sleigh .sparkle, .fx-off .sleigh .sparkle { box-shadow: none; }
 /* Santa's sleigh crossing the sky now and then */
 .sleigh { position: absolute; left: 0; top: 0; width: 360px; height: 90px; will-change: transform; }
 .sleigh svg { width: 100%; height: 100%; overflow: visible; }
@@ -1074,7 +1090,8 @@ document.addEventListener('keydown', (e) => {
    Chosen by, in order: ?fx=high|lite|off in the TV's URL, the Signage Editor's
    "Effects quality" setting, then "auto" (Samsung/LG TV browsers get lite, and any
    screen that measures under ~40 fps drops to lite by itself). */
-const IS_TV = /Tizen|SMART-TV|SmartTV|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT/i.test(navigator.userAgent);
+// Samsung TVs and Samsung signage players (Tizen / SSSP / MagicInfo), LG, Sony, Fire TV, etc.
+const IS_TV = /Tizen|SMART-TV|SmartTV|SamsungBrowser|SSSP|MagicInfo|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT|CrKey|VIDAA|Hisense|PhilipsTV|Roku/i.test(navigator.userAgent);
 // (?auto=1 means the fx= was added by the Halloween page following the editor, not set by hand.)
 const URL_FX = QS.get('auto') === '1' ? null : ['high', 'lite', 'off'].includes(QS.get('fx')) ? QS.get('fx') : (QS.has('lite') ? 'lite' : null);
 let FXQ = null;               // quality currently built
@@ -1102,13 +1119,15 @@ function setFxQuality(setting) {
 }
 function measureFps() {
   if (FXQ !== 'high' || document.hidden) return;
-  let frames = 0, start = 0;
+  let frames = 0, start = 0, last = 0, janks = 0;
   const step = (ts) => {
     if (!start) start = ts;
+    if (last && ts - last > 45) janks++;          // a visible hitch
+    last = ts;
     frames++;
     if (ts - start < 4000) { requestAnimationFrame(step); return; }
     const fps = frames * 1000 / (ts - start);
-    if (fps < 40 && FXQ === 'high' && !URL_FX && (!CFG.fx_quality || CFG.fx_quality === 'auto')) {
+    if ((fps < 40 || janks > 6) && FXQ === 'high' && !URL_FX && (!CFG.fx_quality || CFG.fx_quality === 'auto')) {
       fxAutoDemoted = true;
       console.info(`[signage] ${fps.toFixed(0)} fps measured - switching to lite effects`);
       setFxQuality('auto');
@@ -1124,6 +1143,9 @@ const SNOW_LAYERS = {
   far:  { n: 55, r: [0.8, 1.5], a: [0.28, 0.45], v: 22, sway: 10, sp: 9 },
   mid:  { n: 30, r: [1.4, 2.3], a: [0.5, 0.7], v: 40, sway: 18, sp: 7 },
   near: { n: 14, r: [2.2, 3.5], a: [0.7, 0.9], v: 64, sway: 26, sp: 5.5 },
+  // Smart-TV snow: small and large flakes share ONE sheet that only falls (no sway layer),
+  // so the TV moves a single full-screen layer instead of four.
+  tv:   { mix: [{ n: 26, r: [1.3, 2.2], a: [0.45, 0.65] }, { n: 13, r: [2.3, 3.4], a: [0.7, 0.9] }], v: 46 },
 };
 function snowTile(L) {
   const c = document.createElement('canvas');
@@ -1131,14 +1153,16 @@ function snowTile(L) {
   const g = c.getContext('2d');
   g.fillStyle = '#fff';
   const rnd = (a, b) => a + Math.random() * (b - a);
-  for (let i = 0; i < L.n; i++) {
-    const x = Math.random() * 2000, y = Math.random() * SNOW_TILE_H, r = rnd(L.r[0], L.r[1]);
-    g.globalAlpha = rnd(L.a[0], L.a[1]);
-    // Draw again one tile up/down when near an edge so the tile repeats seamlessly.
-    [0, -SNOW_TILE_H, SNOW_TILE_H].forEach(dy => {
-      if (dy === 0 || (dy < 0 ? y > SNOW_TILE_H - 8 : y < 8)) { g.beginPath(); g.arc(x, y + dy, r, 0, 6.283); g.fill(); }
-    });
-  }
+  (L.mix || [L]).forEach(P => {
+    for (let i = 0; i < P.n; i++) {
+      const x = Math.random() * 2000, y = Math.random() * SNOW_TILE_H, r = rnd(P.r[0], P.r[1]);
+      g.globalAlpha = rnd(P.a[0], P.a[1]);
+      // Draw again one tile up/down when near an edge so the tile repeats seamlessly.
+      [0, -SNOW_TILE_H, SNOW_TILE_H].forEach(dy => {
+        if (dy === 0 || (dy < 0 ? y > SNOW_TILE_H - 8 : y < 8)) { g.beginPath(); g.arc(x, y + dy, r, 0, 6.283); g.fill(); }
+      });
+    }
+  });
   return c.toDataURL('image/png');
 }
 function buildSnow(depths) {
@@ -1152,12 +1176,12 @@ function buildSnow(depths) {
     sheet.style.height = (1080 + SNOW_TILE_H) + 'px';
     sheet.style.top = (-SNOW_TILE_H) + 'px';
     sheet.style.backgroundImage = `url(${snowTile(L)})`;
-    sway.appendChild(sheet);
-    box.appendChild(sway);
+    if (L.sway) { sway.appendChild(sheet); box.appendChild(sway); }
+    else { sheet.style.left = '-40px'; box.appendChild(sheet); }      // TV snow: no sway layer
     if (!sheet.animate) return;
     fxAnims.push(sheet.animate([{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(0,${SNOW_TILE_H}px,0)` }],
       { duration: SNOW_TILE_H / L.v * 1000, iterations: Infinity, easing: 'linear' }));
-    fxAnims.push(sway.animate([{ transform: `translate3d(${-L.sway}px,0,0)` }, { transform: `translate3d(${L.sway}px,0,0)` }],
+    if (L.sway) fxAnims.push(sway.animate([{ transform: `translate3d(${-L.sway}px,0,0)` }, { transform: `translate3d(${L.sway}px,0,0)` }],
       { duration: L.sp * 1000, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out', delay: -i * 1300 }));
   });
 }
@@ -1165,17 +1189,18 @@ function buildSnow(depths) {
 function buildLights() {
   const N = 30, W = 1920, sag = 20;
   const cols = ['#ff3b3b', '#3ddc84', '#ffd166', '#4ea8ff', '#ff8fd8'];
-  let wire = 'M0 4', caps = '', bulbs = '';
+  let wire = 'M0 4', caps = '', bulbsA = '', bulbsB = '';
   for (let i = 0; i < N; i++) {
     const x0 = i * W / N, x1 = (i + 1) * W / N, mx = (x0 + x1) / 2, y = 4 + sag, rot = i % 2 ? 9 : -9;
     const c = cols[i % cols.length];
     wire += ` Q${mx} ${4 + sag * 2} ${x1} 4`;
     caps += `<rect class="cap" x="${(mx - 3).toFixed(1)}" y="${y - 2}" width="6" height="6" rx="1" transform="rotate(${rot} ${mx.toFixed(1)} ${y})"/>`;
-    bulbs += `<div class="bulb${i % 3 === 0 ? ' chase' : ''}" style="left:${mx.toFixed(1)}px;top:${y + 4}px;--c:${c};--cg:${c}66;--rot:${rot}deg;` +
+    const b = `<div class="bulb${i % 3 === 0 ? ' chase' : ''}" style="left:${mx.toFixed(1)}px;top:${y + 4}px;--c:${c};--cg:${c}66;--rot:${rot}deg;` +
              `--tw:${(2 + (i * 0.37) % 2.2).toFixed(2)}s;--td:${(-(i * 0.53) % 3).toFixed(2)}s;--cd:${(i % 2) * 0.8}s"></div>`;
+    if (i % 2) bulbsB += b; else bulbsA += b;
   }
   document.getElementById('fx-lights').innerHTML = `<path class="wire" d="${wire}"/>${caps}`;
-  document.getElementById('fx-bulbs').innerHTML = bulbs;
+  document.getElementById('fx-bulbs').innerHTML = `<div class="bulb-grp a">${bulbsA}</div><div class="bulb-grp b">${bulbsB}</div>`;
 }
 
 function buildEffects() {
@@ -1185,12 +1210,12 @@ function buildEffects() {
   document.getElementById('fx-sleigh').innerHTML = '';
   if (!document.getElementById('fx-bulbs').children.length) buildLights();
   if (FXQ === 'off') { document.getElementById('fx-snow').innerHTML = ''; return; }
-  buildSnow(FXQ === 'high' ? ['far', 'mid', 'near'] : ['mid', 'near']);
+  buildSnow(FXQ === 'high' ? ['far', 'mid', 'near'] : ['tv']);
   if (FXQ === 'lite') {
     const b = document.getElementById('fx-bulbs');
-    lightsChaseTimer = setInterval(() => b.classList.toggle('alt'), 1500);
+    lightsChaseTimer = setInterval(() => b.classList.toggle('alt'), 3000);
   }
-  sleighTimer = setTimeout(flySleigh, 15000);
+  sleighTimer = setTimeout(flySleigh, FXQ === 'high' ? 15000 : 30000);
 }
 // Nothing needs to move while the TV is showing something else.
 document.addEventListener('visibilitychange', () => {
@@ -1222,7 +1247,7 @@ function flySleigh() {
   const a = s.animate(frames, { duration: 15000, easing: 'linear', fill: 'both' });
   a.onfinish = () => s.remove();
   fxPlay('sleighbells');
-  if (FXQ !== 'off') sleighTimer = setTimeout(flySleigh, 70000 + Math.random() * 60000);
+  if (FXQ !== 'off') sleighTimer = setTimeout(flySleigh, FXQ === 'high' ? 70000 + Math.random() * 60000 : 150000 + Math.random() * 90000);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -1247,7 +1272,9 @@ function fxCtx() {
   }
   FX.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const nd = FX.noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  fxFireplace();
+  // The crackling fireplace makes 5-20 tiny sounds a second forever: fine on a PC, too much
+  // background work for a TV. TVs (lite) keep the carols and sleigh bells.
+  if (FXQ === 'high') fxFireplace();
   fxApplyVolume();
   setTimeout(fxRandomCheer, 9000);
   return ctx;
@@ -1261,7 +1288,10 @@ function fxFireplace() {
   const ctx = FX.ctx, bed = fxNoise(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
   lp.type = 'lowpass'; lp.frequency.value = 380; g.gain.value = 0.05;
   bed.connect(lp); lp.connect(g); g.connect(FX.master); bed.start();
+  FX.bedGain = g;
   const pop = () => {
+    if (FXQ !== 'high') { g.gain.value = 0; setTimeout(pop, 5000); return; }   // dropped to lite: go quiet
+    g.gain.value = 0.05;
     if (FX.ctx.state === 'running' && FX.on && FX.vol) {
       const t = ctx.currentTime, s = fxNoise(), hp = ctx.createBiquadFilter(), pg = ctx.createGain();
       hp.type = 'bandpass'; hp.frequency.value = 1200 + Math.random() * 3200; hp.Q.value = 0.8;
