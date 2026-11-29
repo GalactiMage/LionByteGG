@@ -41,6 +41,19 @@ cls
 color 0F
 title  LionByte  --  Service Launcher
 
+REM ===== Animated launcher: starts the 6 services (same commands as below), shows each one
+REM ===== coming online, then opens the Master Terminal. See launcher_ui.py.
+if exist "%~dp0data\.launch_started" del "%~dp0data\.launch_started"
+python "%~dp0launcher_ui.py"
+if not errorlevel 1 exit
+REM It stopped part-way after starting services: open the Master Terminal and stop here (never start twice).
+if exist "%~dp0data\.launch_started" (
+    start "" /d "%~dp0" pythonw master_terminal.py
+    exit
+)
+
+REM ===== Fallback: the plain launcher, only if the animated one couldn't run at all =====
+cls
 echo.
 echo  +======================================================================+
 echo  ^|                                                                      ^|
