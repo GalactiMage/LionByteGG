@@ -236,6 +236,27 @@ changes, clock-ins and more. Each row is color-coded by category. Filter by acti
 <p style="font-size:12.5px;color:var(--text-muted)">Settings changes have their own record: Settings → Activity → Change History.</p>
 """),
 
+    page("director-notifications", "Director Notifications (the Bell)", "fa-bell", f"""
+<h2>Director Notifications</h2>
+<p>Admins and everyone in the <b>Directors</b> group get a notification in the <i class="fas fa-bell"></i> bell (top right)
+whenever something needs a director's attention. A card pops up under the bell with an <b>Open</b> button that goes straight to it.</p>
+<h3>What you're notified about</h3>
+<ul>
+  <li><b>Every new incident report</b>, saying who filed it and who it's about. Urgent or high-severity reports say <b>Urgent</b>. Open goes straight to the report.</li>
+  <li><b>Wellness problems:</b> a refused check, a check nobody did in time (the station locked itself), and a hold that ran out and became a refusal.</li>
+  <li><b>Automatic bans</b> after too many wellness refusals.</li>
+  <li><b>Suspensions</b> and lifted suspensions made by another admin.</li>
+</ul>
+<p>You never get a notification for something you did yourself, and student workers never see these.</p>
+<h3>Your bell is yours</h3>
+<ul>
+  <li><b>Mark all as read</b> and <b>Clear all</b> only affect your own bell, not anyone else's.</li>
+  <li>Clicking a notification marks only that one as read.</li>
+  <li><b>Test</b> sends a test notification that only you can see.</li>
+</ul>
+{tip("Incident reports are also emailed to the directors on the list in Settings → Nova → Email &amp; Notifications. The bell is the in-Nova copy.", "fa-envelope")}
+"""),
+
     page("permissions", "Permissions & Roles", "fa-key", f"""
 <h2>Permissions &amp; Roles</h2>
 <p>Every account belongs to a <b>permission group</b> (Admin → Users &amp; Groups). There are two kinds of permissions:</p>

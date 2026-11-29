@@ -1868,6 +1868,11 @@ def _reconcile_wellness_checks():
             arena_db.add_wellness_event(wcheck["id"], "hold_expired", "System",
                                          f"Student did not return ({wcheck['hold_reason']}) — "
                                          "converted to a refusal; staff write-up required")
+            from .site_hooks import notify_directors
+            notify_directors("wellness", "Wellness hold ran out",
+                             f"{wcheck['student_name'] or 'A student'} didn't return to {wcheck['machine_name'] or 'their station'} "
+                             f"({wcheck['hold_reason'] or 'unable to complete'}). It's now a refusal and a report is needed.",
+                             link="/arena/wellness", dedupe_key=f"wellness-hold:{wcheck['id']}")
     devices, error = _ggleap_get_machines()
     if error and not devices:
         return
@@ -1918,6 +1923,10 @@ def _reconcile_wellness_checks():
                         arena_db.mark_wellness_auto_locked(existing["id"])
                         arena_db.add_wellness_event(existing["id"], "auto_locked", "System",
                                                      "Grace period expired — station auto-locked")
+                        from .site_hooks import notify_directors
+                        notify_directors("wellness", "Wellness check missed",
+                                         f"Nobody checked on {existing['student_name'] or 'a student'} at {name} in time, so the station locked itself.",
+                                         link="/arena/wellness", dedupe_key=f"wellness-locked:{existing['id']}")
                     else:
                         logger.warning(f"[WELLNESS] auto-lock {name} failed: {err}")
             continue

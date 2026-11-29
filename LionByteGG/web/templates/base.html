@@ -767,6 +767,30 @@
             color: #7c3aed;
         }
 
+        .notification-icon.incident, .notification-icon.suspension { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+        .notification-icon.wellness { background: rgba(45, 212, 191, 0.15); color: #2dd4bf; }
+
+        /* Pop-up cards under the bell (top right) for new notifications */
+        #nv-pop-stack { position: fixed; top: 62px; right: 18px; z-index: 10050; width: 340px; max-width: calc(100vw - 36px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        #ar-alert-stack #nv-pop-stack { position: static; width: auto; max-width: none; }
+        .nv-pop { pointer-events: auto; display: flex; gap: 12px; align-items: flex-start; padding: 13px 14px; border-radius: 12px; background: var(--surface, #16161c);
+            border: 1px solid var(--border-light, rgba(255,255,255,.12)); border-left: 3px solid var(--nv-c, #7c3aed); box-shadow: 0 14px 34px rgba(0,0,0,.45);
+            animation: nvPopIn .22s ease; font-family: 'Inter', sans-serif; }
+        .nv-pop.out { animation: nvPopOut .2s ease forwards; }
+        @keyframes nvPopIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+        @keyframes nvPopOut { to { opacity: 0; transform: translateX(10px); } }
+        .nv-pop .ic { width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .nv-pop .bd { min-width: 0; flex: 1; }
+        .nv-pop .tt { font-size: 13.5px; font-weight: 600; color: var(--text-primary, #fff); }
+        .nv-pop .ms { font-size: 12.5px; line-height: 1.45; color: var(--text-secondary, #b4b4bf); margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .nv-pop .ac { display: flex; gap: 8px; margin-top: 9px; align-items: center; }
+        .nv-pop .ac a, .nv-pop .ac button { font: 500 12.5px 'Inter', sans-serif; padding: 5px 11px; border-radius: 7px; cursor: pointer; text-decoration: none; border: 1px solid var(--border-light, rgba(255,255,255,.12)); background: var(--surface-light, #1d1d24); color: var(--text-primary, #fff); }
+        .nv-pop .ac a.go { background: var(--primary, #7c3aed); border-color: var(--primary, #7c3aed); color: var(--on-primary, #fff); }
+        .nv-pop .ac .who { margin-left: auto; font-size: 11.5px; color: var(--text-muted, #8b8b96); }
+        .nv-pop .x { background: none; border: 0; color: var(--text-muted, #8b8b96); cursor: pointer; padding: 2px 4px; font-size: 13px; line-height: 1; }
+        .nv-pop .x:hover { color: var(--text-primary, #fff); }
+        @media (max-width: 768px) { #nv-pop-stack { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; right: 12px; width: auto; } }
+
         .notification-icon.error {
             background: rgba(239, 68, 68, 0.15);
             color: #ef4444;
@@ -6228,9 +6252,8 @@
                             playNotificationSound();
                             ringBell();
                             
-                            // Show toast for the newest one
-                            const newest = newToClient[0];
-                            showNotificationToast(newest);
+                            // Pop up the new ones under the bell (newest on top, at most 3)
+                            newToClient.slice(0, 3).reverse().forEach(n => showBellPopup(n));
                         }
                     }
                     
@@ -6248,6 +6271,43 @@
             }
         }
         
+        const NV_COLORS = { incident: '#ef4444', suspension: '#ef4444', ban: '#ef4444', error: '#ef4444', wellness: '#2dd4bf',
+            warning: '#f59e0b', kick: '#f97316', registration: '#10b981', success: '#10b981', team: '#3b82f6', ticket: '#ec4899' };
+        function showBellPopup(n) {
+            try {
+                let stack = document.getElementById('nv-pop-stack');
+                if (!stack) {
+                    stack = document.createElement('div'); stack.id = 'nv-pop-stack';
+                    const arena = document.getElementById('ar-alert-stack');   // share the column with Arena alerts
+                    if (arena) arena.prepend(stack); else document.body.appendChild(stack);
+                }
+                const c = NV_COLORS[n.type] || '#7c3aed';
+                const el = document.createElement('div');
+                el.className = 'nv-pop'; el.style.setProperty('--nv-c', c); el.setAttribute('role', 'status');
+                el.innerHTML = `<div class="ic" style="background:${c}22;color:${c}"><i class="fas ${getNotificationIcon(n.type)}"></i></div>
+                    <div class="bd"><div class="tt">${escapeHtml(n.title || 'Notification')}</div><div class="ms">${escapeHtml(n.message || '')}</div>
+                    <div class="ac">${n.link ? `<a class="go" href="${escapeHtml(n.link)}" data-open>Open</a>` : ''}<button data-x type="button">Dismiss</button>
+                    ${n.for_directors ? '<span class="who">Directors</span>' : ''}</div></div>
+                    <button class="x" data-x type="button" aria-label="Dismiss"><i class="fas fa-xmark"></i></button>`;
+                const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); };
+                el.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', close));
+                const go = el.querySelector('[data-open]');
+                if (go) go.addEventListener('click', () => markNotificationRead(n.id));
+                stack.prepend(el);
+                while (stack.children.length > 3) stack.lastElementChild.remove();
+                let t = setTimeout(close, 20000);
+                el.addEventListener('mouseenter', () => clearTimeout(t));
+                el.addEventListener('mouseleave', () => { t = setTimeout(close, 8000); });
+            } catch (e) { showNotificationToast(n); }
+        }
+        function markNotificationRead(id) {
+            const notif = liveNotifications.find(x => x.id === id);
+            if (notif) notif.read = true;
+            saveNotificationsToStorage();
+            updateNotificationUI();
+            fetch('/api/live-notifications/mark-read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
+        }
+
         function showNotificationToast(notification) {
             const iconMap = {
                 'registration': '📝',
@@ -6315,7 +6375,10 @@
                 'error': 'fa-times-circle',
                 'success': 'fa-check-circle',
                 'ticket': 'fa-ticket-alt',
-                'moderation': 'fa-shield-alt'
+                'moderation': 'fa-shield-alt',
+                'incident': 'fa-file-shield',
+                'wellness': 'fa-heart-pulse',
+                'suspension': 'fa-user-lock'
             };
             return icons[type] || 'fa-bell';
         }
@@ -6348,11 +6411,9 @@
             const notif = liveNotifications.find(n => n.id === id);
             if (!notif) return;
             
-            // Mark as read
-            notif.read = true;
-            saveNotificationsToStorage();
-            updateNotificationUI();
-            fetch('/api/live-notifications/mark-read', { method: 'POST' }).catch(() => {});
+            // Mark just this one as read (for me)
+            markNotificationRead(id);
+            if (notif.direct && notif.link) { window.location.href = notif.link; return; }
             
             // Close the dropdown
             const dropdown = document.getElementById('notificationDropdown');
@@ -6369,6 +6430,9 @@
                 'error': { icon: 'fa-times-circle', color: '#ef4444', gradient: 'linear-gradient(135deg, #ef4444, #b91c1c)', label: 'Error', bgPattern: 'radial-gradient(circle at 80% 20%, rgba(239, 68, 68, 0.2) 0%, transparent 50%)' },
                 'success': { icon: 'fa-check-circle', color: '#10b981', gradient: 'linear-gradient(135deg, #10b981, #047857)', label: 'Success', bgPattern: 'radial-gradient(circle at 20% 80%, rgba(16, 185, 129, 0.15) 0%, transparent 50%)' },
                 'ticket': { icon: 'fa-ticket-alt', color: '#ec4899', gradient: 'linear-gradient(135deg, #ec4899, #db2777)', label: 'Support Ticket', bgPattern: 'radial-gradient(circle at 80% 80%, rgba(236, 72, 153, 0.15) 0%, transparent 50%)' },
+                'incident': { icon: 'fa-file-shield', color: '#ef4444', gradient: 'linear-gradient(135deg, #ef4444, #b91c1c)', label: 'Incident Report', bgPattern: '' },
+                'wellness': { icon: 'fa-heart-pulse', color: '#2dd4bf', gradient: 'linear-gradient(135deg, #2dd4bf, #0d9488)', label: 'Wellness Check', bgPattern: '' },
+                'suspension': { icon: 'fa-user-lock', color: '#ef4444', gradient: 'linear-gradient(135deg, #ef4444, #b91c1c)', label: 'Suspension', bgPattern: '' },
                 'moderation': { icon: 'fa-shield-alt', color: '#f97316', gradient: 'linear-gradient(135deg, #f97316, #c2410c)', label: 'Moderation', bgPattern: 'radial-gradient(circle at 20% 20%, rgba(249, 115, 22, 0.15) 0%, transparent 50%)' }
             };
             const typeInfo = iconMap[notif.type] || { icon: 'fa-bell', color: '#7c3aed', gradient: 'linear-gradient(135deg, #7c3aed, #6d28d9)', label: 'Notification', bgPattern: '' };

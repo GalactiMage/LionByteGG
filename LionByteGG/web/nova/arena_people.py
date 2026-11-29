@@ -299,6 +299,9 @@ def api_arena_student_suspend():
 
     detail = f"Suspended {name or email}: {reason}" + (f" ({cancelled} booking(s) cancelled)" if cancelled else "")
     log_activity("arena_student_suspend", "arena", f"{staff} suspended {email}")
+    from .site_hooks import notify_directors, current_viewer_key
+    notify_directors("suspension", "Student suspended", f"{staff} suspended {name or email}: {reason}",
+                     link=f"/arena/students#profile={email}", dedupe_key=f"suspend:{rec['id']}", actor_key=current_viewer_key())
     arena_db.log_staff_action(staff, "student_suspend", email, detail)
     return jsonify({"success": True, "suspension": arena_db.suspension_active(email), "emailed": emailed,
                     "email_error": email_error, "bookings_cancelled": cancelled, "session": session_result})
@@ -348,6 +351,10 @@ def api_arena_student_unsuspend():
         subject, text, html_body = email_templates.student_reinstated(name=rec.get("name") or _student_name_for(email), note=note)
         emailed, email_error = _send_now_then_retry(email, subject, text, html_body, "reinstated")
     log_activity("arena_student_unsuspend", "arena", f"{staff} lifted the suspension for {email}")
+    from .site_hooks import notify_directors, current_viewer_key
+    notify_directors("success", "Suspension lifted", f"{staff} lifted the suspension for {rec.get('name') or email}."
+                     + (f" Note: {note}" if note else ""), link=f"/arena/students#profile={email}",
+                     dedupe_key=f"unsuspend:{rec['id']}", actor_key=current_viewer_key())
     arena_db.log_staff_action(staff, "student_unsuspend", email,
                               f"Lifted suspension for {rec.get('name') or email}" + (f": {note}" if note else ""))
     return jsonify({"success": True, "emailed": emailed, "email_error": email_error})
@@ -452,13 +459,14 @@ def api_arena_incident_create():
         confirmed_accurate=True,
     )
     repeat_count = arena_db.count_prior_incidents(involved_email, exclude_id=rid) if involved_email else 0
-    if data.get("auto_notify") and (priority == "urgent" or severity == "high" or data.get("weapon_involved")):
-        add_live_notification(
-            "arena_incident",
-            "Urgent Incident Report Filed",
-            f"{_arena_staff_name()} filed \"{title}\" ({severity} severity, {priority} priority).",
-            link="/arena?tab=reports",
-        )
+    from .site_hooks import notify_directors, current_viewer_key
+    urgent = priority == "urgent" or severity == "high" or data.get("weapon_involved")
+    who = _clean_str(data.get("involved_name"), 120)
+    notify_directors("incident", ("Urgent incident report" if urgent else "New incident report"),
+                     f"{_arena_staff_name()} filed \u201c{title}\u201d ({severity} severity{', urgent' if priority == 'urgent' else ''})"
+                     + (f" about {who}" if who else "") + ".",
+                     link=f"/arena/reports#report-{rid}", dedupe_key=f"incident:{rid}", actor_key=current_viewer_key())
+    if data.get("auto_notify") and urgent:
         queue_discord_notification({
             "type": "arena_incident_alert",
             "title": title,
@@ -1137,6 +1145,10 @@ def api_arena_wellness_refuse(wid):
         ok, action, name, err = _arena_cancel_session_internal(check["machine_uuid"])
     arena_db.log_staff_action(staff, "wellness_refused", check["machine_name"],
                                f"Student refused wellness check ({check['student_name']}): {description}")
+    from .site_hooks import notify_directors, current_viewer_key
+    notify_directors("wellness", "Wellness check refused",
+                     f"{check['student_name'] or 'A student'} at {check['machine_name'] or 'a station'} refused a wellness check (logged by {staff}).",
+                     link="/arena/wellness", dedupe_key=f"wellness-refused:{wid}", actor_key=current_viewer_key())
     cfg = load_arena_config()
     limit = (cfg.get("wellness") or {}).get("refusals_before_ban", 3)
     banned = False
@@ -1148,6 +1160,10 @@ def api_arena_wellness_refuse(wid):
                                     "System (Wellness)")
             arena_db.log_staff_action("System", "wellness_auto_ban", check["student_name"],
                                        f"{check['student_name']} auto-banned after {count} refusals")
+            notify_directors("ban", "Student auto-banned",
+                             f"{check['student_name'] or check['student_email']} was banned from the kiosks after {count} wellness check refusals. "
+                             "They need to meet with staff.", link=f"/arena/students#profile={check['student_email']}",
+                             dedupe_key=f"wellness-ban:{check['student_email']}:{count}")
             banned = True
     return jsonify({"success": True, "session_action": action, "banned": banned})
 
