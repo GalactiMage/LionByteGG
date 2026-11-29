@@ -167,6 +167,9 @@ Then confirm the PC appears in PC Manager and responds to lock/unlock.</p>
 <ul>
   <li><b>Arena open</b> (General &amp; Sign-in → Master switch, also on the Overview): turns every kiosk on or off at once, whatever the schedule says. Use it for unplanned closures.</li>
   <li><b>Weekly hours</b> (Hours): open/closed and start/end times for each day.</li>
+  <li><b>One schedule for everything:</b> the kiosk hours and the LionByteGG bot's Discord status hours are the same schedule.
+      Change them in <b>Settings → Arena → Hours</b> <i>or</i> in <b>Settings → LionByteGG → Discord Status Hours</b> and both update.
+      The kiosks follow within seconds and the bot's status within a minute, with no restart.</li>
   <li><b>"Closing soon" warning</b> (Hours): minutes before close when kiosks warn that the arena is closing and stop new PC check-ins.</li>
 </ul>
 <h3>Who can sign in</h3>
@@ -298,6 +301,6 @@ Feed). Always add a reason. Recent sign-in flags appear right under the list, wi
 {steps("Open <b>Settings → LionByteGG → Bot &amp; Status → Activity status</b> (or <b>Set Bot Activity</b> on the Dashboard).",
        "Choose Playing, Watching, Listening or Competing, and type the text.",
        "Save. It updates within a few seconds, with no restart needed.")}
-{tip("<b>Discord Status Hours</b> (same section) sets the arena hours the bot shows in Discord, separately from the kiosk hours.", "fa-clock")}
+{tip("<b>Discord Status Hours</b> (same section) are the arena hours the bot shows in Discord. They're synced with the kiosk hours: saving either one updates both.", "fa-clock")}
 """),
 ]

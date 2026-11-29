@@ -103,7 +103,7 @@ It shows <b>"You're on shift"</b> with when you clocked in, how long you've work
 <p>Each kiosk is a locked-down screen showing its own Nova sign-in page. Nothing runs on the kiosk itself; it's a window into Nova.</p>
 
 <h3>What a visitor sees</h3>
-{steps("They tap the start screen. The kiosk asks <b>\"What brings you in today?\"</b>",
+{steps("They click the start screen. The kiosk asks <b>\"What brings you in today?\"</b>",
        "They pick an option:<ul style='margin:6px 0 0'><li><b>Visiting</b>: just checking in.</li><li><b>Play on a PC</b> (PC rooms): pick an open station from a live map.</li><li><b>Play on a Station</b> (console room).</li><li><b>I have a booking</b>: enter their 6-digit booking code.</li><li><b>Book a visit</b>: scan a QR code to reserve a station on their phone.</li></ul>",
        "They enter their <b>name</b> and <b>school email</b> and accept the arena rules. <b>← Back</b> and <b>Start over</b> are always available.",
        "Any <b>sign-in disclaimers</b> appear, then a welcome screen. Picked a PC? It unlocks for them. They appear on the <b>Live Feed</b> instantly.")}
@@ -112,7 +112,7 @@ It shows <b>"You're on shift"</b> with when you clocked in, how long you've work
 <ul>
   <li><b>Name check:</b> a returning email must use the name already on file. A mismatch sends them to you.
       See {link("arena-staff/name-check", "When a Visitor's Name Doesn't Match")}.</li>
-  <li><b>Inactivity reset:</b> after <b>30 seconds</b> with no touch, the kiosk returns to its start screen
+  <li><b>Inactivity reset:</b> after <b>30 seconds</b> with no clicks or typing, the kiosk returns to its start screen
       and clears anything typed. For the last 10 seconds it shows <b>"Still there?"</b> with an
       <b>I'm still here</b> button. The timer is paused while a disclaimer is being read.</li>
   <li><b>Lockout:</b> too many failed attempts in a row locks the kiosk until staff unlock it.</li>
@@ -181,7 +181,7 @@ same network as the Nova server, and the kiosk already created in Nova by an adm
 </div>
 <div class="ng-mock">
     <div class="ng-mock-bar"><span></span><span></span><span></span></div>
-    <div class="ng-mock-body"><i class="fas fa-shield-halved ng-mock-ico"></i><div class="ng-mock-title">PNW Esports Arena</div><div class="ng-mock-sub">Tap anywhere to check in</div><div class="ng-mock-btn">Check In</div></div>
+    <div class="ng-mock-body"><i class="fas fa-shield-halved ng-mock-ico"></i><div class="ng-mock-title">PNW Esports Arena</div><div class="ng-mock-sub">Click anywhere to check in</div><div class="ng-mock-btn">Check In</div></div>
 </div>
 <p class="ng-mock-caption">↑ A healthy, locked-down kiosk. This is what success looks like.</p>
 <div class="ng-callout ng-callout-info"><i class="fas fa-key"></i><div><b>Always use the downloaded launcher.</b> Each kiosk's real sign-in page is protected by a secret that only exists in its own launcher file. Typing the kiosk's address by hand shows <b>"This Kiosk Isn't Started"</b> on purpose, so nobody can start a kiosk without its launcher.</div></div>
@@ -258,7 +258,7 @@ at the kiosk with their <b>6-digit booking code</b>.</p>
   <li>They pick a day, start time and station, and get a confirmation with their code.</li>
 </ul>
 <h3>Arriving with a booking</h3>
-{steps("At the kiosk they tap <b>I have a booking</b> and enter their 6-digit code.",
+{steps("At the kiosk they click <b>I have a booking</b> and enter their 6-digit code.",
        "Their station unlocks for them. Check-in opens a little before the start time.",
        "If they're more than a few minutes late, the booking becomes a <b>no-show</b> and the station is released.")}
 <h3>What you'll notice on the floor</h3>

@@ -153,10 +153,18 @@ something and move on. Write it down.</b></p>
 </ul>
 <p style="font-size:12.5px;color:var(--text-muted)">Admins can change these in Settings → Arena → Wellness Checks.</p>
 <h3>When a check comes due</h3>
-{steps("An alert appears in Nova (from any page) and in <b>Arena Staff → Wellness Checks</b>, with the station and the student's name.",
+{steps("An alert appears on every Arena Staff page and in <b>Arena Staff → Wellness Checks</b>, with the station and the student's name.",
        "<b>Go to the station in person.</b> Are they taking real breaks, drinking water, keeping up with classes? Just a normal, friendly chat.",
        "Back in Nova, resolve the check with one of the buttons on its card. You have a <b>grace period</b> (15 minutes by default) before the station locks.",
        "If nobody resolves it in time, the station <b>locks itself</b> and tells the student to see the student worker on duty.")}
+<h3>Alerts and the timer</h3>
+<ul>
+  <li>With <b>5 minutes left</b> (3 minutes on a hold), the alert and the check's card <b>flash red</b>. In the last minute they flash faster. A locked station or a required report stays solid red.</li>
+  <li>Alerts <b>stay on screen as you move between Arena Staff pages</b>. Only a brand-new check plays the sound.</li>
+  <li>The <b>Wellness Checks</b> page updates by itself every few seconds, so you never need to refresh. Text you're typing on a card is kept while it updates.
+      The <b>Live</b> pill at the top turns amber if updates pause and red if you've been signed out (click it to reload).</li>
+  <li>On the Wellness Checks page the pop-up alerts step aside, because every check is already shown there as a card (most urgent first).</li>
+</ul>
 <h3>The four ways to resolve a check</h3>
 <ul>
   <li>✅ <b>Completed:</b> you talked and everything's fine. Write a short description (required). Their timer starts fresh and the station unlocks if it had locked.</li>

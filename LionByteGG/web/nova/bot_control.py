@@ -1027,9 +1027,16 @@ def api_arena_hours():
     if request.method == 'POST':
         if not has_perm('settings.arena_hours'):
             return jsonify({"error": "Permission denied"}), 403
-        data = request.json
-        save_json_file(hours_file, data)
-        return jsonify({"success": True, "message": "Arena hours updated"})
+        # One schedule: these hours are also the kiosk hours (and vice versa).
+        from .arena_kiosk import clean_discord_hours, day_hours_from_discord_hours, load_arena_config, save_arena_config
+        hours, err = clean_discord_hours(request.get_json(silent=True), load_json_file(hours_file, default_hours))
+        if err:
+            return jsonify({"success": False, "error": err}), 400
+        save_json_file(hours_file, hours)
+        cfg = load_arena_config()
+        cfg["day_hours"] = day_hours_from_discord_hours(hours, cfg.get("day_hours"))
+        save_arena_config(cfg)
+        return jsonify({"success": True, "message": "Arena hours updated (kiosks and Discord status)"})
 
 # ============ Team Role Mapping API ============
 

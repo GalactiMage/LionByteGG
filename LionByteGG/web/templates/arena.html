@@ -1659,6 +1659,135 @@ tr.sel .pcm-cb { background:#22d3ee;border-color:#22d3ee;color:#04222a; }
 #panel-wellness, #panel-activity, .wellness-list, .wc-card { min-width:0;max-width:100%; }
 .wc-card, .wc-grid-item .v, .wc-desc, .wc-name { overflow-wrap:anywhere;word-break:break-word; }
 .wc-top > * { min-width:0; }
+/* ═══════════ Wellness Checks: alerts that flash when time is short ═══════════ */
+.ar-alert.aa-still { animation:none; }
+.ar-alert.wc-alert { position:relative; isolation:isolate; }
+.ar-alert.wc-alert.is-urgent, .ar-alert.wc-alert.is-overdue { border-color:rgba(239,68,68,.6); border-left-color:#ef4444; }
+.ar-alert.wc-alert.is-urgent .aa-ico, .ar-alert.wc-alert.is-overdue .aa-ico { background:rgba(239,68,68,.18); color:#f87171; }
+.ar-alert.wc-alert.is-urgent::after { content:''; position:absolute; inset:-1px; border-radius:12px; z-index:-1; pointer-events:none;
+  background:rgba(239,68,68,.22); box-shadow:0 0 0 2px rgba(239,68,68,.6), 0 0 26px rgba(239,68,68,.45); opacity:0; animation:wcAlarm 1.1s ease-in-out infinite; }
+.ar-alert.wc-alert.is-critical::after { animation-duration:.55s; }
+.ar-alert.wc-alert.is-overdue { background:linear-gradient(0deg,rgba(239,68,68,.10),rgba(239,68,68,.10)),var(--surface); }
+.ar-alert.wc-alert.is-urgent .wc-countdown, .ar-alert.wc-alert.is-overdue .wc-countdown { color:#fca5a5; font-weight:700; }
+.ar-alert.wc-alert.is-urgent .ar-btn-primary, .ar-alert.wc-alert.is-overdue .ar-btn-primary { background:#dc2626; border-color:#dc2626; color:#fff; }
+@keyframes wcAlarm { 50% { opacity:1; } }
+/* The Wellness tab already shows every check as a card, so the pop-ups step aside there. */
+body.wx-on #ar-alert-stack .wc-alert { display:none; }
+
+/* ═══════════ Wellness Checks page ═══════════ */
+.wx-head { display:flex; align-items:flex-end; justify-content:space-between; gap:14px 20px; flex-wrap:wrap; margin-bottom:16px; }
+.wx-head h3 { margin:0; font-size:18px; font-weight:600; letter-spacing:-.02em; display:flex; align-items:center; gap:10px; }
+.wx-head h3 i { color:#2dd4bf; font-size:15px; }
+.wx-sub { margin:4px 0 0; font-size:13px; color:var(--text-muted); }
+.wx-head-r { display:flex; align-items:center; gap:10px; }
+.wx-live { display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--text-secondary); padding:5px 11px; border:1px solid var(--border); border-radius:999px; white-space:nowrap; }
+.wx-live .dot { width:7px; height:7px; border-radius:50%; background:#34d399; animation:wxBeat 2.4s ease-out infinite; }
+.wx-live.stale { color:#fbbf24; border-color:rgba(251,191,36,.35); } .wx-live.stale .dot { background:#fbbf24; animation:none; }
+.wx-live.out { color:#fca5a5; border-color:rgba(239,68,68,.45); cursor:pointer; } .wx-live.out .dot { background:#ef4444; animation:none; }
+@keyframes wxBeat { 0% { box-shadow:0 0 0 0 rgba(52,211,153,.5); } 70%, 100% { box-shadow:0 0 0 6px rgba(52,211,153,0); } }
+
+.wx-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:14px; }
+.wx-stat { background:var(--surface); padding:12px 16px; min-width:0; }
+.wx-stat .n { display:block; font-size:22px; font-weight:600; letter-spacing:-.02em; line-height:1.15; font-variant-numeric:tabular-nums; color:var(--text-primary); }
+.wx-stat .l { display:flex; align-items:center; gap:7px; margin-top:3px; font-size:12px; color:var(--text-muted); }
+.wx-stat .l::before { content:''; width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.14); flex-shrink:0; }
+.wx-stat.due.on .l::before { background:#2dd4bf; }
+.wx-stat.hold.on .l::before { background:#f59e0b; }
+.wx-stat.bad.on .l::before { background:#ef4444; }
+.wx-stat.bad.on .n { color:#f87171; }
+.wx-stat.good .l::before { background:#34d399; }
+
+#panel-wellness .wc-howto { border-color:var(--border); background:none; border-radius:10px; margin-bottom:18px; }
+#panel-wellness .wc-howto summary { color:var(--text-secondary); font-weight:500; font-size:13px; }
+#panel-wellness .wc-howto summary i { color:var(--text-muted); }
+#panel-wellness .wc-split { gap:20px; }
+#panel-wellness .wc-col { background:none; border:0; padding:0; border-radius:0; }
+.wx-sec { display:flex; align-items:center; gap:8px; margin:0 2px 10px; font-size:13.5px; font-weight:600; color:var(--text-primary); }
+.wx-sec .cnt { font-size:11.5px; font-weight:600; line-height:18px; padding:0 7px; border-radius:999px; background:rgba(239,68,68,.16); color:#fca5a5; }
+.wx-sec .note { font-weight:400; font-size:12px; color:var(--text-muted); }
+#wellness-active-list { gap:10px; }
+
+.wx-card { position:relative; isolation:isolate; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 16px 14px 18px; --wx-c:#2dd4bf; transition:border-color .15s; }
+.wx-card::before { content:''; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:0 3px 3px 0; background:var(--wx-c); }
+.wx-card.s-on_hold { --wx-c:#f59e0b; }
+.wx-card.lv-urgent, .wx-card.lv-critical, .wx-card.lv-overdue { --wx-c:#ef4444; border-color:rgba(239,68,68,.45); }
+.wx-card.lv-urgent::after, .wx-card.lv-critical::after { content:''; position:absolute; inset:0; border-radius:12px; z-index:-1; pointer-events:none; background:rgba(239,68,68,.11); opacity:0; animation:wcAlarm 1.1s ease-in-out infinite; }
+.wx-card.lv-critical::after { animation-duration:.55s; }
+.wx-card.lv-overdue { background:linear-gradient(0deg,rgba(239,68,68,.06),rgba(239,68,68,.06)),var(--surface); }
+.wx-card.is-open { border-color:var(--border-light); }
+.wx-card.wc-flash { animation:wcFlash 1.6s ease; }
+.wx-main { display:grid; grid-template-columns:96px minmax(0,1fr) auto; gap:16px; align-items:center; }
+.wx-time { font-size:26px; font-weight:600; letter-spacing:-.02em; line-height:1; font-variant-numeric:tabular-nums; color:var(--text-primary); white-space:nowrap; }
+.wx-time.word { font-size:19px; }
+.wx-time-l { margin-top:5px; font-size:11.5px; color:var(--text-muted); white-space:nowrap; }
+.wx-bar { height:3px; margin-top:8px; border-radius:3px; background:rgba(255,255,255,.07); overflow:hidden; }
+.wx-bar > span { display:block; height:100%; border-radius:3px; background:var(--wx-c); transition:width .25s linear; }
+.wx-card.lv-urgent .wx-time, .wx-card.lv-critical .wx-time, .wx-card.lv-overdue .wx-time { color:#f87171; }
+.wx-line1 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.wx-name { font-size:15.5px; font-weight:600; color:var(--text-primary); overflow-wrap:anywhere; }
+.wx-tier { font-size:11.5px; font-weight:500; padding:1px 8px; border-radius:999px; background:rgba(255,255,255,.06); color:var(--text-secondary); }
+.wx-tier.varsity { background:rgba(230,211,163,.14); color:#e6d3a3; }
+.wx-tier.jv { background:rgba(125,211,252,.14); color:#7dd3fc; }
+.wx-meta { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:5px; font-size:12.5px; color:var(--text-secondary); }
+.wx-meta i { font-size:11px; color:var(--text-muted); margin-right:5px; }
+.wx-email { margin-top:3px; font-size:12px; color:var(--text-muted); overflow-wrap:anywhere; }
+.wx-pill { font-size:12px; font-weight:500; padding:4px 10px; border-radius:999px; white-space:nowrap; background:rgba(45,212,191,.12); color:#5eead4; }
+.wx-card.s-on_hold .wx-pill { background:rgba(245,158,11,.14); color:#fbbf24; }
+.wx-card.lv-urgent .wx-pill, .wx-card.lv-critical .wx-pill, .wx-card.lv-overdue .wx-pill { background:rgba(239,68,68,.16); color:#fca5a5; }
+.wx-note { display:flex; gap:10px; align-items:flex-start; margin-top:12px; padding:10px 12px; border-radius:9px; font-size:12.5px; line-height:1.5; color:var(--text-secondary); background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.25); }
+.wx-note > i { color:#fbbf24; margin-top:3px; }
+.wx-note b { color:var(--text-primary); font-weight:600; }
+.wx-note.bad { background:rgba(239,68,68,.08); border-color:rgba(239,68,68,.3); }
+.wx-note.bad > i { color:#f87171; }
+.wx-desc { margin-top:10px; font-size:13px; line-height:1.5; color:var(--text-secondary); white-space:pre-wrap; overflow-wrap:anywhere; }
+.wx-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+.wx-btn { display:inline-flex; align-items:center; gap:7px; min-height:32px; padding:6px 12px; border-radius:7px; font:500 13px 'Inter',sans-serif; cursor:pointer; color:var(--text-primary); background:var(--surface-light); border:1px solid var(--border-light); transition:background-color .12s,border-color .12s; }
+.wx-btn:hover { background:var(--surface-hover); }
+.wx-btn i { font-size:12px; }
+.wx-btn.go { background:#10b981; border-color:#10b981; color:#04150d; font-weight:600; }
+.wx-btn.go:hover { background:#0ea271; border-color:#0ea271; }
+.wx-btn.go.is-open { box-shadow:0 0 0 3px rgba(16,185,129,.3); }
+.wx-btn.amber i { color:#fbbf24; }
+.wx-btn.red i { color:#f87171; }
+.wx-btn.is-open:not(.go) { background:var(--surface-hover); border-color:rgba(255,255,255,.22); }
+.wx-btn .wc-admin-tag { margin-left:2px; }
+.wx-used { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--text-muted); padding:0 4px; }
+.wx-actions .wx-spacer { flex:1; }
+.wx-file { margin-top:12px; }
+#panel-wellness .wc-expand { margin-top:12px; padding:14px; border-radius:10px; background:var(--background-secondary, rgba(0,0,0,.18)); border:1px solid var(--border); animation:none; }
+#panel-wellness .wc-expand-label { font-size:13px; font-weight:600; letter-spacing:0; color:var(--text-primary); }
+#panel-wellness .wc-expand textarea { background:var(--surface); border-color:var(--border-light); border-radius:8px; }
+#panel-wellness .wc-expand textarea:focus { border-color:rgba(var(--primary-rgb),.6); box-shadow:0 0 0 3px rgba(var(--primary-rgb),.14); }
+#panel-wellness .wc-expand-actions button { border-radius:7px; font-weight:500; min-height:32px; }
+#panel-wellness .wc-expand-actions button:hover { transform:none; }
+#panel-wellness .wc-expand-actions .wc-confirm.complete { background:#10b981; color:#04150d; }
+#panel-wellness .wc-expand-actions .wc-confirm.pushback, #panel-wellness .wc-expand-actions .wc-confirm.unable { background:#d97706; color:#1a0f00; }
+#panel-wellness .wc-expand-actions .wc-confirm.refuse { background:#dc2626; color:#fff; }
+#panel-wellness .wc-reason { background:var(--surface); font-weight:500; }
+.wx-empty { display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; padding:44px 20px; border:1px dashed var(--border-light); border-radius:12px; color:var(--text-muted); font-size:13px; }
+.wx-empty i { font-size:26px; color:#34d399; margin-bottom:4px; }
+.wx-empty b { font-size:14.5px; font-weight:600; color:var(--text-primary); }
+
+.wx-hist { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+#panel-wellness .wc-col-history .wx-hist { max-height:calc(100vh - 230px); overflow-y:auto; }
+.wx-hrow { display:flex; gap:11px; padding:11px 14px; border-top:1px solid var(--border); }
+.wx-hrow:first-child { border-top:0; }
+.wx-hdot { width:26px; height:26px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:11.5px; background:rgba(255,255,255,.05); color:var(--text-muted); }
+.wx-hrow.s-completed .wx-hdot { background:rgba(16,185,129,.14); color:#34d399; }
+.wx-hrow.s-refused .wx-hdot, .wx-hrow.s-auto_locked .wx-hdot { background:rgba(239,68,68,.14); color:#f87171; }
+.wx-hrow.s-pushed_back .wx-hdot { background:rgba(245,158,11,.14); color:#fbbf24; }
+.wx-hbody { min-width:0; flex:1; }
+.wx-htop { display:flex; align-items:baseline; gap:8px; min-width:0; }
+.wx-htop b { font-size:13.5px; font-weight:600; color:var(--text-primary); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wx-hstatus { font-size:12px; color:var(--text-secondary); white-space:nowrap; }
+.wx-htime { margin-left:auto; font-size:12px; color:var(--text-muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.wx-hmeta { margin-top:2px; font-size:12px; color:var(--text-muted); overflow-wrap:anywhere; }
+.wx-hdesc { margin-top:5px; font-size:12.5px; line-height:1.45; color:var(--text-secondary); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.wx-hrow .wx-btn { margin-top:8px; min-height:28px; padding:4px 10px; font-size:12px; }
+.wx-hempty { padding:28px 16px; text-align:center; font-size:13px; color:var(--text-muted); }
+@media (max-width:640px) { .wx-main { grid-template-columns:84px minmax(0,1fr); } .wx-state { grid-column:1 / -1; } }
+@media (prefers-reduced-motion: reduce) { .ar-alert.wc-alert.is-urgent::after, .wx-card.lv-urgent::after, .wx-card.lv-critical::after { animation:none; opacity:.7; } }
+
 /* Sign-in Disclaimers (Arena Manager → Kiosk & Display) */
 .disc-list { display:flex;flex-direction:column;gap:9px; }
 .disc-row { display:flex;align-items:center;gap:13px;padding:12px 14px;border-radius:12px;background:linear-gradient(165deg,var(--surface),rgba(255,255,255,.012));border:1px solid var(--border);border-left:3px solid #64748b; }
@@ -2535,27 +2664,33 @@ html.density-compact .pcm-floor { grid-template-columns:repeat(auto-fill,minmax(
 <!-- ── WELLNESS CHECKS ── -->
 {% if has_perm('page.arena_wellness') %}
 <div class="ar-panel" id="panel-wellness">
-    <div class="ar-toolbar">
-        <h3><i class="fas fa-heart-pulse" style="color:#2dd4bf;"></i> Wellness Checks</h3>
-        <button class="ar-btn ar-btn-ghost" onclick="loadWellness()"><i class="fas fa-rotate"></i> Refresh</button>
+    <div class="wx-head">
+        <div>
+            <h3><i class="fas fa-heart-pulse"></i> Wellness Checks</h3>
+            <p class="wx-sub">Checks show up here on their own when a player passes their tier's time limit.</p>
+        </div>
+        <div class="wx-head-r">
+            <span class="wx-live" id="wx-live" title="This page updates every few seconds"><span class="dot"></span><span class="t">Live</span></span>
+            <button class="ar-btn ar-btn-ghost" onclick="loadWellness()"><i class="fas fa-rotate"></i> Refresh</button>
+        </div>
     </div>
-    <div class="wc-summary" id="wc-summary"></div>
+    <div class="wx-stats" id="wc-summary"></div>
     <details class="wc-howto">
         <summary><i class="fas fa-circle-info"></i> How wellness checks work</summary>
         <div>A check is created automatically once a player's session passes their tier's time limit. Resolve it <b>directly on its card</b>:
-            <b>Completed</b>, <b>Push Back</b>, <b>Unable to Complete</b> (locks the station and starts a hold timer) or <b>Refused</b>.
-            If nothing is done before the grace period ends, the station locks itself until you do.</div>
+            <b>Completed</b>, <b>Push back</b>, <b>Unable to complete</b> (locks the station and starts a hold timer) or <b>Refused</b>.
+            When <b>5 minutes</b> are left (3 on a hold) the card and its alert flash red. If nothing is done before the time runs out, the station locks itself until you do.</div>
     </details>
     <div class="wc-split">
         <section class="wc-col wc-col-active">
-            <div class="wc-section-head"><i class="fas fa-bell"></i> Needs Action <span class="cnt cnt-danger" id="wc-active-cnt" style="display:none;">0</span></div>
+            <div class="wx-sec">Needs action <span class="cnt" id="wc-active-cnt" style="display:none;">0</span></div>
             <div id="wellness-active-list" class="wellness-list"></div>
-            <div id="wellness-active-empty" class="ar-empty wc-empty" style="display:none;"><i class="fas fa-heart-circle-check"></i><p>All clear — nobody needs a wellness check right now.</p></div>
+            <div id="wellness-active-empty" class="wx-empty" style="display:none;"><i class="fas fa-circle-check"></i><b>All clear</b><span>Nobody needs a wellness check right now. New checks appear here on their own.</span></div>
         </section>
         <section class="wc-col wc-col-history">
-            <div class="wc-section-head"><i class="fas fa-clock-rotate-left"></i> History <span id="wc-history-note" style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);font-size:11px;"></span></div>
-            <div id="wellness-history-list" class="wellness-list"></div>
-            <div id="wellness-history-empty" class="ar-empty wc-empty" style="display:none;"><i class="fas fa-heart-pulse"></i><p>No wellness checks recorded yet.</p></div>
+            <div class="wx-sec">History <span class="note" id="wc-history-note"></span></div>
+            <div class="wx-hist"><div id="wellness-history-list"></div>
+            <div id="wellness-history-empty" class="wx-hempty" style="display:none;">No wellness checks recorded yet.</div></div>
         </section>
     </div>
 </div>
@@ -3691,6 +3826,7 @@ function showTab(name) {
     document.querySelectorAll('.ar-panel').forEach(p => p.classList.remove('active'));
     const panel = document.getElementById('panel-' + name);
     if (panel) panel.classList.add('active');
+    document.body.classList.toggle('wx-on', name === 'wellness' && !!panel);
     if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
     if (logsTimer) { clearInterval(logsTimer); logsTimer = null; }
     if (ctrlTimer) { clearInterval(ctrlTimer); ctrlTimer = null; }
@@ -4186,14 +4322,19 @@ async function unlockKiosk(kid) {
 /* ── Lock alerts (fast poll on every tab) ── */
 async function pollAlerts() {
     if (document.hidden) return;
-    let d;
-    try { d = await (await fetch('/api/arena/alerts')).json(); } catch (e) { return; }
-    if (!d || !d.success) return;
+    let d, r;
+    try { r = await fetch('/api/arena/alerts', { cache: 'no-store' }); } catch (e) { _wxLive('stale'); return; }
+    if (r.status === 401) { _wxLive('out'); return; }
+    try { d = await r.json(); } catch (e) { _wxLive('stale'); return; }
+    if (!d || !d.success) { _wxLive('stale'); return; }
+    _wxLive('ok');
     const nowLocked = new Set();
     alertData = {};
     (d.kiosks || []).forEach(k => { alertData[k.id] = k; if (k.locked) nowLocked.add(k.id); });
-    nowLocked.forEach(id => { if (!lockedSeen.has(id)) showLockAlert(alertData[id]); });
+    // Alerts already seen (on this or another Arena page) come back silently, without the sound.
+    nowLocked.forEach(id => { if (!lockedSeen.has(id)) { showLockAlert(alertData[id], !!_AL.lock[id]); _AL.lock[id] = _AL.lock[id] || Date.now(); } });
     lockedSeen.forEach(id => { if (!nowLocked.has(id)) removeLockAlert(id); });
+    Object.keys(_AL.lock).forEach(id => { if (!nowLocked.has(id)) delete _AL.lock[id]; });
     lockedSeen = nowLocked;
     if (currentLockModalKid && alertData[currentLockModalKid]) populateLockModal(alertData[currentLockModalKid]);
     // Sign-in flags → toast new high/med ones + refresh the feed if it's on screen.
@@ -4219,8 +4360,9 @@ async function pollAlerts() {
         _wellnessData = {};
         d.wellness.forEach(w => { _wellnessData[w.id] = w; });
         const nowIds = new Set(d.wellness.map(w => w.id));
-        d.wellness.forEach(w => { if (!_wellnessAlertSeen.has(w.id)) { showWellnessAlert(w); _wellnessAlertSeen.add(w.id); } });
+        d.wellness.forEach(w => { if (!_wellnessAlertSeen.has(w.id)) { showWellnessAlert(w, !!_AL.wc[w.id]); _AL.wc[w.id] = _AL.wc[w.id] || Date.now(); _wellnessAlertSeen.add(w.id); } });
         _wellnessAlertSeen.forEach(id => { if (!nowIds.has(id)) { removeWellnessAlert(id); _wellnessAlertSeen.delete(id); } });
+        Object.keys(_AL.wc).forEach(id => { if (!nowIds.has(id)) delete _AL.wc[id]; });
         _wellnessDueUuids = new Set(d.wellness.map(w => w.machine_uuid).filter(Boolean));
         _applyWellnessFlash();
         const cnt = d.wellness.length;
@@ -4228,14 +4370,59 @@ async function pollAlerts() {
         _setCntBadge(document.getElementById('nav-wellness-cnt'), cnt);
         const panel = document.getElementById('panel-wellness');
         if (panel && panel.classList.contains('active')) {
-            // Refresh the underlying data + counts, but never rebuild cards while a
-            // worker has an action panel open (that would wipe their typed text).
+            // Redraw straight from this poll (keyed: open panels and typed text are kept).
+            // Pull the history too whenever a check appears/resolves, and every 30 s anyway.
             _wellnessActive = d.wellness.slice();
-            if (_wellnessAnyPanelOpen()) _updateWellnessCounts();
-            else loadWellness();
+            renderWellnessLists();
+            const sig = d.wellness.map(w => w.id + ':' + w.status).sort().join('|');
+            if (sig !== _wcActiveSig || Date.now() - _wcHistAt > 30000) loadWellness();
+            _wcActiveSig = sig;
         }
     }
+    _AL.snap = { at: Date.now(), wellness: Array.isArray(d.wellness) ? d.wellness : [], locked: [...nowLocked].map(id => alertData[id]).filter(Boolean) };
+    _alSave();
 }
+
+// ── Alert memory: survives moving between Arena pages, so alerts don't pop in and chime again ──
+const _AL_KEY = 'nova_arena_alerts_v1';
+function _alLoad() {
+    try {
+        const s = JSON.parse(localStorage.getItem(_AL_KEY) || '{}'), now = Date.now();
+        const keep = o => Object.fromEntries(Object.entries(o || {}).filter(([, t]) => now - t < 8 * 3600e3));
+        return { wc: keep(s.wc), lock: keep(s.lock), snap: s.snap || null };
+    } catch (e) { return { wc: {}, lock: {}, snap: null }; }
+}
+let _AL = _alLoad();
+function _alSave() { try { localStorage.setItem(_AL_KEY, JSON.stringify(_AL)); } catch (e) {} }
+// Put the alerts from the last page back on screen instantly (no animation, no sound).
+function _alRestore() {
+    const snap = _AL.snap;
+    if (!snap || !(Date.now() - snap.at < 90000)) return;
+    const gone = (Date.now() - snap.at) / 1000;
+    const ws = (snap.wellness || []).map(w => Object.assign({}, w, {
+        grace_left_s: w.grace_left_s == null ? null : Math.max(0, w.grace_left_s - gone),
+        hold_left_s: w.hold_left_s == null ? null : Math.max(0, w.hold_left_s - gone) }));
+    _wcNoteTimers(ws);
+    ws.forEach(w => { if (!_AL.wc[w.id]) return; _wellnessData[w.id] = w; showWellnessAlert(w, true); _wellnessAlertSeen.add(w.id); });
+    (snap.locked || []).forEach(k => { if (!k || !_AL.lock[k.id]) return; alertData[k.id] = k; showLockAlert(k, true); lockedSeen.add(k.id); });
+}
+
+// ── "Live" pill on the Wellness page: shows when updates pause or the sign-in expired ──
+let _wxLastOk = Date.now(), _wxState = 'ok', _wxOutToast = false;
+function _wxLive(state) {
+    if (state === 'ok') _wxLastOk = Date.now();
+    if (state === 'stale' && Date.now() - _wxLastOk < 15000) return;     // one missed poll is normal
+    if (state === 'out' && !_wxOutToast) { _wxOutToast = true; toast('You\'ve been signed out. Reload the page to sign back in.', 'error'); }
+    _wxState = state;
+    const el = document.getElementById('wx-live');
+    if (!el) return;
+    el.classList.toggle('stale', state === 'stale');
+    el.classList.toggle('out', state === 'out');
+    const t = el.querySelector('.t');
+    if (t) t.textContent = state === 'out' ? 'Signed out · reload' : (state === 'stale' ? 'Reconnecting…' : 'Live');
+    el.onclick = state === 'out' ? () => location.reload() : null;
+}
+setInterval(() => { if (!document.hidden && _wxState === 'ok' && Date.now() - _wxLastOk > 15000) _wxLive('stale'); }, 5000);
 
 // Persistent flag banner on the Live Feed so student workers see banned/watch-listed
 // check-in attempts without opening the Arena Manager.
@@ -4301,11 +4488,11 @@ document.addEventListener('click', function (e) {
         if (!remaining.length) { box.style.display = 'none'; box.innerHTML = ''; _lastFlagSig = ''; }
     }
 });
-function showLockAlert(k) {
+function showLockAlert(k, quiet) {
     const stack = document.getElementById('ar-alert-stack');
     if (!stack || document.getElementById('alert-' + k.id)) return;
     const el = document.createElement('div');
-    el.className = 'ar-alert';
+    el.className = 'ar-alert' + (quiet ? ' aa-still' : '');
     el.id = 'alert-' + k.id;
     const unlockBtn = CAN_UNLOCK
         ? '<button class="ar-btn ar-btn-primary" onclick="unlockFromAlert(\'' + k.id + '\')"><i class="fas fa-unlock"></i> Unlock</button>'
@@ -4317,7 +4504,7 @@ function showLockAlert(k) {
         + '<div class="aa-actions"><button class="ar-btn ar-btn-ghost" onclick="dismissAlert(\'' + k.id + '\')">Dismiss</button>'
         + unlockBtn + '</div>';
     stack.appendChild(el);
-    try { playFlagAlert('high'); } catch (e) {}   // audible cue that a kiosk locked
+    if (!quiet) { try { playFlagAlert('high'); } catch (e) {} }   // audible cue that a kiosk locked
 }
 function removeLockAlert(id) { const el = document.getElementById('alert-' + id); if (el) el.remove(); }
 function dismissAlert(id) { removeLockAlert(id); }
@@ -4382,11 +4569,11 @@ function _wellnessCountdownText(w) {
     const m = Math.floor(secs / 60), s = secs % 60;
     return { text: `${m}:${String(s).padStart(2, '0')} left`, overdue: false };
 }
-function showWellnessAlert(w) {
+function showWellnessAlert(w, quiet) {
     const stack = document.getElementById('ar-alert-stack');
     if (!stack || document.getElementById('wc-alert-' + w.id)) return;
     const el = document.createElement('div');
-    el.className = 'ar-alert wc-alert';
+    el.className = 'ar-alert wc-alert' + (quiet ? ' aa-still' : '');
     el.id = 'wc-alert-' + w.id;
     const canAct = typeof CAN_WELLNESS !== 'undefined' && CAN_WELLNESS;
     el.innerHTML =
@@ -4396,7 +4583,7 @@ function showWellnessAlert(w) {
         + (canAct ? '<div class="aa-actions"><button class="ar-btn ar-btn-primary" style="width:100%;" onclick="goToWellnessCheck(\'' + w.id + '\')"><i class="fas fa-heart-pulse"></i> Do Wellness Check</button></div>' : '');
     stack.appendChild(el);
     _updateWellnessCountdown(w.id);
-    try { playFlagAlert('med'); } catch (e) {}
+    if (!quiet) { try { playFlagAlert('med'); } catch (e) {} }
 }
 function removeWellnessAlert(id) { const el = document.getElementById('wc-alert-' + id); if (el) el.remove(); }
 function _updateWellnessCountdown(id) {
@@ -4409,6 +4596,13 @@ function _updateWellnessCountdown(id) {
         el.classList.toggle('overdue', c.overdue);
     };
     put(document.getElementById('wc-cd-' + id), cd);
+    const al = document.getElementById('wc-alert-' + id);
+    if (al) {
+        const lv = _wcLevel(w);
+        al.classList.toggle('is-urgent', lv === 'urgent' || lv === 'critical');
+        al.classList.toggle('is-critical', lv === 'critical');
+        al.classList.toggle('is-overdue', lv === 'overdue');
+    }
     document.querySelectorAll('[data-wc-cd="' + id + '"]').forEach(el => put(el, cd));
     document.querySelectorAll('[data-wc-short="' + id + '"]').forEach(el => put(el, sh));
 }
@@ -5474,6 +5668,7 @@ function _hexToRgba(hex, a) {
 
 document.addEventListener('DOMContentLoaded', () => {
     loadStats();
+    try { _alRestore(); } catch (e) {}
     pollAlerts();
     alertTimer = setInterval(pollAlerts, 3000);
     setInterval(() => { if (document.getElementById('apiusage-fill')) refreshApiUsage(); }, 30000);
@@ -7469,6 +7664,7 @@ let _wellnessExpanded = {}; // id -> 'complete' | 'pushback' | 'refuse' | null
 let _wellnessTyped = {};    // id -> { text, minutes }  (controlled inputs, survive re-renders)
 let _wellnessDefaultPushback = 30;
 let _wellnessHistoryDays = 1;
+let _wcHistAt = 0, _wcActiveSig = '';
 const WC_STATUS_LABEL = { pending: 'Pending', auto_locked: 'Station Locked', completed: 'Completed',
     refused: 'Refused', session_ended: 'Session Ended', closed: 'Arena Closed',
     on_hold: 'On Hold', hold_expired: 'Refusal — Report Required' };
@@ -7476,7 +7672,7 @@ const WC_ACTIVE = ['pending', 'auto_locked', 'on_hold', 'hold_expired'];
 const WC_SORT = { hold_expired: 0, auto_locked: 1, on_hold: 2, pending: 3 };
 const WC_HOLD_REASONS = ['Student is not at Machine', 'Student is at bathroom', 'Student is in class'];
 
-function _wellnessAnyPanelOpen() { return Object.values(_wellnessExpanded).some(Boolean); }
+function _wellnessAnyPanelOpen() { return (_wellnessActive || []).some(w => _wellnessExpanded[w.id]); }
 function _wcType(id, field, val) { (_wellnessTyped[id] = _wellnessTyped[id] || {})[field] = val; }
 // Typing in the refusal write-up pauses card rebuilds so a poll can't steal focus.
 function _wcFocus(id) { _wellnessExpanded[id] = 'writeup'; }
@@ -7494,44 +7690,78 @@ async function loadWellness() {
         _wellnessActive = d.active || [];
         _wellnessHistory = d.history || [];
         _wellnessHistoryDays = d.history_days ?? 1;
+        _wcHistAt = Date.now();
         renderWellnessLists();
     } catch (e) {}
 }
+function _wcLocalDay(d) { const x = d || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
 function wellnessSummaryHTML() {
-    const pending = _wellnessActive.filter(w => w.status === 'pending').length;
-    const locked = _wellnessActive.filter(w => w.status === 'auto_locked').length;
-    const onHold = _wellnessActive.filter(w => w.status === 'on_hold').length;
-    const writeups = _wellnessActive.filter(w => w.status === 'hold_expired').length;
-    const today = new Date().toISOString().slice(0, 10);
+    const n = st => _wellnessActive.filter(w => w.status === st).length;
+    const pending = n('pending'), onHold = n('on_hold'), locked = n('auto_locked'), writeups = n('hold_expired');
+    const today = _wcLocalDay();
     const resolvedToday = _wellnessHistory.filter(w => !WC_ACTIVE.includes(w.status) && (w.resolved_at || '').slice(0, 10) === today).length;
-    return `<div class="wc-sum ${pending ? 'warn' : 'ok'}"><i class="fas fa-hourglass-half"></i><div class="wc-sum-body"><div class="v">${pending}</div><div class="l">Pending</div></div></div>
-        <div class="wc-sum ${onHold ? 'warn' : 'ok'}"><i class="fas fa-circle-pause"></i><div class="wc-sum-body"><div class="v">${onHold}</div><div class="l">On Hold</div></div></div>
-        <div class="wc-sum ${locked ? 'bad' : 'ok'}"><i class="fas fa-lock"></i><div class="wc-sum-body"><div class="v">${locked}</div><div class="l">Locked</div></div></div>
-        <div class="wc-sum ${writeups ? 'bad' : 'ok'}"><i class="fas fa-file-pen"></i><div class="wc-sum-body"><div class="v">${writeups}</div><div class="l">Reports Needed</div></div></div>
-        <div class="wc-sum ok"><i class="fas fa-circle-check"></i><div class="wc-sum-body"><div class="v">${resolvedToday}</div><div class="l">Resolved Today</div></div></div>`;
+    const cell = (cls, v, l) => `<div class="wx-stat ${cls} ${v ? 'on' : ''}"><span class="n">${v}</span><span class="l">${l}</span></div>`;
+    return cell('due', pending, 'Due now') + cell('hold', onHold, 'On hold') + cell('bad', writeups, 'Reports needed')
+         + cell('bad', locked, 'Stations locked') + `<div class="wx-stat good"><span class="n">${resolvedToday}</span><span class="l">Resolved today</span></div>`;
+}
+// How urgent is a check right now? ok | hold | urgent (5 min left, 3 on a hold) | critical (last minute) | overdue
+const WC_URGENT_GRACE_S = 300, WC_URGENT_HOLD_S = 180, WC_CRITICAL_S = 60;
+function _wcLevel(w) {
+    if (w.status === 'auto_locked' || w.status === 'hold_expired') return 'overdue';
+    if (w.status === 'on_hold') {
+        const s = _wcSecsLeft(w, 'hold', w.hold_until);
+        if (!(s > 0)) return 'overdue';
+        return s <= WC_CRITICAL_S ? 'critical' : (s <= WC_URGENT_HOLD_S ? 'urgent' : 'hold');
+    }
+    const s = _wcSecsLeft(w, 'grace', w.grace_deadline);
+    if (!(s > 0)) return 'overdue';
+    return s <= WC_CRITICAL_S ? 'critical' : (s <= WC_URGENT_GRACE_S ? 'urgent' : 'ok');
+}
+const _wcSpan = (a, b, dflt) => { const t = (new Date(b).getTime() - new Date(a).getTime()) / 1000; return t > 0 ? t : dflt; };
+// Big timer on each card: { big, small, pct, word }
+function _wcTimer(w) {
+    const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    if (w.status === 'hold_expired') return { big: 'Report', small: 'required', pct: 0, word: true };
+    if (w.status === 'auto_locked') return { big: 'Locked', small: 'station', pct: 0, word: true };
+    if (w.status === 'on_hold') {
+        const s = _wcSecsLeft(w, 'hold', w.hold_until);
+        if (!(s > 0)) return { big: '0:00', small: 'hold over', pct: 0 };
+        return { big: mmss(s), small: 'hold left', pct: Math.min(100, s / _wcSpan(w.hold_started_at, w.hold_until, 600) * 100) };
+    }
+    const s = _wcSecsLeft(w, 'grace', w.grace_deadline);
+    if (!(s > 0)) return { big: '0:00', small: 'locking now', pct: 0 };
+    return { big: mmss(s), small: 'left to check', pct: Math.min(100, s / _wcSpan(w.due_at, w.grace_deadline, 900) * 100) };
+}
+const WC_PILL = { pending: 'Due now', on_hold: 'On hold', auto_locked: 'Station locked', hold_expired: 'Report required' };
+function _wcPlayed(w) {
+    const t = new Date(w.session_started_at).getTime();
+    if (!t) return '';
+    const m = Math.max(0, Math.floor((Date.now() - t) / 60000));
+    return 'Playing ' + (m >= 60 ? Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm' : m + ' min');
+}
+function _wcPaintTimer(card, w) {
+    const tm = _wcTimer(w), lv = _wcLevel(w);
+    const big = card.querySelector('.wx-time'), small = card.querySelector('.wx-time-l'), bar = card.querySelector('.wx-bar > span');
+    if (big && big.textContent !== tm.big) { big.textContent = tm.big; big.classList.toggle('word', !!tm.word); }
+    if (small && small.textContent !== tm.small) small.textContent = tm.small;
+    if (bar) bar.style.width = tm.pct.toFixed(1) + '%';
+    ['ok', 'hold', 'urgent', 'critical', 'overdue'].forEach(l => card.classList.toggle('lv-' + l, l === lv));
 }
 function wellnessCardHTML(w, active) {
-    const tierChip = `<span class="wc-chip ${esc(w.tier)}">${esc(WELLNESS_TIER_LABEL[w.tier] || w.tier)}</span>`;
-    const statusChip = `<span class="wc-chip ${esc(w.status)}">${esc(WC_STATUS_LABEL[w.status] || w.status)}</span>`;
-    const cd = active ? _wellnessCountdownText(w) : null;
-    const countdown = active ? `<span class="wc-countdown-badge ${cd.overdue ? 'overdue' : ''} ${cd.hold ? 'hold' : ''}" id="wc-cdb-${w.id}"><i class="fas ${cd.hold ? 'fa-circle-pause' : 'fa-hourglass-half'}"></i> ${cd.text}</span>` : '';
-    const grid = `<div class="wc-grid">
-        <div class="wc-grid-item"><div class="k">Station</div><div class="v">${esc(w.machine_name)}</div></div>
-        ${w.student_email ? `<div class="wc-grid-item"><div class="k">Email</div><div class="v">${esc(w.student_email)}</div></div>` : ''}
-        <div class="wc-grid-item"><div class="k">Session Started</div><div class="v">${fmtTime(w.session_started_at)}</div></div>
-        <div class="wc-grid-item"><div class="k">${active ? 'Due' : 'Was Due'}</div><div class="v">${fmtTime(w.due_at)}</div></div>
-    </div>`;
-    let actions = '', expandHTML = '', holdBanner = '';
-    if (active && w.status === 'on_hold') {
-        holdBanner = `<div class="wc-hold-banner"><i class="fas fa-triangle-exclamation"></i><div>
-            <b>Hold timer running — ${esc(w.hold_reason || 'Unable to complete')}</b>
-            <span>Station is locked. If the student isn't back before the timer ends, this becomes a <b>refusal</b> and you'll need to file a report.</span></div></div>`;
-    } else if (active && w.status === 'hold_expired') {
-        holdBanner = `<div class="wc-hold-banner expired"><i class="fas fa-lock"></i><div>
-            <b>Converted to a refusal — ${esc(w.hold_reason || 'student did not return')}</b>
-            <span>This check is locked. Fill out the report below to finish it — the student's session will then be ended and a refusal strike recorded.</span></div></div>`;
+    const tierCls = w.tier === 'varsity' ? 'varsity' : (w.tier === 'jv' ? 'jv' : '');
+    const tm = _wcTimer(w), lv = _wcLevel(w);
+    const expanded = _wellnessExpanded[w.id];
+    let note = '', actions = '', expandHTML = '';
+    if (w.status === 'on_hold') {
+        note = `<div class="wx-note"><i class="fas fa-circle-pause"></i><div><b>On hold: ${esc(w.hold_reason || 'Unable to complete')}.</b>
+            The station is locked. If the student isn't back before the timer ends, this becomes a refusal and a report is needed.</div></div>`;
+    } else if (w.status === 'hold_expired') {
+        note = `<div class="wx-note bad"><i class="fas fa-file-pen"></i><div><b>Became a refusal: ${esc(w.hold_reason || 'student did not return')}.</b>
+            Fill out the report below. Their session then ends and a refusal strike is recorded.</div></div>`;
+    } else if (w.status === 'auto_locked') {
+        note = `<div class="wx-note bad"><i class="fas fa-lock"></i><div><b>The time ran out, so the station locked itself.</b> Do the check now to unlock it.</div></div>`;
     }
-    if (active && CAN_WELLNESS && w.status === 'hold_expired') {
+    if (CAN_WELLNESS && w.status === 'hold_expired') {
         expandHTML = `<div class="wc-expand refuse wc-writeup">
             <label class="wc-expand-label"><i class="fas fa-file-pen"></i> Required refusal report</label>
             <div class="wc-writeup-field"><span>What happened?</span>
@@ -7539,20 +7769,21 @@ function wellnessCardHTML(w, active) {
             <div class="wc-writeup-field"><span>What steps did you take?</span>
                 <textarea id="wc-steps-${w.id}" onfocus="_wcFocus('${w.id}')" oninput="_wcType('${w.id}','steps',this.value)" placeholder="e.g. Checked the lobby and restrooms, called their name, waited at the station." maxlength="900">${esc(_wcVal(w.id, 'steps'))}</textarea></div>
             <div class="wc-expand-actions">
-                <button class="wc-confirm refuse" onclick="submitWellnessWriteup('${w.id}')"><i class="fas fa-file-circle-check"></i> Submit Report &amp; End Session</button>
+                <button class="wc-confirm refuse" onclick="submitWellnessWriteup('${w.id}')"><i class="fas fa-file-circle-check"></i> Submit report &amp; end session</button>
             </div>
         </div>`;
-    } else if (active && CAN_WELLNESS) {
-        const expanded = _wellnessExpanded[w.id];
+    } else if (CAN_WELLNESS) {
         const onHold = w.status === 'on_hold';
         const canPush = !onHold && (!w.pushback_used || CAN_WELLNESS_ADMIN);
-        actions = `<div class="wc-actions">
-            <button class="wc-complete ${expanded === 'complete' ? 'is-open' : ''}" onclick="toggleWellnessExpand('${w.id}','complete')"><i class="fas fa-check"></i> ${onHold ? 'Student Returned — Complete' : 'Completed'}</button>
+        const on = k => expanded === k ? ' is-open' : '';
+        actions = `<div class="wx-actions">
+            <button class="wx-btn go${on('complete')}" onclick="toggleWellnessExpand('${w.id}','complete')"><i class="fas fa-check"></i> ${onHold ? 'Student is back: complete' : 'Completed'}</button>
             ${onHold ? '' : (canPush
-                ? `<button class="wc-pushback ${expanded === 'pushback' ? 'is-open' : ''}" onclick="toggleWellnessExpand('${w.id}','pushback')"><i class="fas fa-clock"></i> Push Back${w.pushback_used ? ' <span class="wc-admin-tag">admin</span>' : ''}</button>`
-                : `<span class="wc-pushback-used-note"><i class="fas fa-clock"></i> Pushed back once</span>`)}
-            ${onHold ? '' : `<button class="wc-unable ${expanded === 'unable' ? 'is-open' : ''}" onclick="toggleWellnessExpand('${w.id}','unable')"><i class="fas fa-circle-pause"></i> Unable to Complete</button>`}
-            <button class="wc-refuse ${expanded === 'refuse' ? 'is-open' : ''}" onclick="toggleWellnessExpand('${w.id}','refuse')"><i class="fas fa-ban"></i> Refused</button>
+                ? `<button class="wx-btn amber${on('pushback')}" onclick="toggleWellnessExpand('${w.id}','pushback')"><i class="fas fa-clock"></i> Push back${w.pushback_used ? ' <span class="wc-admin-tag">admin</span>' : ''}</button>`
+                : `<span class="wx-used"><i class="fas fa-clock"></i> Pushed back once</span>`)}
+            ${onHold ? '' : `<button class="wx-btn amber${on('unable')}" onclick="toggleWellnessExpand('${w.id}','unable')"><i class="fas fa-circle-pause"></i> Unable to complete</button>`}
+            <span class="wx-spacer"></span>
+            <button class="wx-btn red${on('refuse')}" onclick="toggleWellnessExpand('${w.id}','refuse')"><i class="fas fa-ban"></i> Refused</button>
         </div>`;
         if (expanded === 'unable') {
             const picked = _wcVal(w.id, 'reason');
@@ -7563,54 +7794,61 @@ function wellnessCardHTML(w, active) {
                 <div class="wc-unable-note"><i class="fas fa-lock"></i> The station locks and a hold timer starts. If the student doesn't return in time, it becomes a refusal.</div>
                 <div class="wc-expand-actions">
                     <button class="wc-cancel" onclick="toggleWellnessExpand('${w.id}',null)">Cancel</button>
-                    <button class="wc-confirm unable" onclick="submitWellnessUnable('${w.id}')"><i class="fas fa-circle-pause"></i> Start Hold</button>
+                    <button class="wc-confirm unable" onclick="submitWellnessUnable('${w.id}')"><i class="fas fa-circle-pause"></i> Start hold</button>
                 </div>
             </div>`;
         } else if (expanded === 'complete') {
             expandHTML = `<div class="wc-expand complete">
                 <label class="wc-expand-label"><i class="fas fa-check-circle"></i> Log the check-in</label>
-                <textarea id="wc-text-${w.id}" oninput="_wcType('${w.id}','text',this.value)" placeholder="What did you and the student discuss? How are they doing?" maxlength="2000">${esc(_wcVal(w.id, 'text'))}</textarea>
+                <textarea id="wc-text-${w.id}" oninput="_wcType('${w.id}','text',this.value)" placeholder="What did you and the student talk about? How are they doing?" maxlength="2000">${esc(_wcVal(w.id, 'text'))}</textarea>
                 <div class="wc-expand-actions">
                     <button class="wc-cancel" onclick="toggleWellnessExpand('${w.id}',null)">Cancel</button>
-                    <button class="wc-confirm complete" onclick="submitWellnessComplete('${w.id}')"><i class="fas fa-check"></i> Confirm Completed</button>
+                    <button class="wc-confirm complete" onclick="submitWellnessComplete('${w.id}')"><i class="fas fa-check"></i> Confirm completed</button>
                 </div>
             </div>`;
         } else if (expanded === 'pushback') {
             expandHTML = `<div class="wc-expand pushback">
-                <label class="wc-expand-label"><i class="fas fa-clock"></i> Push back — set a custom time${w.pushback_used ? ' (admin override)' : ' (one time only)'}</label>
+                <label class="wc-expand-label"><i class="fas fa-clock"></i> Push back${w.pushback_used ? ' (admin override)' : ' (one time only)'}</label>
                 <div class="wc-pb-row"><span>Check again in</span><input type="number" id="wc-pbmin-${w.id}" min="5" max="480" value="${esc(_wcVal(w.id, 'minutes', _wellnessDefaultPushback))}" oninput="_wcType('${w.id}','minutes',this.value)"><span>minutes</span></div>
-                <textarea id="wc-text-${w.id}" oninput="_wcType('${w.id}','text',this.value)" placeholder="Reason (e.g. mid-ranked-match, will check right after)" maxlength="500">${esc(_wcVal(w.id, 'text'))}</textarea>
+                <textarea id="wc-text-${w.id}" oninput="_wcType('${w.id}','text',this.value)" placeholder="Reason (e.g. in the middle of a ranked match, will check right after)" maxlength="500">${esc(_wcVal(w.id, 'text'))}</textarea>
                 <div class="wc-expand-actions">
                     <button class="wc-cancel" onclick="toggleWellnessExpand('${w.id}',null)">Cancel</button>
-                    <button class="wc-confirm pushback" onclick="submitWellnessPushback('${w.id}')"><i class="fas fa-clock"></i> Confirm Push Back</button>
+                    <button class="wc-confirm pushback" onclick="submitWellnessPushback('${w.id}')"><i class="fas fa-clock"></i> Confirm push back</button>
                 </div>
             </div>`;
         } else if (expanded === 'refuse') {
             expandHTML = `<div class="wc-expand refuse">
-                <label class="wc-expand-label"><i class="fas fa-triangle-exclamation"></i> Student refused — this ends their session</label>
+                <label class="wc-expand-label"><i class="fas fa-triangle-exclamation"></i> Student refused. This ends their session.</label>
                 <textarea id="wc-text-${w.id}" oninput="_wcType('${w.id}','text',this.value)" placeholder="Describe what happened" maxlength="2000">${esc(_wcVal(w.id, 'text'))}</textarea>
                 <div class="wc-expand-actions">
                     <button class="wc-cancel" onclick="toggleWellnessExpand('${w.id}',null)">Cancel</button>
-                    <button class="wc-confirm refuse" onclick="submitWellnessRefuse('${w.id}')"><i class="fas fa-ban"></i> Confirm Refused</button>
+                    <button class="wc-confirm refuse" onclick="submitWellnessRefuse('${w.id}')"><i class="fas fa-ban"></i> Confirm refused</button>
                 </div>
             </div>`;
         }
     }
-    return `<div class="wc-card ${esc(w.status)} ${_wellnessExpanded[w.id] ? 'expanded' : ''}" id="wc-card-${w.id}">
-        <div class="wc-top">
-            <span class="wc-name">${esc(w.student_name || 'Unknown')}</span>
-            ${tierChip}${statusChip}
-            ${countdown}
+    const canFile = typeof CAN_REPORT !== 'undefined' && CAN_REPORT && w.status === 'auto_locked';
+    return `<article class="wx-card s-${esc(w.status)} lv-${lv}${expanded ? ' is-open' : ''}" id="wc-card-${w.id}">
+        <div class="wx-main">
+            <div class="wx-timer" id="wc-cdb-${w.id}"><div class="wx-time${tm.word ? ' word' : ''}">${tm.big}</div><div class="wx-time-l">${tm.small}</div><div class="wx-bar"><span style="width:${tm.pct.toFixed(1)}%"></span></div></div>
+            <div class="wx-who">
+                <div class="wx-line1"><span class="wx-name">${esc(w.student_name || 'Unknown student')}</span><span class="wx-tier ${tierCls}">${esc(WELLNESS_TIER_LABEL[w.tier] || w.tier || 'General')}</span></div>
+                <div class="wx-meta"><span><i class="fas fa-desktop"></i>${esc(w.machine_name || 'Station')}</span>${_wcPlayed(w) ? `<span><i class="fas fa-stopwatch"></i>${_wcPlayed(w)}</span>` : ''}<span><i class="fas fa-bell"></i>Due ${fmtClock(w.due_at)}</span></div>
+                ${w.student_email ? `<div class="wx-email">${esc(w.student_email)}</div>` : ''}
+            </div>
+            <div class="wx-state"><span class="wx-pill">${esc(WC_PILL[w.status] || WC_STATUS_LABEL[w.status] || w.status)}</span></div>
         </div>
-        ${grid}
-        ${holdBanner}
-        ${w.description ? `<div class="wc-desc">${esc(w.description)}</div>` : ''}
+        ${note}
+        ${w.description ? `<div class="wx-desc">${esc(w.description)}</div>` : ''}
         ${actions}
         ${expandHTML}
-        ${(typeof CAN_REPORT !== 'undefined' && CAN_REPORT && (w.status === 'refused' || w.status === 'auto_locked')) ? `<div class="wc-file-incident">
-            <button class="wc-file-inc-btn" onclick="fileIncidentFromWellness('${w.id}')"><i class="fas fa-file-shield"></i> File Incident Report</button>
-        </div>` : ''}
-    </div>`;
+        ${canFile ? `<div class="wx-file"><button class="wx-btn red" onclick="fileIncidentFromWellness('${w.id}')"><i class="fas fa-file-shield"></i> File incident report</button></div>` : ''}
+    </article>`;
+}
+function fmtClock(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return isNaN(d) ? '—' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 function _findWellnessById(id) {
     return (_wellnessActive || []).find(x => x.id === id) || (_wellnessHistory || []).find(x => x.id === id) || _wellnessData[id] || null;
@@ -7639,57 +7877,82 @@ function fileIncidentFromWellness(id) {
 }
 function _updateWellnessCounts() {
     const sumBox = document.getElementById('wc-summary');
-    if (sumBox) sumBox.innerHTML = wellnessSummaryHTML();
+    if (sumBox) { const h = wellnessSummaryHTML(); if (sumBox.dataset.h !== h) { sumBox.innerHTML = h; sumBox.dataset.h = h; } }
     const activeCnt = document.getElementById('wc-active-cnt');
     if (activeCnt) { activeCnt.textContent = _wellnessActive.length; activeCnt.style.display = _wellnessActive.length ? '' : 'none'; }
 }
 function wellnessHistoryCardHTML(w) {
-    const icon = { completed: 'fa-circle-check', refused: 'fa-ban', auto_locked: 'fa-lock', cancelled: 'fa-circle-minus', pushed_back: 'fa-clock' }[w.status] || 'fa-circle-dot';
+    const icon = { completed: 'fa-check', refused: 'fa-ban', auto_locked: 'fa-lock', cancelled: 'fa-minus', pushed_back: 'fa-clock', session_ended: 'fa-right-from-bracket', closed: 'fa-door-closed' }[w.status] || 'fa-circle';
     const canFile = typeof CAN_REPORT !== 'undefined' && CAN_REPORT && (w.status === 'refused' || w.status === 'auto_locked');
-    return `<div class="wc-hcard ${esc(w.status)}" id="wc-card-${w.id}">
-        <div class="wc-h-ico"><i class="fas ${icon}"></i></div>
-        <div class="wc-h-body">
-            <div class="wc-h-top"><span class="wc-h-name">${esc(w.student_name || 'Unknown')}</span><span class="wc-chip ${esc(w.status)}">${esc(WC_STATUS_LABEL[w.status] || w.status)}</span></div>
-            <div class="wc-h-meta"><span><i class="fas fa-desktop"></i> ${esc(w.machine_name || '—')}</span><span><i class="fas fa-clock"></i> ${fmtTime(w.resolved_at || w.due_at)}</span>${w.resolved_by ? `<span><i class="fas fa-user"></i> ${esc(w.resolved_by)}</span>` : ''}</div>
-            ${w.description ? `<div class="wc-h-desc">${esc(w.description)}</div>` : ''}
-            ${canFile ? `<button class="wc-h-file" onclick="fileIncidentFromWellness('${w.id}')"><i class="fas fa-file-shield"></i> File Incident Report</button>` : ''}
+    const when = w.resolved_at || w.due_at;
+    return `<div class="wx-hrow s-${esc(w.status)}" id="wc-card-${w.id}">
+        <span class="wx-hdot"><i class="fas ${icon}"></i></span>
+        <div class="wx-hbody">
+            <div class="wx-htop"><b>${esc(w.student_name || 'Unknown')}</b><span class="wx-hstatus">${esc(WC_STATUS_LABEL[w.status] || w.status)}</span><span class="wx-htime">${(when || '').slice(0, 10) === _wcLocalDay() ? fmtClock(when) : fmtTime(when)}</span></div>
+            <div class="wx-hmeta">${esc(w.machine_name || 'Station')}${w.resolved_by ? ' · ' + esc(w.resolved_by) : ''}</div>
+            ${w.description ? `<div class="wx-hdesc">${esc(w.description)}</div>` : ''}
+            ${canFile ? `<button class="wx-btn red" onclick="fileIncidentFromWellness('${w.id}')"><i class="fas fa-file-shield"></i> File incident report</button>` : ''}
         </div>
     </div>`;
 }
+// What a card looks like depends on these. Typed text is NOT part of it, so typing never rebuilds a card.
+function _wcSig(w) {
+    return [w.status, w.tier, w.grace_deadline, w.hold_until, w.pushback_used ? 1 : 0, w.description, w.hold_reason, w.student_name,
+            w.machine_name, _wellnessExpanded[w.id] || '', _wcVal(w.id, 'reason')].join('\u0001');
+}
+function _wcSecsFor(w) { return w.status === 'on_hold' ? _wcSecsLeft(w, 'hold', w.hold_until) : _wcSecsLeft(w, 'grace', w.grace_deadline); }
+// Forget open panels / drafts for checks that are gone (resolved elsewhere). A leftover
+// "open panel" used to freeze the list until the page was refreshed.
+function _wcPrune() {
+    const ids = new Set((_wellnessActive || []).map(w => w.id));
+    Object.keys(_wellnessExpanded).forEach(id => { if (!ids.has(id)) delete _wellnessExpanded[id]; });
+    Object.keys(_wellnessTyped).forEach(id => { if (!ids.has(id)) delete _wellnessTyped[id]; });
+}
+let _wcHistSig = '';
 function renderWellnessLists() {
+    _wcPrune();
     _updateWellnessCounts();
     const activeBox = document.getElementById('wellness-active-list');
     const activeEmpty = document.getElementById('wellness-active-empty');
     if (activeBox) {
-        const sorted = _wellnessActive.slice().sort((a, b) => (WC_SORT[a.status] ?? 9) - (WC_SORT[b.status] ?? 9));
-        activeBox.innerHTML = sorted.map(w => wellnessCardHTML(w, true)).join('');
-        if (activeEmpty) activeEmpty.style.display = _wellnessActive.length ? 'none' : 'block';
+        const sorted = _wellnessActive.slice().sort((a, b) => ((WC_SORT[a.status] ?? 9) - (WC_SORT[b.status] ?? 9)) || ((_wcSecsFor(a) || 0) - (_wcSecsFor(b) || 0)));
+        // Keyed update: only cards whose content changed are rebuilt; the rest stay put
+        // (so an open panel, its text and its focus survive every refresh).
+        const have = {};
+        Array.from(activeBox.children).forEach(el => { if (el.dataset.wid) have[el.dataset.wid] = el; else el.remove(); });
+        sorted.forEach((w, i) => {
+            const sig = _wcSig(w);
+            let el = have[w.id];
+            if (!el || el.dataset.sig !== sig) {
+                const tmp = document.createElement('div');
+                tmp.innerHTML = wellnessCardHTML(w, true).trim();
+                const fresh = tmp.firstElementChild;
+                fresh.dataset.wid = w.id; fresh.dataset.sig = sig;
+                if (el) el.replaceWith(fresh);
+                el = fresh;
+            }
+            delete have[w.id];
+            if (activeBox.children[i] !== el) activeBox.insertBefore(el, activeBox.children[i] || null);
+        });
+        Object.values(have).forEach(el => el.remove());
+        if (activeEmpty) activeEmpty.style.display = _wellnessActive.length ? 'none' : '';
     }
     const histBox = document.getElementById('wellness-history-list');
     const histEmpty = document.getElementById('wellness-history-empty');
     if (histBox) {
-        const resolved = _wellnessHistory.filter(w => !WC_ACTIVE.includes(w.status));
-        histBox.innerHTML = resolved.slice(0, 60).map(w => wellnessHistoryCardHTML(w)).join('');
-        if (histEmpty) histEmpty.style.display = resolved.length ? 'none' : 'block';
+        const resolved = _wellnessHistory.filter(w => !WC_ACTIVE.includes(w.status)).slice(0, 60);
+        const sig = resolved.map(w => w.id + ':' + w.status + ':' + (w.resolved_at || '')).join('|');
+        if (sig !== _wcHistSig) { histBox.innerHTML = resolved.map(w => wellnessHistoryCardHTML(w)).join(''); _wcHistSig = sig; }
+        if (histEmpty) histEmpty.style.display = resolved.length ? 'none' : '';
     }
     const histNote = document.getElementById('wc-history-note');
-    if (histNote) histNote.textContent = _wellnessHistoryDays === 0 ? '· showing all'
-        : (_wellnessHistoryDays === 1 ? '· clears daily' : `· last ${_wellnessHistoryDays} days`);
+    if (histNote) histNote.textContent = _wellnessHistoryDays === 0 ? 'all' : (_wellnessHistoryDays === 1 ? 'clears daily' : `last ${_wellnessHistoryDays} days`);
 }
-// Live-tick only the countdown badges so the timer stays accurate without rebuilding
-// cards (which would wipe an open action panel / typed text). Runs 4×/sec and only
-// writes when the value changes, so it never lags or skips a second.
+// Live-tick the timers 4x a second without rebuilding cards (only writes when something changed).
 setInterval(() => {
     const panel = document.getElementById('panel-wellness');
     if (!panel || !panel.classList.contains('active')) return;
-    _wellnessActive.forEach(w => {
-        const el = document.getElementById('wc-cdb-' + w.id);
-        if (!el) return;
-        const cd = _wellnessCountdownText(w);
-        if (el.dataset.cd !== cd.text) { el.innerHTML = '<i class="fas ' + (cd.hold ? 'fa-circle-pause' : 'fa-hourglass-half') + '"></i> ' + cd.text; el.dataset.cd = cd.text; }
-        el.classList.toggle('overdue', cd.overdue);
-        el.classList.toggle('hold', !!cd.hold);
-    });
+    _wellnessActive.forEach(w => { const card = document.getElementById('wc-card-' + w.id); if (card) _wcPaintTimer(card, w); });
 }, 250);
 function toggleWellnessExpand(id, which) {
     const opening = _wellnessExpanded[id] !== which;

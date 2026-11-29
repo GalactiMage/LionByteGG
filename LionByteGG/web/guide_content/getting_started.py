@@ -50,7 +50,7 @@ you'll spend most of your time on shift.</p>
       If the name doesn't match, the kiosk sends them to you. {link("arena-staff/name-check", "When a Visitor's Name Doesn't Match")}</li>
   <li><b>"Book a visit" on the kiosks.</b> Visitors can scan a QR code to reserve a station on
       their phone. {link("arena-staff/bookings", "Bookings &amp; the Booking Site")}</li>
-  <li><b>Kiosks reset themselves.</b> After 30 seconds without a touch, a kiosk goes back to its
+  <li><b>Kiosks reset themselves.</b> After 30 seconds without a click or keypress, a kiosk goes back to its
       start screen, except while a disclaimer is being read. {link("arena-staff/how-kiosk-works", "How the Kiosk System Works")}</li>
   <li><b>Activity &amp; Logs</b> merged into one page, with a new visual overview and a full,
       searchable list of every sign-in. {link("arena-staff/activity-logs", "Activity &amp; Sign-in Logs")}</li>

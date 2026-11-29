@@ -555,7 +555,7 @@ const PAGES = [
       ] },
     { id: 'arena-hours', group: 'arena', icon: 'fa-calendar-days', title: 'Hours', desc: 'When the kiosks accept sign-ins.', view: 'arena_view', stores: ['arena'],
       cards: [ { title: 'Weekly hours', icon: 'fa-calendar-week', store: 'arena', fields: [
-            { k: 'day_hours', type: 'dayhours', label: 'Hours of operation', desc: 'Kiosks open and close on their own on this schedule. Use a kiosk\'s "Bypass hours" switch to force it open.', keywords: 'open close schedule monday tuesday weekend closed days' },
+            { k: 'day_hours', type: 'dayhours', label: 'Hours of operation', desc: 'Kiosks open and close on their own on this schedule. Synced with the LionByteGG Discord status: change it here or there and both update. Use a kiosk\'s "Bypass hours" switch to force it open.', keywords: 'open close schedule monday tuesday weekend closed days' },
             NUM('closing_soon_minutes', '"Closing soon" warning', 'How long before close the kiosk shows a closing-soon notice. 0 = off.', 0, 120, 'min') ] } ] },
     { id: 'arena-kiosks', group: 'arena', icon: 'fa-display', title: 'Kiosks', desc: 'Each check-in kiosk, its room and type, and the staff unlock PIN.', view: 'arena_view', stores: ['arena'],
       cards: [
@@ -682,8 +682,8 @@ const PAGES = [
         { title: 'Discord server', icon: 'fa-hashtag', custom: 'discordids', keywords: 'guild server id student guest minecraft technician role channel' },
         { title: 'Voice channel generators', icon: 'fa-headphones', custom: 'vcgen', keywords: 'voice vc tryout' },
       ] },
-    { id: 'lbg-hours', group: 'lbg', icon: 'fa-clock', title: 'Discord Status Hours', desc: 'The hours the bot shows in Discord. Separate from kiosk hours.', view: 'lbg_view', stores: ['dhours'], svc: 'lionbytegg',
-      cards: [ { title: 'Hours shown in Discord', icon: 'fa-clock', store: 'dhours', fields: [ { k: '', type: 'dhours', label: 'Weekly hours', desc: 'Saving updates the bot\'s status on its next refresh. No restart needed.', keywords: 'arena hours discord status open closed' } ], noRow: true } ] },
+    { id: 'lbg-hours', group: 'lbg', icon: 'fa-clock', title: 'Discord Status Hours', desc: 'The hours the bot shows in Discord. Synced with the kiosk hours: change either one and both update.', view: 'lbg_view', stores: ['dhours'], svc: 'lionbytegg',
+      cards: [ { title: 'Hours shown in Discord', icon: 'fa-clock', store: 'dhours', fields: [ { k: '', type: 'dhours', label: 'Weekly hours', desc: 'Same schedule as the kiosks (Arena > Hours). Saving updates both, and the bot\'s status within a minute. No restart needed.', keywords: 'arena hours discord status open closed' } ], noRow: true } ] },
     { id: 'lbg-teams', group: 'lbg', icon: 'fa-gamepad', title: 'Games & Team Roles', desc: 'Esports titles for teams and the Discord roles given to players.', view: 'lbg_view', stores: ['roles'], svc: 'lionbytegg',
       cards: [
         { title: 'Esports game titles', icon: 'fa-gamepad', custom: 'games', keywords: 'game title valorant league add remove' },
@@ -777,7 +777,7 @@ const INFO = {
     'arena:rules_text': 'The text next to the checkbox every visitor must tick before signing in. Keep it short; link to the full rules elsewhere.',
     'arena:require_email': 'When on, visitors must sign in with an email ending in one of the allowed domains below. When off, any email (or none) works.',
     'arena:email_domains': 'Email endings allowed at sign-in, without the @. For example <code>pnw.edu</code> allows anyone@pnw.edu. Only used when "Require a school email" is on.',
-    'arena:day_hours': 'When each kiosk accepts sign-ins on each day of the week. Outside these hours the kiosk shows "closed". Switch a day off to close all day. A kiosk with "Bypass hours" ignores this.',
+    'arena:day_hours': 'When each kiosk accepts sign-ins on each day of the week. Outside these hours the kiosk shows "closed". Switch a day off to close all day. A kiosk with "Bypass hours" ignores this. These are the same hours the LionByteGG bot shows in its Discord status, so saving here updates that too.',
     'arena:closing_soon_minutes': 'How many minutes before closing the kiosk starts showing a "closing soon" notice. Set it to 0 to never show it.',
     'arena:kiosks': 'Each kiosk\'s label and room, what kind it is, and whether it accepts sign-ins. <b>PC room</b> kiosks let students pick a station; <b>Standard room</b> kiosks just log a visit. "Bypass hours" keeps that one kiosk open whatever the schedule says.',
     'arena:staff_passcode': 'The PIN staff type on a kiosk to unlock it after a lockout or to get into its admin screen. 4–12 digits. Change it if a student learns it.',
@@ -846,7 +846,7 @@ const INFO = {
     'notif:discord_webhook_url': 'A Discord webhook link for the channel that gets roster notifications. Create one in Discord: channel settings → Integrations → Webhooks.',
     'groupsync:varsity_group_name': 'Varsity and JV players are moved into this GGLeap group (for after-hours game access). It must match a real GGLeap group name exactly; start typing to see suggestions.',
     'roles:mapping': 'For each game, the Discord role given to Varsity and JV players when they\'re added to that game\'s team.',
-    'dhours:': 'The hours the LionByteGG bot shows as its Discord status (Open/Closed). These are separate from the kiosk hours, so use "Match the kiosk hours" to copy them across.',
+    'dhours:': 'The hours the LionByteGG bot shows as its Discord status (Open/Closed). They are the same schedule as the kiosk hours: saving here also changes when the kiosks open and close, and saving the kiosk hours changes these.',
     'botact:activity': 'A custom status line for the LionByteGG bot in Discord. Leave it blank and the bot shows whether the arena is open or closed automatically.',
 };
 const ALIASES = { home: 'overview', console: 'terminal', 'master-terminal': 'terminal', nova: 'nova-ggleap', arena: 'arena-general', booking: 'booking-site', lionbytegg: 'lbg-bot', lbg: 'lbg-bot', beats: 'lionbeats', music: 'lionbeats', shift: 'lionshift', bc: 'boilercraft', hours: 'arena-hours', kiosks: 'arena-kiosks', security: 'arena-security', wellness: 'arena-wellness', signage: 'arena-signage', disclaimers: 'arena-disclaimers' };
@@ -1162,6 +1162,7 @@ async function save(){
             const res = await STORES[sid].save(keys, ST[sid].cur);
             if (okRes(res)) {
                 ok++; await ensure(sid, true);
+                await refreshSyncedHours(sid, keys);
                 sent.forEach(([f, v]) => {
                     if (!['toggle', 'number', 'text', 'textarea', 'select', 'color'].includes(f.type) || f.secret) return;
                     const now = f.k ? getP(ST[sid].cur, f.k) : ST[sid].cur;
@@ -1178,6 +1179,18 @@ async function save(){
     else if (adjusted.length) toast('Saved, but the server adjusted: ' + adjusted.join(', '), 'warning');
     else if (kept && !ok) toast('Loaded the latest version. Your changes weren\'t saved.', 'info');
     else toast('Saved. Changes are live.', 'success');
+}
+// Kiosk hours and the LionByteGG Discord-status hours are one schedule (the server keeps them
+// in sync). After saving one, refresh just the hours of the other so the page shows the truth.
+async function refreshSyncedHours(sid, keys){
+    try {
+        if (sid === 'arena' && (!keys.length || keys.includes('day_hours')) && ST.dhours && ST.dhours.loaded) {
+            const fresh = await STORES.dhours.load(); ST.dhours.orig = clone(fresh); ST.dhours.cur = clone(fresh);
+        } else if (sid === 'dhours' && ST.arena && ST.arena.loaded) {
+            const fresh = await STORES.arena.load();
+            if (fresh && Array.isArray(fresh.day_hours)) { ST.arena.orig.day_hours = clone(fresh.day_hours); ST.arena.cur.day_hours = clone(fresh.day_hours); }
+        }
+    } catch (e) {}
 }
 // Ignore bookkeeping fields that change on their own (reload buttons, view counts, timestamps).
 function stripVol(v){
@@ -1237,13 +1250,10 @@ const WIDGETS = {
             el.innerHTML = `<div class="sh-week">${KEYS.map(k => { const e = v[k] || { open: '10:00', close: '17:00', closed: false }; const open = !e.closed;
                 return `<div class="sh-day ${open ? '' : 'closed'}"><b>${k[0].toUpperCase() + k.slice(1)}</b><label class="sh-sw"><input type="checkbox" data-d="${k}" data-x="closed" ${open ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label>
                 <div class="tm">${open ? `<input type="time" data-d="${k}" data-x="open" value="${esc(e.open || '10:00')}" ${c.ro ? 'disabled' : ''}> to <input type="time" data-d="${k}" data-x="close" value="${esc(e.close || '17:00')}" ${c.ro ? 'disabled' : ''}>` : 'Closed'}</div><span class="st">${open ? 'Open' : 'Closed'}</span></div>`; }).join('')}</div>
-                ${c.ro ? '' : '<div style="margin-top:10px"><button class="sh-btn sm" data-sync><i class="fas fa-arrows-rotate"></i> Match the kiosk hours</button></div>'}`;
+                <div class="sh-desc" style="margin-top:10px"><i class="fas fa-link"></i> Synced with the kiosk hours (Arena &rsaquo; Hours).</div>`;
             $$('input[data-d]', el).forEach(i => i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', () => {
                 const a = c.get() || {}; const d = a[i.dataset.d] = Object.assign({ open: '10:00', close: '17:00', closed: false }, a[i.dataset.d]);
                 if (i.dataset.x === 'closed') d.closed = !i.checked; else d[i.dataset.x] = i.value; c.set(a); if (i.type === 'checkbox') draw(); }));
-            const sy = $('[data-sync]', el); if (sy) sy.addEventListener('click', async () => {
-                const s = await ensure('arena'); const dh = s.loaded && s.cur.day_hours; if (!Array.isArray(dh) || dh.length !== 7) { toast('Kiosk hours aren\'t available', 'error'); return; }
-                const a = {}; KEYS.forEach((k, idx) => { const e = dh[(idx + 1) % 7]; a[k] = { open: e.start || '09:00', close: e.end || '17:00', closed: e.open === false }; }); c.set(a); draw(); toast('Copied from kiosk hours. Save to apply.', 'info'); });
         }; draw();
     },
     kiosks(el, c){

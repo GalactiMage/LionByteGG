@@ -1200,7 +1200,7 @@
         </div>
         <div class="attract-cta">
           <div class="attract-signin">Sign-In Kiosk</div>
-          <div class="attract-touch">Touch anywhere to begin</div>
+          <div class="attract-touch">Click anywhere to begin</div>
           <div class="scan-prompt" id="scanPrompt" style="display:none;">
             <div class="scan-card" id="scanCard">
               <div class="scan-card-top">
@@ -1272,7 +1272,7 @@
     <!-- CHOOSE -->
     <div class="overlay" id="choosePanel">
       <h2 class="choose-h reveal">What brings you in today?</h2>
-      <p class="choose-sub reveal" style="animation-delay:.1s">Tap an option to continue</p>
+      <p class="choose-sub reveal" style="animation-delay:.1s">Click an option to continue</p>
       <div class="closing-soon-note" id="closingSoonNote">🕒 Arena Closing Soon — visiting sign-in only</div>
       <div class="choose-cards reveal" style="animation-delay:.18s">
         <button class="choose-card" id="chooseVisiting" type="button">
@@ -1321,7 +1321,7 @@
         <div class="pcpick-top">
           <div class="pcpick-head">
             <h2>Choose your station</h2>
-            <p class="pcpick-sub">Tap an open station to reserve it</p>
+            <p class="pcpick-sub">Click an open station to reserve it</p>
           </div>
           <div class="pcpick-legend">
             <span><i class="lg-mark lg-avail"></i>Available</span>
@@ -1659,7 +1659,7 @@
     <!-- UNLOCK SYSTEM MAP -->
     <div class="overlay" id="unlockMapPanel">
       <h2 style="font-size:clamp(22px,3vw,26px); margin-bottom:4px;">Unlock a Station</h2>
-      <p class="closed-sub" style="margin-bottom:16px;">Tap any system on the floor to unlock it — this bypasses the check-in gate.</p>
+      <p class="closed-sub" style="margin-bottom:16px;">Click any system on the floor to unlock it — this bypasses the check-in gate.</p>
       <div id="unlockMapHost" class="unlock-map-host"></div>
       <div class="unlock-toast" id="unlockToast">
         <svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
@@ -3105,7 +3105,7 @@
       _varsityActive = true; _selectedMachine = null;
       setPanelVisibility('pcPicker');
       const sub = document.querySelector('#pcPickerPanel .pcpick-sub');
-      if (sub) sub.textContent = 'Varsity access \u2014 tap a station to reserve it';
+      if (sub) sub.textContent = 'Varsity access \u2014 click a station to reserve it';
       return;
     }
     _varsityActive = false; _selectedMachine = null; _intent = 'visiting';
@@ -3252,8 +3252,8 @@
     setPanelVisibility('pcPicker');
     const sub = document.querySelector('#pcPickerPanel .pcpick-sub');
     if (sub) sub.textContent = _varsityIdentity.tier === 'jv'
-      ? 'JV after-hours — tap an Island station to unlock it (Stage is Varsity-only)'
-      : 'Team after-hours — tap a station to unlock it';
+      ? 'JV after-hours — click an Island station to unlock it (Stage is Varsity-only)'
+      : 'Team after-hours — click a station to unlock it';
   }
   { const vf = document.getElementById('varsityForm'); if (vf) vf.addEventListener('submit', (e) => { e.preventDefault(); submitVarsity(); }); }
 
@@ -3313,7 +3313,7 @@
     if (playCard) playCard.classList.toggle('disabled', CLOSING_SOON);
   }
   document.getElementById('chooseVisiting') && document.getElementById('chooseVisiting').addEventListener('click', (e) => { e.stopPropagation(); _intent = 'visiting'; _selectedMachine = null; if (SCAN_MODE && _scanIdentity){ _scanVisiting(); return; } goForm(); });
-  document.getElementById('choosePlayPc') && document.getElementById('choosePlayPc').addEventListener('click', (e) => { e.stopPropagation(); if (CLOSING_SOON) return; _intent = 'pc'; _varsityActive = false; _selectedMachine = null; const _sub = document.querySelector('#pcPickerPanel .pcpick-sub'); if (_sub) _sub.textContent = 'Tap an open station to reserve it'; setPanelVisibility('pcPicker'); });
+  document.getElementById('choosePlayPc') && document.getElementById('choosePlayPc').addEventListener('click', (e) => { e.stopPropagation(); if (CLOSING_SOON) return; _intent = 'pc'; _varsityActive = false; _selectedMachine = null; const _sub = document.querySelector('#pcPickerPanel .pcpick-sub'); if (_sub) _sub.textContent = 'Click an open station to reserve it'; setPanelVisibility('pcPicker'); });
   document.getElementById('chooseBack') && document.getElementById('chooseBack').addEventListener('click', (e) => { e.stopPropagation(); setPanelVisibility('attract'); });
   document.getElementById('chooseBookNew') && document.getElementById('chooseBookNew').addEventListener('click', (e) => {
     e.stopPropagation();

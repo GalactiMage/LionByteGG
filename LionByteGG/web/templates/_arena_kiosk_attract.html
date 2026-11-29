@@ -1,6 +1,6 @@
 {# Shared start-screen ("attract") polish for every kiosk.
    Adds an ambient animated background, the PNW emblem, a live "Open now" status,
-   a clear "Tap to check in" button and a 3-step hint. Only touches #attractPanel,
+   a clear "Click to check in" button and a 3-step hint. Only touches #attractPanel,
    so the rest of each kiosk's flow is unchanged. Kiosk-specific bits (PC count on
    Kiosk 1, room name on Kiosk 2) are restyled in place. #}
 <style>
@@ -96,10 +96,10 @@
   if (!wrap) return;
   const LOGO = {{ url_for('static', filename='images/pnw-logo.png')|tojson }};
   const TXT = {
-    en: { tap: 'Tap to check in', open: 'Open now', closing: 'Closing soon', today: 'Today',
-          s1: ['Tap the screen', 'to get started'], s2: ['Enter your info', 'name &amp; Purdue email'], s3: ['Head in &amp; play', 'have fun!'] },
-    es: { tap: 'Toca para registrarte', open: 'Abierto ahora', closing: 'Cierra pronto', today: 'Hoy',
-          s1: ['Toca la pantalla', 'para empezar'], s2: ['Ingresa tus datos', 'nombre y correo Purdue'], s3: ['Entra y juega', '¡diviértete!'] }
+    en: { tap: 'Click to check in', open: 'Open now', closing: 'Closing soon', today: 'Today',
+          s1: ['Click anywhere', 'to get started'], s2: ['Enter your info', 'name &amp; Purdue email'], s3: ['Head in &amp; play', 'have fun!'] },
+    es: { tap: 'Haz clic para registrarte', open: 'Abierto ahora', closing: 'Cierra pronto', today: 'Hoy',
+          s1: ['Haz clic en cualquier lugar', 'para empezar'], s2: ['Ingresa tus datos', 'nombre y correo Purdue'], s3: ['Entra y juega', '¡diviértete!'] }
   };
   const lang = () => { try { return localStorage.getItem('arena_lang') === 'es' ? 'es' : 'en'; } catch (e) { return 'en'; } };
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -148,7 +148,7 @@
 
   function render() {
     const L = TXT[lang()];
-    if (cta) cta.innerHTML = svg('<path d="M9 11V5.5a1.5 1.5 0 013 0V10"/><path d="M12 10V8.5a1.5 1.5 0 013 0V11"/><path d="M15 10.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-4.6-2.2L4 15.5a1.6 1.6 0 012.4-2.1L9 15.5"/>') + '<span>' + L.tap + '</span>';
+    if (cta) cta.innerHTML = svg('<path d="M5 3l14 7.2-6.1 1.6L10.6 18 5 3z"/><path d="M13 12.2l5 5"/>') + '<span>' + L.tap + '</span>';
     steps.innerHTML = [L.s1, L.s2, L.s3].map((s, i) => `<div class="ak-step"><span class="k">${i + 1}</span><span class="t"><b>${s[0]}</b>${s[1]}</span></div>`).join('');
     paintStatus();
   }

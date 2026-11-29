@@ -13,7 +13,7 @@ import secrets
 import arena_db
 
 from .core import (
-    app, DATA_DIR, has_perm, _is_full_access_user, load_json_file, log_activity, save_json_file,
+    app, DATA_DIR, has_perm, _is_full_access_user, load_json_file, log_activity, logger, save_json_file,
     SERVER_BOOT_ID,
 )
 from .pages import _login_client_ip, _login_lock_status, _login_register_failure, _login_register_success
@@ -24,6 +24,10 @@ from .pages import _login_client_ip, _login_lock_status, _login_register_failure
 ARENA_SIGNINS_FILE = os.path.join(DATA_DIR, "arena_signins.json")
 ARENA_CONFIG_FILE = os.path.join(DATA_DIR, "arena_kiosk_config.json")
 ARENA_STATE_FILE = os.path.join(DATA_DIR, "arena_kiosk_state.json")
+# The LionByteGG bot reads this file for its Discord status. It is kept in sync with the
+# kiosk hours (day_hours) both ways: saving either one updates the other.
+ARENA_HOURS_FILE = os.path.join(DATA_DIR, "arena_hours.json")
+_HOURS_DAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]   # JS order 0..6
 
 # Per-kiosk defaults. closed_days uses JS weekday convention (0=Sun … 6=Sat).
 # "type": "pc" = GGLeap PC-picker flow (arena_kiosk1.html); "console" = simple visiting/play flow (arena_kiosk2.html).
@@ -155,6 +159,69 @@ def save_arena_config(cfg):
     # Watch/ban list lives in the encrypted DB, never in this JSON.
     cfg.pop("watchlist", None)
     save_json_file(ARENA_CONFIG_FILE, cfg)
+    sync_discord_hours(cfg.get("day_hours"))
+
+
+# ---- Kiosk hours <-> LionByteGG Discord status hours (one schedule) ----
+
+def discord_hours_from_day_hours(day_hours):
+    """Kiosk day_hours (Sun..Sat list) -> the bot's {monday: {open, close, closed}} format."""
+    out = {}
+    for i in (1, 2, 3, 4, 5, 6, 0):                       # Monday first, like the bot file
+        e = day_hours[i] if isinstance(day_hours, list) and i < len(day_hours) and isinstance(day_hours[i], dict) else {}
+        out[_HOURS_DAY_KEYS[i]] = {"open": _norm_hhmm(e.get("start"), "09:00"), "close": _norm_hhmm(e.get("end"), "17:00"),
+                                   "closed": not bool(e.get("open", True))}
+    return out
+
+
+def day_hours_from_discord_hours(hours, fallback=None):
+    """The bot's {monday: {open, close, closed}} -> kiosk day_hours (Sun..Sat list).
+    Missing days keep their current kiosk value."""
+    base = fallback if isinstance(fallback, list) and len(fallback) == ARENA_DAY_COUNT else [{"open": True, "start": "09:00", "end": "17:00"}] * ARENA_DAY_COUNT
+    out = []
+    for i, key in enumerate(_HOURS_DAY_KEYS):
+        e = (hours or {}).get(key)
+        if isinstance(e, dict):
+            out.append({"open": not bool(e.get("closed", False)), "start": _norm_hhmm(e.get("open"), "09:00"),
+                        "end": _norm_hhmm(e.get("close"), "17:00")})
+        else:
+            out.append(dict(base[i]))
+    return out
+
+
+def clean_discord_hours(data, current=None):
+    """Validate hours posted from the LionByteGG settings. Returns (hours, error)."""
+    if not isinstance(data, dict):
+        return None, "Send the hours as an object of days."
+    cur = current if isinstance(current, dict) else {}
+    out = {}
+    for key in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"):
+        e = data.get(key, cur.get(key))
+        if not isinstance(e, dict):
+            e = {"open": "09:00", "close": "17:00", "closed": True}
+        o, c = _norm_hhmm(e.get("open"), ""), _norm_hhmm(e.get("close"), "")
+        closed = bool(e.get("closed", False))
+        if not o or not c:
+            return None, f"{key.title()}: enter both an opening and a closing time."
+        if not closed and _parse_hhmm(c, 0) <= _parse_hhmm(o, 0):
+            return None, f"{key.title()}: closing time has to be after opening time."
+        out[key] = {"open": o, "close": c, "closed": closed}
+    return out, None
+
+
+def sync_discord_hours(day_hours):
+    """Write the kiosk hours to the bot's Discord-status file if they differ. Never raises."""
+    try:
+        if not (isinstance(day_hours, list) and len(day_hours) == ARENA_DAY_COUNT):
+            return False
+        want = discord_hours_from_day_hours(day_hours)
+        if (load_json_file(ARENA_HOURS_FILE, {}) or {}) == want:
+            return False
+        save_json_file(ARENA_HOURS_FILE, want)
+        return True
+    except Exception as e:
+        logger.warning(f"[HOURS] could not sync the Discord status hours: {e}")
+        return False
 
 
 def load_arena_signins():
