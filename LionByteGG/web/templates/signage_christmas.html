@@ -305,6 +305,26 @@ body {
 }
 .ch { background: linear-gradient(90deg, rgba(200, 16, 46, 0.14), transparent 70%); border-bottom-color: var(--border); padding-top: 22px; }
 .ch-label { color: #CFE3D6; }
+/* Small gold icon in front of each card title (a static image: costs nothing per frame) */
+#lblHours, #lblWeather, #lblRadio, #lblEvents { display: inline-flex; align-items: center; gap: 10px; }
+#lblHours::before, #lblWeather::before, #lblRadio::before, #lblEvents::before {
+  content: ''; width: 17px; height: 17px; flex-shrink: 0; background: center / contain no-repeat; }
+#lblHours::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E8C26A' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5'/%3E%3C/svg%3E"); }
+#lblWeather::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E8C26A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 15a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17 15Z'/%3E%3Cpath d='M8 19h.01M12 21h.01M16 19h.01'/%3E%3C/svg%3E"); }
+#lblRadio::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E8C26A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l11-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='17' cy='16' r='3'/%3E%3C/svg%3E"); }
+#lblEvents::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23E8C26A'%3E%3Cpath d='m12 2 3 6.3 6.9.9-5 4.8 1.2 6.9L12 17.6 5.9 20.9 7.1 14l-5-4.8 6.9-.9Z'/%3E%3C/svg%3E"); }
+/* Today's row gets a candy-cane edge */
+.hrow.today { position: relative; }
+.hrow.today::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 4px; border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #E23B3B 0 4px, #FFFDF7 4px 8px); }
+/* Holiday countdown card */
+#xmas-card { flex: none; }
+#xmas-card::after { display: none; }
+.xc-body { display: flex; align-items: center; gap: 18px; padding: 16px 22px; }
+.xc-tree { width: 52px; height: 65px; flex-shrink: 0; }
+.xc-txt { min-width: 0; }
+.xc-big { font-family: var(--festive); font-weight: 700; font-size: 34px; line-height: 1.1; color: var(--gold); }
+.xc-sub { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--sub); margin-top: 4px; }
 .hrow.today { background: rgba(232, 194, 106, 0.13); }
 .wt { background: rgba(14, 90, 58, 0.16); }
 #gallery-card { border-color: #2a4a3a; box-shadow: 0 0 0 1px rgba(232, 194, 106, 0.2), 0 30px 70px -30px rgba(200, 16, 46, 0.45); }
@@ -476,6 +496,24 @@ body {
       <div class="ch"><span class="ch-label" id="lblEvents">Upcoming Events</span><span class="ev-count" id="evCount"></span></div>
       <div class="cb" id="evList"></div>
     </div>
+
+    <!-- Holiday countdown (static: the text changes once a day) -->
+    <div class="card" id="xmas-card">
+      <div class="xc-body">
+        <svg class="xc-tree" viewBox="0 0 64 80" aria-hidden="true">
+          <path d="M32 4 l3.2 6.6 7.2 1 -5.2 5 1.2 7.2 -6.4 -3.4 -6.4 3.4 1.2 -7.2 -5.2 -5 7.2 -1z" fill="#E8C26A"/>
+          <path d="M32 20 L48 40 H40 L54 58 H44 L58 72 H6 L20 58 H10 L24 40 H16 Z" fill="#14744B"/>
+          <path d="M32 20 L48 40 H40 L54 58 H44 L58 72 H32 Z" fill="#0E5A3A"/>
+          <rect x="27" y="72" width="10" height="7" rx="1.5" fill="#7A4A2A"/>
+          <circle cx="26" cy="46" r="2.6" fill="#E23B3B"/><circle cx="39" cy="52" r="2.6" fill="#E8C26A"/>
+          <circle cx="22" cy="63" r="2.6" fill="#7CC4FF"/><circle cx="42" cy="66" r="2.6" fill="#E23B3B"/><circle cx="33" cy="36" r="2.2" fill="#FFFDF7"/>
+        </svg>
+        <div class="xc-txt">
+          <div class="xc-big" id="xcBig">Happy holidays</div>
+          <div class="xc-sub" id="xcSub">from the PNW Esports Arena</div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -603,9 +641,6 @@ function applyConfig(c) {
   root.setProperty('--slide-bright', String(1 - (Number(CFG.slide_dim ?? 40) / 100)));
   root.setProperty('--slide-dim', String(Math.max(0, Math.min(0.9, Number(CFG.slide_dim ?? 40) / 100))));
   setFxQuality(CFG.fx_quality);
-  FX.on = CFG.fx_sounds !== false;
-  FX.vol = Math.max(0, Math.min(100, Number(CFG.fx_volume ?? 35))) / 100;
-  fxApplyVolume();
 
   const b = CFG.brand || {};
   setText('brandUni', b.uni != null ? b.uni : 'Purdue Northwest');
@@ -1012,6 +1047,26 @@ function tick() {
   st.className = 'status-badge ' + (!ARENA_OPEN ? 'closed' : closing ? 'closing' : 'open');
   overlayWatchdog(ms);
   autoOverlays(ms);
+  holidayCountdown(now);
+}
+
+// "25 days until Christmas" -> "Merry Christmas!" -> "N days until New Year's" -> "Happy New Year!".
+// Only touches the page when the day changes.
+let _xcDay = '';
+function holidayCountdown(now) {
+  const key = now.getFullYear() + '-' + now.getMonth() + '-' + now.getDate();
+  if (key === _xcDay) return;
+  _xcDay = key;
+  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  const today = new Date(y, m, d), days = (to) => Math.round((to - today) / 86400000);
+  let big, sub;
+  if (m === 11 && d === 25) { big = 'Merry Christmas!'; sub = 'From all of us at the PNW Esports Arena'; }
+  else if (m === 11 && d === 24) { big = 'Christmas is tomorrow'; sub = 'Happy holidays from the PNW Esports Arena'; }
+  else if (m === 11 && d > 25) { const n = days(new Date(y + 1, 0, 1)); big = `${n} day${n === 1 ? '' : 's'} until New Year\u2019s`; sub = 'Thanks for an amazing year of gaming'; }
+  else if (m === 0 && d === 1) { big = 'Happy New Year!'; sub = 'See you at the arena in ' + y; }
+  else if (m === 0) { big = 'Happy New Year'; sub = 'Welcome back to the PNW Esports Arena'; }
+  else { const n = days(new Date(y, 11, 25)); big = n <= 45 ? `${n} day${n === 1 ? '' : 's'} until Christmas` : 'Happy holidays'; sub = n <= 45 ? 'Happy holidays from the PNW Esports Arena' : 'From the PNW Esports Arena'; }
+  setText('xcBig', big); setText('xcSub', sub);
 }
 
 /* ─── FIT 1920×1080 DESIGN TO ANY TV BROWSER ─── */
@@ -1113,7 +1168,6 @@ function setFxQuality(setting) {
   cl.remove('fx-high', 'fx-lite', 'fx-off');
   cl.add('fx-' + q);
   buildEffects();
-  if (first) fxUnlock();
   // Auto + full quality: check this screen can actually keep up, once it has settled.
   if (q === 'high' && !URL_FX && !['high'].includes(setting)) setTimeout(measureFps, 8000);
 }
@@ -1246,118 +1300,10 @@ function flySleigh() {
   }
   const a = s.animate(frames, { duration: 15000, easing: 'linear', fill: 'both' });
   a.onfinish = () => s.remove();
-  fxPlay('sleighbells');
   if (FXQ !== 'off') sleighTimer = setTimeout(flySleigh, FXQ === 'high' ? 70000 + Math.random() * 60000 : 150000 + Math.random() * 90000);
 }
 
-/* ══════════════════════════════════════════════════════════════
-   HOLIDAY SOUNDSCAPE — synthesized live with Web Audio (no audio files):
-   a crackling fireplace bed, plus every so often a music-box carol (public-domain
-   melodies) or sleigh bells. Volume/on-off come from the Signage Editor.
-   Muted in the editor preview.
-══════════════════════════════════════════════════════════════ */
-const FX = { ctx: null, master: null, verb: null, noise: null, on: true, vol: 0.35 };
-function fxCtx() {
-  if (FX.ctx || PREVIEW || FXQ === null) return FX.ctx;
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return null;
-  const ctx = FX.ctx = new AC();
-  FX.master = ctx.createGain(); FX.master.gain.value = 0; FX.master.connect(ctx.destination);
-  // Reverb (a convolver) is CPU-heavy on TV hardware, so only full quality gets it.
-  if (FXQ === 'high') {
-    const len = ctx.sampleRate * 2.2, ir = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
-    FX.verb = ctx.createConvolver(); FX.verb.buffer = ir;
-    const wet = ctx.createGain(); wet.gain.value = 0.45; FX.verb.connect(wet); wet.connect(FX.master);
-  }
-  FX.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-  const nd = FX.noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  // The crackling fireplace makes 5-20 tiny sounds a second forever: fine on a PC, too much
-  // background work for a TV. TVs (lite) keep the carols and sleigh bells.
-  if (FXQ === 'high') fxFireplace();
-  fxApplyVolume();
-  setTimeout(fxRandomCheer, 9000);
-  return ctx;
-}
-function fxApplyVolume() {
-  if (!FX.ctx) return;
-  FX.master.gain.setTargetAtTime(FX.on ? FX.vol * 0.9 : 0, FX.ctx.currentTime, 0.4);
-}
-const fxNoise = () => { const s = FX.ctx.createBufferSource(); s.buffer = FX.noise; s.loop = true; return s; };
-function fxFireplace() {
-  const ctx = FX.ctx, bed = fxNoise(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-  lp.type = 'lowpass'; lp.frequency.value = 380; g.gain.value = 0.05;
-  bed.connect(lp); lp.connect(g); g.connect(FX.master); bed.start();
-  FX.bedGain = g;
-  const pop = () => {
-    if (FXQ !== 'high') { g.gain.value = 0; setTimeout(pop, 5000); return; }   // dropped to lite: go quiet
-    g.gain.value = 0.05;
-    if (FX.ctx.state === 'running' && FX.on && FX.vol) {
-      const t = ctx.currentTime, s = fxNoise(), hp = ctx.createBiquadFilter(), pg = ctx.createGain();
-      hp.type = 'bandpass'; hp.frequency.value = 1200 + Math.random() * 3200; hp.Q.value = 0.8;
-      const peak = 0.03 + Math.random() * (Math.random() < 0.15 ? 0.25 : 0.08), dur = 0.015 + Math.random() * 0.05;
-      pg.gain.setValueAtTime(peak, t); pg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      s.connect(hp); hp.connect(pg); pg.connect(FX.master); s.start(t, Math.random()); s.stop(t + dur + 0.02);
-    }
-    setTimeout(pop, 40 + Math.random() * (Math.random() < 0.2 ? 900 : 260));
-  };
-  pop();
-}
-const NOTE_IDX = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
-const hz = n => 440 * Math.pow(2, (NOTE_IDX[n.slice(0, -1)] + (Number(n.slice(-1)) - 4) * 12 - 9) / 12);
-// Public-domain carols: [note, beats]
-const CAROLS = [
-  { beat: 0.3, notes: [['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',0.5],['E5',4],
-                       ['F5',1],['F5',1],['F5',1.5],['F5',0.5],['F5',1],['E5',1],['E5',1],['E5',0.5],['E5',0.5],['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2]] },
-  { beat: 0.32, notes: [['D6',1.5],['C6',0.5],['B5',1],['A5',1],['G5',1],['A5',1],['B5',1],['G5',1],['A5',0.5],['B5',0.5],['C6',0.5],['A5',0.5],['B5',1.5],['A5',0.5],['G5',1],['F#5',1],['G5',2]] },
-  { beat: 0.3, notes: [['D5',1],['G5',1],['G5',0.5],['A5',0.5],['G5',0.5],['F#5',0.5],['E5',1],['E5',1],['E5',1],['A5',1],['A5',0.5],['B5',0.5],['A5',0.5],['G5',0.5],['F#5',1],['D5',1],
-                       ['D5',1],['B5',1],['B5',0.5],['C6',0.5],['B5',0.5],['A5',0.5],['G5',1],['E5',1],['D5',0.5],['D5',0.5],['E5',1],['A5',1],['F#5',1],['G5',2]] },
-  { beat: 0.42, notes: [['G5',1.5],['A5',0.5],['G5',1],['E5',3],['G5',1.5],['A5',0.5],['G5',1],['E5',3],['D6',2],['D6',1],['B5',3],['C6',2],['C6',1],['G5',3]] },
-];
-function musicBoxNote(f, t, len) {
-  const c = FX.ctx;
-  [[1, 0.16, 'sine'], [2, 0.05, 'sine'], [3, 0.018, 'triangle']].forEach(([m, lvl, type]) => {
-    const o = c.createOscillator(), g = c.createGain();
-    o.type = type; o.frequency.value = f * m;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(lvl, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.6, len * 2.2));
-    o.connect(g); g.connect(FX.master); if (FX.verb) g.connect(FX.verb); o.start(t); o.stop(t + Math.max(0.7, len * 2.3));
-  });
-}
-const FX_SOUNDS = {
-  carol() {
-    const song = CAROLS[Math.floor(Math.random() * CAROLS.length)];
-    let t = FX.ctx.currentTime + 0.1;
-    song.notes.forEach(([n, b]) => { musicBoxNote(hz(n) * 2, t, b * song.beat); t += b * song.beat; });
-  },
-  sleighbells() {
-    const c = FX.ctx, t0 = c.currentTime, partials = [2637, 3136, 3520, 4186, 5274];
-    for (let i = 0; i < 24; i++) {
-      const t = t0 + i * 0.125 + Math.random() * 0.02, accent = i % 2 === 0 ? 1 : 0.55;
-      for (let k = 0; k < 3; k++) {
-        const o = c.createOscillator(), g = c.createGain();
-        o.frequency.value = partials[Math.floor(Math.random() * partials.length)] * (0.98 + Math.random() * 0.04);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035 * accent, t + 0.004);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-        o.connect(g); g.connect(FX.master); if (FX.verb) g.connect(FX.verb); o.start(t); o.stop(t + 0.3);
-      }
-    }
-  },
-};
-function fxPlay(name) {
-  if (!FX.ctx || FX.ctx.state !== 'running' || !FX.on || !FX.vol) return;
-  try { FX_SOUNDS[name](); } catch (e) {}
-}
-function fxRandomCheer() {
-  fxPlay(Math.random() < 0.75 ? 'carol' : 'sleighbells');
-  setTimeout(fxRandomCheer, 40000 + Math.random() * 40000);
-}
-function fxUnlock() {
-  const c = fxCtx();
-  if (c && c.state === 'suspended' && c.resume) c.resume().catch(() => {});
-}
-['keydown', 'pointerdown', 'touchstart'].forEach(ev => document.addEventListener(ev, fxUnlock, { passive: true }));
-setInterval(fxUnlock, 10000);   // kiosk-mode TVs that allow autoplay start on their own
+/* No holiday sound effects: the Arena Radio is the only sound on this screen. */
 
 // Start effects right away from the URL / TV detection; the editor's setting (if any)
 // is applied as soon as the first data load arrives.

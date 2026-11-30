@@ -205,13 +205,13 @@
                         <span><b>Halloween</b><small>Swinging spiders, bats, lightning &amp; horror sounds</small></span><span class="ck"><i class="fas fa-check"></i></span></button>
                     <button type="button" class="se-design xm" data-edit data-tpl="christmas">
                         <span class="sw" style="background:linear-gradient(135deg,#0E5A3A,#04100b);color:#E8C26A;font-size:20px;">&#127876;</span>
-                        <span><b>Christmas</b><small>Falling snow, twinkling lights, Santa &amp; carols</small></span><span class="ck"><i class="fas fa-check"></i></span></button>
+                        <span><b>Christmas</b><small>Falling snow, twinkling lights, Santa&rsquo;s sleigh &amp; a holiday countdown</small></span><span class="ck"><i class="fas fa-check"></i></span></button>
                 </div>
                 <div id="se-fx-opts" style="margin-top:14px;">
-                    <div class="se-toggles" style="margin-bottom:12px;">
+                    <div class="se-toggles" style="margin-bottom:12px;" id="se-fx-sound-row">
                         <label class="se-tog"><span><i class="fas fa-ghost" id="se-fx-ico"></i><span id="se-fx-lbl">Spooky sounds (wind, moans, creaks, thunder)</span></span><span class="se-switch"><input type="checkbox" data-path="fx_sounds"><span></span></span></label>
                     </div>
-                    <div class="se-field"><label id="se-fx-vol-lbl">Spooky sound volume</label><div class="se-range"><input type="range" min="0" max="100" data-path="fx_volume" data-type="int"><span class="v" data-show="fx_volume" data-suffix="%"></span></div></div>
+                    <div class="se-field" id="se-fx-vol-row"><label id="se-fx-vol-lbl">Spooky sound volume</label><div class="se-range"><input type="range" min="0" max="100" data-path="fx_volume" data-type="int"><span class="v" data-show="fx_volume" data-suffix="%"></span></div></div>
                     <div class="se-field"><label>Effects quality</label>
                         <select class="se-in" data-path="fx_quality">
                             <option value="auto">Auto (recommended): lighter effects on Smart TVs and slow screens</option>
@@ -664,6 +664,8 @@
         $('se-fx-lbl').textContent = xm ? 'Holiday sounds (fireplace, sleigh bells, music-box carols)' : 'Spooky sounds (wind, moans, creaks, thunder)';
         $('se-fx-vol-lbl').textContent = xm ? 'Holiday sound volume' : 'Spooky sound volume';
         $('se-fx-ico').className = 'fas ' + (xm ? 'fa-bell' : 'fa-ghost');
+        // Christmas has no sound effects (only the Arena Radio plays), so hide its sound options.
+        ['se-fx-sound-row', 'se-fx-vol-row'].forEach(id => { const el = $(id); if (el) el.style.display = xm ? 'none' : ''; });
         $('se-fullscreen').href = '/signage?template=' + encodeURIComponent(tpl);
         setPreviewTemplate(tpl);
     }
