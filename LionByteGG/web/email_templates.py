@@ -7,7 +7,7 @@ plain-text version. Layout and styles live in mailer.py.
 from datetime import datetime
 
 import mailer as M
-from mailer import esc, details_table, code_box, note_box, button, paragraph, layout
+from mailer import esc, details_table, code_box, note_box, button, paragraph, layout, when_card, stat_row, small
 
 
 # Same wording staff see on the incident form in Nova
@@ -44,6 +44,12 @@ def _duration(minutes):
     return f"{h} hour{'s' if h != 1 else ''}" if h else f"{r} minutes"
 
 
+def _when(bk, place="", cancelled=False):
+    """Date / time / place card for bookings and events."""
+    t = f"{bk.get('start_label')} – {bk.get('end_label')}" + (" (cancelled)" if cancelled else "")
+    return when_card(bk.get("day_nice") or bk.get("day"), t, place)
+
+
 def _text(lines, rows=None):
     out = list(lines)
     if rows:
@@ -60,7 +66,7 @@ def incident_student(*, rid, name, title, itype, when, location, action_taken, l
             ("Action taken", _nice(action_taken)), ("Reference number", _ref(rid))]
     intro = (paragraph(f"Hi {esc(_first(name))},")
              + paragraph("This is a notice that staff at the <b>PNW Esports Arena</b> filed an incident report involving you. The details are below."))
-    body = (details_table(rows)
+    body = (details_table(rows, "Report details")
             + note_box("What happens next", "You don't need to do anything right now. If staff need to follow up, they'll contact you.\n"
                                             f"If you have questions, or think this report is a mistake, email {M.contact_email()} "
                                             "or talk with a staff member at the arena."))
@@ -98,12 +104,19 @@ def incident_director(*, rid, title, itype, severity, priority, description, fil
             ("Filed by", filed_by), ("Student notified by email", notified_txt), ("Reference number", _ref(rid))]
     intro = paragraph(f"<b>{esc(filed_by or 'A staff member')}</b> filed a new incident report"
                       + (" and marked it <b style=\"color:#991b1b;\">urgent</b>" if urgent else "") + ".")
-    body = details_table(rows)
+    R = dict(rows)
+    pick = lambda *keys: [(k, R.get(k)) for k in keys]
+    sev_color = "#b91c1c" if sev == "high" else "#b45309" if sev == "medium" else None
+    body = stat_row([("Severity", sev.capitalize(), sev_color), ("Priority", "Urgent" if urgent else "Normal", "#b91c1c" if urgent else None),
+                     ("Type", _nice(itype), None)])
     if include_description and (description or "").strip():
-        body += note_box("What happened (staff description)", description, "#9ca3af", "#f9fafb")
+        body += note_box("What happened", description, "#9ca3af", "#f8f9fb")
+    body += details_table(pick("Student", "Second person", "Previous reports", "Student notified by email"), "Who was involved")
+    body += details_table(pick("Date and time", "Location", "Action taken", "Witnesses", "Staff who helped", "Flags", "Follow-up", "Follow-up notes"), "Details")
+    body += details_table(pick("Equipment", "Estimated cost", "Stolen items"), "Equipment")
+    body += details_table(pick("Filed by", "Reference number"), "Report")
     # No link button: Purdue's Outlook held incident emails that link to an outside site.
-    body += paragraph('<span style="font-size:13.5px;color:#4b5563;">To view or follow up, open <b>Nova</b> and go to '
-                      '<b>Arena Staff &rsaquo; Incident Reports</b>.</span>')
+    body += small('To view or follow up, open <b>Nova</b> and go to <b>Arena Staff &rsaquo; Incident Reports</b>.')
     html = layout(heading=title, badge=badge, badge_color=badge_color,
                   preheader=f"{filed_by or 'Staff'} filed: {title} ({sev} severity)", intro_html=intro, body_html=body,
                   reason="You're receiving this because you're on the incident report list in Nova (Settings > Email & Notifications).",
@@ -128,13 +141,13 @@ def booking_confirmed(*, bk, manage_url, early_min=15, grace_min=5, confirm_note
          else "Your station at the <b>PNW Esports Arena</b> is reserved.") + " Keep this email; you'll need your code to check in.")
     arrive = (f"Check in on the arena kiosk with your booking code. You can check in up to {early_min} minutes early."
               + (f" If you're more than {grace_min} minutes late, your station is released so someone else can use it." if grace_min else ""))
-    body = (code_box("Your booking code", code, "Enter this on the arena kiosk when you arrive")
-            + details_table(rows[:-1])
+    body = (when_card(bk.get("day_nice") or bk.get("day"), f"{bk.get('start_label')} – {bk.get('end_label')}", bk.get("station"))
+            + code_box("Your booking code", code, "Enter this on the arena kiosk when you arrive")
+            + details_table([("Length", _duration(bk.get("duration_min"))), ("Name", bk.get("name"))])
             + note_box("When you arrive", arrive)
-            + (note_box("", confirm_note, "#d1d5db", "#f9fafb") if confirm_note else "")
+            + (note_box("", confirm_note, "#d1d5db", "#f8f9fb") if confirm_note else "")
             + button("Manage or cancel my booking", manage_url)
-            + paragraph(f'<span style="font-size:13px;color:#6b7280;">Can\'t make it? Please cancel so someone else can play. '
-                        f'You\'ll need your code and this email address.</span>'))
+            + small("Can't make it? Please cancel so someone else can play. You'll need your code and this email address."))
     html = layout(heading=f"You're booked, {first}!", badge="Booking confirmed", badge_color="green",
                   preheader=f"{bk.get('day_nice')} · {bk.get('start_label')} – {bk.get('end_label')} · {bk.get('station')} · Code {code}",
                   intro_html=intro, body_html=body,
@@ -150,7 +163,9 @@ def event_received(*, bk, details, manage_url, logo_src=None):
             ("Date", bk.get("day_nice")), ("Time", f"{bk.get('start_label')} – {bk.get('end_label')}"),
             ("Group size", f"{bk.get('group_size') or details.get('group_size') or ''}".strip()), ("Reference code", bk.get("code"))]
     intro = paragraph(f"Hi {esc(first)},") + paragraph("Thanks for your interest in hosting an event at the <b>PNW Esports Arena</b>. We received your request.")
-    body = (details_table(rows) + note_box("What happens next", "Our staff will review your request and email you as soon as it's approved or declined.")
+    body = (_when(bk, details.get("event_name"))
+            + details_table([r for r in rows if r[0] not in ("Date", "Time", "Event")])
+            + note_box("What happens next", "Our staff will review your request and email you as soon as it's approved or declined.")
             + button("View my request", manage_url, bg="#374151"))
     html = layout(heading="We received your event request", badge="Request received", badge_color="blue",
                   preheader=f"{details.get('event_name')} · {bk.get('day_nice')} · we'll email you once it's reviewed",
@@ -165,11 +180,11 @@ def event_decided(*, bk, details, approved, reason="", manage_url="", logo_src=N
             ("Time", f"{bk.get('start_label')} – {bk.get('end_label')}"), ("Reference code", bk.get("code"))]
     if approved:
         intro = paragraph(f"Hi {esc(first)},") + paragraph("Good news! Your event at the <b>PNW Esports Arena</b> is <b>approved</b>.")
-        body = details_table(rows) + note_box("Before your event", "Please arrive a few minutes early and check in with the staff member at the front desk.")
+        body = _when(bk, details.get("event_name")) + details_table(rows[3:]) + note_box("Before your event", "Please arrive a few minutes early and check in with the staff member at the front desk.")
         heading, badge, color = "Your event is approved", "Event approved", "green"
     else:
         intro = paragraph(f"Hi {esc(first)},") + paragraph("Thanks for your request. Unfortunately, we can't host this event at the arena.")
-        body = details_table(rows) + (note_box("Reason", reason, "#d1d5db", "#f9fafb") if reason else "")
+        body = (note_box("Reason", reason, "#d1d5db", "#f8f9fb") if reason else "") + _when(bk, details.get("event_name")) + details_table(rows[3:])
         heading, badge, color = "About your event request", "Request declined", "red"
     if manage_url:
         body += button("Book the arena" if not approved else "View my booking", manage_url, bg="#374151")
@@ -187,7 +202,8 @@ def booking_cancelled(*, bk, by_staff=False, reason="", manage_url="", logo_src=
             ("Booking code", bk.get("code"))]
     intro = paragraph(f"Hi {esc(first)},") + paragraph(
         "Arena staff cancelled your booking." if by_staff else "Your booking was cancelled, as you asked. No further action is needed.")
-    body = details_table(rows) + (note_box("Reason", reason, "#d1d5db", "#f9fafb") if reason and by_staff else "")
+    body = ((note_box("Reason", reason, "#d1d5db", "#f8f9fb") if reason and by_staff else "")
+            + _when(bk, what, cancelled=True) + details_table(rows[3:]))
     if manage_url:
         body += button("Make a new booking", manage_url, bg="#374151")
     html = layout(heading="Your booking was cancelled", badge="Booking cancelled", badge_color="gray",
@@ -220,6 +236,7 @@ def student_suspended(*, name, reason, when="", bookings_cancelled=0, logo_src=N
                        f"Please email {M.contact_email()} or come to the arena and talk with staff to get this situated.\n"
                        "Until then, you won't be able to check in at the kiosks, sign in on a PC or book a station."))
     html = layout(heading="Your arena access is suspended", badge="Access suspended", badge_color="red",
+                  preheader="Your arena access is suspended. Here's what to do next.",
                   intro_html=intro, body_html=body,
                   reason="You're receiving this because your arena access was suspended.", logo_src=logo_src)
     text = _text([f"Hi {first},", "",
@@ -240,6 +257,7 @@ def student_reinstated(*, name, note="", logo_src=None):
     body = (note_box("Note from staff", note, "#16a34a", "#f0fdf4") if (note or "").strip() else "")
     body += paragraph("Thanks for meeting with us. We'll see you at the arena!")
     html = layout(heading="Your arena access is restored", badge="Access restored", badge_color="green",
+                  preheader="You can check in, sign in and book stations again.",
                   intro_html=intro, body_html=body,
                   reason="You're receiving this because your arena access was restored.", logo_src=logo_src)
     text = _text([f"Hi {first},", "",

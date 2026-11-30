@@ -313,12 +313,17 @@ def recent_sends(limit=50):
 # ---------------------------------------------------------------- the email layout
 # Table-based, inline-styled HTML that renders the same in Gmail, Outlook, Apple Mail and on
 # phones. Readable without images, and every email also has a plain-text version.
+# Deliverability notes (Purdue / Microsoft 365): no outside images or fonts, no tracking, no
+# scripts, and only the links an email really needs.
 
 FONT = "'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
-INK, MUTED, LINE, GOLD = "#111827", "#6b7280", "#e5e7eb", "#cfb991"
+MONO = "Consolas, 'SF Mono', Menlo, 'Courier New', monospace"
+INK, BODY, MUTED, LINE, GOLD, SOFT = "#111827", "#374151", "#6b7280", "#e5e7eb", "#cfb991", "#f8f9fb"
+# badge colour -> (text, tint, solid, glyph)
 BADGES = {
-    "green": ("#166534", "#dcfce7"), "red": ("#991b1b", "#fee2e2"), "amber": ("#92400e", "#fef3c7"),
-    "blue": ("#1e40af", "#dbeafe"), "gray": ("#374151", "#f3f4f6"), "purple": ("#5b21b6", "#ede9fe"),
+    "green": ("#166534", "#ecfdf3", "#16a34a", "&#10003;"), "red": ("#991b1b", "#fef2f2", "#dc2626", "!"),
+    "amber": ("#92400e", "#fffbeb", "#d97706", "!"), "blue": ("#1e40af", "#eff6ff", "#2563eb", "i"),
+    "gray": ("#374151", "#f3f4f6", "#6b7280", "&#8226;"), "purple": ("#5b21b6", "#f5f3ff", "#7c3aed", "&#8226;"),
 }
 
 
@@ -326,47 +331,90 @@ def esc(s):
     return _html.escape(str(s if s is not None else ""))
 
 
-def details_table(rows):
-    """[(label, value)] -> a clean two-column table. Values are escaped; pass ('label', Markup) via html= dict."""
+def _table(inner, style="", attrs=""):
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {attrs}'
+            f' style="border-collapse:separate;{style}">{inner}</table>')
+
+
+def section_label(text):
+    """A small heading above a group of details."""
+    return f'<div style="margin:22px 0 8px;font:700 12px/1.4 {FONT};letter-spacing:.6px;text-transform:uppercase;color:{MUTED};">{esc(text)}</div>'
+
+
+def details_table(rows, title=""):
+    """[(label, value)] -> a soft card with one row per detail. Empty values are skipped.
+    A value can be {"html": "..."} for pre-built markup."""
     out = []
-    for r in rows:
-        if not r or r[1] in (None, "", []):
-            continue
-        label, value = r[0], r[1]
+    rows = [r for r in rows if r and r[1] not in (None, "", [])]
+    for i, (label, value) in enumerate(rows):
         val_html = value["html"] if isinstance(value, dict) and "html" in value else esc(value)
-        out.append(f'<tr><td valign="top" style="padding:11px 14px 11px 0;border-bottom:1px solid {LINE};font:13px/1.5 {FONT};color:{MUTED};width:38%;">{esc(label)}</td>'
-                   f'<td valign="top" style="padding:11px 0;border-bottom:1px solid {LINE};font:600 14px/1.5 {FONT};color:{INK};">{val_html}</td></tr>')
+        line = f"border-top:1px solid {LINE};" if i else ""
+        out.append(f'<tr><td valign="top" class="dl" style="{line}padding:12px 12px 12px 18px;font:13.5px/1.5 {FONT};color:{MUTED};width:36%;">{esc(label)}</td>'
+                   f'<td valign="top" class="dv" style="{line}padding:12px 18px 12px 0;font:600 14.5px/1.5 {FONT};color:{INK};">{val_html}</td></tr>')
     if not out:
         return ""
-    return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px;border-collapse:collapse;">{"".join(out)}</table>'
+    return ((section_label(title) if title else "")
+            + _table("".join(out), f"margin:{'0' if title else '18px'} 0 6px;background:{SOFT};border:1px solid {LINE};border-radius:12px;"))
+
+
+def stat_row(items):
+    """[(label, value, colour or None)] -> 2-3 small boxes side by side (e.g. Severity / Priority / Type)."""
+    items = [i for i in items if i and i[1]]
+    if not items:
+        return ""
+    w = f"{100 // len(items)}%"
+    cells = []
+    for n, (label, value, color) in enumerate(items):
+        pad = "padding-left:5px;" if n else ""
+        pad += "padding-right:5px;" if n < len(items) - 1 else ""
+        cells.append(f'<td width="{w}" valign="top" style="{pad}">'
+                     + _table(f'<tr><td style="padding:12px 14px;">'
+                              f'<div style="font:12.5px/1.4 {FONT};color:{MUTED};">{esc(label)}</div>'
+                              f'<div style="font:700 16px/1.4 {FONT};color:{color or INK};margin-top:2px;">{esc(value)}</div></td></tr>',
+                              f"background:{SOFT};border:1px solid {LINE};border-radius:10px;")
+                     + '</td>')
+    return _table(f'<tr>{"".join(cells)}</tr>', "margin:18px 0 0;")
 
 
 def code_box(label, code, hint=""):
+    """The booking code, ticket-style: dark card, big spaced digits."""
     spaced = " ".join(str(code)[i:i + 3] for i in range(0, len(str(code)), 3))
-    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 8px;">'
-            f'<tr><td align="center" style="background:#f9fafb;border:1px dashed #d1d5db;border-radius:12px;padding:18px 16px;">'
-            f'<div style="font:700 11px/1.4 {FONT};letter-spacing:2px;text-transform:uppercase;color:{MUTED};">{esc(label)}</div>'
-            f'<div style="font:800 34px/1.25 Consolas, \'Courier New\', monospace;letter-spacing:6px;color:{INK};margin-top:6px;">{esc(spaced)}</div>'
-            + (f'<div style="font:13px/1.5 {FONT};color:{MUTED};margin-top:6px;">{esc(hint)}</div>' if hint else "")
-            + '</td></tr></table>')
+    return _table(f'<tr><td align="center" bgcolor="#111827" style="background:#111827;border-radius:14px;padding:22px 16px 20px;">'
+                  f'<div style="font:700 11.5px/1.4 {FONT};letter-spacing:2px;text-transform:uppercase;color:{GOLD};">{esc(label)}</div>'
+                  f'<div style="font:700 38px/1.2 {MONO};letter-spacing:8px;color:#ffffff;margin-top:8px;">{esc(spaced)}</div>'
+                  + (f'<div style="font:13px/1.5 {FONT};color:#9ca3af;margin-top:8px;">{esc(hint)}</div>' if hint else "")
+                  + '</td></tr>', "margin:20px 0 4px;")
 
 
-def note_box(title, body, color="#cfb991", bg="#fffbeb"):
-    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0 6px;">'
-            f'<tr><td style="background:{bg};border-left:4px solid {color};border-radius:8px;padding:13px 16px;">'
-            + (f'<div style="font:700 13px/1.4 {FONT};color:{INK};margin-bottom:4px;">{esc(title)}</div>' if title else "")
-            + f'<div style="font:14px/1.6 {FONT};color:#374151;white-space:pre-wrap;">{esc(body)}</div></td></tr></table>')
+def when_card(day, time_range, place=""):
+    """Big date/time block (bookings and events): the thing people look for first."""
+    return _table(f'<tr><td style="padding:16px 18px;">'
+                  f'<div style="font:700 19px/1.35 {FONT};color:{INK};">{esc(day)}</div>'
+                  f'<div style="font:600 15px/1.5 {FONT};color:{BODY};margin-top:2px;">{esc(time_range)}</div>'
+                  + (f'<div style="font:14px/1.5 {FONT};color:{MUTED};margin-top:2px;">{esc(place)}</div>' if place else "")
+                  + '</td></tr>', f"margin:18px 0 0;background:{SOFT};border:1px solid {LINE};border-left:4px solid {GOLD};border-radius:12px;")
+
+
+def note_box(title, body, color=GOLD, bg="#fffbeb"):
+    return _table(f'<tr><td style="background:{bg};border-left:4px solid {color};border-radius:10px;padding:14px 18px;">'
+                  + (f'<div style="font:700 14px/1.4 {FONT};color:{INK};margin-bottom:4px;">{esc(title)}</div>' if title else "")
+                  + f'<div style="font:14.5px/1.6 {FONT};color:{BODY};white-space:pre-wrap;">{esc(body)}</div></td></tr>',
+                  "margin:18px 0 4px;")
 
 
 def button(text, url, bg=INK, fg="#ffffff"):
-    return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 6px;"><tr>'
+    return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px;"><tr>'
             f'<td align="center" bgcolor="{bg}" style="border-radius:10px;">'
-            f'<a href="{esc(url)}" target="_blank" style="display:inline-block;padding:13px 24px;font:700 15px/1.2 {FONT};color:{fg};text-decoration:none;border-radius:10px;">{esc(text)}</a>'
+            f'<a href="{esc(url)}" target="_blank" style="display:inline-block;padding:14px 26px;font:700 15px/1.2 {FONT};color:{fg};text-decoration:none;border-radius:10px;">{esc(text)}</a>'
             f'</td></tr></table>')
 
 
 def paragraph(text_html):
-    return f'<p style="margin:0 0 14px;font:15px/1.65 {FONT};color:#374151;">{text_html}</p>'
+    return f'<p style="margin:0 0 14px;font:15.5px/1.65 {FONT};color:{BODY};">{text_html}</p>'
+
+
+def small(text_html):
+    return f'<p style="margin:10px 0 0;font:13.5px/1.6 {FONT};color:{MUTED};">{text_html}</p>'
 
 
 def layout(*, heading, intro_html, body_html="", badge=None, badge_color="gray", preheader="", reason="", logo_src=None):
@@ -375,52 +423,67 @@ def layout(*, heading, intro_html, body_html="", badge=None, badge_color="gray",
     c = config()
     brand = esc(c["from_name"] or "PNW Esports Arena")
     logo = logo_src or f"cid:{LOGO_CID}"
-    fg, bg = BADGES.get(badge_color, BADGES["gray"])
-    badge_html = (f'<span style="display:inline-block;padding:5px 11px;border-radius:999px;background:{bg};color:{fg};'
-                  f'font:800 11px/1.3 {FONT};letter-spacing:1.2px;text-transform:uppercase;">{esc(badge)}</span>') if badge else ""
+    fg, tint, solid, glyph = BADGES.get(badge_color, BADGES["gray"])
+    status_html = ""
+    if badge:
+        status_html = (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;"><tr>'
+                       f'<td width="26" height="26" align="center" valign="middle" bgcolor="{solid}" '
+                       f'style="width:26px;height:26px;border-radius:13px;background:{solid};font:700 14px/26px {FONT};color:#ffffff;">{glyph}</td>'
+                       f'<td style="padding-left:10px;font:700 14px/1.3 {FONT};color:{fg};">{esc(badge)}</td></tr></table>')
+    # No hidden "preview text": hidden content is a spam signal, and Purdue's filter drops mail silently.
     discord = (s.get("discord_invite") or "").strip()
     discord_html = ""
     if discord:
-        discord_html = (f'<tr><td style="padding:22px 32px 6px;" align="center">'
-                        f'<div style="font:700 15px/1.4 {FONT};color:{INK};">Join the PNW Esports community</div>'
-                        f'<div style="font:13px/1.5 {FONT};color:{MUTED};margin:4px 0 0;">Events, tournaments, team tryouts and arena news.</div>'
-                        f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:12px auto 0;"><tr>'
-                        f'<td align="center" bgcolor="#5865F2" style="border-radius:10px;">'
-                        f'<a href="{esc(discord)}" target="_blank" style="display:inline-block;padding:11px 22px;font:700 14px/1.2 {FONT};color:#ffffff;text-decoration:none;border-radius:10px;">Join our Discord</a>'
-                        f'</td></tr></table>'
-                        f'<div style="font:12px/1.5 {FONT};color:#9ca3af;margin-top:8px;"><a href="{esc(discord)}" style="color:#5865F2;text-decoration:underline;">{esc(discord)}</a></div>'
-                        f'</td></tr>')
+        discord_html = (f'<tr><td class="px" style="padding:4px 36px 0;">'
+                        + _table(f'<tr><td style="padding:16px 18px;" valign="middle">'
+                                 f'<div style="font:700 15px/1.4 {FONT};color:{INK};">Join the PNW Esports community</div>'
+                                 f'<div style="font:13.5px/1.5 {FONT};color:{MUTED};margin-top:2px;">Events, tournaments, team tryouts and arena news.</div>'
+                                 f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 0;"><tr>'
+                                 f'<td align="center" bgcolor="#5865F2" style="border-radius:8px;">'
+                                 f'<a href="{esc(discord)}" target="_blank" style="display:inline-block;padding:10px 18px;font:700 14px/1.2 {FONT};color:#ffffff;text-decoration:none;border-radius:8px;">Join our Discord</a>'
+                                 f'</td></tr></table></td></tr>', f"background:#f5f6ff;border:1px solid #e0e3ff;border-radius:12px;")
+                        + '</td></tr>')
     contact = s.get("contact_email") or "pnwesports@purdue.edu"
     footer_note = (s.get("footer_note") or "").strip()
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{esc(heading)}</title></head>
-<body style="margin:0;padding:0;background:#f3f4f6;-webkit-text-size-adjust:100%;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f4f6" style="background:#f3f4f6;">
-<tr><td align="center" style="padding:28px 12px;">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{esc(heading)}</title>
+<style>
+  @media only screen and (max-width:620px) {{
+    .wrap {{ padding:12px 8px !important; }}
+    .px {{ padding-left:20px !important; padding-right:20px !important; }}
+    .h1 {{ font-size:23px !important; }}
+    .dl {{ display:block !important; width:auto !important; padding:12px 16px 0 !important; }}
+    .dv {{ display:block !important; border-top:0 !important; padding:2px 16px 12px !important; }}
+  }}
+</style></head>
+<body style="margin:0;padding:0;background:#f1f2f5;-webkit-text-size-adjust:100%;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f2f5" style="background:#f1f2f5;">
+<tr><td align="center" class="wrap" style="padding:32px 12px;">
   <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid {LINE};border-radius:16px;border-collapse:separate;overflow:hidden;">
-    <tr><td style="padding:24px 32px 18px;border-bottom:4px solid {GOLD};">
+    <tr><td height="5" bgcolor="{GOLD}" style="height:5px;line-height:5px;font-size:0;background:{GOLD};border-radius:16px 16px 0 0;">&nbsp;</td></tr>
+    <tr><td class="px" style="padding:22px 36px 20px;border-bottom:1px solid {LINE};">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td valign="middle"><img src="{esc(logo)}" width="104" alt="PNW" style="display:block;width:104px;height:auto;border:0;outline:none;text-decoration:none;"></td>
-        <td valign="middle" align="right" style="font:700 12px/1.4 {FONT};letter-spacing:1.6px;text-transform:uppercase;color:{MUTED};">{brand}</td>
+        <td valign="middle"><img src="{esc(logo)}" width="92" alt="PNW" style="display:block;width:92px;height:auto;border:0;outline:none;text-decoration:none;"></td>
+        <td valign="middle" align="right" style="font:700 13px/1.35 {FONT};color:{INK};">{brand}<br><span style="font-weight:400;font-size:12px;color:{MUTED};">Purdue University Northwest</span></td>
       </tr></table>
     </td></tr>
-    <tr><td style="padding:28px 32px 8px;">
-      {badge_html}
-      <h1 style="margin:{'14px' if badge_html else '0'} 0 12px;font:800 24px/1.3 {FONT};color:{INK};letter-spacing:-0.3px;">{esc(heading)}</h1>
+    <tr><td class="px" style="padding:30px 36px 10px;">
+      {status_html}
+      <h1 class="h1" style="margin:0 0 14px;font:700 26px/1.3 {FONT};color:{INK};letter-spacing:-0.4px;">{esc(heading)}</h1>
       {intro_html}
       {body_html}
     </td></tr>
     {discord_html}
-    <tr><td style="padding:22px 32px 26px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid {LINE};padding-top:16px;font:12px/1.6 {FONT};color:{MUTED};" align="center">
-        <b style="color:#374151;">{brand}</b> &middot; Purdue University Northwest<br>
-        {esc(reason) + '<br>' if reason else ''}{esc(footer_note) + '<br>' if footer_note else ''}Questions? Email <a href="mailto:{esc(contact)}" style="color:#374151;">{esc(contact)}</a> or talk with staff at the arena.<br>
-        <b style="color:#374151;">Please don't reply to this email.</b> This inbox isn't monitored.
+    <tr><td class="px" style="padding:26px 36px 28px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid {LINE};padding-top:18px;font:12.5px/1.65 {FONT};color:{MUTED};">
+        <b style="color:{BODY};">Questions?</b> Email <a href="mailto:{esc(contact)}" style="color:{BODY};text-decoration:underline;">{esc(contact)}</a> or talk with staff at the arena.<br>
+        Please don't reply to this email. This inbox isn't monitored.<br>
+        {('<span style="color:#9ca3af;">' + esc(reason) + '</span><br>') if reason else ''}{esc(footer_note) + '<br>' if footer_note else ''}
       </td></tr></table>
     </td></tr>
   </table>
-  <div style="font:11px/1.5 {FONT};color:#9ca3af;margin-top:12px;">This is an automated message from the {brand} staff system.</div>
+  <div style="font:11.5px/1.6 {FONT};color:#9ca3af;margin-top:14px;">{brand} &middot; Purdue University Northwest &middot; Sent automatically by Nova</div>
 </td></tr></table>
 </body></html>"""
 
