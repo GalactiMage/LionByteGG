@@ -1264,6 +1264,24 @@ def get_wellness_history_for(email):
     return [_wellness_to_dict(r) for r in rows]
 
 
+def delete_wellness_checks(ids):
+    """Remove finished wellness checks (and their timelines) from a student's history.
+    Checks still in progress (pending / on hold / auto-locked) are never removed: Nova is
+    still timing them. Returns how many were removed."""
+    ids = [i for i in ids if i]
+    if not ids:
+        return 0
+    q = ",".join("?" * len(ids))
+    with get_db() as conn:
+        done = [r["id"] for r in conn.execute(
+            f"SELECT id FROM wellness_checks WHERE id IN ({q}) AND status NOT IN {_ACTIVE_SQL}", ids).fetchall()]
+        if not done:
+            return 0
+        dq = ",".join("?" * len(done))
+        conn.execute(f"DELETE FROM wellness_events WHERE check_id IN ({dq})", done)
+        return conn.execute(f"DELETE FROM wellness_checks WHERE id IN ({dq})", done).rowcount
+
+
 def mark_wellness_auto_locked(wid):
     with get_db() as conn:
         conn.execute("UPDATE wellness_checks SET status='auto_locked' WHERE id=? AND status='pending'", (wid,))

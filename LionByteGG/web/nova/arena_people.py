@@ -79,7 +79,7 @@ def api_arena_student():
     wellness_history = []
     wellness_refusal_count = 0
     wellness_reset_info = None
-    if has_perm('page.arena_wellness'):
+    if has_perm('page.arena_wellness') or can_clear:
         wellness_history = arena_db.get_wellness_history_for(email)
         wellness_refusal_count = arena_db.count_refusals_since_reset(email)
         wellness_reset_info = arena_db.get_wellness_reset_info(email)
@@ -786,7 +786,7 @@ def api_arena_student_email():
 @api_auth_required
 def api_arena_student_clear():
     """Admins + Directors: clear incident reports and/or finished suspensions from a profile.
-    Body: {email, incidents: [ids] | "all", suspensions: [ids] | "all"}.
+    Body: {email, incidents: [ids] | "all", suspensions: [ids] | "all", wellness: [ids] | "all"}.
     Only records that belong to this student are touched; an active suspension is never removed
     (lift it first). The Staff Log keeps its history and gets one line saying who cleared what."""
     from .arena_public import _norm_email
@@ -797,7 +797,7 @@ def api_arena_student_clear():
     if not email or "@" not in email:
         return jsonify({"success": False, "error": "A valid email is required."}), 400
 
-    want_inc, want_sus = data.get("incidents") or [], data.get("suspensions") or []
+    want_inc, want_sus, want_wc = data.get("incidents") or [], data.get("suspensions") or [], data.get("wellness") or []
     mine_inc = {i["id"]: i for i in arena_db.get_incidents_for(email)}
     mine_sus = {h["id"]: h for h in arena_db.suspension_history(email, limit=500)}
     inc_ids = list(mine_inc) if want_inc == "all" else [i for i in want_inc if i in mine_inc] if isinstance(want_inc, list) else []
@@ -806,11 +806,18 @@ def api_arena_student_clear():
     if active and want_sus != "all":
         return jsonify({"success": False, "error": "That suspension is still active. Lift it first, then clear it."}), 409
     sus_ids = [i for i in sus_ids if not mine_sus[i]["active"]]
-    if not inc_ids and not sus_ids:
+    mine_wc = {w["id"]: w for w in arena_db.get_wellness_history_for(email)}
+    wc_ids = list(mine_wc) if want_wc == "all" else [i for i in want_wc if i in mine_wc] if isinstance(want_wc, list) else []
+    wc_busy = [i for i in wc_ids if mine_wc[i].get("status") in arena_db.WELLNESS_ACTIVE_STATUSES]
+    if wc_busy and want_wc != "all":
+        return jsonify({"success": False, "error": "That wellness check is still in progress. Finish it first, then clear it."}), 409
+    wc_ids = [i for i in wc_ids if i not in wc_busy]
+    if not inc_ids and not sus_ids and not wc_ids:
         return jsonify({"success": False, "error": "Nothing to clear."}), 400
 
     removed_inc = sum(1 for rid in inc_ids if _delete_incident_and_files(rid))
     removed_sus = sum(arena_db.suspension_delete(sid) for sid in sus_ids)
+    removed_wc = arena_db.delete_wellness_checks(wc_ids)
     staff = _arena_staff_name()
     name = (next(iter(mine_inc.values()), {}).get("involved_name") or next(iter(mine_sus.values()), {}).get("name")
             or _student_name_for(email) or email)
@@ -820,11 +827,14 @@ def api_arena_student_clear():
         parts.append(f"{removed_inc} incident report{'s' if removed_inc != 1 else ''} ({titles})")
     if removed_sus:
         parts.append(f"{removed_sus} past suspension{'s' if removed_sus != 1 else ''}")
-    detail = f"Cleared {' and '.join(parts)} from {name}'s profile"
+    if removed_wc:
+        parts.append(f"{removed_wc} wellness check{'s' if removed_wc != 1 else ''}")
+    detail = f"Cleared {', '.join(parts[:-1]) + ' and ' + parts[-1] if len(parts) > 1 else parts[0]} from {name}'s profile"
     arena_db.log_staff_action(staff, "student_records_cleared", email, detail)
     log_activity("arena_student_records_cleared", "arena", f"{staff}: {detail}")
     return jsonify({"success": True, "incidents_removed": removed_inc, "suspensions_removed": removed_sus,
-                    "kept_active": len(active) if want_sus == "all" else 0})
+                    "wellness_removed": removed_wc, "kept_active": len(active) if want_sus == "all" else 0,
+                    "wellness_kept_active": len(wc_busy) if want_wc == "all" else 0})
 
 
 @app.route('/api/arena/incidents/<rid>', methods=['DELETE'])

@@ -788,6 +788,9 @@ body.arena-modal-open { overflow:hidden; }
 .pf-rec-del:hover, .pf-rec-del:focus-visible { color:#f87171; background:rgba(239,68,68,.1); border-color:rgba(239,68,68,.35); outline:none; }
 .pf-rec-del.sm { width:28px; height:28px; margin-left:auto; border-radius:8px; }
 .pf-susp-h-note { margin-left:auto; font-size:11.5px; color:var(--text-muted); }
+.pf-rec-busy { flex-shrink:0; align-self:center; font-size:11px; color:var(--text-muted); width:64px; text-align:center; line-height:1.3; }
+.pf-rec > .wx, .pf-rec > div:first-child { flex:1; min-width:0; }
+#pf-wellness-list .wx-hrow { border:1px solid var(--border); border-radius:12px; background:var(--surface-light); }
 .pf-sec-act { margin-left:auto; display:inline-flex; }
 .pf-clear-all { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px; border-radius:7px; border:1px solid var(--border); background:none; color:var(--text-secondary); font:500 12px 'Inter',sans-serif; cursor:pointer; text-transform:none; letter-spacing:0; }
 .pf-clear-all i { color:inherit !important; font-size:11px; }
@@ -3708,6 +3711,7 @@ window.bkExport = function(){
                 <div class="pf-section">
                     <div class="pf-sec-head"><i class="fas fa-heart-pulse"></i> Wellness Checks
                         <span id="pf-wellness-strikes" style="margin-left:auto;font-size:11px;font-weight:800;text-transform:none;letter-spacing:0;color:#f87171;"></span>
+                        <span class="pf-sec-act" id="pf-wc-clear" style="margin-left:8px;"></span>
                     </div>
                     <div id="pf-wellness-list" class="pf-incidents"></div>
                     {% if has_perm('arena.manage') %}
@@ -3742,6 +3746,7 @@ window.bkExport = function(){
                     <div class="pf-mm-label" data-mm="records">Records</div>
                     <button type="button" role="menuitem" data-mm="inc" onclick="pfMoreClose();clearProfileRecords('incident','all')"><i class="fas fa-file-circle-xmark"></i><span>Clear incident reports<small data-mm-count="inc"></small></span></button>
                     <button type="button" role="menuitem" data-mm="susp" onclick="pfMoreClose();clearProfileRecords('suspension','all')"><i class="fas fa-user-lock"></i><span>Clear suspension history<small data-mm-count="susp"></small></span></button>
+                    <button type="button" role="menuitem" data-mm="well" onclick="pfMoreClose();clearProfileRecords('wellness','all')"><i class="fas fa-heart-crack"></i><span>Clear wellness checks<small data-mm-count="well"></small></span></button>
                     {% if has_perm('arena.students_manage') %}<div class="pf-mm-sep"></div>
                     <button type="button" role="menuitem" class="danger" onclick="pfMoreClose();deleteStudentRecord()"><i class="fas fa-trash"></i><span>Delete record</span></button>{% endif %}
                 </div></div>
@@ -6280,8 +6285,15 @@ function renderProfile(p) {
     // Wellness
     const wcBox = document.getElementById('pf-wellness-list');
     wcBox.innerHTML = (p.wellness_history || []).length
-        ? p.wellness_history.slice(0, 30).map(w => wellnessCardHTML(w, false)).join('')
+        ? p.wellness_history.slice(0, 30).map(w => !p.can_clear ? _pfWcRow(w)
+            : (WC_ACTIVE.includes(w.status)
+                ? `<div class="pf-rec">${_pfWcRow(w)}<span class="pf-rec-busy" title="Still in progress. Finish it first, then you can clear it.">In progress</span></div>`
+                : `<div class="pf-rec">${_pfWcRow(w)}<button type="button" class="pf-rec-del" onclick="clearProfileRecords('wellness','${esc(w.id)}',event)" title="Delete this check" aria-label="Delete this check"><i class="fas fa-trash"></i></button></div>`)).join('')
         : '<div class="pf-empty">No wellness checks recorded.</div>';
+    const wcDone = (p.wellness_history || []).filter(w => !WC_ACTIVE.includes(w.status)).length;
+    const wcClr = document.getElementById('pf-wc-clear');
+    if (wcClr) wcClr.innerHTML = (p.can_clear && wcDone > 1)
+        ? `<button type="button" class="pf-clear-all" onclick="clearProfileRecords('wellness','all',event)"><i class="fas fa-broom"></i> Clear all</button>` : '';
     const strikes = document.getElementById('pf-wellness-strikes');
     if (strikes) strikes.textContent = (p.wellness_refusal_count > 0) ? `${p.wellness_refusal_count} refusal${p.wellness_refusal_count === 1 ? '' : 's'}` : '';
 
@@ -6427,14 +6439,22 @@ async function banFromProfile() {
     } catch (e) { toast('Network error', 'error'); }
 }
 // ---- More menu: show only what this person can use ----
+// A profile shows wellness checks as history rows (no live timer / action buttons). No element id,
+// so it never clashes with the same check on the Wellness page.
+function _pfWcRow(w) { return wellnessHistoryCardHTML(w).replace(/ id="wc-card-[^"]*"/, ''); }
 function pfMoreSync(p) {
     const menu = document.getElementById('pf-more-menu'), wrap = document.getElementById('pf-more');
     if (!menu || !wrap) return;
     const inc = (p.incidents || []).length, past = (p.suspension_history || []).filter(h => !h.active).length;
+    const wc = (p.wellness_history || []).filter(w => !WC_ACTIVE.includes(w.status)).length;
+    const wcBusy = (p.wellness_history || []).length - wc;
     const show = (sel, on) => menu.querySelectorAll(sel).forEach(el => { el.style.display = on ? '' : 'none'; });
     show('[data-mm="inc"]', p.can_clear && inc > 0);
     show('[data-mm="susp"]', p.can_clear && past > 0);
-    show('[data-mm="records"]', p.can_clear && (inc > 0 || past > 0));
+    show('[data-mm="well"]', p.can_clear && wc > 0);
+    show('[data-mm="records"]', p.can_clear && (inc > 0 || past > 0 || wc > 0));
+    const c3 = menu.querySelector('[data-mm-count="well"]');
+    if (c3) c3.textContent = wc + ' check' + (wc === 1 ? '' : 's') + (wcBusy ? ` (${wcBusy} in progress stay)` : '');
     const c1 = menu.querySelector('[data-mm-count="inc"]'), c2 = menu.querySelector('[data-mm-count="susp"]');
     if (c1) c1.textContent = inc + ' report' + (inc === 1 ? '' : 's');
     if (c2) c2.textContent = past + ' past suspension' + (past === 1 ? '' : 's') + (p.suspension ? ' (active one stays)' : '');
@@ -6562,6 +6582,12 @@ async function clearProfileRecords(kind, id, ev) {
         const n = (p.incidents || []).length;
         msg = all ? `Delete all ${n} incident reports about ${name}? Their photos and comments go too.`
                   : `Delete the incident report \u201c${inc ? inc.title : 'this report'}\u201d? Its photos and comments go too.`;
+    } else if (kind === 'wellness') {
+        const done = (p.wellness_history || []).filter(w => !WC_ACTIVE.includes(w.status)).length;
+        const busy = (p.wellness_history || []).length - done;
+        msg = all ? `Delete ${done} wellness check${done === 1 ? '' : 's'} from ${name}'s history?` + (busy ? ` ${busy} still in progress will stay.` : '')
+                    + (p.wellness_refusal_count ? '\nThis also clears their refusal count. A wellness ban stays until you use \u201cReset Wellness Strikes / Ban\u201d.' : '')
+                  : `Delete this wellness check from ${name}'s history?`;
     } else {
         const done = (p.suspension_history || []).filter(h => !h.active).length;
         msg = all ? `Remove ${done} past suspension${done === 1 ? '' : 's'} from ${name}'s history?` + (p.suspension ? ' The active suspension stays.' : '')
@@ -6570,16 +6596,20 @@ async function clearProfileRecords(kind, id, ev) {
     if (!confirm(msg + "\n\nThis can't be undone. The Staff Log keeps a note that you cleared it.")) return;
     _clearBusy = true;
     const body = { email: _profileEmail };
-    body[kind === 'incident' ? 'incidents' : 'suspensions'] = all ? 'all' : [id];
+    body[{ incident: 'incidents', suspension: 'suspensions', wellness: 'wellness' }[kind]] = all ? 'all' : [id];
     try {
         const d = await (await fetch('/api/arena/student/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
         if (!d.success) { toast(d.error || 'Could not clear', 'error'); return; }
-        const n = d.incidents_removed + d.suspensions_removed;
-        toast(kind === 'incident' ? `${d.incidents_removed} report${d.incidents_removed === 1 ? '' : 's'} deleted` : `${d.suspensions_removed} suspension${d.suspensions_removed === 1 ? '' : 's'} removed`, n ? 'success' : 'info');
+        const n = d.incidents_removed + d.suspensions_removed + (d.wellness_removed || 0);
+        const plural = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+        toast(kind === 'incident' ? plural(d.incidents_removed, 'report') + ' deleted'
+            : kind === 'wellness' ? plural(d.wellness_removed || 0, 'wellness check') + ' deleted'
+            : plural(d.suspensions_removed, 'suspension') + ' removed', n ? 'success' : 'info');
         const tab = (document.querySelector('#pf-tabs .pf-tab.active') || {}).dataset?.pt || 'overview';
         const r = await (await fetch('/api/arena/student?email=' + encodeURIComponent(_profileEmail))).json();
         if (r.success) { renderProfile(r.profile); showProfileTab(tab); }
         if (kind === 'incident' && typeof loadIncidents === 'function') loadIncidents();
+        if (kind === 'wellness' && typeof loadWellness === 'function') loadWellness();
         if (typeof loadStudents === 'function') loadStudents();
     } catch (e) { toast('Network error', 'error'); }
     finally { _clearBusy = false; }
