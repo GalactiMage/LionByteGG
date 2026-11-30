@@ -66,7 +66,8 @@ def api_arena_student():
     visits = arena_db.get_visits(email, limit=100)
     notes = arena_db.get_notes(email)
     incidents = arena_db.get_incidents_for(email)
-    if not has_perm('arena.reports_all'):
+    can_clear = _can_clear_student_records()
+    if not has_perm('arena.reports_all') and not can_clear:
         me = _arena_staff_name()
         incidents = [i for i in incidents if (i.get("author") or "") == me]
     w = _arena_watch_entry(None, email)
@@ -113,6 +114,7 @@ def api_arena_student():
             "suspension": arena_db.suspension_active(email),
             "suspension_history": arena_db.suspension_history(email),
             "can_suspend": _is_full_access_user(),
+            "can_clear": can_clear,
         },
     })
 
@@ -380,9 +382,22 @@ def _arena_can_edit_incident(rid):
     return has_perm('arena.reports_all') or author == _arena_staff_name()
 
 
+def _can_clear_student_records():
+    """Admins and the Directors group can clear incident reports and suspension history
+    from a student's profile. Nobody else (student workers included)."""
+    if _is_full_access_user():
+        return True
+    try:
+        from .site_hooks import _viewer
+        return bool(_viewer()[1])
+    except Exception:
+        return False
+
+
 def _arena_can_view_incident(rid):
     # Same rule as the list: everything with reports_all, otherwise your own reports.
-    return _arena_can_edit_incident(rid)
+    # Directors can also open any report (they can clear them from a profile).
+    return _arena_can_edit_incident(rid) or (_can_clear_student_records() and arena_db.get_incident_author(rid)[0])
 
 
 INCIDENT_TYPES = {"behavior", "fight", "damage", "stolen_equipment", "damaged_equipment",
@@ -694,12 +709,9 @@ def api_arena_incident_resolve(rid):
     return jsonify({"success": True, "incidents": _arena_visible_incidents()})
 
 
-@app.route('/api/arena/incidents/<rid>', methods=['DELETE'])
-@api_perm_required('arena.reports')
-def api_arena_incident_delete(rid):
-    if not _arena_can_edit_incident(rid):
-        return jsonify({"success": False, "error": "You can only delete your own reports."}), 403
-    _, stored_names = arena_db.delete_incident(rid)
+def _delete_incident_and_files(rid):
+    """Delete a report, its comments and its photos (database rows and files on disk)."""
+    n, stored_names = arena_db.delete_incident(rid)
     evidence_dir = os.path.join(INCIDENT_EVIDENCE_DIR, rid)
     for name in stored_names:
         try:
@@ -710,6 +722,60 @@ def api_arena_incident_delete(rid):
         os.rmdir(evidence_dir)
     except OSError:
         pass
+    return n
+
+
+@app.route('/api/arena/student/clear', methods=['POST'])
+@api_auth_required
+def api_arena_student_clear():
+    """Admins + Directors: clear incident reports and/or finished suspensions from a profile.
+    Body: {email, incidents: [ids] | "all", suspensions: [ids] | "all"}.
+    Only records that belong to this student are touched; an active suspension is never removed
+    (lift it first). The Staff Log keeps its history and gets one line saying who cleared what."""
+    from .arena_public import _norm_email
+    if not _can_clear_student_records():
+        return jsonify({"success": False, "error": "Only admins and directors can clear records."}), 403
+    data = request.get_json(silent=True) or {}
+    email = _norm_email(data.get("email"))
+    if not email or "@" not in email:
+        return jsonify({"success": False, "error": "A valid email is required."}), 400
+
+    want_inc, want_sus = data.get("incidents") or [], data.get("suspensions") or []
+    mine_inc = {i["id"]: i for i in arena_db.get_incidents_for(email)}
+    mine_sus = {h["id"]: h for h in arena_db.suspension_history(email, limit=500)}
+    inc_ids = list(mine_inc) if want_inc == "all" else [i for i in want_inc if i in mine_inc] if isinstance(want_inc, list) else []
+    sus_ids = list(mine_sus) if want_sus == "all" else [i for i in want_sus if i in mine_sus] if isinstance(want_sus, list) else []
+    active = [i for i in sus_ids if mine_sus[i]["active"]]
+    if active and want_sus != "all":
+        return jsonify({"success": False, "error": "That suspension is still active. Lift it first, then clear it."}), 409
+    sus_ids = [i for i in sus_ids if not mine_sus[i]["active"]]
+    if not inc_ids and not sus_ids:
+        return jsonify({"success": False, "error": "Nothing to clear."}), 400
+
+    removed_inc = sum(1 for rid in inc_ids if _delete_incident_and_files(rid))
+    removed_sus = sum(arena_db.suspension_delete(sid) for sid in sus_ids)
+    staff = _arena_staff_name()
+    name = (next(iter(mine_inc.values()), {}).get("involved_name") or next(iter(mine_sus.values()), {}).get("name")
+            or _student_name_for(email) or email)
+    parts = []
+    if removed_inc:
+        titles = ", ".join(f"\u201c{mine_inc[r]['title']}\u201d" for r in inc_ids[:5]) + (" and more" if len(inc_ids) > 5 else "")
+        parts.append(f"{removed_inc} incident report{'s' if removed_inc != 1 else ''} ({titles})")
+    if removed_sus:
+        parts.append(f"{removed_sus} past suspension{'s' if removed_sus != 1 else ''}")
+    detail = f"Cleared {' and '.join(parts)} from {name}'s profile"
+    arena_db.log_staff_action(staff, "student_records_cleared", email, detail)
+    log_activity("arena_student_records_cleared", "arena", f"{staff}: {detail}")
+    return jsonify({"success": True, "incidents_removed": removed_inc, "suspensions_removed": removed_sus,
+                    "kept_active": len(active) if want_sus == "all" else 0})
+
+
+@app.route('/api/arena/incidents/<rid>', methods=['DELETE'])
+@api_perm_required('arena.reports')
+def api_arena_incident_delete(rid):
+    if not _arena_can_edit_incident(rid):
+        return jsonify({"success": False, "error": "You can only delete your own reports."}), 403
+    _delete_incident_and_files(rid)
     arena_db.log_staff_action(_arena_staff_name(), "incident_deleted", rid, f"Deleted incident report {rid}")
     return jsonify({"success": True, "incidents": _arena_visible_incidents()})
 

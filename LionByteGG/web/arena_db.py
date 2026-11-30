@@ -1040,6 +1040,19 @@ def suspension_history(email, limit=25):
     return [_susp_to_dict(r) for r in rows]
 
 
+def suspension_get(sid):
+    with _susp_conn() as conn:
+        r = conn.execute("SELECT * FROM suspensions WHERE id=?", (sid,)).fetchone()
+    return _susp_to_dict(r) if r else None
+
+
+def suspension_delete(sid):
+    """Remove one finished (lifted) suspension from a student's history. An active one must be
+    lifted first, so deleting never quietly gives someone their access back. Returns rows removed."""
+    with _susp_conn() as conn:
+        return conn.execute("DELETE FROM suspensions WHERE id=? AND lifted_at IS NOT NULL", (sid,)).rowcount
+
+
 def suspended_hashes():
     """Email hashes of everyone suspended right now (for the Students list)."""
     with _susp_conn() as conn:

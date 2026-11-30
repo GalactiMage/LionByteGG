@@ -782,6 +782,16 @@ body.arena-modal-open { overflow:hidden; }
 .pf-susp-h-top { display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text-muted); }
 .pf-susp-h-reason { font-size:13px;color:var(--text-primary);margin-top:7px;white-space:pre-wrap;overflow-wrap:anywhere; }
 .pf-susp-h-lift { font-size:12.5px;color:#86efac;margin-top:7px; }
+.pf-rec { display:flex; align-items:stretch; gap:6px; }
+.pf-rec > .irc { flex:1; min-width:0; }
+.pf-rec-del { flex-shrink:0; width:34px; border:1px solid var(--border); border-radius:10px; background:var(--surface-light); color:var(--text-muted); cursor:pointer; font-size:12.5px; transition:color .15s, background .15s, border-color .15s; }
+.pf-rec-del:hover, .pf-rec-del:focus-visible { color:#f87171; background:rgba(239,68,68,.1); border-color:rgba(239,68,68,.35); outline:none; }
+.pf-rec-del.sm { width:28px; height:28px; margin-left:auto; border-radius:8px; }
+.pf-susp-h-note { margin-left:auto; font-size:11.5px; color:var(--text-muted); }
+.pf-sec-act { margin-left:auto; display:inline-flex; }
+.pf-clear-all { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px; border-radius:7px; border:1px solid var(--border); background:none; color:var(--text-secondary); font:500 12px 'Inter',sans-serif; cursor:pointer; text-transform:none; letter-spacing:0; }
+.pf-clear-all i { color:inherit !important; font-size:11px; }
+.pf-clear-all:hover { color:#f87171; border-color:rgba(239,68,68,.35); background:rgba(239,68,68,.08); }
 .ar-btn-suspend { background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;border:1px solid rgba(248,113,113,.55);box-shadow:0 6px 18px -8px rgba(220,38,38,.7); }
 .ar-btn-suspend:hover { filter:brightness(1.1); }
 .ar-btn-lift { background:rgba(34,197,94,.14);color:#4ade80;border:1px solid rgba(34,197,94,.38); }
@@ -3593,7 +3603,7 @@ window.bkExport = function(){
                     <div class="pf-details" id="pf-details"></div>
                 </div>
                 <div class="pf-section" id="pf-susp-hist-sec" style="display:none;">
-                    <div class="pf-sec-head"><i class="fas fa-user-lock"></i> Suspension History</div>
+                    <div class="pf-sec-head"><i class="fas fa-user-lock"></i> Suspension History<span class="pf-sec-act" id="pf-susp-clear"></span></div>
                     <div id="pf-susp-hist"></div>
                 </div>
                 <div class="pf-section" id="pf-recent-note-sec" style="display:none;">
@@ -3645,7 +3655,7 @@ window.bkExport = function(){
             <!-- Incidents -->
             <div class="pf-tabpanel" id="pf-panel-incidents">
                 <div class="pf-section">
-                    <div class="pf-sec-head"><i class="fas fa-file-shield"></i> Incident Reports</div>
+                    <div class="pf-sec-head"><i class="fas fa-file-shield"></i> Incident Reports<span class="pf-sec-act" id="pf-inc-clear"></span></div>
                     <div id="pf-incidents" class="pf-incidents"></div>
                 </div>
             </div>
@@ -6167,8 +6177,13 @@ function renderProfile(p) {
     // Incidents
     const incBox = document.getElementById('pf-incidents');
     incBox.innerHTML = (p.incidents || []).length
-        ? p.incidents.map(i => incidentCardHTML(i, true)).join('')
+        ? p.incidents.map(i => p.can_clear
+            ? `<div class="pf-rec">${incidentCardHTML(i, true)}<button type="button" class="pf-rec-del" onclick="clearProfileRecords('incident','${esc(i.id)}',event)" title="Delete this report" aria-label="Delete this report"><i class="fas fa-trash"></i></button></div>`
+            : incidentCardHTML(i, true)).join('')
         : '<div class="pf-empty">No incident reports.</div>';
+    const incClr = document.getElementById('pf-inc-clear');
+    if (incClr) incClr.innerHTML = (p.can_clear && (p.incidents || []).length > 1)
+        ? `<button type="button" class="pf-clear-all" onclick="clearProfileRecords('incident','all',event)"><i class="fas fa-broom"></i> Clear all</button>` : '';
 
     // Wellness
     const wcBox = document.getElementById('pf-wellness-list');
@@ -6319,6 +6334,41 @@ async function banFromProfile() {
         openProfile(encodeURIComponent(_profileEmail)); loadStudents();
     } catch (e) { toast('Network error', 'error'); }
 }
+// ---- Clear records from a profile (admins + directors) ----
+let _clearBusy = false;
+async function clearProfileRecords(kind, id, ev) {
+    if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+    const p = _profileData;
+    if (!p || !_profileEmail || _clearBusy) return;
+    const name = p.name || _profileEmail, all = id === 'all';
+    let msg;
+    if (kind === 'incident') {
+        const inc = (p.incidents || []).find(i => i.id === id);
+        const n = (p.incidents || []).length;
+        msg = all ? `Delete all ${n} incident reports about ${name}? Their photos and comments go too.`
+                  : `Delete the incident report \u201c${inc ? inc.title : 'this report'}\u201d? Its photos and comments go too.`;
+    } else {
+        const done = (p.suspension_history || []).filter(h => !h.active).length;
+        msg = all ? `Remove ${done} past suspension${done === 1 ? '' : 's'} from ${name}'s history?` + (p.suspension ? ' The active suspension stays.' : '')
+                  : `Remove this suspension from ${name}'s history?`;
+    }
+    if (!confirm(msg + "\n\nThis can't be undone. The Staff Log keeps a note that you cleared it.")) return;
+    _clearBusy = true;
+    const body = { email: _profileEmail };
+    body[kind === 'incident' ? 'incidents' : 'suspensions'] = all ? 'all' : [id];
+    try {
+        const d = await (await fetch('/api/arena/student/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+        if (!d.success) { toast(d.error || 'Could not clear', 'error'); return; }
+        const n = d.incidents_removed + d.suspensions_removed;
+        toast(kind === 'incident' ? `${d.incidents_removed} report${d.incidents_removed === 1 ? '' : 's'} deleted` : `${d.suspensions_removed} suspension${d.suspensions_removed === 1 ? '' : 's'} removed`, n ? 'success' : 'info');
+        const tab = (document.querySelector('#pf-tabs .pf-tab.active') || {}).dataset?.pt || 'overview';
+        const r = await (await fetch('/api/arena/student?email=' + encodeURIComponent(_profileEmail))).json();
+        if (r.success) { renderProfile(r.profile); showProfileTab(tab); }
+        if (kind === 'incident' && typeof loadIncidents === 'function') loadIncidents();
+        if (typeof loadStudents === 'function') loadStudents();
+    } catch (e) { toast('Network error', 'error'); }
+    finally { _clearBusy = false; }
+}
 // ---- Suspensions (admins) ----
 const SUSP_REASONS = ['Repeated violations of arena rules', 'Disrespectful conduct toward staff or players',
     'Damage to arena equipment', 'Refused required wellness checks', 'Unsportsmanlike behavior'];
@@ -6362,11 +6412,17 @@ function renderSuspension(p) {
         hs.style.display = hist.length ? '' : 'none';
         hl.innerHTML = hist.map(h => `<div class="pf-susp-h ${h.active ? 'active' : ''}">
             <div class="pf-susp-h-top"><span class="stu-badge ${h.active ? 'susp' : 'lifted'}">${h.active ? '<i class="fas fa-lock"></i>Active' : '<i class="fas fa-lock-open"></i>Lifted'}</span>
-                <span>Suspended ${esc(_spWhen(h.suspended_at))} by ${esc(h.suspended_by || 'an admin')}${h.emailed ? ' · emailed' : ''}</span></div>
+                <span>Suspended ${esc(_spWhen(h.suspended_at))} by ${esc(h.suspended_by || 'an admin')}${h.emailed ? ' · emailed' : ''}</span>
+                ${p.can_clear ? (h.active
+                    ? '<span class="pf-susp-h-note" title="Lift the suspension first, then you can clear it">Lift to clear</span>'
+                    : `<button type="button" class="pf-rec-del sm" onclick="clearProfileRecords('suspension','${esc(h.id)}',event)" title="Delete from history" aria-label="Delete from history"><i class="fas fa-trash"></i></button>`) : ''}</div>
             <div class="pf-susp-h-reason">${esc(h.reason || '')}</div>
             ${h.lifted_at ? `<div class="pf-susp-h-lift"><i class="fas fa-lock-open"></i> Lifted ${esc(_spWhen(h.lifted_at))} by ${esc(h.lifted_by || 'an admin')}${h.lift_note ? ': ' + esc(h.lift_note) : ''}</div>` : ''}
         </div>`).join('');
     }
+    const sClr = document.getElementById('pf-susp-clear');
+    if (sClr) sClr.innerHTML = (p.can_clear && hist.filter(h => !h.active).length > 1)
+        ? `<button type="button" class="pf-clear-all" onclick="clearProfileRecords('suspension','all',event)"><i class="fas fa-broom"></i> Clear all</button>` : '';
 }
 function _spCount(id, out) { const t = document.getElementById(id), c = document.getElementById(out); if (t && c) c.textContent = t.value.length + ' / 500'; }
 function openSuspend() {
@@ -8696,7 +8752,7 @@ if (CAN_VIEW_STUDENTS) {
 }
 
 // Expose only the handlers referenced by inline HTML (keeps everything else off the global scope)
-Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, pfMoreToggle, pfMoreClose, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
+Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, pfMoreToggle, pfMoreClose, clearProfileRecords, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
 
 // Refresh immediately when the tab regains focus (polling pauses while hidden to save resources)
 document.addEventListener('visibilitychange', () => {
