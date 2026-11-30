@@ -789,6 +789,37 @@
         .nv-pop .ac .who { margin-left: auto; font-size: 11.5px; color: var(--text-muted, #8b8b96); }
         .nv-pop .x { background: none; border: 0; color: var(--text-muted, #8b8b96); cursor: pointer; padding: 2px 4px; font-size: 13px; line-height: 1; }
         .nv-pop .x:hover { color: var(--text-primary, #fff); }
+        /* Notification detail: a panel that slides in from the right */
+        .nvd-wrap { position: fixed; inset: 0; z-index: 10060; }
+        .nvd-shade { position: absolute; inset: 0; background: rgba(0,0,0,.45); opacity: 0; transition: opacity .2s ease; }
+        .nvd { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); display: flex; flex-direction: column; background: var(--surface, #16161c);
+            border-left: 1px solid var(--border-light, rgba(255,255,255,.1)); box-shadow: -24px 0 60px rgba(0,0,0,.45); transform: translateX(28px); opacity: 0;
+            transition: transform .22s ease, opacity .22s ease; font-family: 'Inter', sans-serif; }
+        .nvd-wrap.in .nvd-shade { opacity: 1; }
+        .nvd-wrap.in .nvd { transform: none; opacity: 1; }
+        .nvd-head { display: flex; align-items: center; gap: 12px; padding: 18px 18px 14px; border-bottom: 1px solid var(--border, #24242b); }
+        .nvd-ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; color: var(--nc); background: color-mix(in srgb, var(--nc) 16%, transparent); flex-shrink: 0; }
+        .nvd-kind { display: flex; flex-direction: column; font-size: 13.5px; font-weight: 600; color: var(--text-primary, #fff); min-width: 0; }
+        .nvd-kind small { font-size: 12px; font-weight: 400; color: var(--text-muted, #8b8b96); margin-top: 1px; }
+        .nvd-x { margin-left: auto; width: 34px; height: 34px; border-radius: 8px; border: 0; background: none; color: var(--text-muted, #8b8b96); cursor: pointer; font-size: 15px; }
+        .nvd-x:hover { background: var(--surface-light, #1d1d24); color: var(--text-primary, #fff); }
+        .nvd-body { flex: 1; overflow-y: auto; padding: 20px; }
+        .nvd-body h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; letter-spacing: -.01em; line-height: 1.35; color: var(--text-primary, #fff); }
+        .nvd-msg { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-secondary, #b4b4bf); white-space: pre-wrap; overflow-wrap: anywhere; }
+        .nvd-who { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 12px; border-radius: 10px; border: 1px solid var(--border, #24242b); background: var(--background-secondary, rgba(0,0,0,.2)); }
+        .nvd-who .av { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-weight: 600; color: #fff; background: var(--nc); flex-shrink: 0; }
+        .nvd-who b { display: block; font-size: 14px; font-weight: 600; color: var(--text-primary, #fff); overflow-wrap: anywhere; }
+        .nvd-who small { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 12px; color: var(--text-muted, #8b8b96); }
+        .nvd-copy { font: 500 11.5px 'Inter', sans-serif; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border-light, rgba(255,255,255,.12)); background: none; color: var(--text-secondary, #b4b4bf); cursor: pointer; }
+        .nvd-meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 18px 0 0; font-size: 13px; }
+        .nvd-meta dt { color: var(--text-muted, #8b8b96); }
+        .nvd-meta dd { margin: 0; color: var(--text-secondary, #b4b4bf); }
+        .nvd-foot { display: flex; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--border, #24242b); }
+        .nvd-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border-radius: 8px; font: 500 13.5px 'Inter', sans-serif; cursor: pointer; text-decoration: none;
+            border: 1px solid var(--border-light, rgba(255,255,255,.12)); background: var(--surface-light, #1d1d24); color: var(--text-primary, #fff); }
+        .nvd-btn:hover { background: var(--surface-hover, #24242c); }
+        .nvd-btn.go { background: var(--primary, #7c6cf2); border-color: var(--primary, #7c6cf2); color: var(--on-primary, #fff); }
+        .nvd-btn.go:hover { filter: brightness(1.08); }
         @media (max-width: 768px) { #nv-pop-stack { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; right: 12px; width: auto; } }
 
         .notification-icon.error {
@@ -6415,379 +6446,50 @@
             markNotificationRead(id);
             if (notif.direct && notif.link) { window.location.href = notif.link; return; }
             
-            // Close the dropdown
-            const dropdown = document.getElementById('notificationDropdown');
-            if (dropdown) dropdown.classList.remove('show');
-            
-            // Get icon and color based on type
-            const iconMap = {
-                'registration': { icon: 'fa-user-plus', color: '#10b981', gradient: 'linear-gradient(135deg, #10b981, #059669)', label: 'New Registration', bgPattern: 'radial-gradient(circle at 20% 80%, rgba(16, 185, 129, 0.15) 0%, transparent 50%)' },
-                'warning': { icon: 'fa-exclamation-triangle', color: '#f59e0b', gradient: 'linear-gradient(135deg, #f59e0b, #d97706)', label: 'Warning', bgPattern: 'radial-gradient(circle at 80% 20%, rgba(245, 158, 11, 0.15) 0%, transparent 50%)' },
-                'kick': { icon: 'fa-user-slash', color: '#f97316', gradient: 'linear-gradient(135deg, #f97316, #ea580c)', label: 'User Kicked', bgPattern: 'radial-gradient(circle at 20% 80%, rgba(249, 115, 22, 0.15) 0%, transparent 50%)' },
-                'ban': { icon: 'fa-gavel', color: '#ef4444', gradient: 'linear-gradient(135deg, #ef4444, #dc2626)', label: 'User Banned', bgPattern: 'radial-gradient(circle at 80% 80%, rgba(239, 68, 68, 0.15) 0%, transparent 50%)' },
-                'team': { icon: 'fa-users', color: '#3b82f6', gradient: 'linear-gradient(135deg, #3b82f6, #2563eb)', label: 'Team Update', bgPattern: 'radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.15) 0%, transparent 50%)' },
-                'info': { icon: 'fa-info-circle', color: '#7c3aed', gradient: 'linear-gradient(135deg, #7c3aed, #6d28d9)', label: 'Information', bgPattern: 'radial-gradient(circle at 50% 50%, rgba(124, 58, 237, 0.1) 0%, transparent 50%)' },
-                'error': { icon: 'fa-times-circle', color: '#ef4444', gradient: 'linear-gradient(135deg, #ef4444, #b91c1c)', label: 'Error', bgPattern: 'radial-gradient(circle at 80% 20%, rgba(239, 68, 68, 0.2) 0%, transparent 50%)' },
-                'success': { icon: 'fa-check-circle', color: '#10b981', gradient: 'linear-gradient(135deg, #10b981, #047857)', label: 'Success', bgPattern: 'radial-gradient(circle at 20% 80%, rgba(16, 185, 129, 0.15) 0%, transparent 50%)' },
-                'ticket': { icon: 'fa-ticket-alt', color: '#ec4899', gradient: 'linear-gradient(135deg, #ec4899, #db2777)', label: 'Support Ticket', bgPattern: 'radial-gradient(circle at 80% 80%, rgba(236, 72, 153, 0.15) 0%, transparent 50%)' },
-                'incident': { icon: 'fa-file-shield', color: '#ef4444', gradient: 'linear-gradient(135deg, #ef4444, #b91c1c)', label: 'Incident Report', bgPattern: '' },
-                'wellness': { icon: 'fa-heart-pulse', color: '#2dd4bf', gradient: 'linear-gradient(135deg, #2dd4bf, #0d9488)', label: 'Wellness Check', bgPattern: '' },
-                'suspension': { icon: 'fa-user-lock', color: '#ef4444', gradient: 'linear-gradient(135deg, #ef4444, #b91c1c)', label: 'Suspension', bgPattern: '' },
-                'moderation': { icon: 'fa-shield-alt', color: '#f97316', gradient: 'linear-gradient(135deg, #f97316, #c2410c)', label: 'Moderation', bgPattern: 'radial-gradient(circle at 20% 20%, rgba(249, 115, 22, 0.15) 0%, transparent 50%)' }
+            // Close the bell list
+            const dd = document.getElementById('notification-dropdown');
+            if (dd) dd.classList.remove('show');
+            const TYPES = {
+                registration: ['fa-user-plus', '#10b981', 'New registration'], warning: ['fa-triangle-exclamation', '#f59e0b', 'Warning'],
+                kick: ['fa-user-slash', '#f97316', 'User kicked'], ban: ['fa-gavel', '#ef4444', 'Ban'], team: ['fa-users', '#3b82f6', 'Team update'],
+                info: ['fa-circle-info', '#7c6cf2', 'Information'], error: ['fa-circle-xmark', '#ef4444', 'Error'], success: ['fa-circle-check', '#10b981', 'Success'],
+                ticket: ['fa-ticket', '#ec4899', 'Support ticket'], moderation: ['fa-shield-halved', '#f97316', 'Moderation'],
+                incident: ['fa-file-shield', '#ef4444', 'Incident report'], wellness: ['fa-heart-pulse', '#2dd4bf', 'Wellness check'], suspension: ['fa-user-lock', '#ef4444', 'Suspension']
             };
-            const typeInfo = iconMap[notif.type] || { icon: 'fa-bell', color: '#7c3aed', gradient: 'linear-gradient(135deg, #7c3aed, #6d28d9)', label: 'Notification', bgPattern: '' };
-            
-            // Format timestamp
-            const time = new Date(notif.timestamp);
-            const formattedDate = time.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            const formattedTime = time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-            
-            // Calculate time ago
-            const now = new Date();
-            const diff = Math.floor((now - time) / 1000);
-            let timeAgo = '';
-            if (diff < 60) timeAgo = 'Just now';
-            else if (diff < 3600) timeAgo = `${Math.floor(diff / 60)} minutes ago`;
-            else if (diff < 86400) timeAgo = `${Math.floor(diff / 3600)} hours ago`;
-            else timeAgo = `${Math.floor(diff / 86400)} days ago`;
-            
-            // Create fullscreen modal
-            const modalHtml = `
-                <div id="notification-detail-modal" style="
-                    position: fixed;
-                    top: 0;
-                    left: 0;
-                    right: 0;
-                    bottom: 0;
-                    background: #09090b;
-                    z-index: 10000;
-                    overflow-y: auto;
-                    animation: notifDetailFadeIn 0.3s ease;
-                ">
-                    <style>
-                        @keyframes notifDetailFadeIn {
-                            from { opacity: 0; }
-                            to { opacity: 1; }
-                        }
-                        @keyframes notifIconPulse {
-                            0%, 100% { transform: scale(1); }
-                            50% { transform: scale(1.05); }
-                        }
-                        @keyframes notifSlideUp {
-                            from { opacity: 0; transform: translateY(20px); }
-                            to { opacity: 1; transform: translateY(0); }
-                        }
-                        .notif-detail-card {
-                            animation: notifSlideUp 0.4s ease forwards;
-                        }
-                        .notif-detail-card:nth-child(2) { animation-delay: 0.1s; opacity: 0; }
-                        .notif-detail-card:nth-child(3) { animation-delay: 0.2s; opacity: 0; }
-                    </style>
-                    
-                    <!-- Header Bar -->
-                    <div style="
-                        position: sticky;
-                        top: 0;
-                        background: rgba(9, 9, 11, 0.95);
-                        backdrop-filter: blur(20px);
-                        border-bottom: 1px solid rgba(255,255,255,0.1);
-                        padding: 16px 24px;
-                        display: flex;
-                        align-items: center;
-                        justify-content: space-between;
-                        z-index: 10;
-                    ">
-                        <button onclick="closeNotificationDetailModal()" style="
-                            background: rgba(255,255,255,0.1);
-                            border: none;
-                            color: #fafafa;
-                            padding: 10px 20px;
-                            border-radius: 10px;
-                            cursor: pointer;
-                            display: flex;
-                            align-items: center;
-                            gap: 8px;
-                            font-size: 14px;
-                            font-weight: 500;
-                            transition: all 0.2s;
-                        " onmouseover="this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'">
-                            <i class="fas fa-arrow-left"></i>
-                            Back
-                        </button>
-                        <div style="display: flex; align-items: center; gap: 8px; color: #71717a; font-size: 13px;">
-                            <i class="fas fa-bell"></i>
-                            Notification Details
-                        </div>
-                        <div style="width: 100px;"></div>
+            const [icon, color, label] = TYPES[notif.type] || ['fa-bell', '#7c6cf2', 'Notification'];
+            const when = new Date(notif.timestamp).toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            const isDm = (notif.title || '').toLowerCase().includes('dm failed');
+            const who = notif.target_name ? `<div class="nvd-who"><span class="av">${escapeHtml(String(notif.target_name).charAt(0).toUpperCase())}</span>
+                <div style="min-width:0"><b>${escapeHtml(notif.target_name)}</b>${notif.target_id ? `<small>ID ${escapeHtml(String(notif.target_id))}
+                <button type="button" class="nvd-copy" data-copy="${escapeHtml(String(notif.target_id))}"><i class="fas fa-copy"></i> Copy</button></small>` : ''}</div></div>` : '';
+            const html = `<div id="notification-detail-modal" class="nvd-wrap" role="dialog" aria-modal="true" aria-label="Notification">
+                <div class="nvd-shade" onclick="closeNotificationDetailModal()"></div>
+                <aside class="nvd" style="--nc:${color}">
+                    <div class="nvd-head"><span class="nvd-ic"><i class="fas ${icon}"></i></span>
+                        <div class="nvd-kind">${label}<small>${formatNotificationTime(notif.timestamp)}</small></div>
+                        <button type="button" class="nvd-x" onclick="closeNotificationDetailModal()" aria-label="Close"><i class="fas fa-xmark"></i></button></div>
+                    <div class="nvd-body">
+                        <h2>${escapeHtml(notif.title || 'Notification')}</h2>
+                        <p class="nvd-msg">${escapeHtml(notif.message || '')}</p>
+                        ${who}
+                        <dl class="nvd-meta"><dt>When</dt><dd>${when}</dd>${notif.for_directors ? '<dt>Sent to</dt><dd>Directors and admins</dd>' : ''}</dl>
                     </div>
-                    
-                    <!-- Main Content -->
-                    <div style="max-width: 800px; margin: 0 auto; padding: 40px 24px 80px;">
-                        
-                        <!-- Hero Section -->
-                        <div class="notif-detail-card" style="
-                            background: linear-gradient(180deg, #18181b 0%, #09090b 100%);
-                            border-radius: 24px;
-                            overflow: hidden;
-                            margin-bottom: 24px;
-                            border: 1px solid rgba(255,255,255,0.1);
-                        ">
-                            <!-- Gradient Header -->
-                            <div style="
-                                background: ${typeInfo.gradient};
-                                padding: 48px 32px;
-                                text-align: center;
-                                position: relative;
-                                overflow: hidden;
-                            ">
-                                <!-- Background Pattern -->
-                                <div style="
-                                    position: absolute;
-                                    top: 0;
-                                    left: 0;
-                                    right: 0;
-                                    bottom: 0;
-                                    background: ${typeInfo.bgPattern};
-                                    opacity: 0.5;
-                                "></div>
-                                
-                                <!-- Floating particles effect -->
-                                <div style="
-                                    position: absolute;
-                                    top: 20%;
-                                    left: 10%;
-                                    width: 6px;
-                                    height: 6px;
-                                    background: rgba(255,255,255,0.3);
-                                    border-radius: 50%;
-                                "></div>
-                                <div style="
-                                    position: absolute;
-                                    top: 60%;
-                                    right: 15%;
-                                    width: 4px;
-                                    height: 4px;
-                                    background: rgba(255,255,255,0.2);
-                                    border-radius: 50%;
-                                "></div>
-                                <div style="
-                                    position: absolute;
-                                    bottom: 30%;
-                                    left: 25%;
-                                    width: 8px;
-                                    height: 8px;
-                                    background: rgba(255,255,255,0.15);
-                                    border-radius: 50%;
-                                "></div>
-                                
-                                <!-- Icon -->
-                                <div style="
-                                    width: 100px;
-                                    height: 100px;
-                                    background: rgba(255,255,255,0.2);
-                                    border-radius: 50%;
-                                    display: flex;
-                                    align-items: center;
-                                    justify-content: center;
-                                    margin: 0 auto 20px;
-                                    position: relative;
-                                    backdrop-filter: blur(10px);
-                                    animation: notifIconPulse 2s ease infinite;
-                                ">
-                                    <i class="fas ${typeInfo.icon}" style="font-size: 44px; color: white;"></i>
-                                </div>
-                                
-                                <!-- Label -->
-                                <div style="
-                                    display: inline-block;
-                                    background: rgba(255,255,255,0.2);
-                                    padding: 6px 16px;
-                                    border-radius: 20px;
-                                    font-size: 13px;
-                                    font-weight: 600;
-                                    color: white;
-                                    text-transform: uppercase;
-                                    letter-spacing: 1px;
-                                    position: relative;
-                                ">${typeInfo.label}</div>
-                            </div>
-                            
-                            <!-- Content -->
-                            <div style="padding: 32px;">
-                                <h1 style="
-                                    color: #fafafa;
-                                    font-size: 28px;
-                                    font-weight: 700;
-                                    margin: 0 0 16px 0;
-                                    line-height: 1.3;
-                                ">${escapeHtml(notif.title)}</h1>
-                                
-                                <p style="
-                                    color: #a1a1aa;
-                                    font-size: 17px;
-                                    line-height: 1.7;
-                                    margin: 0;
-                                ">${escapeHtml(notif.message)}</p>
-                            </div>
-                        </div>
-                        
-                        ${notif.target_name ? `
-                        <!-- User Card -->
-                        <div class="notif-detail-card" style="
-                            background: #18181b;
-                            border-radius: 16px;
-                            padding: 24px;
-                            margin-bottom: 24px;
-                            border: 1px solid rgba(255,255,255,0.1);
-                        ">
-                            <div style="display: flex; align-items: center; gap: 4px; color: #71717a; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;">
-                                <i class="fas fa-user"></i>
-                                Related User
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 16px;">
-                                <div style="
-                                    width: 56px;
-                                    height: 56px;
-                                    background: ${typeInfo.gradient};
-                                    border-radius: 14px;
-                                    display: flex;
-                                    align-items: center;
-                                    justify-content: center;
-                                    font-size: 22px;
-                                    color: white;
-                                    font-weight: 700;
-                                ">${escapeHtml(notif.target_name.charAt(0).toUpperCase())}</div>
-                                <div style="flex: 1;">
-                                    <div style="color: #fafafa; font-size: 18px; font-weight: 600; margin-bottom: 4px;">${escapeHtml(notif.target_name)}</div>
-                                    ${notif.target_id ? `
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span style="color: #52525b; font-size: 13px;">ID: ${escapeHtml(notif.target_id)}</span>
-                                        <button onclick="navigator.clipboard.writeText('${escapeHtml(notif.target_id)}'); this.innerHTML='<i class=\\'fas fa-check\\'></i> Copied!'; setTimeout(() => this.innerHTML='<i class=\\'fas fa-copy\\'></i> Copy', 2000)" style="
-                                            background: rgba(255,255,255,0.1);
-                                            border: none;
-                                            color: #71717a;
-                                            padding: 4px 10px;
-                                            border-radius: 6px;
-                                            cursor: pointer;
-                                            font-size: 12px;
-                                            display: flex;
-                                            align-items: center;
-                                            gap: 4px;
-                                        "><i class="fas fa-copy"></i> Copy</button>
-                                    </div>
-                                    ` : ''}
-                                </div>
-                            </div>
-                        </div>
-                        ` : ''}
-                        
-                        <!-- Timestamp Card -->
-                        <div class="notif-detail-card" style="
-                            background: #18181b;
-                            border-radius: 16px;
-                            padding: 24px;
-                            margin-bottom: 32px;
-                            border: 1px solid rgba(255,255,255,0.1);
-                        ">
-                            <div style="display: flex; align-items: center; gap: 4px; color: #71717a; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;">
-                                <i class="fas fa-clock"></i>
-                                Timestamp
-                            </div>
-                            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
-                                <div>
-                                    <div style="color: #fafafa; font-size: 18px; font-weight: 600;">${formattedDate}</div>
-                                    <div style="color: #71717a; font-size: 14px; margin-top: 4px;">${formattedTime}</div>
-                                </div>
-                                <div style="
-                                    background: rgba(124, 58, 237, 0.15);
-                                    color: #a78bfa;
-                                    padding: 8px 16px;
-                                    border-radius: 10px;
-                                    font-size: 14px;
-                                    font-weight: 500;
-                                ">${timeAgo}</div>
-                            </div>
-                        </div>
-                        
-                        <!-- Action Buttons -->
-                        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                            ${(notif.title && notif.title.toLowerCase().includes('dm failed')) ? `
-                            <button onclick="showDmFixGuide()" style="
-                                flex: 1;
-                                min-width: 200px;
-                                background: linear-gradient(135deg, #3b82f6, #2563eb);
-                                border: none;
-                                color: white;
-                                padding: 16px 24px;
-                                border-radius: 12px;
-                                cursor: pointer;
-                                font-size: 15px;
-                                font-weight: 600;
-                                display: flex;
-                                align-items: center;
-                                justify-content: center;
-                                gap: 10px;
-                                transition: all 0.2s;
-                                box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
-                            " onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(59, 130, 246, 0.5)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 15px rgba(59, 130, 246, 0.4)'">
-                                <i class="fas fa-question-circle"></i>
-                                How to Fix
-                            </button>
-                            ` : (notif.link ? `
-                            <button onclick="closeNotificationDetailModal(); window.location.href='${notif.link}';" style="
-                                flex: 1;
-                                min-width: 200px;
-                                background: ${typeInfo.gradient};
-                                border: none;
-                                color: white;
-                                padding: 16px 24px;
-                                border-radius: 12px;
-                                cursor: pointer;
-                                font-size: 15px;
-                                font-weight: 600;
-                                display: flex;
-                                align-items: center;
-                                justify-content: center;
-                                gap: 10px;
-                                transition: all 0.2s;
-                                box-shadow: 0 4px 15px ${typeInfo.color}40;
-                            " onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px ${typeInfo.color}50'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 15px ${typeInfo.color}40'">
-                                <i class="fas fa-external-link-alt"></i>
-                                View Full Details
-                            </button>
-                            ` : '')}
-                            <button onclick="closeNotificationDetailModal()" style="
-                                ${(notif.title && notif.title.toLowerCase().includes('dm failed')) || notif.link ? '' : 'flex: 1; min-width: 200px;'}
-                                background: rgba(255,255,255,0.1);
-                                border: 1px solid rgba(255,255,255,0.1);
-                                color: #fafafa;
-                                padding: 16px 24px;
-                                border-radius: 12px;
-                                cursor: pointer;
-                                font-size: 15px;
-                                font-weight: 500;
-                                display: flex;
-                                align-items: center;
-                                justify-content: center;
-                                gap: 10px;
-                                transition: all 0.2s;
-                            " onmouseover="this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'">
-                                <i class="fas fa-times"></i>
-                                Dismiss
-                            </button>
-                        </div>
-                        
+                    <div class="nvd-foot">
+                        ${isDm ? '<button type="button" class="nvd-btn go" onclick="showDmFixGuide()"><i class="fas fa-wrench"></i> How to fix this</button>'
+                               : (notif.link ? `<a class="nvd-btn go" href="${escapeHtml(notif.link)}"><i class="fas fa-arrow-up-right-from-square"></i> Open</a>` : '')}
+                        <button type="button" class="nvd-btn" onclick="closeNotificationDetailModal()">Close</button>
                     </div>
-                </div>
-            `;
-            
-            // Remove existing modal if any
+                </aside></div>`;
             const existing = document.getElementById('notification-detail-modal');
             if (existing) existing.remove();
-            
-            document.body.insertAdjacentHTML('beforeend', modalHtml);
-            
-            // Add escape key listener
+            document.body.insertAdjacentHTML('beforeend', html);
+            const panel = document.getElementById('notification-detail-modal');
+            panel.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', () => {
+                try { navigator.clipboard.writeText(btn.dataset.copy); } catch (e) {}
+                btn.innerHTML = '<i class="fas fa-check"></i> Copied';
+                setTimeout(() => { btn.innerHTML = '<i class="fas fa-copy"></i> Copy'; }, 1500);
+            }));
+            requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.add('in')));
             document.addEventListener('keydown', handleNotifModalEscape);
         }
         
@@ -6800,9 +6502,8 @@
         function closeNotificationDetailModal() {
             const modal = document.getElementById('notification-detail-modal');
             if (modal) {
-                modal.style.animation = 'notifDetailFadeOut 0.2s ease forwards';
-                modal.insertAdjacentHTML('afterbegin', '<style>@keyframes notifDetailFadeOut { from { opacity: 1; } to { opacity: 0; } }</style>');
-                setTimeout(() => modal.remove(), 200);
+                modal.classList.remove('in');
+                setTimeout(() => modal.remove(), 220);
             }
             document.removeEventListener('keydown', handleNotifModalEscape);
         }

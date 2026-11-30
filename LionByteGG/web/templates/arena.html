@@ -2160,6 +2160,158 @@ html.density-compact .pcm-floor { grid-template-columns:repeat(auto-fill,minmax(
   .lv-tools { margin-left:0; } .lv-chips { flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:2px; }
   .lv-list .lv-c-where { display:none; }
 }
+
+/* ═══════════ Design pass 2: Live Feed, PC floor plan, profile, reports, staff log, activity ═══════════ */
+/* Live Feed */
+#panel-live .lv-kpis { gap:1px; background:var(--border); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+#panel-live .lv-kpi { border:0; border-radius:0; background:var(--surface); padding:13px 16px; transform:none !important; box-shadow:none; }
+#panel-live .lv-kpi:hover { background:var(--surface-light); }
+#panel-live .lv-kpi-ico { width:32px; height:32px; border-radius:9px; font-size:13px; }
+#panel-live .lv-kpi-v { font-weight:600; font-size:21px; letter-spacing:-.02em; }
+#panel-live .lv-kpi-l { font-weight:500; }
+#panel-live .lv-grid { gap:10px; }
+#panel-live .lv-card { background:var(--surface) !important; border:1px solid var(--border) !important; border-radius:12px !important; box-shadow:none !important; gap:9px; padding:13px 14px 11px !important; }
+#panel-live .lv-card::after { display:none !important; }
+#panel-live .lv-card:hover { transform:none; border-color:var(--border-light) !important; background:var(--surface-light) !important; }
+#panel-live .lv-card.varsity { box-shadow:inset 3px 0 0 #e6d3a3 !important; }
+#panel-live .lv-card.jv { box-shadow:inset 3px 0 0 #38bdf8 !important; }
+#panel-live .lv-card.unlock-card { box-shadow:inset 3px 0 0 #a78bfa !important; }
+#panel-live .lv-card.is-new { box-shadow:inset 3px 0 0 #34d399 !important; }
+#panel-live .lv-c-top .ar-av { width:38px; height:38px; border-radius:10px; font-size:13px; font-weight:600; }
+#panel-live .lv-c-name { font-size:14.5px; font-weight:600; }
+#panel-live .lv-type { text-transform:none; letter-spacing:0; font-weight:500; font-size:11.5px; padding:2px 8px; border-radius:999px; }
+#panel-live .lv-type.varsity { background:rgba(230,211,163,.14); color:#e6d3a3; }
+#panel-live .lv-type.jv { background:rgba(125,211,252,.14); color:#7dd3fc; }
+#panel-live .lv-type.first { background:rgba(251,191,36,.12); color:#fcd34d; }
+#panel-live .lv-c-where { gap:4px 14px; }
+#panel-live .lv-pill { background:none !important; border:0 !important; padding:0; border-radius:0; font-weight:500; font-size:12.5px; color:var(--text-secondary); }
+#panel-live .lv-pill.room i { color:#22d3ee; opacity:1; }
+#panel-live .lv-pill.pc-on { color:#6ee7b7; }
+#panel-live .lv-pill.pc-hold { color:#fdba74; }
+#panel-live .lv-pill.reason { color:#c4b5fd; }
+#panel-live .lv-c-foot { padding-top:9px; }
+#panel-live .lv-card .lv-newtag { background:rgba(52,211,153,.14); color:#6ee7b7; font-weight:600; letter-spacing:0; font-size:11px; padding:1px 7px; border-radius:999px; }
+#panel-live .lv-chip { padding:6px 11px; font-weight:500; }
+#panel-live .lv-chip.on { color:#04150d; }
+
+/* PC Manager: top-down floor plan of the arena (same layout as the kiosk map) */
+#sess-map.pcm-floor { display:block; }
+.fl-room { position:relative; border:1px solid var(--border); border-radius:18px; padding:26px 40px 22px;
+  background:radial-gradient(120% 80% at 50% -10%, rgba(207,185,145,.06), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.016) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.016) 0 1px, transparent 1px 44px), var(--surface); }
+.fl-wall { position:absolute; left:16px; top:12px; font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--text-muted); }
+.fl-tv { position:absolute; top:24%; width:6px; height:110px; border-radius:3px; background:linear-gradient(180deg,#3a5f8c,#18233a);
+  border:1px solid rgba(150,180,235,.35); box-shadow:0 0 14px rgba(90,130,220,.3); }
+.fl-tv.l { left:12px; } .fl-tv.r { right:12px; }
+.fl-islands { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:18px; align-items:start; margin-top:8px; }
+.fl-isl { display:flex; flex-direction:column; align-items:center; gap:9px; min-width:0; }
+.fl-desk { position:relative; display:grid; grid-template-columns:repeat(2, 64px); gap:8px 8px; padding:11px 9px 9px; border-radius:14px;
+  background:rgba(255,255,255,.025); border:1px solid var(--border); }
+.fl-desk::before { content:''; position:absolute; top:12px; bottom:12px; left:50%; width:2px; transform:translateX(-50%); border-radius:2px; background:rgba(255,255,255,.06); }
+.fl-cap { display:flex; align-items:baseline; justify-content:center; gap:8px; font-size:12px; color:var(--text-muted); white-space:nowrap; }
+.fl-cap b { font-size:13px; font-weight:600; color:var(--text-primary); }
+.fl-cap .bar { display:inline-block; width:42px; height:4px; border-radius:3px; background:rgba(255,255,255,.08); overflow:hidden; vertical-align:middle; }
+.fl-cap .bar i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#34d399,#22d3ee); }
+.fl-isl .pcm-island-sel, .fl-stage .pcm-island-sel { margin:0; }
+.fl-aisle { position:relative; margin:20px 0 16px; border-top:1px dashed rgba(255,255,255,.09); }
+.fl-aisle span { position:absolute; left:50%; top:-8px; transform:translateX(-50%); padding:0 10px; font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--text-muted); background:var(--surface); }
+.fl-front { display:grid; grid-template-columns:1fr auto 1fr; gap:18px; align-items:end; }
+.fl-side { display:flex; align-items:flex-end; gap:14px; min-width:0; }
+.fl-side.r { justify-content:flex-end; }
+.fl-chip { display:inline-flex; align-items:center; gap:7px; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:600; white-space:nowrap;
+  color:var(--text-secondary); border:1px solid var(--border-light); background:var(--surface-light); }
+.fl-chip.kiosk { color:#e6d3a3; border-color:rgba(207,185,145,.45); background:rgba(207,185,145,.08); }
+.fl-door { width:46px; height:8px; margin-bottom:6px; border-radius:4px; background:linear-gradient(180deg,#4a5a72,#232d40); border:1px solid rgba(185,200,230,.35); flex-shrink:0; }
+.fl-stage { display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 18px 10px; border-radius:44px 44px 12px 12px;
+  border:1px solid rgba(207,185,145,.35); border-bottom:0; background:linear-gradient(180deg, rgba(207,185,145,.10), rgba(207,185,145,.02)); }
+.fl-stage-seats { display:grid; grid-template-columns:repeat(6, 64px); gap:6px 8px; }
+.fl-stage .fl-cap b { color:#e6d3a3; }
+.fl-office { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+.fl-office-seats { display:flex; gap:8px; }
+.fl-other { margin-top:14px; padding:14px 16px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.fl-other .fl-cap { justify-content:flex-start; margin-bottom:10px; }
+.fl-other-seats { display:flex; flex-wrap:wrap; gap:8px; }
+#sess-map .seat { width:64px; }
+#sess-map .seat.ph { cursor:default; pointer-events:none; opacity:.4; }
+#sess-map .seat.ph .t-sq { border-style:dashed; background:transparent; color:var(--text-muted); box-shadow:none; }
+@media (max-width:1240px) { .fl-islands { grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); row-gap:22px; } .fl-room { padding:24px 26px 20px; } }
+@media (max-width:900px) { .fl-front { grid-template-columns:1fr; justify-items:center; } .fl-side, .fl-side.r { justify-content:center; }
+  .fl-stage-seats { grid-template-columns:repeat(3, 64px); } .fl-tv, .fl-wall { display:none; } .fl-room { padding:18px 14px; } }
+
+/* Student profile */
+#profile-modal .pf-header { background:var(--surface); padding:20px 24px 16px; }
+#profile-modal .pf-avatar { border-radius:14px; font-weight:600; }
+#profile-modal .pf-name-row h3 { font-weight:600; letter-spacing:-.02em; }
+#profile-modal .pf-icon-btn { border-radius:8px; background:none; }
+#profile-modal .pf-icon-btn:hover { background:var(--surface-light); color:var(--text-primary); border-color:var(--border-light); }
+#profile-modal .pf-stats { gap:1px; background:var(--border); margin:14px 24px 0; padding:0; border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+#profile-modal .pf-stat { border:0; border-radius:0; background:var(--surface); padding:11px 14px; }
+#profile-modal .pf-stat::after { display:none; }
+#profile-modal .pf-stat > i { width:30px; height:30px; border-radius:8px; font-size:13px; }
+#profile-modal .pf-stat .pf-v { font-family:inherit; font-weight:600; font-size:18px; letter-spacing:-.01em; }
+#profile-modal .pf-stat .pf-l { text-transform:none; letter-spacing:0; font-size:12px; font-weight:400; }
+#profile-modal .pf-tabs { background:none; border:0; border-bottom:1px solid var(--border); border-radius:0; padding:0; gap:2px; margin:12px 24px 0; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+#profile-modal .pf-tabs::-webkit-scrollbar { display:none; }
+#profile-modal .pf-tab { position:relative; border-radius:0; padding:9px 11px 11px; font-weight:500; font-size:13px; white-space:nowrap; color:var(--text-muted); background:none !important; box-shadow:none !important; }
+#profile-modal .pf-tab:hover { color:var(--text-primary); }
+#profile-modal .pf-tab.active { color:var(--text-primary); }
+#profile-modal .pf-tab.active::after { content:''; position:absolute; left:8px; right:8px; bottom:-1px; height:2px; border-radius:2px; background:var(--primary); }
+#profile-modal .pf-tab .pf-tab-cnt { background:rgba(255,255,255,.08); color:var(--text-secondary); font-weight:600; }
+#profile-modal .pf-sec-head { text-transform:none; letter-spacing:0; font-size:13px; font-weight:600; color:var(--text-primary); }
+#profile-modal .pf-sec-head i { color:var(--text-muted); }
+#profile-modal .pf-detail { background:none; }
+#profile-modal .pf-detail .k { text-transform:none; letter-spacing:0; font-size:12px; font-weight:400; }
+#profile-modal .pf-detail .v { font-weight:600; }
+#profile-modal .pf-fav { background:var(--background-secondary, rgba(0,0,0,.18)) !important; border-color:var(--border) !important; box-shadow:none !important; }
+#profile-modal .pf-foot { gap:8px; align-items:center; }
+#profile-modal .pf-foot .ar-btn { flex:0 0 auto !important; }
+#profile-modal .pf-foot-sp { flex:1; }
+.pf-more { position:relative; }
+.pf-more-menu { position:absolute; bottom:calc(100% + 6px); right:0; z-index:30; min-width:210px; display:none; flex-direction:column; padding:6px; border-radius:10px;
+  background:var(--surface); border:1px solid var(--border-light); box-shadow:0 16px 40px rgba(0,0,0,.5); }
+.pf-more-menu.show { display:flex; }
+.pf-more-menu button { display:flex; align-items:center; gap:9px; padding:8px 10px; border:0; border-radius:7px; background:none; text-align:left; cursor:pointer;
+  color:var(--text-secondary); font:500 13px 'Inter', sans-serif; }
+.pf-more-menu button:hover { background:var(--surface-light); color:var(--text-primary); }
+.pf-more-menu button i { width:15px; text-align:center; color:var(--text-muted); }
+.pf-more-menu button.danger, .pf-more-menu button.danger i { color:#f87171; }
+
+/* Incident reports */
+#panel-reports .irl-stats { gap:1px; background:var(--border); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+#panel-reports .irl-stat { border:0; border-radius:0; transform:none !important; }
+#panel-reports .irl-stat::before { display:none; }
+#panel-reports .irl-stat .v { font-weight:600; }
+#panel-reports .irl-stat .l::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--c,#22d3ee); flex-shrink:0; }
+#panel-reports .irl-stat .l i { display:none; }
+#panel-reports .irl-stat.on { box-shadow:inset 0 -2px 0 var(--c,#22d3ee); }
+#panel-reports .ir-pill, #irv-root .ir-pill { text-transform:capitalize; letter-spacing:0; font-weight:500; font-size:11.5px; padding:2px 8px; }
+#panel-reports .irc { border-radius:12px; padding:12px 16px 12px 18px; }
+#panel-reports .irc-top h4 { font-weight:600; }
+#panel-reports .irc-meta .who { color:var(--text-secondary); }
+#panel-reports .irc-meta .who i { color:#67e8f9; }
+
+/* Staff log */
+#panel-stafflog .wc-callout { background:none; border-color:var(--border); color:var(--text-muted); font-size:12.5px; padding:10px 14px; }
+#panel-stafflog .wc-callout i { color:var(--text-muted); }
+#panel-stafflog .slog-summary { gap:1px; background:var(--border); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+#panel-stafflog .stu-sum { border:0; border-radius:0; transform:none !important; cursor:default; }
+#panel-stafflog .stu-sum::after { display:none; }
+#panel-stafflog .stu-sum .v { font-weight:600; }
+#panel-stafflog .slog-act { text-transform:none; letter-spacing:0; font-weight:500; font-size:12px; padding:3px 10px; }
+#panel-stafflog .slog-act.cat-booking { background:rgba(52,211,153,.13); color:#6ee7b7; }
+#panel-stafflog .slog-act.cat-shift { background:rgba(96,165,250,.14); color:#93c5fd; }
+#panel-stafflog .slog-act.cat-suspend { background:rgba(239,68,68,.14); color:#fca5a5; }
+#panel-stafflog .slog-when { font-family:inherit; font-variant-numeric:tabular-nums; color:var(--text-muted); }
+#panel-stafflog .slog-tgt .ref { font-family:'Space Grotesk', monospace; color:var(--text-secondary); }
+
+/* Activity */
+#panel-activity .act-kpi { border-radius:12px; padding:14px 16px 16px; }
+#panel-activity .act-kpi:hover { transform:none; border-color:var(--border-light); }
+#panel-activity .act-kpi::before { display:none; }
+#panel-activity .act-kpi .k-val { font-family:inherit; font-weight:600; font-size:24px; letter-spacing:-.02em; }
+#panel-activity .act-kpi .k-lbl { text-transform:none; letter-spacing:0; font-weight:500; font-size:12px; }
 </style>
 {% endblock %}
 
@@ -3341,9 +3493,7 @@ window.bkExport = function(){
             <button class="ar-btn ar-btn-ghost" onclick="loadStaffLog()"><i class="fas fa-rotate"></i> Refresh</button>
         </div>
     </div>
-    <div class="wc-callout"><i class="fas fa-user-shield"></i> This is an admin-only audit trail — every action a student worker takes
-        (wellness checks, PC locks, incidents, student edits, watch/ban changes) is recorded here with who, what, and when. It's encrypted and append-only.
-        <b>Click any entry to open its full details.</b></div>
+    <div class="wc-callout"><i class="fas fa-lock"></i> Admin-only audit trail of what staff do in Arena Staff: who, what and when. Encrypted and append-only. Click a row for the full details.</div>
     <div id="slog-summary" class="slog-summary"></div>
     <div class="slog-controls">
         <div class="slog-search"><i class="fas fa-magnifying-glass"></i><input type="text" id="slog-search" placeholder="Search staff, target or details…" oninput="renderStaffLog()" autocomplete="off"></div>
@@ -3523,12 +3673,16 @@ window.bkExport = function(){
             </div>
             {% endif %}
         </div>
-        <div class="ar-modal-actions">
+        <div class="ar-modal-actions pf-foot">
             <button class="ar-btn ar-btn-ghost" onclick="closeProfile()">Close</button>
-            {% if has_perm('arena.students_manage') %}<button class="ar-btn ar-btn-ghost" onclick="openEditStudent()" title="Edit this student's name or email"><i class="fas fa-pen"></i> Edit</button>{% endif %}
-            {% if has_perm('arena.students_manage') %}<button class="ar-btn ar-btn-ghost" onclick="resetStudentAccount()" title="Reset their saved card — they'll re-register on next scan"><i class="fas fa-rotate"></i> Reset</button>{% endif %}
-            {% if has_perm('arena.students_manage') %}<button class="ar-btn ar-btn-ghost" onclick="deleteStudentRecord()" title="Delete this student & all their records"><i class="fas fa-trash"></i> Delete</button>{% endif %}
-            {% if has_perm('arena.reports') %}<button class="ar-btn ar-btn-ghost" onclick="fileReportForProfile()"><i class="fas fa-file-shield"></i> File Report</button>{% endif %}
+            <span class="pf-foot-sp"></span>
+            {% if has_perm('arena.reports') %}<button class="ar-btn ar-btn-ghost" onclick="fileReportForProfile()"><i class="fas fa-file-shield"></i> File report</button>{% endif %}
+            {% if has_perm('arena.students_manage') %}<div class="pf-more"><button type="button" class="ar-btn ar-btn-ghost" onclick="pfMoreToggle(event)" aria-haspopup="menu" title="More actions"><i class="fas fa-ellipsis"></i> More</button>
+                <div class="pf-more-menu" id="pf-more-menu" role="menu">
+                    <button type="button" onclick="pfMoreClose();openEditStudent()"><i class="fas fa-pen"></i> Edit name or email</button>
+                    <button type="button" onclick="pfMoreClose();resetStudentAccount()" title="They'll re-register on their next card scan"><i class="fas fa-rotate"></i> Reset saved card</button>
+                    <button type="button" class="danger" onclick="pfMoreClose();deleteStudentRecord()"><i class="fas fa-trash"></i> Delete record</button>
+                </div></div>{% endif %}
             {% if has_perm('arena.ban') %}<button class="ar-btn ar-btn-danger" id="pf-ban-btn" onclick="banFromProfile()"><i class="fas fa-ban"></i> Ban</button>{% endif %}
             {% if session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login')) %}<button class="ar-btn ar-btn-suspend" id="pf-susp-btn" onclick="openSuspend()" title="Admins: lock this student's arena access and email them"><i class="fas fa-user-lock"></i> Suspend</button>{% endif %}
         </div>
@@ -3987,7 +4141,7 @@ function liveCardHTML(rec){
             </div>
             ${(rec.manual && rec.checked_in_by) ? `<div class="lv-by"><i class="fas fa-user-shield"></i> Checked in by ${esc(rec.checked_in_by)}</div>` : ''}
             <div class="lv-c-foot">
-                <span class="lv-when"><i class="far fa-clock"></i> ${timeOnly(rec.signed_in_at)} <span class="dur">· ${durationSince(rec.signed_in_at)}</span>${fresh ? ' <span class="lv-newtag">NEW</span>' : ''}</span>
+                <span class="lv-when"><i class="far fa-clock"></i> ${timeOnly(rec.signed_in_at)} <span class="dur">· ${durationSince(rec.signed_in_at)}</span>${fresh ? ' <span class="lv-newtag">New</span>' : ''}</span>
                 ${acts}
             </div>
         </div>`;
@@ -5557,7 +5711,28 @@ const SLOG_ICON = {
     student_edit: 'fa-pen', student_delete: 'fa-trash', student_reset: 'fa-rotate',
     watchlist_add: 'fa-user-slash', watchlist_remove: 'fa-user-check',
 };
+const SLOG_EXTRA_LABEL = {
+    booking_settings: 'Booking settings', booking_create: 'Booking made', booking_cancel: 'Booking cancelled', booking_approve: 'Event approved',
+    booking_decline: 'Event declined', booking_checkin: 'Booking checked in', booking_no_show: 'Marked no-show',
+    clock_in: 'Clocked in', clock_out: 'Clocked out', incident_updated: 'Incident updated', incident_comment: 'Incident comment',
+    incident_emailed: 'Incident emailed', incident_emailed_directors: 'Emailed to directors', student_suspend: 'Student suspended',
+    student_unsuspend: 'Suspension lifted', wellness_auto_lock: 'Station auto-locked',
+};
+function _slogLabel(type) {
+    const t = String(type || '');
+    if (SLOG_EXTRA_LABEL[t]) return SLOG_EXTRA_LABEL[t];
+    const known = SLOG_TYPE_LABEL[t];
+    const raw = known || t.replace(/_/g, ' ');
+    return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase().replace(/\bpc\b/g, 'PC');
+}
+// Long report ids (32 hex characters) become a short, readable reference in the table.
+function _slogShortRefs(text) {
+    return esc(text || '').replace(/\b[a-f0-9]{24,64}\b/gi, m => '<span class="ref">#' + m.slice(0, 8).toUpperCase() + '</span>');
+}
 function _slogCategory(type) {
+    if (type === 'student_suspend' || type === 'student_unsuspend') return 'suspend';
+    if (type.startsWith('booking_')) return 'booking';
+    if (type.startsWith('clock_') || type.startsWith('shift_')) return 'shift';
     if (type.startsWith('wellness_')) return 'wellness';
     if (type.startsWith('pc_')) return 'pc';
     if (type.startsWith('incident_')) return 'incident';
@@ -5577,7 +5752,7 @@ async function loadStaffLog() {
         _staffLog = log;
         const sumEl = document.getElementById('slog-summary');
         if (sumEl) {
-            const today = new Date().toISOString().slice(0, 10);
+            const _d = new Date(), today = _d.getFullYear() + '-' + String(_d.getMonth() + 1).padStart(2, '0') + '-' + String(_d.getDate()).padStart(2, '0');
             const todayCnt = log.filter(l => (l.created_at || '').slice(0, 10) === today).length;
             const staffSet = new Set(log.map(l => l.staff_name).filter(Boolean));
             const banCnt = log.filter(l => l.action_type === 'wellness_auto_ban' || l.action_type === 'watchlist_add').length;
@@ -5610,11 +5785,11 @@ function renderStaffLog() {
     _staffLogView = _staffLog.filter(l => {
         if (who && (l.staff_name || 'System') !== who) return false;
         if (!q) return true;
-        return [l.staff_name, l.target, l.details, SLOG_TYPE_LABEL[l.action_type] || l.action_type]
+        return [l.staff_name, l.target, l.details, _slogLabel(l.action_type)]
             .some(v => String(v || '').toLowerCase().includes(q));
     }).sort((a, b) => {
-        const av = key === 'action_type' ? (SLOG_TYPE_LABEL[a.action_type] || a.action_type) : (a[key] || '');
-        const bv = key === 'action_type' ? (SLOG_TYPE_LABEL[b.action_type] || b.action_type) : (b[key] || '');
+        const av = key === 'action_type' ? (_slogLabel(a.action_type)) : (a[key] || '');
+        const bv = key === 'action_type' ? (_slogLabel(b.action_type)) : (b[key] || '');
         return String(av).localeCompare(String(bv)) * dir;
     });
     document.querySelectorAll('.slog-table thead th[data-sort]').forEach(th => {
@@ -5637,9 +5812,9 @@ function renderStaffLog() {
         return `<tr onclick="openStaffLogDetail(${i})">
             <td class="slog-when">${fmtTime(l.created_at)}</td>
             <td class="slog-who">${esc(l.staff_name || 'System')}</td>
-            <td><span class="slog-act cat-${cat}"><i class="fas ${icon}"></i> ${esc(SLOG_TYPE_LABEL[l.action_type] || l.action_type)}</span></td>
-            <td class="slog-tgt" title="${esc(l.target || '')}">${esc(l.target || '—')}</td>
-            <td class="slog-det" title="${esc(l.details || '')}">${esc(l.details || '')}</td>
+            <td><span class="slog-act cat-${cat}"><i class="fas ${icon}"></i> ${esc(_slogLabel(l.action_type))}</span></td>
+            <td class="slog-tgt" title="${esc(l.target || '')}">${l.target ? _slogShortRefs(l.target) : '—'}</td>
+            <td class="slog-det" title="${esc(l.details || '')}">${_slogShortRefs(l.details || '')}</td>
         </tr>`;
     }).join('');
 }
@@ -5652,10 +5827,10 @@ function openStaffLogDetail(i) {
     const ico = document.getElementById('slog-d-ico');
     ico.style.background = _hexToRgba(catColor, 0.14); ico.style.color = catColor;
     ico.innerHTML = `<i class="fas ${icon}"></i>`;
-    document.getElementById('slog-d-type').textContent = SLOG_TYPE_LABEL[l.action_type] || l.action_type;
+    document.getElementById('slog-d-type').textContent = _slogLabel(l.action_type);
     document.getElementById('slog-d-when').textContent = new Date(l.created_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     document.getElementById('slog-d-staff').textContent = l.staff_name || 'System';
-    document.getElementById('slog-d-action').textContent = SLOG_TYPE_LABEL[l.action_type] || l.action_type;
+    document.getElementById('slog-d-action').textContent = _slogLabel(l.action_type);
     document.getElementById('slog-d-target').textContent = l.target || '—';
     document.getElementById('slog-d-details').textContent = l.details || '— (no additional details)';
     document.getElementById('slog-detail-modal').classList.add('show');
@@ -6302,6 +6477,13 @@ document.addEventListener('keydown', e => {
     const m = document.getElementById('suspend-modal');
     if (e.key === 'Escape' && m && m.classList.contains('show')) { e.stopImmediatePropagation(); closeSuspend(); }
 }, true);
+function pfMoreToggle(e) {
+    if (e) e.stopPropagation();
+    const m = document.getElementById('pf-more-menu');
+    if (m) m.classList.toggle('show');
+}
+function pfMoreClose() { const m = document.getElementById('pf-more-menu'); if (m) m.classList.remove('show'); }
+document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('.pf-more')) pfMoreClose(); });
 function fileReportForProfile() {
     const name = document.getElementById('pf-name').textContent;
     closeProfile();
@@ -6644,34 +6826,49 @@ function pcmRenderWellness() {
 }
 
 function pcmRenderMap(machines) {
-    const groups = {};
-    machines.forEach(m => { (groups[m.area] = groups[m.area] || []).push(m); });
-    const rank = a => /office/i.test(a) ? 2000 : /stage/i.test(a) ? 1000 : parseInt((a.match(/\d+/) || [999])[0]);
+    // A top-down plan of the arena, laid out like the kiosk map: Islands 1-5 across the back
+    // (2 x 3 desks, seats 1-2-3 on the left facing 6-5-4), TVs on the side walls, and along
+    // the front the kiosk + door, the Varsity Stage and the door + admin desk (office PCs).
     const mapEl = document.getElementById('sess-map');
-    const html = Object.keys(groups).sort((a, b) => rank(a) - rank(b)).map(area => {
-        const list = groups[area].slice().sort((a, b) => (parseInt(a.seat) || 0) - (parseInt(b.seat) || 0));
-        const used = list.filter(s => ['active', 'reserved', 'maint'].includes(s.seat_status)).length;
-        const free = list.filter(s => s.seat_status === 'available').length;
-        const off = list.filter(s => ['offline', 'disabled'].includes(pcmKind(s))).length;
-        const stage = /stage/i.test(area);
-        // Islands seat 1-2-3 facing 6-5-4 across the desk.
-        const bySeat = {};
-        list.forEach(s => { bySeat[parseInt(s.seat)] = s; });
-        const pod = list.length === 6 && [1, 2, 3, 4, 5, 6].every(n => bySeat[n]);
-        const body = pod
-            ? [1, 2, 3].map(n => pcmTileHTML(bySeat[n])).join('') + '<div class="pcm-desk"></div>' + [6, 5, 4].map(n => pcmTileHTML(bySeat[n])).join('')
-            : list.map(pcmTileHTML).join('');
-        return `<div class="pcm-island ${stage ? 'stage' : ''}">
-            <div class="pcm-island-head">
-                <div class="pcm-island-name"><i class="fas ${stage ? 'fa-star' : /office/i.test(area) ? 'fa-briefcase' : 'fa-table-cells-large'}"></i>${esc(area)}${stage ? ' · Varsity' : /office/i.test(area) ? ' · Staff only' : ''}</div>
-                <div class="pcm-island-count"><b>${used}</b>/${list.length} in use</div>
-            </div>
-            <div class="pcm-island-bar"><span style="width:${list.length ? Math.round(used / list.length * 100) : 0}%"></span></div>
-            <div class="pcm-pod">${body}</div>
-            <div class="pcm-island-foot"><span><b>${free}</b> free</span>${off ? `<span><b>${off}</b> offline</span>` : ''}
-                ${_pcmSelecting ? `<button type="button" class="pcm-island-sel" data-island-sel="${esc(area)}"><i class="fas fa-check-double"></i> Select island</button>` : ''}</div>
-        </div>`;
+    const islands = {}, stage = {}, office = [], other = [];
+    machines.forEach(m => {
+        const area = String(m.area || '');
+        const im = /^Island\s+(\d+)$/i.exec(area);
+        if (im) (islands[+im[1]] = islands[+im[1]] || {})[parseInt(m.seat, 10)] = m;
+        else if (/^stage$/i.test(area) && !isNaN(parseInt(m.seat, 10))) stage[parseInt(m.seat, 10)] = m;
+        else if (m.office || /office/i.test(area)) office.push(m);
+        else other.push(m);
+    });
+    const used = list => list.filter(x => ['active', 'reserved', 'maint'].includes(x.seat_status)).length;
+    const ph = n => `<div class="seat ph" aria-hidden="true"><div class="t-sq"><span class="t-num">${n}</span></div><div class="t-cap">not set up</div></div>`;
+    const tile = (m, n) => m ? pcmTileHTML(m) : ph(n);
+    const cap = (title, list, sel) => {
+        const u = used(list), pct = list.length ? Math.round(u / list.length * 100) : 0;
+        return `<div class="fl-cap"><b>${title}</b><span>${list.length ? u + ' of ' + list.length + ' in use' : 'no PCs yet'}</span>${list.length ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}</div>`
+            + (_pcmSelecting && list.length ? `<button type="button" class="pcm-island-sel" data-island-sel="${esc(sel)}"><i class="fas fa-check-double"></i> Select</button>` : '');
+    };
+    const islNums = Array.from(new Set([1, 2, 3, 4, 5].concat(Object.keys(islands).map(Number)))).sort((x, y) => x - y);
+    const islHTML = islNums.map(n => {
+        const by = islands[n] || {};
+        return `<div class="fl-isl" data-isl="${n}"><div class="fl-desk">${[1, 6, 2, 5, 3, 4].map(sn => tile(by[sn], sn)).join('')}</div>
+            ${cap('Island ' + n, Object.values(by), 'Island ' + n)}</div>`;
     }).join('');
+    const stN = Math.max(6, ...Object.keys(stage).map(Number));
+    const stList = Object.values(stage);
+    const stageHTML = `<div class="fl-stage"><div class="fl-stage-seats">${Array.from({ length: stN }, (_, i) => tile(stage[i + 1], i + 1)).join('')}</div>
+        ${cap('Varsity Stage', stList, 'Stage')}</div>`;
+    const html = `<div class="fl-room">
+            <span class="fl-wall">Back wall</span><span class="fl-tv l" title="TV"></span><span class="fl-tv r" title="TV"></span>
+            <div class="fl-islands">${islHTML}</div>
+            <div class="fl-aisle"><span>Walkway</span></div>
+            <div class="fl-front">
+                <div class="fl-side l"><div class="fl-chip kiosk"><i class="fas fa-tablet-screen-button"></i> Kiosk</div><span class="fl-door" title="Door"></span></div>
+                ${stageHTML}
+                <div class="fl-side r"><span class="fl-door" title="Door"></span>
+                    <div class="fl-office">${office.length ? `<div class="fl-office-seats">${office.map(pcmTileHTML).join('')}</div>` : ''}<div class="fl-chip"><i class="fas fa-briefcase"></i> Admin desk</div></div></div>
+            </div>
+        </div>
+        ${other.length ? `<div class="fl-other"><div class="fl-cap"><b>Other stations</b></div><div class="fl-other-seats">${other.map(pcmTileHTML).join('')}</div></div>` : ''}`;
     const tpl = document.createElement('template');
     tpl.innerHTML = html;
     pcmMorph(mapEl, tpl.content);
@@ -8499,7 +8696,7 @@ if (CAN_VIEW_STUDENTS) {
 }
 
 // Expose only the handlers referenced by inline HTML (keeps everything else off the global scope)
-Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
+Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, pfMoreToggle, pfMoreClose, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
 
 // Refresh immediately when the tab regains focus (polling pauses while hidden to save resources)
 document.addEventListener('visibilitychange', () => {
