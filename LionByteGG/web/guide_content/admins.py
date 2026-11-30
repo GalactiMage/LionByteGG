@@ -244,7 +244,7 @@ whenever something needs a director's attention. A card pops up under the bell w
 <ul>
   <li><b>Every new incident report</b>, saying who filed it and who it's about. Urgent or high-severity reports say <b>Urgent</b>. Open goes straight to the report.</li>
   <li><b>Wellness problems:</b> a refused check, a check nobody did in time (the station locked itself), and a hold that ran out and became a refusal.</li>
-  <li><b>Automatic bans</b> after too many wellness refusals.</li>
+  <li><b>Automatic suspensions</b> after too many wellness refusals (the student and the director list are emailed too).</li>
   <li><b>Suspensions</b> and lifted suspensions made by another admin.</li>
 </ul>
 <p>You never get a notification for something you did yourself, and student workers never see these.</p>

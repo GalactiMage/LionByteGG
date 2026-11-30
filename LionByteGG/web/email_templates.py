@@ -220,8 +220,12 @@ def _now_label():
     return datetime.now().strftime("%b %d, %Y at %I:%M %p").replace(" 0", " ")
 
 
-def student_suspended(*, name, reason, when="", bookings_cancelled=0, logo_src=None):
-    """Sent when an admin suspends a student's arena access."""
+def student_suspended(*, name, reason, when="", bookings_cancelled=0, wellness_refusals=0, logo_src=None):
+    """Sent when an admin suspends a student's arena access, or when Nova suspends it
+    automatically after too many refused wellness checks (wellness_refusals > 0)."""
+    if wellness_refusals:
+        return _student_suspended_wellness(name=name, count=wellness_refusals, when=when,
+                                           bookings_cancelled=bookings_cancelled, logo_src=logo_src)
     first = _first(name)
     when = when or _now_label()
     rows = [("Status", "Suspended"), ("Effective", when),
@@ -246,6 +250,68 @@ def student_suspended(*, name, reason, when="", bookings_cancelled=0, logo_src=N
                   "Until then, you won't be able to check in at the kiosks, "
                   "sign in on a PC or book a station."], rows)
     return "Your PNW Esports Arena access is suspended", text, html
+
+
+def _student_suspended_wellness(*, name, count, when="", bookings_cancelled=0, logo_src=None):
+    first = _first(name)
+    when = when or _now_label()
+    checks = f"{count} refused wellness check{'s' if count != 1 else ''}"
+    rows = [("Status", "Suspended"), ("Reason", checks.capitalize()), ("Effective", when),
+            ("Applies to", "Kiosk check-in, PC sign-in and online booking")]
+    if bookings_cancelled:
+        rows.append(("Upcoming bookings", f"{bookings_cancelled} cancelled"))
+    intro = (paragraph(f"Hi {esc(first)},")
+             + paragraph(f"Your access to the <b>PNW Esports Arena</b> has been <b>suspended</b> because of <b>{esc(checks)}</b>."))
+    ask = (f"Please meet with one of the directors of the PNW Esports Program to get this suspension lifted.\n"
+           f"To set up a time, email {M.contact_email()} or stop by the arena and ask a staff member to connect you with a director.")
+    body = (details_table(rows)
+            + note_box("What you need to do", ask, "#dc2626", "#fef2f2")
+            + note_box("About wellness checks",
+                       "During long sessions, arena staff check in with players to make sure they're taking breaks and doing okay. "
+                       "Each check only takes a minute. Until your suspension is lifted, you won't be able to check in at the kiosks, "
+                       "sign in on a PC or book a station.", "#d1d5db", "#f8f9fb"))
+    html = layout(heading="Your arena access is suspended", badge="Access suspended", badge_color="red",
+                  intro_html=intro, body_html=body,
+                  reason="You're receiving this because your arena access was suspended after refused wellness checks.", logo_src=logo_src)
+    text = _text([f"Hi {first},", "",
+                  f"Your access to the PNW Esports Arena has been suspended because of {checks}.", "",
+                  "Please meet with one of the directors of the PNW Esports Program to get this suspension lifted. "
+                  f"To set up a time, email {M.contact_email()} or stop by the arena and ask a staff member to connect you with a director.", "",
+                  "Until then, you won't be able to check in at the kiosks, sign in on a PC or book a station."], rows)
+    return "Your PNW Esports Arena access is suspended", text, html
+
+
+def director_wellness_suspension(*, name, email, count, refusals, emailed_student=None, bookings_cancelled=0,
+                                 session_ended=False, logo_src=None):
+    """To the director list: Nova suspended a student automatically after refused wellness checks.
+    refusals: [{"when", "station", "staff", "description"}], newest first."""
+    who = name or email
+    checks = f"{count} refused wellness check{'s' if count != 1 else ''}"
+    intro = paragraph(f"<b>{esc(who)}</b> reached <b>{esc(checks)}</b>, so Nova suspended their arena access automatically.")
+    body = stat_row([("Refusals", str(count), "#b91c1c"), ("Status", "Suspended", "#b91c1c"),
+                     ("Student emailed", "Yes" if emailed_student else "No" if emailed_student is not None else "Sending", None)])
+    body += details_table([("Student", f"{name} ({email})" if name and email else who),
+                           ("Session", "Ended and the station locked" if session_ended else ""),
+                           ("Upcoming bookings", f"{bookings_cancelled} cancelled" if bookings_cancelled else "")], "Student")
+    for i, r in enumerate(refusals[:10], 1):
+        body += details_table([("When", r.get("when")), ("Station", r.get("station")), ("Logged by", r.get("staff")),
+                               ("What happened", r.get("description"))], f"Refusal {i}")
+    # No link button (Purdue's filter): plain directions instead.
+    body += small("Once they've met with a director, open their profile in <b>Nova</b> (<b>Arena Staff &rsaquo; Students</b>) and use "
+                  "<b>Lift Suspension</b>. Lifting it also resets their wellness strikes.")
+    html = layout(heading=f"{who} was suspended automatically", badge="Automatic suspension", badge_color="red",
+                  intro_html=intro, body_html=body,
+                  reason="You're receiving this because you're on the director list in Nova (Settings > Email & Notifications).",
+                  logo_src=logo_src)
+    lines = [f"{who} reached {checks}, so Nova suspended their arena access automatically.", ""]
+    for i, r in enumerate(refusals[:10], 1):
+        lines.append(f"Refusal {i}: {r.get('when')} at {r.get('station')} (logged by {r.get('staff')}): {r.get('description')}")
+    lines += ["", "Once they've met with a director, open their profile in Nova (Arena Staff > Students) and use Lift Suspension. "
+              "Lifting it also resets their wellness strikes."]
+    text = _text(lines, [("Student", f"{name} ({email})" if name and email else who),
+                         ("Student emailed", "Yes" if emailed_student else "No" if emailed_student is not None else ""),
+                         ("Upcoming bookings cancelled", bookings_cancelled or "")])
+    return f"Wellness suspension: {who}", text, html
 
 
 def student_reinstated(*, name, note="", logo_src=None):

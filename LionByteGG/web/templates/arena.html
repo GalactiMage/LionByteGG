@@ -6709,7 +6709,10 @@ function openSuspend() {
     document.getElementById('sp-head').classList.toggle('lift', lift);
     document.getElementById('sp-ico').innerHTML = lift ? '<i class="fas fa-lock-open"></i>' : '<i class="fas fa-user-lock"></i>';
     document.getElementById('sp-title').textContent = (lift ? 'Lift suspension: ' : 'Suspend ') + name;
-    document.getElementById('sp-sub').textContent = lift ? 'They can check in and book again right away.' : 'Locks their arena access until an admin lifts it.';
+    const autoWc = lift && p.suspension && p.suspension.suspended_by === 'Nova (wellness checks)';
+    document.getElementById('sp-sub').textContent = lift
+        ? (autoWc ? 'Automatic suspension after refused wellness checks. Lifting it also resets their wellness strikes.' : 'They can check in and book again right away.')
+        : 'Locks their arena access until an admin lifts it.';
     document.getElementById('sp-form-suspend').style.display = lift ? 'none' : '';
     document.getElementById('sp-form-lift').style.display = lift ? '' : 'none';
     document.getElementById('sp-result').style.display = 'none';
@@ -8541,7 +8544,7 @@ async function _submitWellnessAction(id, action, body) {
             playWellnessSound(action === 'unable' ? 'pushback' : action);
             toast(action === 'complete' ? 'Wellness check completed' : action === 'refuse' ? 'Logged — session ended'
                 : action === 'unable' ? `On hold for ${d.hold_minutes || ''} min — station locked` : 'Pushed back', 'success');
-            if (d.banned) toast('This student has been auto-banned — must meet with Shaun Doyle', 'error');
+            if (d.suspended) toast('That was their 3rd refusal. Their arena access is now suspended and they\u2019ve been emailed to meet with a director.', 'error');
             delete _wellnessExpanded[id];
             delete _wellnessTyped[id];
             if (action !== 'unable') removeWellnessAlert(id);

@@ -604,7 +604,7 @@ const PAGES = [
         { title: 'Holds & refusals', icon: 'fa-hand', store: 'arena', fields: [
             NUM('wellness.pushback_minutes', 'Suggested "Push back" length', '', 5, 240, 'min'),
             NUM('wellness.hold_minutes', '"Unable to complete" hold', '', 1, 60, 'min'),
-            NUM('wellness.refusals_before_ban', 'Refusals before auto-ban', '', 1, 20, ''),
+            NUM('wellness.refusals_before_ban', 'Refusals before auto-suspension', '', 1, 20, ''),
             TXT('wellness.lock_message', 'Station lock message', 'Shown on the PC when a check is overdue.', { max: 200, wideInput: true }) ] },
         { title: 'History', icon: 'fa-clock-rotate-left', store: 'arena', fields: [
             NUM('wellness.history_days', 'Clear the Wellness tab history after', '0 = keep.', 0, 365, 'days'),
@@ -800,7 +800,7 @@ const INFO = {
     'arena:wellness.grace_minutes': 'Time staff have to complete a due wellness check before the station locks on its own.',
     'arena:wellness.pushback_minutes': 'The suggested length when staff choose "Push back". It pre-fills the box; staff can still type another number.',
     'arena:wellness.hold_minutes': 'When staff mark a check "Unable to complete", the station locks for this long while they wait for the player.',
-    'arena:wellness.refusals_before_ban': 'How many refused wellness checks before the player is automatically banned from checking in. Staff can reset this on the student\'s profile.',
+    'arena:wellness.refusals_before_ban': 'How many refused wellness checks before Nova suspends the player\'s arena access. They\'re emailed to meet with a director; the directors are emailed too. Lifting the suspension resets their strikes.',
     'arena:wellness.lock_message': 'The message shown on a player\'s PC when their wellness check is overdue and the station locks.',
     'arena:wellness.history_days': 'Resolved wellness checks disappear from the Wellness tab after this many days. They\'re still on student profiles. 0 keeps them.',
     'arena:profile_history_days': 'How long login/logout play-time is kept on student profiles. 0 keeps it forever.',

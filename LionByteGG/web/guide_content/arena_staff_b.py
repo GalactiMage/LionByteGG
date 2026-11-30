@@ -175,10 +175,15 @@ something and move on. Write it down.</b></p>
 {good("", "<b>Resolution:</b> Completed<br><b>Description:</b> \"Checked on [Name] at Island 6. They'd been playing just over 2 hours, said they were doing fine, grabbed some water while we talked, and plan to take a real break after this match. No concerns.\"")}
 {bad("", "<b>Resolution:</b> Completed<br><b>Description:</b> \"ok\"", "Too vague to help anyone later. Always describe what was actually said.")}
 <h3>Repeated refusals</h3>
-<p>After a student's <b>3rd refusal</b> (configurable), Nova automatically bans them from the kiosks until they meet with
-the wellness policy lead (currently <b>Shaun Doyle</b>). You don't need to do anything extra.</p>
-<p><b>Lifting the ban</b> (once they've met with staff): <b>Arena Staff → Students</b> → <b>Banned</b> filter → open
-their profile → <b>Unban</b>. Use <b>Reset Wellness Strikes / Ban</b> to also clear their refusal count.</p>
+<p>After a student's <b>3rd refusal</b> (configurable), Nova automatically <b>suspends</b> their arena access. You don't need to do anything extra. Nova:</p>
+<ul>
+  <li>ends their session and locks the station, and cancels their upcoming bookings;</li>
+  <li>blocks kiosk check-in, PC sign-in and booking until the suspension is lifted;</li>
+  <li>emails the student that they need to meet with one of the directors of the PNW Esports Program (currently <b>Shaun Doyle</b> or <b>Jinai Gordon</b>);</li>
+  <li>emails the directors a summary of the refusals, and rings the directors' and admins' bell in Nova.</li>
+</ul>
+<p><b>Lifting it</b> (once they've met with a director): an admin opens their profile → <b>Lift Suspension</b>. That also resets
+their wellness strikes, so they start fresh.</p>
 <h3>Good to know</h3>
 <ul>
   <li>A <b>new check-in always starts a fresh timer</b>. It never resumes an old countdown.</li>

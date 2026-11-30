@@ -349,6 +349,10 @@ def api_arena_student_unsuspend():
     rec = arena_db.suspension_lift(email, staff, note)
     if not rec:
         return jsonify({"success": False, "error": "This student isn't suspended."}), 404
+    strikes_reset = False
+    if (rec.get("suspended_by") or "") == WELLNESS_SUSPENDER:
+        arena_db.reset_wellness_record(email, staff, "Wellness suspension lifted" + (f": {note}" if note else ""))
+        strikes_reset = True
     emailed, email_error = False, None
     if data.get("notify", True) is not False:
         subject, text, html_body = email_templates.student_reinstated(name=rec.get("name") or _student_name_for(email), note=note)
@@ -359,8 +363,9 @@ def api_arena_student_unsuspend():
                      + (f" Note: {note}" if note else ""), link=f"/arena/students#profile={email}",
                      dedupe_key=f"unsuspend:{rec['id']}", actor_key=current_viewer_key())
     arena_db.log_staff_action(staff, "student_unsuspend", email,
-                              f"Lifted suspension for {rec.get('name') or email}" + (f": {note}" if note else ""))
-    return jsonify({"success": True, "emailed": emailed, "email_error": email_error})
+                              f"Lifted suspension for {rec.get('name') or email}" + (f": {note}" if note else "")
+                              + (" (wellness strikes reset)" if strikes_reset else ""))
+    return jsonify({"success": True, "emailed": emailed, "email_error": email_error, "strikes_reset": strikes_reset})
 
 
 # -- Arena incident reports ------------------------------------------------
@@ -615,6 +620,8 @@ EMAIL_SAMPLE_KINDS = {
     "booking_cancelled": "Booking cancelled",
     "student_suspended": "Access suspended (to the student)",
     "student_reinstated": "Access restored (to the student)",
+    "student_suspended_wellness": "Suspended after refused wellness checks (to the student)",
+    "director_wellness_suspension": "Student suspended after refused wellness checks (to directors)",
 }
 
 
@@ -647,6 +654,15 @@ def _email_sample(kind, logo_src=None):
     if kind == "student_suspended":
         return T.student_suspended(name="Jordan Blake", reason="Repeated violations of the arena's food and drink policy after two written warnings.",
                                    bookings_cancelled=1, logo_src=logo_src)
+    if kind == "student_suspended_wellness":
+        return T.student_suspended(name="Jordan Blake", reason="", bookings_cancelled=1, wellness_refusals=3, logo_src=logo_src)
+    if kind == "director_wellness_suspension":
+        return T.director_wellness_suspension(
+            name="Jordan Blake", email="jordan@pnw.edu", count=3, emailed_student=True, bookings_cancelled=1, session_ended=True,
+            refusals=[{"when": "Nov 14, 2026 4:10 PM", "station": "Island 2 S4", "staff": "Kat Seinen", "description": "Said they were mid-match and wouldn't stop."},
+                      {"when": "Nov 9, 2026 6:45 PM", "station": "Island 5 S1", "staff": "Tristan Hsu", "description": "Refused to talk with staff."},
+                      {"when": "Nov 2, 2026 3:20 PM", "station": "Island 2 S2", "staff": "Kat Seinen", "description": "Waved staff away."}],
+            logo_src=logo_src)
     if kind == "student_reinstated":
         return T.student_reinstated(name="Jordan Blake", note="Thanks for meeting with Shaun. Please review the arena rules posted at the front desk.",
                                     logo_src=logo_src)
@@ -1284,21 +1300,84 @@ def api_arena_wellness_refuse(wid):
                      link="/arena/wellness", dedupe_key=f"wellness-refused:{wid}", actor_key=current_viewer_key())
     cfg = load_arena_config()
     limit = (cfg.get("wellness") or {}).get("refusals_before_ban", 3)
-    banned = False
+    suspended = False
     if check["student_email"]:
         count = arena_db.count_refusals_since_reset(check["student_email"])
         if count >= limit:
-            arena_db.watchlist_set(check["student_email"], "ban",
-                                    f"Automatic ban — {count} wellness check refusals. Must meet with Shaun Doyle.",
-                                    "System (Wellness)")
-            arena_db.log_staff_action("System", "wellness_auto_ban", check["student_name"],
-                                       f"{check['student_name']} auto-banned after {count} refusals")
-            notify_directors("ban", "Student auto-banned",
-                             f"{check['student_name'] or check['student_email']} was banned from the kiosks after {count} wellness check refusals. "
-                             "They need to meet with staff.", link=f"/arena/students#profile={check['student_email']}",
-                             dedupe_key=f"wellness-ban:{check['student_email']}:{count}")
-            banned = True
-    return jsonify({"success": True, "session_action": action, "banned": banned})
+            suspended = _wellness_auto_suspend(check, count, session_ended=bool(check["machine_uuid"] and ok))
+    return jsonify({"success": True, "session_action": action, "suspended": suspended})
+
+
+WELLNESS_SUSPENDER = "Nova (wellness checks)"     # suspended_by for automatic wellness suspensions
+
+
+def _run_bg(fn):
+    """Run slow work (sending email) off the request, so staff never wait on the mail server."""
+    threading.Thread(target=fn, daemon=True).start()
+
+
+def _wellness_auto_suspend(check, count, session_ended=False):
+    """The student reached the refusal limit: suspend their arena access (not a ban), cancel their
+    upcoming bookings, end any session still running, email them and the director list, ring the
+    directors' bell and log it. Returns True if a new suspension was made."""
+    from .arena_public import _norm_email
+    from .ggleap import _arena_cancel_session_internal
+    from .site_hooks import notify_directors
+    email = _norm_email(check.get("student_email"))
+    if not email or arena_db.suspension_active(email):
+        return False
+    name = check.get("student_name") or _student_name_for(email) or ""
+    checks = f"{count} refused wellness check{'s' if count != 1 else ''}"
+    reason = f"Automatic suspension: {checks}. Must meet with a director of the PNW Esports Program to have it lifted."
+    rec = arena_db.suspension_add(email, name, reason, WELLNESS_SUSPENDER)
+    if not rec:
+        return False
+    cancelled = 0
+    try:
+        cancelled = _suspend_cancel_bookings(email, WELLNESS_SUSPENDER)
+    except Exception as e:
+        logger.warning(f"[WELLNESS] cancelling bookings for {email} failed: {e}")
+    try:   # still signed in somewhere else? end that too
+        uid = _live_machine_uuid(email)
+        if uid and uid != check.get("machine_uuid"):
+            _arena_cancel_session_internal(uid)
+            session_ended = True
+    except Exception as e:
+        logger.warning(f"[WELLNESS] ending the session for {email} failed: {e}")
+    arena_db.suspension_update(rec["id"], bookings_cancelled=cancelled)
+    arena_db.log_staff_action("System", "wellness_auto_suspend", email,
+                              f"Suspended {name or email} automatically after {checks}" + (f" ({cancelled} booking(s) cancelled)" if cancelled else ""))
+    log_activity("arena_wellness_auto_suspend", "arena", f"Nova suspended {email} after {checks}")
+    notify_directors("suspension", "Student suspended automatically",
+                     f"{name or email} was suspended after {checks}. They need to meet with a director to have it lifted.",
+                     link=f"/arena/students#profile={email}", dedupe_key=f"wellness-suspend:{rec['id']}")
+
+    # the refusals that led to it (since their last reset), for the directors' email
+    reset = arena_db.get_wellness_reset_info(email) or {}
+    since = reset.get("reset_at") or ""
+    refusals = [w for w in arena_db.get_wellness_history_for(email) if w.get("status") == "refused" and (w.get("created_at") or "") > since]
+    def _when(iso):
+        try:
+            return datetime.fromisoformat(iso).strftime("%b %d, %Y %I:%M %p").replace(" 0", " ")
+        except (TypeError, ValueError):
+            return iso or ""
+    rows = [{"when": _when(w.get("resolved_at") or w.get("created_at")), "station": w.get("machine_name") or "",
+             "staff": w.get("resolved_by") or "", "description": w.get("description") or ""} for w in refusals[:count]]
+
+    def _send():
+        emailed = None
+        if mailer.is_ready():
+            subject, text, html_body = email_templates.student_suspended(name=name, reason=reason, bookings_cancelled=cancelled,
+                                                                         wellness_refusals=count)
+            emailed, _err = mailer.send_now(email, subject, text, html_body, kind="suspension", attempts=4)
+            arena_db.suspension_update(rec["id"], emailed=bool(emailed))
+            subject, text, html_body = email_templates.director_wellness_suspension(
+                name=name, email=email, count=count, refusals=rows, emailed_student=emailed,
+                bookings_cancelled=cancelled, session_ended=session_ended)
+            for to in list(dict.fromkeys(mailer.email_settings().get("director_emails") or []))[:25]:
+                mailer.send_now(to, subject, text, html_body, kind="wellness_suspension", attempts=4)
+    _run_bg(_send)
+    return True
 
 
 @app.route('/api/arena/wellness/<wid>/pushback', methods=['POST'])
