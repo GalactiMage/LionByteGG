@@ -11,6 +11,7 @@ import uuid
 
 from equipment_db import get_checkouts_for_student
 import arena_db
+import email_templates
 import mailer
 import puid_db
 
@@ -723,6 +724,62 @@ def _delete_incident_and_files(rid):
     except OSError:
         pass
     return n
+
+
+STAFF_EMAIL_SUBJECT_MAX, STAFF_EMAIL_BODY_MAX = 150, 4000
+
+
+def _staff_email_parts(data):
+    """(email, name, subject, message, error) from the compose box."""
+    from .arena_public import _norm_email
+    email = _norm_email(data.get("email"))
+    if not email or "@" not in email:
+        return None, None, None, None, "This student doesn't have a valid email address."
+    subject = " ".join(_clean_str(data.get("subject"), STAFF_EMAIL_SUBJECT_MAX).split())
+    message = (data.get("message") if isinstance(data.get("message"), str) else "").strip()[:STAFF_EMAIL_BODY_MAX]
+    name = _clean_str(data.get("name"), 120) or _student_name_for(email) or ""
+    return email, name, subject, message, None
+
+
+@app.route('/api/arena/student/email/preview', methods=['POST'])
+@api_auth_required
+def api_arena_student_email_preview():
+    """Admins: exactly what the student will receive (rendered, nothing sent)."""
+    if not _is_full_access_user():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    email, name, subject, message, err = _staff_email_parts(request.get_json(silent=True) or {})
+    if err:
+        return jsonify({"success": False, "error": err}), 400
+    subj, _text, html_body = email_templates.staff_message(name=name, subject=subject or "(no subject yet)",
+                                                           message=message or "Your message will appear here.",
+                                                           sender=_arena_staff_name(), logo_src="/static/images/pnw-logo.png")
+    return jsonify({"success": True, "html": html_body, "subject": subj, "to": email})
+
+
+@app.route('/api/arena/student/email', methods=['POST'])
+@api_auth_required
+def api_arena_student_email():
+    """Admins: send a student an email from their profile. Waits for the mail server so the
+    admin sees whether it really went out. Logged in the Staff Log and the delivery log."""
+    if not _is_full_access_user():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    if not mailer.is_ready():
+        return jsonify({"success": False, "error": "Email isn't set up on this server yet."}), 503
+    email, name, subject, message, err = _staff_email_parts(request.get_json(silent=True) or {})
+    if err:
+        return jsonify({"success": False, "error": err}), 400
+    if len(subject) < 3:
+        return jsonify({"success": False, "error": "Add a subject."}), 400
+    if len(message) < 5:
+        return jsonify({"success": False, "error": "Write a message first."}), 400
+    staff = _arena_staff_name()
+    subj, text, html_body = email_templates.staff_message(name=name, subject=subject, message=message, sender=staff)
+    ok, send_err = mailer.send_now(email, subj, text, html_body, kind="staff_message", attempts=3)
+    if not ok:
+        return jsonify({"success": False, "error": f"It didn't send: {send_err}"}), 502
+    arena_db.log_staff_action(staff, "student_emailed", email, f"Emailed {name or email}: {subject}")
+    log_activity("arena_student_emailed", "arena", f"{staff} emailed {email}: {subject}")
+    return jsonify({"success": True, "to": email})
 
 
 @app.route('/api/arena/student/clear', methods=['POST'])

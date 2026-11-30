@@ -2287,6 +2287,50 @@ html.density-compact .pcm-floor { grid-template-columns:repeat(auto-fill,minmax(
 .pf-more-menu button:hover { background:var(--surface-light); color:var(--text-primary); }
 .pf-more-menu button i { width:15px; text-align:center; color:var(--text-muted); }
 .pf-more-menu button.danger, .pf-more-menu button.danger i { color:#f87171; }
+.pf-more-menu { min-width:250px; }
+.pf-more-menu button { align-items:flex-start; }
+.pf-more-menu button i { margin-top:2px; }
+.pf-more-menu button span { display:flex; flex-direction:column; min-width:0; }
+.pf-more-menu button small { font-size:11.5px; color:var(--text-muted); font-weight:400; margin-top:1px; }
+.pf-mm-label { padding:8px 10px 3px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--text-muted); }
+.pf-mm-label:first-child { padding-top:4px; }
+.pf-mm-sep { height:1px; margin:5px 4px; background:var(--border); }
+/* Email a student */
+.sem-box { max-width:640px; }
+.sem-head { background:linear-gradient(135deg,rgba(59,130,246,.16),rgba(59,130,246,.03)); }
+.sem-ico { background:rgba(59,130,246,.18); color:#60a5fa; }
+.sem-tabs { display:flex; gap:2px; padding:0 24px; border-bottom:1px solid var(--border); }
+.sem-tab { position:relative; display:inline-flex; align-items:center; gap:7px; padding:11px 12px; border:0; background:none; color:var(--text-muted); font:500 13px 'Inter',sans-serif; cursor:pointer; }
+.sem-tab:hover, .sem-tab.active { color:var(--text-primary); }
+.sem-tab.active::after { content:''; position:absolute; left:8px; right:8px; bottom:-1px; height:2px; border-radius:2px; background:#3b82f6; }
+.sem-to { display:flex; align-items:center; gap:10px; padding:10px 12px; margin-bottom:16px; border-radius:12px; border:1px solid var(--border); background:var(--surface-light); }
+.sem-to .k { font-size:12.5px; color:var(--text-muted); width:26px; }
+.sem-av { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-weight:600; font-size:13px; color:#fff; background:#3b82f6; flex-shrink:0; }
+.sem-to .v { display:flex; flex-direction:column; min-width:0; }
+.sem-to .v b { font-size:13.5px; font-weight:600; color:var(--text-primary); overflow-wrap:anywhere; }
+.sem-to .v small { font-size:12px; color:var(--text-muted); overflow-wrap:anywhere; }
+.sem-chips .sp-chip:hover { border-color:rgba(59,130,246,.55); background:rgba(59,130,246,.08); }
+.sem-input { width:100%; height:42px; padding:0 13px; border-radius:12px; border:1px solid var(--border); background:var(--surface-light); color:var(--text-primary); font:14px 'Inter',sans-serif; }
+.sem-input:focus, .sem-body textarea:focus { outline:none; border-color:#3b82f6 !important; box-shadow:0 0 0 3px rgba(59,130,246,.15) !important; }
+.sem-body textarea { min-height:170px; }
+.sem-body label { cursor:default; }
+.sem-warn:not(:empty) { display:flex; gap:8px; margin-top:8px; padding:9px 11px; border-radius:10px; font-size:12.5px; line-height:1.45; color:#fbbf24; background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.25); }
+.sem-warn i { margin-top:2px; }
+.sem-hint { display:flex; gap:9px; margin:10px 0 14px; font-size:12.5px; line-height:1.5; color:var(--text-muted); }
+.sem-hint i { margin-top:3px; color:#60a5fa; }
+.sem-hint b { color:var(--text-secondary); font-weight:600; }
+.sem-subj-prev { display:flex; gap:10px; align-items:baseline; padding:2px 2px 10px; font-size:13px; }
+.sem-subj-prev span { color:var(--text-muted); }
+.sem-subj-prev b { color:var(--text-primary); font-weight:600; overflow-wrap:anywhere; }
+#sem-frame { width:100%; height:min(560px, 58vh); border:1px solid var(--border); border-radius:12px; background:#f1f2f5; margin-bottom:12px; }
+.sem-send { background:#3b82f6; border-color:#3b82f6; color:#fff; }
+.sem-send:hover { filter:brightness(1.08); }
+.sem-send:disabled { opacity:.7; cursor:wait; }
+.sem-done { text-align:center; padding:26px 10px 18px; }
+.sem-done .ic { width:54px; height:54px; margin:0 auto 12px; border-radius:16px; display:grid; place-items:center; font-size:20px; color:#4ade80; background:rgba(34,197,94,.14); }
+.sem-done .t { font-size:17px; font-weight:600; color:var(--text-primary); }
+.sem-done .d { margin:6px auto 18px; max-width:420px; font-size:13.5px; line-height:1.55; color:var(--text-secondary); }
+.sem-done .d b { color:var(--text-primary); font-weight:600; overflow-wrap:anywhere; }
 
 /* Incident reports */
 #panel-reports .irl-stats { gap:1px; background:var(--border); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
@@ -3687,12 +3731,20 @@ window.bkExport = function(){
             <button class="ar-btn ar-btn-ghost" onclick="closeProfile()">Close</button>
             <span class="pf-foot-sp"></span>
             {% if has_perm('arena.reports') %}<button class="ar-btn ar-btn-ghost" onclick="fileReportForProfile()"><i class="fas fa-file-shield"></i> File report</button>{% endif %}
-            {% if has_perm('arena.students_manage') %}<div class="pf-more"><button type="button" class="ar-btn ar-btn-ghost" onclick="pfMoreToggle(event)" aria-haspopup="menu" title="More actions"><i class="fas fa-ellipsis"></i> More</button>
+<div class="pf-more" id="pf-more"><button type="button" class="ar-btn ar-btn-ghost" onclick="pfMoreToggle(event)" aria-haspopup="menu" title="More actions"><i class="fas fa-ellipsis"></i> More</button>
                 <div class="pf-more-menu" id="pf-more-menu" role="menu">
-                    <button type="button" onclick="pfMoreClose();openEditStudent()"><i class="fas fa-pen"></i> Edit name or email</button>
-                    <button type="button" onclick="pfMoreClose();resetStudentAccount()" title="They'll re-register on their next card scan"><i class="fas fa-rotate"></i> Reset saved card</button>
-                    <button type="button" class="danger" onclick="pfMoreClose();deleteStudentRecord()"><i class="fas fa-trash"></i> Delete record</button>
-                </div></div>{% endif %}
+                    {% if (session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login'))) %}<div class="pf-mm-label">Contact</div>
+                    <button type="button" role="menuitem" onclick="pfMoreClose();openStudentEmail()"><i class="fas fa-envelope"></i><span>Email student<small>Write to them from Nova</small></span></button>{% endif %}
+                    <button type="button" role="menuitem" onclick="pfMoreClose();pfCopyEmail()"><i class="fas fa-copy"></i><span>Copy email address</span></button>
+                    {% if has_perm('arena.students_manage') %}<div class="pf-mm-label">Student</div>
+                    <button type="button" role="menuitem" onclick="pfMoreClose();openEditStudent()"><i class="fas fa-pen"></i><span>Edit name or email</span></button>
+                    <button type="button" role="menuitem" onclick="pfMoreClose();resetStudentAccount()" title="They'll re-register on their next card scan"><i class="fas fa-rotate"></i><span>Reset saved card<small>They re-register on their next scan</small></span></button>{% endif %}
+                    <div class="pf-mm-label" data-mm="records">Records</div>
+                    <button type="button" role="menuitem" data-mm="inc" onclick="pfMoreClose();clearProfileRecords('incident','all')"><i class="fas fa-file-circle-xmark"></i><span>Clear incident reports<small data-mm-count="inc"></small></span></button>
+                    <button type="button" role="menuitem" data-mm="susp" onclick="pfMoreClose();clearProfileRecords('suspension','all')"><i class="fas fa-user-lock"></i><span>Clear suspension history<small data-mm-count="susp"></small></span></button>
+                    {% if has_perm('arena.students_manage') %}<div class="pf-mm-sep"></div>
+                    <button type="button" role="menuitem" class="danger" onclick="pfMoreClose();deleteStudentRecord()"><i class="fas fa-trash"></i><span>Delete record</span></button>{% endif %}
+                </div></div>
             {% if has_perm('arena.ban') %}<button class="ar-btn ar-btn-danger" id="pf-ban-btn" onclick="banFromProfile()"><i class="fas fa-ban"></i> Ban</button>{% endif %}
             {% if session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login')) %}<button class="ar-btn ar-btn-suspend" id="pf-susp-btn" onclick="openSuspend()" title="Admins: lock this student's arena access and email them"><i class="fas fa-user-lock"></i> Suspend</button>{% endif %}
         </div>
@@ -3716,7 +3768,45 @@ window.bkExport = function(){
     </div>
 </div>
 
-{% if session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login')) %}
+{% if (session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login'))) %}
+<!-- Email a student (admins) -->
+<div class="ar-modal" id="student-email-modal" role="dialog" aria-modal="true" aria-labelledby="sem-title">
+    <div class="ar-modal-box sp-box sem-box">
+        <div class="sp-head sem-head">
+            <div class="sp-ico sem-ico"><i class="fas fa-envelope"></i></div>
+            <div style="min-width:0;"><h3 id="sem-title">Email student</h3><div class="msub" id="sem-sub"></div></div>
+            <button class="sp-x" onclick="closeStudentEmail()" title="Close" aria-label="Close"><i class="fas fa-xmark"></i></button>
+        </div>
+        <div class="sem-tabs" role="tablist">
+            <button type="button" class="sem-tab active" data-semtab="write" onclick="semSetTab('write')" role="tab"><i class="fas fa-pen"></i> Write</button>
+            <button type="button" class="sem-tab" data-semtab="preview" onclick="semSetTab('preview')" role="tab"><i class="fas fa-eye"></i> Preview</button>
+        </div>
+        <div class="sp-body sem-body">
+            <div id="sem-write">
+                <div class="sem-to"><span class="k">To</span><span class="sem-av" id="sem-av"></span><span class="v"><b id="sem-to-name"></b><small id="sem-to-email"></small></span></div>
+                <div class="sp-label">Start from <span>or write your own</span></div>
+                <div class="sp-chips sem-chips" id="sem-chips"></div>
+                <div class="sp-label"><label for="sem-subject">Subject</label><span id="sem-subject-count">0 / 150</span></div>
+                <input type="text" id="sem-subject" class="sem-input" maxlength="150" placeholder="e.g. You left something at the arena" autocomplete="off">
+                <div class="sem-warn" id="sem-warn"></div>
+                <div class="sp-label" style="margin-top:14px;"><label for="sem-message">Message</label><span id="sem-message-count">0 / 4000</span></div>
+                <textarea id="sem-message" maxlength="4000" placeholder="Write your message. A blank line starts a new paragraph."></textarea>
+                <div class="sem-hint"><i class="fas fa-circle-info"></i><span>Nova adds “Hi <span id="sem-first"></span>,” at the top and signs it from <b id="sem-from"></b>. Students are asked not to reply and to write to the arena's contact address instead.</span></div>
+            </div>
+            <div id="sem-preview" style="display:none;">
+                <div class="sem-subj-prev"><span>Subject</span><b id="sem-prev-subject"></b></div>
+                <iframe id="sem-frame" title="Email preview" sandbox="allow-same-origin"></iframe>
+            </div>
+            <div id="sem-result" class="sp-result" style="display:none;"></div>
+            <div class="sp-err" id="sem-err" role="alert"></div>
+        </div>
+        <div class="sp-foot" id="sem-foot">
+            <button class="ar-btn ar-btn-ghost" onclick="closeStudentEmail()">Cancel</button>
+            <button class="ar-btn sem-send" id="sem-go" onclick="sendStudentEmail()"><i class="fas fa-paper-plane"></i> Send email</button>
+        </div>
+    </div>
+</div>
+
 <!-- Suspend / lift suspension (admins) -->
 <div class="ar-modal" id="suspend-modal" role="dialog" aria-modal="true" aria-labelledby="sp-title">
     <div class="ar-modal-box sp-box">
@@ -3892,6 +3982,7 @@ const CAN_SETTINGS = {{ has_perm('arena.settings')|tojson }};  // Arena Manager 
 const CAN_UNLOCK = {{ has_perm('arena.unlock')|tojson }};
 const CAN_VIEW_STUDENTS = {{ has_perm('page.arena_students')|tojson }};
 const CAN_ADD_NOTES = {{ has_perm('arena.notes')|tojson }};
+const STAFF_NAME = {{ ((session.get('dashboard_user') or {}).get('display_name') or (session.get('dashboard_user') or {}).get('username') or 'Staff')|tojson }};
 const CAN_REPORT = {{ has_perm('arena.reports')|tojson }};
 const CAN_VIEW_REPORTS = {{ has_perm('page.arena_reports')|tojson }};
 const CAN_BAN = {{ has_perm('arena.ban')|tojson }};
@@ -5727,6 +5818,7 @@ const SLOG_EXTRA_LABEL = {
     clock_in: 'Clocked in', clock_out: 'Clocked out', incident_updated: 'Incident updated', incident_comment: 'Incident comment',
     incident_emailed: 'Incident emailed', incident_emailed_directors: 'Emailed to directors', student_suspend: 'Student suspended',
     student_unsuspend: 'Suspension lifted', wellness_auto_lock: 'Station auto-locked',
+    student_emailed: 'Emailed student', student_records_cleared: 'Cleared records',
 };
 function _slogLabel(type) {
     const t = String(type || '');
@@ -6334,6 +6426,129 @@ async function banFromProfile() {
         openProfile(encodeURIComponent(_profileEmail)); loadStudents();
     } catch (e) { toast('Network error', 'error'); }
 }
+// ---- More menu: show only what this person can use ----
+function pfMoreSync(p) {
+    const menu = document.getElementById('pf-more-menu'), wrap = document.getElementById('pf-more');
+    if (!menu || !wrap) return;
+    const inc = (p.incidents || []).length, past = (p.suspension_history || []).filter(h => !h.active).length;
+    const show = (sel, on) => menu.querySelectorAll(sel).forEach(el => { el.style.display = on ? '' : 'none'; });
+    show('[data-mm="inc"]', p.can_clear && inc > 0);
+    show('[data-mm="susp"]', p.can_clear && past > 0);
+    show('[data-mm="records"]', p.can_clear && (inc > 0 || past > 0));
+    const c1 = menu.querySelector('[data-mm-count="inc"]'), c2 = menu.querySelector('[data-mm-count="susp"]');
+    if (c1) c1.textContent = inc + ' report' + (inc === 1 ? '' : 's');
+    if (c2) c2.textContent = past + ' past suspension' + (past === 1 ? '' : 's') + (p.suspension ? ' (active one stays)' : '');
+    const any = [...menu.querySelectorAll('button')].some(b => b.style.display !== 'none');
+    wrap.style.display = any ? '' : 'none';
+}
+function pfCopyEmail() {
+    if (!_profileEmail) return;
+    const done = () => toast('Email copied', 'success');
+    try { navigator.clipboard.writeText(_profileEmail).then(done, () => { prompt('Copy the email address:', _profileEmail); }); }
+    catch (e) { prompt('Copy the email address:', _profileEmail); }
+}
+
+// ---- Email a student (admins) ----
+const SEM_TEMPLATES = [
+    ['Left an item', 'You left something at the arena', "We found an item at the PNW Esports Arena that we think belongs to you.\n\nStop by the front desk during open hours and a staff member will get it back to you."],
+    ['Stop by the desk', 'Please stop by the arena front desk', "Next time you're at the PNW Esports Arena, please stop by the front desk and talk with a staff member. It'll only take a minute."],
+    ['About a booking', 'About your arena booking', "We wanted to reach out about your booking at the PNW Esports Arena.\n\n"],
+    ['Rules reminder', 'A reminder about the arena rules', "This is a friendly reminder about the PNW Esports Arena rules. No food at the stations, keep drinks in a closed container, and please treat the equipment with care.\n\nThanks for helping us keep the arena a great place to play."],
+];
+let _semBusy = false, _semTab = 'write', _semPrevTimer = null;
+function _semFirst() { return ((_profileData && _profileData.name) || '').trim().split(/\s+/)[0] || 'there'; }
+function openStudentEmail() {
+    const m = document.getElementById('student-email-modal');
+    if (!m || !_profileEmail) return;
+    const name = (_profileData && _profileData.name) || '';
+    document.getElementById('sem-sub').textContent = 'Sends from the arena\u2019s Nova email, with the PNW layout.';
+    document.getElementById('sem-to-name').textContent = name || _profileEmail;
+    document.getElementById('sem-to-email').textContent = name ? _profileEmail : '';
+    document.getElementById('sem-av').textContent = (name || _profileEmail).charAt(0).toUpperCase();
+    document.getElementById('sem-first').textContent = _semFirst();
+    document.getElementById('sem-from').textContent = (typeof STAFF_NAME !== 'undefined' && STAFF_NAME) ? STAFF_NAME : 'you';
+    document.getElementById('sem-chips').innerHTML = SEM_TEMPLATES.map((t, i) => `<button type="button" class="sp-chip" onclick="semUseTemplate(${i})">${esc(t[0])}</button>`).join('');
+    ['sem-subject', 'sem-message'].forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('sem-err').textContent = '';
+    document.getElementById('sem-result').style.display = 'none';
+    document.getElementById('sem-foot').style.display = '';
+    document.querySelector('.sem-tabs').style.display = '';
+    _semCounts(); semSetTab('write');
+    m.classList.add('show');
+    setTimeout(() => document.getElementById('sem-subject').focus(), 60);
+}
+function closeStudentEmail() {
+    const m = document.getElementById('student-email-modal');
+    if (!m) return;
+    const dirty = (document.getElementById('sem-subject').value + document.getElementById('sem-message').value).trim();
+    if (dirty && document.getElementById('sem-result').style.display === 'none' && !confirm('Discard this email?')) return;
+    m.classList.remove('show');
+}
+function semUseTemplate(i) {
+    const t = SEM_TEMPLATES[i]; if (!t) return;
+    const subj = document.getElementById('sem-subject'), msg = document.getElementById('sem-message');
+    if ((subj.value.trim() || msg.value.trim()) && !confirm('Replace what you\u2019ve written with this template?')) return;
+    subj.value = t[1]; msg.value = t[2]; _semCounts();
+    msg.focus(); msg.setSelectionRange(msg.value.length, msg.value.length);
+}
+function _semCounts() {
+    const s = document.getElementById('sem-subject').value, m = document.getElementById('sem-message').value;
+    document.getElementById('sem-subject-count').textContent = s.length + ' / 150';
+    document.getElementById('sem-message-count').textContent = m.length + ' / 4000';
+    // Purdue's mail filter has silently dropped emails whose subject starts with "Urgent"
+    const w = document.getElementById('sem-warn');
+    w.innerHTML = /^\s*[\[(]?\s*(urgent|important|action required|final notice)/i.test(s)
+        ? '<i class="fas fa-triangle-exclamation"></i> Subjects that start like this are often blocked by Purdue\u2019s email filter. Try something plain, like \u201cAbout your arena booking\u201d.' : '';
+}
+async function semSetTab(tab) {
+    _semTab = tab;
+    document.querySelectorAll('.sem-tab').forEach(b => b.classList.toggle('active', b.dataset.semtab === tab));
+    document.getElementById('sem-write').style.display = tab === 'write' ? '' : 'none';
+    document.getElementById('sem-preview').style.display = tab === 'preview' ? '' : 'none';
+    if (tab !== 'preview') return;
+    const subject = document.getElementById('sem-subject').value.trim();
+    document.getElementById('sem-prev-subject').textContent = subject || '(no subject yet)';
+    const frame = document.getElementById('sem-frame');
+    frame.srcdoc = '<p style="font:14px sans-serif;color:#888;padding:20px">Loading preview\u2026</p>';
+    try {
+        const d = await (await fetch('/api/arena/student/email/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: _profileEmail, name: (_profileData && _profileData.name) || '', subject, message: document.getElementById('sem-message').value }) })).json();
+        frame.srcdoc = d.success ? d.html : `<p style="font:14px sans-serif;color:#c00;padding:20px">${esc(d.error || 'Could not load the preview')}</p>`;
+    } catch (e) { frame.srcdoc = '<p style="font:14px sans-serif;color:#c00;padding:20px">Could not load the preview</p>'; }
+}
+async function sendStudentEmail() {
+    if (_semBusy) return;
+    const err = document.getElementById('sem-err'); err.textContent = '';
+    const subject = document.getElementById('sem-subject').value.trim(), message = document.getElementById('sem-message').value.trim();
+    if (subject.length < 3) { semSetTab('write'); err.textContent = 'Add a subject.'; document.getElementById('sem-subject').focus(); return; }
+    if (message.length < 5) { semSetTab('write'); err.textContent = 'Write a message first.'; document.getElementById('sem-message').focus(); return; }
+    const btn = document.getElementById('sem-go');
+    _semBusy = true; btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending\u2026';
+    try {
+        const d = await (await fetch('/api/arena/student/email', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: _profileEmail, name: (_profileData && _profileData.name) || '', subject, message }) })).json();
+        if (!d.success) { err.textContent = d.error || 'It didn\u2019t send. Try again.'; return; }
+        document.getElementById('sem-write').style.display = 'none';
+        document.getElementById('sem-preview').style.display = 'none';
+        document.querySelector('.sem-tabs').style.display = 'none';
+        document.getElementById('sem-foot').style.display = 'none';
+        const r = document.getElementById('sem-result');
+        r.style.display = '';
+        r.innerHTML = `<div class="sem-done"><div class="ic"><i class="fas fa-paper-plane"></i></div>
+            <div class="t">Email sent</div><div class="d">\u201c${esc(subject)}\u201d is on its way to <b>${esc(d.to)}</b>. It\u2019s saved in the Staff Log and the email delivery log.</div>
+            <button class="ar-btn ar-btn-ghost" onclick="document.getElementById('student-email-modal').classList.remove('show')">Done</button></div>`;
+        toast('Email sent', 'success');
+    } catch (e) { err.textContent = 'Network error. The email was not sent.'; }
+    finally { _semBusy = false; btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send email'; }
+}
+document.addEventListener('input', e => { if (e.target && (e.target.id === 'sem-subject' || e.target.id === 'sem-message')) _semCounts(); });
+document.addEventListener('keydown', e => {
+    const m = document.getElementById('student-email-modal');
+    if (!m || !m.classList.contains('show')) return;
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); closeStudentEmail(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendStudentEmail(); }
+}, true);
+
 // ---- Clear records from a profile (admins + directors) ----
 let _clearBusy = false;
 async function clearProfileRecords(kind, id, ev) {
@@ -6420,6 +6635,7 @@ function renderSuspension(p) {
             ${h.lifted_at ? `<div class="pf-susp-h-lift"><i class="fas fa-lock-open"></i> Lifted ${esc(_spWhen(h.lifted_at))} by ${esc(h.lifted_by || 'an admin')}${h.lift_note ? ': ' + esc(h.lift_note) : ''}</div>` : ''}
         </div>`).join('');
     }
+    pfMoreSync(p);
     const sClr = document.getElementById('pf-susp-clear');
     if (sClr) sClr.innerHTML = (p.can_clear && hist.filter(h => !h.active).length > 1)
         ? `<button type="button" class="pf-clear-all" onclick="clearProfileRecords('suspension','all',event)"><i class="fas fa-broom"></i> Clear all</button>` : '';
@@ -8752,7 +8968,7 @@ if (CAN_VIEW_STUDENTS) {
 }
 
 // Expose only the handlers referenced by inline HTML (keeps everything else off the global scope)
-Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, pfMoreToggle, pfMoreClose, clearProfileRecords, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
+Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, pfMoreToggle, pfMoreClose, clearProfileRecords, pfCopyEmail, openStudentEmail, closeStudentEmail, semSetTab, semUseTemplate, sendStudentEmail, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
 
 // Refresh immediately when the tab regains focus (polling pauses while hidden to save resources)
 document.addEventListener('visibilitychange', () => {
