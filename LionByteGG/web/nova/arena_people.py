@@ -1226,7 +1226,8 @@ def api_arena_wellness_list():
     except (TypeError, ValueError):
         hist_days = 1
     history = arena_db.list_wellness_history(150, since_days=hist_days if hist_days > 0 else None)
-    resp = jsonify({"success": True, "active": active, "history": history, "history_days": hist_days})
+    away_min = max(5, min(120, int((load_arena_config().get("wellness") or {}).get("away_hold_minutes", 30) or 30)))
+    resp = jsonify({"success": True, "active": active, "history": history, "history_days": hist_days, "away_hold_minutes": away_min})
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -1415,6 +1416,10 @@ def api_arena_wellness_pushback(wid):
 
 
 WELLNESS_HOLD_REASONS = ("Student is not at Machine", "Student is at bathroom", "Student is in class")
+# "Not at the machine": a longer hold, and if they don't come back it's COMPLETED under the
+# Leaving the Arena policy (they left for class, etc.), not a refusal. See ggleap's reconciler.
+WELLNESS_AWAY_REASON = WELLNESS_HOLD_REASONS[0]
+WELLNESS_AWAY_LOCK_MESSAGE = "Your wellness check is on hold because this station has been inactive. Please see the student worker on duty to continue your session."
 
 
 @app.route('/api/arena/wellness/<wid>/unable', methods=['POST'])
@@ -1433,19 +1438,27 @@ def api_arena_wellness_unable(wid):
     if reason not in WELLNESS_HOLD_REASONS:
         return jsonify({"success": False, "error": "Please pick one of the listed reasons."}), 400
     cfg = load_arena_config()
-    hold_minutes = max(1, min(60, _as_int((cfg.get("wellness") or {}).get("hold_minutes", 10), 10)))
+    wcfg = cfg.get("wellness") or {}
+    away = reason == WELLNESS_AWAY_REASON
+    if away:
+        hold_minutes = max(5, min(120, _as_int(wcfg.get("away_hold_minutes", 30), 30)))
+    else:
+        hold_minutes = max(1, min(60, _as_int(wcfg.get("hold_minutes", 10), 10)))
     staff = _arena_staff_name()
-    if check["machine_uuid"] and check["status"] != "auto_locked":
-        lock_message = (cfg.get("wellness") or {}).get("lock_message") or "Your Wellness Check is Due. Please see the Student Worker on Duty."
-        ok, err = _ggleap_set_screen_lock(check["machine_uuid"], True, lock_message)
-        if not ok:
-            logger.warning(f"[WELLNESS] hold lock {check['machine_name']} failed: {err}")
+    if check["machine_uuid"]:
+        # Not at the machine: always (re)lock with the "station inactive" message, even if it already auto-locked.
+        if away or check["status"] != "auto_locked":
+            lock_message = WELLNESS_AWAY_LOCK_MESSAGE if away else (wcfg.get("lock_message") or "Your Wellness Check is Due. Please see the Student Worker on Duty.")
+            ok, err = _ggleap_set_screen_lock(check["machine_uuid"], True, lock_message)
+            if not ok:
+                logger.warning(f"[WELLNESS] hold lock {check['machine_name']} failed: {err}")
     hold_until = (datetime.now() + timedelta(minutes=hold_minutes)).isoformat(timespec="seconds")
     arena_db.start_wellness_hold(wid, reason, hold_until, staff)
-    arena_db.add_wellness_event(wid, "on_hold", staff, f"Unable to complete — {reason}. On hold for {hold_minutes} min; station locked.")
+    arena_db.add_wellness_event(wid, "on_hold", staff, f"Unable to complete — {reason}. On hold for {hold_minutes} min; station locked."
+                                + (" If they don't return, it's completed under the Leaving the Arena policy." if away else ""))
     arena_db.log_staff_action(staff, "wellness_hold", check["machine_name"],
                                f"Wellness check on hold for {check['student_name']} ({reason}, {hold_minutes} min)")
-    return jsonify({"success": True, "hold_until": hold_until, "hold_minutes": hold_minutes})
+    return jsonify({"success": True, "hold_until": hold_until, "hold_minutes": hold_minutes, "away": away})
 
 
 @app.route('/api/arena/student/wellness-reset', methods=['POST'])

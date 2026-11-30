@@ -604,6 +604,7 @@ const PAGES = [
         { title: 'Holds & refusals', icon: 'fa-hand', store: 'arena', fields: [
             NUM('wellness.pushback_minutes', 'Suggested "Push back" length', '', 5, 240, 'min'),
             NUM('wellness.hold_minutes', '"Unable to complete" hold', '', 1, 60, 'min'),
+            NUM('wellness.away_hold_minutes', '"Not at the machine" hold', '', 5, 120, 'min'),
             NUM('wellness.refusals_before_ban', 'Refusals before auto-suspension', '', 1, 20, ''),
             TXT('wellness.lock_message', 'Station lock message', 'Shown on the PC when a check is overdue.', { max: 200, wideInput: true }) ] },
         { title: 'History', icon: 'fa-clock-rotate-left', store: 'arena', fields: [
@@ -799,7 +800,8 @@ const INFO = {
     'arena:wellness.general_hours': 'Continuous hours for everyone else before a wellness check is due.',
     'arena:wellness.grace_minutes': 'Time staff have to complete a due wellness check before the station locks on its own.',
     'arena:wellness.pushback_minutes': 'The suggested length when staff choose "Push back". It pre-fills the box; staff can still type another number.',
-    'arena:wellness.hold_minutes': 'When staff mark a check "Unable to complete", the station locks for this long while they wait for the player.',
+    'arena:wellness.hold_minutes': 'When staff mark a check "Unable to complete" (bathroom, in class), the station locks for this long while they wait for the player.',
+    'arena:wellness.away_hold_minutes': 'When the reason is "Student is not at the machine", the station locks for this long. If they don\'t come back, their session ends and the check is marked completed (Leaving the Arena policy), not a refusal.',
     'arena:wellness.refusals_before_ban': 'How many refused wellness checks before Nova suspends the player\'s arena access. They\'re emailed to meet with a director; the directors are emailed too. Lifting the suspension resets their strikes.',
     'arena:wellness.lock_message': 'The message shown on a player\'s PC when their wellness check is overdue and the station locks.',
     'arena:wellness.history_days': 'Resolved wellness checks disappear from the Wellness tab after this many days. They\'re still on student profiles. 0 keeps them.',

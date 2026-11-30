@@ -8202,6 +8202,8 @@ const WC_STATUS_LABEL = { pending: 'Pending', auto_locked: 'Station Locked', com
 const WC_ACTIVE = ['pending', 'auto_locked', 'on_hold', 'hold_expired'];
 const WC_SORT = { hold_expired: 0, auto_locked: 1, on_hold: 2, pending: 3 };
 const WC_HOLD_REASONS = ['Student is not at Machine', 'Student is at bathroom', 'Student is in class'];
+const WC_AWAY_REASON = WC_HOLD_REASONS[0];
+let WC_AWAY_MINUTES = 30;   // from /api/arena/wellness (Settings > Wellness)
 
 function _wellnessAnyPanelOpen() { return (_wellnessActive || []).some(w => _wellnessExpanded[w.id]); }
 function _wcType(id, field, val) { (_wellnessTyped[id] = _wellnessTyped[id] || {})[field] = val; }
@@ -8221,6 +8223,7 @@ async function loadWellness() {
         _wellnessActive = d.active || [];
         _wellnessHistory = d.history || [];
         _wellnessHistoryDays = d.history_days ?? 1;
+        WC_AWAY_MINUTES = d.away_hold_minutes ?? 30;
         _wcHistAt = Date.now();
         renderWellnessLists();
     } catch (e) {}
@@ -8284,7 +8287,11 @@ function wellnessCardHTML(w, active) {
     const expanded = _wellnessExpanded[w.id];
     let note = '', actions = '', expandHTML = '';
     if (w.status === 'on_hold') {
-        note = `<div class="wx-note"><i class="fas fa-circle-pause"></i><div><b>On hold: ${esc(w.hold_reason || 'Unable to complete')}.</b>
+        note = w.hold_reason === WC_AWAY_REASON
+            ? `<div class="wx-note"><i class="fas fa-person-walking-arrow-right"></i><div><b>On hold: student is not at the machine.</b>
+            The station is locked. If they aren't back before the timer ends, their session ends and the check is marked
+            <b>completed</b> under the Leaving the Arena policy. It won't count as a refusal.</div></div>`
+            : `<div class="wx-note"><i class="fas fa-circle-pause"></i><div><b>On hold: ${esc(w.hold_reason || 'Unable to complete')}.</b>
             The station is locked. If the student isn't back before the timer ends, this becomes a refusal and a report is needed.</div></div>`;
     } else if (w.status === 'hold_expired') {
         note = `<div class="wx-note bad"><i class="fas fa-file-pen"></i><div><b>Became a refusal: ${esc(w.hold_reason || 'student did not return')}.</b>
@@ -8322,7 +8329,9 @@ function wellnessCardHTML(w, active) {
                 <label class="wc-expand-label"><i class="fas fa-circle-pause"></i> Why can't the check be completed?</label>
                 <div class="wc-reason-list">${WC_HOLD_REASONS.map((r, i) => `<label class="wc-reason ${picked === r ? 'sel' : ''}">
                     <input type="radio" name="wc-reason-${w.id}" ${picked === r ? 'checked' : ''} onchange="_wcPickReason('${w.id}',${i})"> ${esc(r)}</label>`).join('')}</div>
-                <div class="wc-unable-note"><i class="fas fa-lock"></i> The station locks and a hold timer starts. If the student doesn't return in time, it becomes a refusal.</div>
+                <div class="wc-unable-note">${picked === WC_AWAY_REASON
+                    ? `<i class="fas fa-person-walking-arrow-right"></i> The station locks for ${WC_AWAY_MINUTES} minutes. If they don't come back, their session ends and the check is marked <b>completed</b> (Leaving the Arena policy), not a refusal.`
+                    : '<i class="fas fa-lock"></i> The station locks and a hold timer starts. If the student doesn\'t return in time, it becomes a refusal.'}</div>
                 <div class="wc-expand-actions">
                     <button class="wc-cancel" onclick="toggleWellnessExpand('${w.id}',null)">Cancel</button>
                     <button class="wc-confirm unable" onclick="submitWellnessUnable('${w.id}')"><i class="fas fa-circle-pause"></i> Start hold</button>

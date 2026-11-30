@@ -1228,6 +1228,8 @@ def api_arena_save_config():
             wc["pushback_minutes"] = max(5, min(240, _as_int(d["pushback_minutes"], 30)))
         if "hold_minutes" in d:
             wc["hold_minutes"] = max(1, min(60, _as_int(d["hold_minutes"], 10)))
+        if "away_hold_minutes" in d:
+            wc["away_hold_minutes"] = max(5, min(120, _as_int(d["away_hold_minutes"], 30)))
         if "refusals_before_ban" in d:
             wc["refusals_before_ban"] = max(1, min(20, _as_int(d["refusals_before_ban"], 3)))
         if "history_days" in d:

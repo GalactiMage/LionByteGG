@@ -1863,6 +1863,27 @@ def _reconcile_wellness_checks():
             hold_dt = datetime.fromisoformat(wcheck["hold_until"])
         except Exception:
             hold_dt = None
+        if hold_dt and now >= hold_dt and (wcheck.get("hold_reason") or "") == "Student is not at Machine":
+            # Leaving the Arena policy: they left (class, etc.) and didn't come back. End the
+            # session, release the wellness lock, and record the check as COMPLETED, not a refusal.
+            uid = wcheck.get("machine_uuid")
+            if uid:
+                try:
+                    _arena_cancel_session_internal(uid)
+                except Exception as e:
+                    logger.warning(f"[WELLNESS] ending the away session on {wcheck['machine_name']} failed: {e}")
+                try:
+                    _ggleap_set_screen_lock(uid, False)
+                    _pc_we_locked.discard(uid)
+                except Exception as e:
+                    logger.warning(f"[WELLNESS] releasing the hold lock on {wcheck['machine_name']} failed: {e}")
+            desc = "Student has completed the wellness check under the Leaving the Arena policy: they were away from the station (for example, they left for class) and didn't return before the hold ended, so their session was ended. Not a refusal."
+            arena_db.resolve_wellness_check(wcheck["id"], "completed", desc, "System")
+            arena_db.add_wellness_event(wcheck["id"], "completed_left_arena", "System", desc)
+            arena_db.log_staff_action("System", "wellness_left_arena", wcheck["machine_name"],
+                                      f"{wcheck['student_name'] or 'Student'} didn't return to {wcheck['machine_name'] or 'their station'}: "
+                                      "session ended, wellness check completed (Leaving the Arena policy)")
+            continue
         if hold_dt and now >= hold_dt:
             arena_db.expire_wellness_hold(wcheck["id"])
             arena_db.add_wellness_event(wcheck["id"], "hold_expired", "System",

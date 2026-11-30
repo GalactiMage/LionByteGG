@@ -75,6 +75,7 @@ DEFAULT_ARENA_CONFIG = {
         "grace_minutes": 15,
         "pushback_minutes": 30,
         "hold_minutes": 10,
+        "away_hold_minutes": 30,     # "Student is not at the machine" hold
         "refusals_before_ban": 3,
         "history_days": 1,
         "lock_message": "Your Wellness Check is Due. Please see the Student Worker on Duty.",
