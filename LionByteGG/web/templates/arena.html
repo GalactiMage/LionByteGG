@@ -116,6 +116,7 @@
 .wl-item .wl-rm:hover { color:#f87171;background:rgba(239,68,68,.1); }
 .flags-list { display:flex;flex-direction:column;gap:8px;margin-top:12px;max-height:280px;overflow-y:auto; }
 .live-flags { display:flex;flex-direction:column;gap:9px;margin-bottom:14px; }
+.lf-tries { display:inline-block; margin-left:9px; padding:1px 8px; border-radius:999px; font-size:11.5px; font-weight:600; vertical-align:1px; background:rgba(239,68,68,.16); color:#fca5a5; }
 .lf-item { display:flex;align-items:center;gap:13px;padding:13px 14px 13px 18px;border-radius:13px;font-size:14px;position:relative;overflow:hidden;border:1px solid var(--border);background:rgba(255,255,255,.03);animation:lfIn .28s cubic-bezier(.16,.8,.3,1) both;cursor:pointer;transition:transform .12s ease, box-shadow .15s ease, border-color .15s ease; }
 .lf-item:hover { transform:translateX(2px); }
 .lf-item.high:hover { box-shadow:0 4px 18px rgba(239,68,68,.18); }
@@ -4603,6 +4604,7 @@ async function pollAlerts() {
     (d.flags || []).forEach(f => {
         if (_flagSeen.has(f.id)) return;
         _flagSeen.add(f.id); _newFlag = true;
+        if (_flagDismissed.has(f.id)) return;
         if (_flagsPrimed && (f.severity === 'high' || f.severity === 'med')) {
             if (f.severity === 'high') _alertSev = 'high';
             else if (_alertSev !== 'high') _alertSev = 'med';
@@ -4686,7 +4688,24 @@ setInterval(() => { if (!document.hidden && _wxState === 'ok' && Date.now() - _w
 
 // Persistent flag banner on the Live Feed so student workers see banned/watch-listed
 // check-in attempts without opening the Arena Manager.
-let _flagDismissed = new Set();
+// Dismissed warnings are remembered in this browser, so a refresh or another page doesn't bring
+// them back (Nova keeps sending each warning for 10 minutes). Kept for 2 days, then forgotten.
+const _FLAG_DISMISS_KEY = 'nova-flag-dismissed';
+function _loadFlagDismissed() {
+    try {
+        const raw = JSON.parse(localStorage.getItem(_FLAG_DISMISS_KEY) || '{}') || {};
+        const cutoff = Date.now() - 2 * 86400000, keep = {};
+        Object.keys(raw).forEach(id => { if (raw[id] > cutoff) keep[id] = raw[id]; });
+        return keep;
+    } catch (e) { return {}; }
+}
+let _flagDismissedAt = _loadFlagDismissed();
+let _flagDismissed = new Set(Object.keys(_flagDismissedAt));
+function _rememberFlagDismissed(id) {
+    _flagDismissed.add(id);
+    _flagDismissedAt[id] = Date.now();
+    try { localStorage.setItem(_FLAG_DISMISS_KEY, JSON.stringify(_flagDismissedAt)); } catch (e) {}
+}
 let _lastFlagSig = '';
 function _flagWhen(f) {
     if (!f.at) return '';
@@ -4696,18 +4715,26 @@ function _flagWhen(f) {
 function renderLiveFlags(flags) {
     const box = document.getElementById('live-flags');
     if (!box) return;
-    const show = (flags || []).filter(f => (f.severity === 'high' || f.severity === 'med') && !_flagDismissed.has(f.id));
+    const live = (flags || []).filter(f => (f.severity === 'high' || f.severity === 'med') && !_flagDismissed.has(f.id));
+    // Several tries by the same person = one banner ("4 tries"), newest first; its X dismisses them all.
+    const groups = new Map();
+    live.forEach(f => {
+        const k = (f.kind || '') + '|' + (f.email || f.name || f.id);
+        const g = groups.get(k);
+        if (g) { g.ids.push(f.id); g.count++; } else groups.set(k, Object.assign({}, f, { ids: [f.id], count: 1 }));
+    });
+    const show = [...groups.values()];
     if (!show.length) {
         if (box.style.display !== 'none') { box.style.display = 'none'; box.innerHTML = ''; }
         _lastFlagSig = '';
         return;
     }
-    const sig = show.map(f => f.id).join('|');
+    const sig = show.map(f => f.ids.join(',')).join('|');
     // Same set of flags → only refresh the relative times in place. Re-rendering
     // the HTML every poll is what made the banner flicker/bounce, so we avoid it.
     if (sig === _lastFlagSig) {
         show.forEach(f => {
-            const t = box.querySelector('.lf-item[data-id="' + f.id + '"] .lf-time');
+            const t = box.querySelector('.lf-item[data-id="' + f.ids.join(',') + '"] .lf-time');
             if (t) t.textContent = _flagWhen(f);
         });
         return;
@@ -4721,14 +4748,16 @@ function renderLiveFlags(flags) {
             : (f.kind === 'watch' ? 'Watch-listed guest checked in — keep an eye out' : 'Sign-in flagged');
         const who = esc(f.name || 'Unknown') + (f.email ? ' &lt;' + esc(f.email) + '&gt;' : '');
         const when = _flagWhen(f);
-        return `<div class="lf-item ${sev}" data-id="${esc(f.id)}" data-email="${esc(f.email || '')}">
+        const ids = esc(f.ids.join(','));
+        const tries = f.count > 1 ? `<span class="lf-tries">${f.count} tries</span>` : '';
+        return `<div class="lf-item ${sev}" data-id="${ids}" data-email="${esc(f.email || '')}">
             <div class="lf-ico"><i class="fas ${ico}"></i></div>
             <div class="lf-body">
-                <div class="lf-title">${title}</div>
+                <div class="lf-title">${title}${tries}</div>
                 <div class="lf-sub">${who}${f.reason ? ' · ' + esc(f.reason) : ''}${(CAN_VIEW_STUDENTS && f.email) ? ' · <span style="color:#22d3ee;font-weight:600;">view profile</span>' : ''}</div>
             </div>
             <div class="lf-time">${when}</div>
-            <button class="lf-close" data-id="${esc(f.id)}" title="Dismiss" aria-label="Dismiss"><i class="fas fa-xmark"></i></button>
+            <button class="lf-close" data-id="${ids}" title="Dismiss" aria-label="Dismiss"><i class="fas fa-xmark"></i></button>
         </div>`;
     }).join('');
     box.style.display = 'flex';
@@ -4737,7 +4766,7 @@ function renderLiveFlags(flags) {
 document.addEventListener('click', function (e) {
     const btn = e.target.closest && e.target.closest('#live-flags .lf-close');
     if (!btn) return;
-    _flagDismissed.add(btn.dataset.id);
+    (btn.dataset.id || '').split(',').filter(Boolean).forEach(_rememberFlagDismissed);
     const item = btn.closest('.lf-item');
     if (item) item.remove();
     const box = document.getElementById('live-flags');
