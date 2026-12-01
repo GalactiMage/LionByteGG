@@ -1,0 +1,84 @@
+{# Team Check-In (varsity / JV after-hours) — modern look, shared by every kiosk.
+   Restyles the existing #varsityPanel (same fields, same buttons, same JS), and adds two small
+   info pieces: what Varsity vs JV can use, and the three steps. Include near the end of the page. #}
+<style>
+  #varsityPanel{ background:
+      radial-gradient(70% 45% at 50% 0%, rgba(168,85,247,.16), transparent 70%),
+      radial-gradient(60% 40% at 50% 100%, rgba(207,185,145,.10), transparent 70%),
+      rgba(6,8,16,.94) !important; }
+  #varsityPanel .v-panel{ position:relative; max-width:680px; padding:44px 44px 30px !important; border-radius:30px !important;
+    background:linear-gradient(180deg, rgba(24,28,48,.96), rgba(14,17,31,.97)) !important;
+    border:1.5px solid rgba(207,185,145,.28) !important; box-shadow:0 40px 100px -30px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.05) !important; text-align:center; }
+  #varsityPanel .v-panel::before{ content:"" !important; display:block !important; position:absolute; left:12%; right:12%; top:0; height:3px; border-radius:3px;
+    background:linear-gradient(90deg, transparent, #c9a8e8, var(--gold-bright,#E8D5A8), transparent); opacity:.9; }
+  /* emblem */
+  #varsityPanel .entry-badge.v-badge{ width:96px !important; height:96px !important; margin:0 auto 18px !important; border-radius:50% !important;
+    background:radial-gradient(circle at 50% 35%, rgba(207,185,145,.28), rgba(168,85,247,.12)) !important;
+    border:2px solid rgba(207,185,145,.55) !important; box-shadow:0 0 0 10px rgba(207,185,145,.06), 0 18px 40px -14px rgba(168,85,247,.55) !important; }
+  #varsityPanel .entry-badge.v-badge svg{ width:44px !important; height:44px !important; stroke:var(--gold-bright,#E8D5A8) !important; stroke-width:1.8 !important; }
+  #varsityPanel .eyebrow{ letter-spacing:.22em !important; color:#c9a8e8 !important; font-size:12.5px !important; }
+  #varsityPanel h1{ font-size:clamp(34px,5.4vw,48px) !important; letter-spacing:-.02em; margin:6px 0 8px !important; }
+  #varsityPanel .sub{ font-size:clamp(15px,2vw,18px) !important; color:var(--text-secondary,#C9C3B6) !important; margin-bottom:0 !important; }
+  /* Varsity vs JV */
+  .vt-tiers{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:24px 0 0; text-align:left; }
+  .vt-tier{ display:flex; align-items:center; gap:12px; padding:13px 15px; border-radius:16px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08); }
+  .vt-tier b{ display:block; font-size:15px; font-weight:800; color:var(--text-primary,#F3EFE6); }
+  .vt-tier small{ display:block; font-size:12.5px; color:var(--text-muted,#9A93A8); margin-top:2px; line-height:1.35; }
+  .vt-ic{ flex:none; width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; letter-spacing:.04em; }
+  .vt-tier.v .vt-ic{ color:#1B1706; background:linear-gradient(180deg,var(--gold-bright,#E8D5A8),var(--gold,#CFB991)); }
+  .vt-tier.j .vt-ic{ color:#ede4fb; background:linear-gradient(180deg,#a78bdb,#7c5cc4); }
+  /* fields: first + last side by side, everything bigger */
+  #varsityForm{ text-align:left; margin-top:24px; }
+  #varsityForm .vt-row{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  #varsityPanel .field{ margin-bottom:16px !important; }
+  #varsityPanel .field label{ font-size:13px !important; font-weight:700 !important; letter-spacing:.02em; color:var(--text-secondary,#C9C3B6) !important; margin-bottom:7px !important; }
+  #varsityPanel .field input{ height:64px !important; font-size:19px !important; border-radius:16px !important; }
+  #varsityPanel .field-hint{ font-size:12.5px !important; margin-top:7px !important; }
+  #varsityPanel .submit{ height:66px !important; border-radius:18px !important; font-size:18px !important; letter-spacing:.06em; margin-top:6px !important; }
+  #varsityPanel .banner{ border-radius:14px !important; text-align:left; }
+  #varsityPanel .banner.show{ margin-top:18px !important; }
+  /* steps */
+  .vt-steps{ display:flex; justify-content:center; gap:8px; margin:22px 0 4px; flex-wrap:wrap; }
+  .vt-steps span{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--text-muted,#9A93A8); }
+  .vt-steps b{ width:22px; height:22px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:11.5px; font-weight:900;
+    color:var(--gold-bright,#E8D5A8); border:1.5px solid rgba(207,185,145,.5); }
+  .vt-steps i{ width:18px; height:1.5px; background:rgba(255,255,255,.14); align-self:center; }
+  /* Back / Start over: a quiet footer instead of buttons squeezed above the form */
+  #varsityPanel .form-nav-row{ display:flex !important; justify-content:space-between !important; gap:12px; margin:18px 0 0 !important; }
+  #varsityPanel .form-nav-btn{ height:48px; padding:0 20px !important; border-radius:14px !important; font-size:15px !important; font-weight:700 !important; }
+  #varsityPanel .v-help{ margin-top:16px !important; font-size:13px !important; color:var(--text-muted,#9A93A8) !important; }
+  @media (max-width:560px){ .vt-tiers, #varsityForm .vt-row{ grid-template-columns:1fr; } #varsityPanel .v-panel{ padding:34px 22px 24px !important; } }
+</style>
+<script>
+(function(){
+  const IS_PC = {{ ((kiosk.type or 'console') == 'pc')|tojson }};   // PC kiosks pick a station; the console kiosk just checks them in
+  const panel = document.getElementById('varsityPanel'); if (!panel || panel.dataset.vt) return;
+  panel.dataset.vt = '1';
+  const card = panel.querySelector('.v-panel'), form = document.getElementById('varsityForm');
+  if (!card || !form) return;
+  // What each tier can use
+  const sub = card.querySelector('.sub');
+  if (sub && IS_PC){
+    const tiers = document.createElement('div'); tiers.className = 'vt-tiers';
+    tiers.innerHTML = '<div class="vt-tier v"><span class="vt-ic">VAR</span><span><b>Varsity</b><small>Any open station, including the Stage</small></span></div>'
+      + '<div class="vt-tier j"><span class="vt-ic">JV</span><span><b>JV</b><small>Any open Island station</small></span></div>';
+    sub.insertAdjacentElement('afterend', tiers);
+  }
+  // First + last name side by side
+  const f1 = document.getElementById('vFirst'), f2 = document.getElementById('vLast');
+  const fa = f1 && f1.closest('.field'), fb = f2 && f2.closest('.field');
+  if (fa && fb && fa.parentNode === form){
+    const row = document.createElement('div'); row.className = 'vt-row';
+    form.insertBefore(row, fa); row.appendChild(fa); row.appendChild(fb);
+  }
+  // The three steps, then Back / Start over at the bottom
+  const steps = document.createElement('div'); steps.className = 'vt-steps';
+  steps.innerHTML = IS_PC
+    ? '<span><b>1</b>Enter your roster info</span><i></i><span><b>2</b>Pick a station</span><i></i><span><b>3</b>It unlocks for you</span>'
+    : '<span><b>1</b>Enter your roster info</span><i></i><span><b>2</b>You’re checked in</span><i></i><span><b>3</b>Enjoy the room</span>';
+  form.insertAdjacentElement('afterend', steps);
+  const nav = card.querySelector('.form-nav-row');
+  if (nav) steps.insertAdjacentElement('afterend', nav);
+  const help = card.querySelector('.v-help'); if (help) card.appendChild(help);
+})();
+</script>
