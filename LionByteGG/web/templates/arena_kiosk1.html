@@ -1060,58 +1060,6 @@
       .pc-card:active:not([disabled]){ transform:scale(.97); }
       .pc-name{ font-weight:700; font-size:14px; }
       .pc-status{ font-size:11px; color:var(--text-secondary); }
-
-      /* ===== Floor map, design pass: bigger seats, calmer "in use", open counts, clear selection ===== */
-      #pcPickerPanel, #pcSuccessPanel{ width:min(96vw, 1000px); }
-      .arena-map{ max-width:none; padding:20px 32px 16px; border-width:2px; border-radius:28px; }
-      .arena-islands{ --seat: clamp(40px, calc((100cqw - 196px) / 10.4), 86px); gap:14px; }
-      .arena-island{ gap:8px; }
-      .arena-island .isl-seats{ gap:7px; padding:10px; border-radius:17px; }
-      .arena-island .isl-cap{ font-size:clamp(12px,1.6vw,16px); letter-spacing:.03em; }
-      .arena-island .isl-open{ font-size:clamp(10.5px,1.25vw,12.5px); font-weight:800; padding:3px 10px; border-radius:999px; white-space:nowrap;
-        color:#6ee7b7; background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.32); }
-      .arena-island .isl-open.none{ color:var(--text-muted); background:rgba(255,255,255,.03); border-color:var(--border-soft); }
-      .pc-seat{ border-radius:calc(var(--seat) * 0.24); font-size:calc(var(--seat) * 0.36); }
-      .pc-seat.available{ border-color:rgba(52,211,153,.78); color:#ecfdf5;
-        background:linear-gradient(165deg, rgba(52,211,153,.32), rgba(52,211,153,.08));
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 0 18px rgba(52,211,153,.22); }
-      /* in use: a calm grey seat with a small red dot (no big red X) */
-      .pc-seat.in-use{ border-color:rgba(148,163,184,.24); color:rgba(203,213,225,.5); background:rgba(148,163,184,.07); box-shadow:none; }
-      .pc-seat.in-use .s-num{ opacity:1; }
-      .pc-seat.in-use::after{ content:''; inset:auto; top:calc(var(--seat) * 0.12); right:calc(var(--seat) * 0.12); width:calc(var(--seat) * 0.15); height:calc(var(--seat) * 0.15);
-        border-radius:50%; background:#f87171; box-shadow:0 0 8px rgba(248,113,113,.65); font-size:0; text-shadow:none; }
-      .pc-seat.off{ opacity:.35; }
-      .seat-lock{ width:calc(var(--seat) * 0.3); height:calc(var(--seat) * 0.3); bottom:3px; right:3px; }
-      /* picked: gold with a check badge */
-      .pc-seat.selected::after{ content:'\2713'; position:absolute; top:-9px; right:-9px; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-        font-size:13px; font-weight:900; color:var(--gold-bright); background:#1B1706; border:2px solid var(--gold); box-shadow:0 4px 10px rgba(0,0,0,.4); }
-      .af-stage-grid{ --seat: clamp(38px, 5.4cqw, 60px); gap:12px; }
-      /* picked seat stays gold (this has to come after the .available rule above) */
-      .pc-seat.available.selected{ border-color:var(--gold); color:#1B1706; background:linear-gradient(180deg,var(--gold-bright),var(--gold));
-        box-shadow:0 0 0 3px var(--gold), 0 10px 26px rgba(0,0,0,.4); transform:translateY(-2px); }
-      /* use the tall kiosk screen: slightly taller seats, a bit more room between rows */
-      .arena-islands{ --seat: clamp(42px, calc((100cqw - 170px) / 10.3), 92px); gap:12px; }
-      .arena-islands .pc-seat{ height:calc(var(--seat) * 1.16); }
-      .arena-island .isl-seats{ gap:9px 8px; }
-      .arena-front{ margin-top:22px; padding-top:18px; }
-      .arena-front::before{ content:'Walkway'; position:absolute; top:-9px; left:50%; transform:translateX(-50%); padding:0 10px; font-size:10.5px; font-weight:800;
-        letter-spacing:.2em; text-transform:uppercase; color:var(--text-muted); background:#0c1322; }
-      /* legend: match the calmer in-use seat */
-      .lg-use{ position:relative; color:transparent !important; text-shadow:none !important; background:rgba(148,163,184,.08) !important; border-color:rgba(148,163,184,.28) !important; }
-      .lg-use::after{ content:''; position:absolute; top:4px; right:4px; width:6px; height:6px; border-radius:50%; background:#f87171; }
-      /* header count + footer selection + steps */
-      .pcpick-count{ display:inline-flex; align-items:center; gap:8px; margin-top:8px; padding:5px 12px; border-radius:999px; font-size:clamp(12px,1.5vw,14px); font-weight:800;
-        color:#a7f3d0; background:rgba(52,211,153,.1); border:1px solid rgba(52,211,153,.3); }
-      .pcpick-count i{ width:8px; height:8px; border-radius:50%; background:#34d399; box-shadow:0 0 8px rgba(52,211,153,.8); }
-      .pcpick-count.none{ color:#fcd34d; background:rgba(245,158,11,.1); border-color:rgba(245,158,11,.3); }
-      .pcpick-count.none i{ background:#f59e0b; box-shadow:none; }
-      .pcpick-sel{ flex:1; text-align:center; font-size:clamp(14px,1.8vw,18px); font-weight:700; color:var(--text-muted); }
-      .pcpick-sel b{ color:var(--gold-bright); font-weight:800; }
-      .pcpick-steps{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-top:16px; }
-      .pcpick-steps div{ display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:16px; font-size:clamp(12.5px,1.6vw,15px); font-weight:600; line-height:1.35;
-        color:var(--text-secondary); background:rgba(255,255,255,.025); border:1px solid var(--border-soft); }
-      .pcpick-steps b{ flex:none; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:900;
-        color:#1B1706; background:linear-gradient(180deg,var(--gold-bright),var(--gold)); }
       .pcpick-empty{ text-align:center; color:var(--text-muted); padding:40px; }
       .pcpick-foot{ display:flex; align-items:center; justify-content:space-between; margin-top:14px; gap:14px; }
       .kbtn{ padding:18px 34px; border-radius:16px; border:1.5px solid var(--border-strong); background:var(--surface-raised); color:var(--text-primary); font-weight:800; font-size:19px; cursor:pointer; font-family:inherit; }
@@ -1374,7 +1322,6 @@
           <div class="pcpick-head">
             <h2>Choose your station</h2>
             <p class="pcpick-sub">Click an open station to reserve it</p>
-            <span class="pcpick-count" id="pcOpenCount"><i></i><span>Loading stations…</span></span>
           </div>
           <div class="pcpick-legend">
             <span><i class="lg-mark lg-avail"></i>Available</span>
@@ -1385,15 +1332,9 @@
           </div>
         </div>
         <div class="pcpick-grid" id="pcGrid"></div>
-        <div class="pcpick-steps" aria-hidden="true">
-          <div><b>1</b><span>Pick a green station</span></div>
-          <div><b>2</b><span>Click Continue and enter your info</span></div>
-          <div><b>3</b><span>Head to your station. It unlocks for you</span></div>
-        </div>
         <div class="v-pick-banner" id="pcPickBanner"></div>
         <div class="pcpick-foot">
           <button class="kbtn kbtn-back" id="pcBack" type="button">← Back</button>
-          <div class="pcpick-sel" id="pcSelLabel">Click a green station</div>
           <button class="kbtn kbtn-primary" id="pcContinue" type="button" disabled>Continue →</button>
         </div>
       </div>
@@ -2858,12 +2799,7 @@
         const mine = mineName && p.name === mineName;
         return `<div class="pc-seat ${mine ? 'mine' : p.status}">${mine ? '<span class="pcs-you">YOU</span>' : ''}<span class="s-num">${s}</span>${mine ? '' : lock}</div>`;
       }).join('');
-      let openTag = '';
-      if (interactive){
-        const open = SEAT_ORDER.filter(s => ((isl[n] || {})[s] || {}).status === 'available').length;
-        openTag = `<div class="isl-open${open ? '' : ' none'}">${open ? open + ' open' : 'Full'}</div>`;
-      }
-      return `<div class="arena-island${n === 5 ? ' isl-new' : ''}" data-isl="${n}"><div class="isl-seats">${seats}</div><div class="isl-cap">Island ${n}</div>${openTag}</div>`;
+      return `<div class="arena-island${n === 5 ? ' isl-new' : ''}" data-isl="${n}"><div class="isl-seats">${seats}</div><div class="isl-cap">Island ${n}</div></div>`;
     }).join('');
     // Stage (varsity-only) — rendered as little squares in its real spot on the
     // floor map. Guests and JV see them locked (lock logo); varsity can pick an open one.
@@ -2988,11 +2924,6 @@
     const pcs = _pcsData.pcs || [];
     if (!pcs.length){ grid.innerHTML = '<div class="pcpick-empty">Loading stations\u2026</div>'; return; }
     grid.innerHTML = _arenaMapHtml({ interactive: true, mineName: null });
-    const _isl = _islandsFrom(pcs), _openN = Object.values(_isl).reduce((a, seats) => a + Object.values(seats).filter(p => p.status === 'available').length, 0);
-    const _cnt = document.getElementById('pcOpenCount');
-    if (_cnt){ _cnt.classList.toggle('none', !_openN); _cnt.querySelector('span').textContent = _openN ? (_openN + ' station' + (_openN === 1 ? '' : 's') + ' open right now') : 'All stations are in use right now'; }
-    const _sel = document.getElementById('pcSelLabel');
-    if (_sel) _sel.innerHTML = _selectedMachine ? ('Selected: <b>' + _escPc(_prettyStation(_selectedMachine.name)) + '</b>') : 'Click a green station';
     grid.querySelectorAll('button.pc-seat:not([disabled])').forEach(btn => btn.addEventListener('click', () => {
       _selectedMachine = { uuid: btn.dataset.uuid, name: btn.dataset.name };
       if (_bkAccepted !== _selectedMachine.uuid) _bkAccepted = null;
