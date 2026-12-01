@@ -212,7 +212,9 @@ def api_arena_student_reset():
 # A suspended student can't check in at a kiosk, sign in on a PC, redeem a booking code or
 # book online, and staff can't sign them in or book for them, until an admin lifts it.
 
-SUSPENDED_KIOSK_MESSAGE = "Your arena access is suspended. Please speak with a staff member at the front desk."
+SUSPENDED_KIOSK_MESSAGE = "Your arena access is on hold. Please see the staff member at the front desk."
+SUSPENDED_WELLNESS_KIOSK_MESSAGE = ("Your arena access is on hold because of refused wellness checks. Please meet with one of the "
+                                    "directors of the PNW Esports Program to get it lifted. A staff member at the front desk can help.")
 
 
 def _student_name_for(email):
@@ -1195,8 +1197,9 @@ def api_arena_alerts():
     wellness = []
     if has_perm('page.arena_wellness'):
         wellness = _wellness_with_timers(arena_db.list_active_wellness_checks())
+    from .arena_public import arena_help_requests
     resp = jsonify({"success": True, "kiosks": kiosks, "flags": _arena_recent_flags(8, since_minutes=10),
-                    "open_reports": open_reports, "wellness": wellness})
+                    "open_reports": open_reports, "wellness": wellness, "help": arena_help_requests(cfg, state)})
     resp.headers["Cache-Control"] = "no-store"
     return resp
 

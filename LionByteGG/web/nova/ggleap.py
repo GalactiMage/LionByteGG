@@ -2141,7 +2141,7 @@ def api_arena_kiosk_book():
     the arena check-in. Play time is unlimited — the PC frees when they log out."""
     from .arena_kiosk import _arena_kiosk_cfg, _clean_str, load_arena_config
     from .bookings import _booking_kiosk_overlay, _booking_upcoming_today
-    from .arena_public import _arena_name_check, _arena_name_mismatch_response, _signin_guard
+    from .arena_public import _arena_name_check, _arena_name_mismatch_response, _signin_guard, _blocked_reason
     cfg = load_arena_config()
     data = request.get_json(silent=True) or {}
     kid = _clean_str(data.get("kioskId") or data.get("kiosk_id") or "kiosk-1", 40)
@@ -2165,7 +2165,7 @@ def api_arena_kiosk_book():
 
     guard_ok, guard_msg = _signin_guard(cfg, email, name, kid, is_pc=True)
     if not guard_ok:
-        return jsonify({"success": False, "error": guard_msg, "blocked": True}), 403
+        return jsonify({"success": False, "error": guard_msg, "blocked": True, "reason": _blocked_reason(cfg, email)}), 403
     if _arena_name_check(cfg, email, name, kid):
         return _arena_name_mismatch_response()
 

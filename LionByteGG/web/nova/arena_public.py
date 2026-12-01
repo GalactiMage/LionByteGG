@@ -279,8 +279,7 @@ def _arena_name_mismatch_response():
     # must not reveal who they are.
     return jsonify({
         "success": False, "reason": "name_mismatch", "blocked": True,
-        "error": "The name you entered doesn't match our records for this email. "
-                 "Please see a student worker at the front desk.",
+        "error": "That name doesn't match our records. A staff member can help.",
     }), 403
 
 
@@ -292,17 +291,18 @@ def _signin_guard(cfg, email, name, kid, is_pc):
     # Suspensions (set by an admin) come first and can't be bypassed by any setting.
     susp = arena_db.suspension_active(email) if email else None
     if susp:
-        from .arena_people import SUSPENDED_KIOSK_MESSAGE
+        from .arena_people import SUSPENDED_KIOSK_MESSAGE, SUSPENDED_WELLNESS_KIOSK_MESSAGE, WELLNESS_SUSPENDER
         _arena_add_flag("suspended", "high", email, name, kid, kcfg,
                         f"Suspended account (by {susp.get('suspended_by') or 'an admin'})")
-        return False, SUSPENDED_KIOSK_MESSAGE
+        wellness = (susp.get("suspended_by") or "") == WELLNESS_SUSPENDER
+        return False, SUSPENDED_WELLNESS_KIOSK_MESSAGE if wellness else SUSPENDED_KIOSK_MESSAGE
     # Ban / watch list applies even when the numeric guards are turned off.
     w = _arena_watch_entry(cfg, email)
     if w:
         if (w.get("mode") or "watch") == "ban":
             _arena_add_flag("ban", "high", email, name, kid, kcfg, w.get("reason") or "Banned email attempted check-in")
             g = cfg.get("signin_guard") or {}
-            return False, (g.get("ban_message") or "").strip() or "Please see the front desk to check in."
+            return False, (g.get("ban_message") or "").strip() or "Please see the staff member at the front desk to check in."
         _arena_add_flag("watch", "med", email, name, kid, kcfg, w.get("reason") or "Watch-listed guest checked in")
         # watched ? allowed, but the desk is alerted
     g = cfg.get("signin_guard") or {}
@@ -337,6 +337,98 @@ def _signin_guard(cfg, email, name, kid, is_pc):
     return True, None
 
 
+def _blocked_reason(cfg, email):
+    """Why a kiosk check-in was blocked, for the kiosk's friendly notice:
+    'suspended_wellness' | 'suspended' | 'banned' | 'limit'."""
+    email = _norm_email(email)
+    susp = arena_db.suspension_active(email) if email else None
+    if susp:
+        from .arena_people import WELLNESS_SUSPENDER
+        return "suspended_wellness" if (susp.get("suspended_by") or "") == WELLNESS_SUSPENDER else "suspended"
+    w = _arena_watch_entry(cfg, email) if email else None
+    if w and (w.get("mode") or "watch") == "ban":
+        return "banned"
+    return "limit"
+
+
+# -- Kiosk "Need help?" button ------------------------------------------------
+HELP_TTL_S = 30 * 60          # an unanswered request drops off staff screens after 30 min
+HELP_REASONS = {"", "suspended", "suspended_wellness", "banned", "name_mismatch"}
+
+
+def _help_active(h):
+    try:
+        return bool(h) and (datetime.now(timezone.utc) - datetime.fromisoformat(h["at"])).total_seconds() < HELP_TTL_S
+    except Exception:
+        return False
+
+
+def arena_help_requests(cfg=None, state=None):
+    """Open help requests from the kiosks, newest first (for Arena Staff alerts)."""
+    cfg = cfg or load_arena_config()
+    state = state if state is not None else load_arena_state()
+    out = []
+    for kid in cfg.get("kiosks", {}):
+        h = (state.get(kid) or {}).get("help")
+        if _help_active(h):
+            kcfg = _arena_kiosk_cfg(cfg, kid)
+            out.append({"kid": kid, "id": h["id"], "at": h["at"], "reason": h.get("reason", ""),
+                        "label": kcfg.get("label") or kid, "room": kcfg.get("room") or ""})
+    return sorted(out, key=lambda x: x["at"], reverse=True)
+
+
+@app.route('/api/arena/kiosk/<kid>/help', methods=['GET', 'POST'])
+def api_arena_kiosk_help(kid):
+    """Public (kiosk): ask for a staff member (POST), or check on the request (GET).
+    One open request per kiosk; pressing again while it's open doesn't make another."""
+    cfg = load_arena_config()
+    if kid not in cfg.get("kiosks", {}):
+        return jsonify({"success": False, "error": "Unknown kiosk"}), 404
+    state = load_arena_state()
+    ks = state.setdefault(kid, {})
+    h = ks.get("help")
+    if request.method == 'POST':
+        reason = _clean_str((request.get_json(silent=True) or {}).get("reason"), 30)
+        reason = reason if reason in HELP_REASONS else ""
+        if not _help_active(h):
+            h = ks["help"] = {"id": uuid.uuid4().hex[:12], "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "reason": reason}
+            ks.pop("help_ack", None)
+            save_arena_state(state)
+            label = _arena_kiosk_cfg(cfg, kid).get("label") or kid
+            try:
+                arena_db.log_staff_action("Kiosk", "kiosk_help", label, f"Someone at {label} asked for help"
+                                          + (f" ({reason.replace('_', ' ')})" if reason else ""))
+            except Exception:
+                pass
+    ack = ks.get("help_ack") or {}
+    try:
+        acked = bool(ack) and (datetime.now(timezone.utc) - datetime.fromisoformat(ack["at"])).total_seconds() < 120
+    except Exception:
+        acked = False
+    return jsonify({"success": True, "pending": _help_active(h), "on_the_way": acked})
+
+
+@app.route('/api/arena/kiosk/<kid>/help/dismiss', methods=['POST'])
+@api_perm_required('page.arena_live')
+def api_arena_kiosk_help_dismiss(kid):
+    """Staff: handled. Clears the alert for everyone and tells the kiosk someone is on the way."""
+    state = load_arena_state()
+    ks = state.setdefault(kid, {})
+    had = ks.pop("help", None)
+    _u = session.get('dashboard_user') or {}
+    staff = _u.get('display_name') or _u.get('username') or 'Staff'
+    ks["help_ack"] = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "by": staff}
+    save_arena_state(state)
+    if had:
+        cfg = load_arena_config()
+        label = _arena_kiosk_cfg(cfg, kid).get("label") or kid
+        try:
+            arena_db.log_staff_action(staff, "kiosk_help_answered", label, f"Answered the help request at {label}")
+        except Exception:
+            pass
+    return jsonify({"success": True})
+
+
 @app.route('/api/arena/signin', methods=['POST'])
 def api_arena_signin():
     """Public: log a visitor entering the arena from a kiosk."""
@@ -365,7 +457,7 @@ def api_arena_signin():
 
     guard_ok, guard_msg = _signin_guard(cfg, email, name, kid, is_pc=False)
     if not guard_ok:
-        return jsonify({"success": False, "error": guard_msg, "blocked": True}), 403
+        return jsonify({"success": False, "error": guard_msg, "blocked": True, "reason": _blocked_reason(cfg, email)}), 403
     if _arena_name_check(cfg, email, name, kid):
         return _arena_name_mismatch_response()
 

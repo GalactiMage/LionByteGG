@@ -701,6 +701,9 @@ input.ar-select::-webkit-calendar-picker-indicator { filter:invert(.7); cursor:p
 @media (max-width:768px){ .ar-alert-stack { top:auto; bottom:calc(12px + env(safe-area-inset-bottom)); left:12px; right:12px; width:auto; max-width:none; } }
 .ar-alert { background:var(--surface); border:1px solid rgba(239,68,68,.45); border-left:4px solid #ef4444; border-radius:12px; padding:14px 15px; box-shadow:0 12px 34px rgba(0,0,0,.5); animation:arenaFadeUp .3s ease; }
 .ar-alert .aa-top { display:flex; align-items:center; gap:10px; }
+.ar-alert.aa-help { border-color:rgba(34,211,238,.5); border-left-color:#22d3ee; }
+.ar-alert.aa-help .aa-ico { background:rgba(34,211,238,.15); color:#67e8f9; }
+.ar-alert .aa-why { margin-top:4px; font-size:12.5px; color:#fcd34d; line-height:1.4; }
 .ar-alert .aa-ico { width:34px; height:34px; border-radius:9px; background:rgba(239,68,68,.15); color:#f87171; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
 .ar-alert .aa-title { font-weight:700; font-size:14px; }
 .ar-alert .aa-sub { font-size:12px; color:var(--text-secondary); margin-top:2px; }
@@ -4616,6 +4619,7 @@ async function pollAlerts() {
     _flagsPrimed = true;
     if (_newFlag && document.getElementById('flags-list')) loadFlags();
     renderLiveFlags(d.flags || []);
+    if (Array.isArray(d.help)) renderHelpAlerts(d.help);
     if (typeof d.open_reports === 'number') updateReportsBadge(d.open_reports);
     if (Array.isArray(d.wellness)) {
         _wcNoteTimers(d.wellness);
@@ -4794,6 +4798,69 @@ function showLockAlert(k, quiet) {
         + unlockBtn + '</div>';
     stack.appendChild(el);
     if (!quiet) { try { playFlagAlert('high'); } catch (e) {} }   // audible cue that a kiosk locked
+}
+// ── Kiosk "Need help?" requests: a card on every Arena Staff screen + 5 beeps, until someone dismisses it ──
+const HELP_REASON_TEXT = {
+    suspended: 'A suspended student needs to talk with staff',
+    suspended_wellness: 'Suspended after wellness refusals. They need to meet with a director',
+    banned: 'A banned student is at the kiosk',
+    name_mismatch: 'Their name didn’t match our records',
+};
+const _HELP_BEEPED_KEY = 'nova-help-beeped';
+function _helpBeeped() { try { return JSON.parse(localStorage.getItem(_HELP_BEEPED_KEY) || '[]') || []; } catch (e) { return []; } }
+function _markHelpBeeped(id) {
+    try { const a = _helpBeeped().filter(x => x !== id); a.push(id); localStorage.setItem(_HELP_BEEPED_KEY, JSON.stringify(a.slice(-40))); } catch (e) {}
+}
+function playHelpBeeps() {
+    const ctx = _ensureAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+    for (let i = 0; i < 5; i++) {                       // five clear beeps, 0.32 s apart
+        const t = now + i * 0.32, o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(i % 2 ? 880 : 988, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.9, t + 0.012);
+        g.gain.setValueAtTime(0.9, t + 0.14);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+        o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.22);
+    }
+}
+function _helpCardHTML(h) {
+    const why = HELP_REASON_TEXT[h.reason] || '';
+    const ago = (typeof durationSince === 'function') ? durationSince(h.at) : '';
+    return '<div class="aa-top"><div class="aa-ico"><i class="fas fa-hand"></i></div>'
+        + '<div style="min-width:0;"><div class="aa-title">Someone at ' + esc(h.label) + ' needs help</div>'
+        + '<div class="aa-sub">' + esc(h.room || 'Kiosk') + ' · <span class="aa-ago" data-at="' + esc(h.at) + '">' + esc(ago === 'just now' ? ago : (ago ? ago + ' ago' : '')) + '</span></div>'
+        + (why ? '<div class="aa-why">' + esc(why) + '</div>' : '') + '</div></div>'
+        + '<div class="aa-actions"><button class="ar-btn ar-btn-primary" onclick="dismissHelp(\'' + esc(h.kid) + '\',\'' + esc(h.id) + '\')"><i class="fas fa-check"></i> Dismiss</button></div>';
+}
+function renderHelpAlerts(list) {
+    const stack = document.getElementById('ar-alert-stack');
+    if (!stack) return;
+    const ids = new Set(list.map(h => 'help-' + h.id));
+    stack.querySelectorAll('.ar-alert.aa-help').forEach(el => { if (!ids.has(el.id)) el.remove(); });   // answered elsewhere
+    const beeped = new Set(_helpBeeped());
+    let beep = false;
+    list.forEach(h => {
+        let el = document.getElementById('help-' + h.id);
+        if (!el) {
+            el = document.createElement('div');
+            el.className = 'ar-alert aa-help'; el.id = 'help-' + h.id;
+            el.innerHTML = _helpCardHTML(h);
+            stack.insertBefore(el, stack.firstChild);
+            if (!beeped.has(h.id)) { beep = true; _markHelpBeeped(h.id); }
+        } else {
+            const a = el.querySelector('.aa-ago');
+            if (a && typeof durationSince === 'function') { const d = durationSince(h.at); a.textContent = d === 'just now' ? d : d + ' ago'; }
+        }
+    });
+    if (beep) { try { playHelpBeeps(); } catch (e) {} }
+}
+async function dismissHelp(kid, id) {
+    const el = document.getElementById('help-' + id); if (el) el.remove();
+    try { await fetch('/api/arena/kiosk/' + encodeURIComponent(kid) + '/help/dismiss', { method: 'POST' }); }
+    catch (e) { toast('Could not reach Nova. Try again.', 'error'); }
 }
 function removeLockAlert(id) { const el = document.getElementById('alert-' + id); if (el) el.remove(); }
 function dismissAlert(id) { removeLockAlert(id); }
@@ -5853,6 +5920,7 @@ const SLOG_EXTRA_LABEL = {
     incident_emailed: 'Incident emailed', incident_emailed_directors: 'Emailed to directors', student_suspend: 'Student suspended',
     student_unsuspend: 'Suspension lifted', wellness_auto_lock: 'Station auto-locked',
     student_emailed: 'Emailed student', student_records_cleared: 'Cleared records',
+    kiosk_help: 'Kiosk help request', kiosk_help_answered: 'Answered kiosk help', wellness_auto_suspend: 'Auto-suspended (wellness)', wellness_left_arena: 'Left the arena (wellness)',
 };
 function _slogLabel(type) {
     const t = String(type || '');
@@ -9039,7 +9107,7 @@ if (CAN_VIEW_STUDENTS) {
 }
 
 // Expose only the handlers referenced by inline HTML (keeps everything else off the global scope)
-Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, pfMoreToggle, pfMoreClose, clearProfileRecords, pfCopyEmail, openStudentEmail, closeStudentEmail, semSetTab, semUseTemplate, sendStudentEmail, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
+Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, pfMoreToggle, pfMoreClose, clearProfileRecords, dismissHelp, pfCopyEmail, openStudentEmail, closeStudentEmail, semSetTab, semUseTemplate, sendStudentEmail, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
 
 // Refresh immediately when the tab regains focus (polling pauses while hidden to save resources)
 document.addEventListener('visibilitychange', () => {

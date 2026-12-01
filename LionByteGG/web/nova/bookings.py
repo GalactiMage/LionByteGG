@@ -731,10 +731,13 @@ def api_booking_redeem():
         return jsonify({"success": False, "reason": "not_found", "error": msg}), 404
     _login_register_success(key)
     from .arena_public import _arena_watch_entry
-    if arena_db.suspension_active(bk.get("email")):
+    _susp = arena_db.suspension_active(bk.get("email"))
+    if _susp:
+        from .arena_people import SUSPENDED_KIOSK_MESSAGE, SUSPENDED_WELLNESS_KIOSK_MESSAGE, WELLNESS_SUSPENDER
         _arena_add_flag("suspended", "high", bk.get("email"), bk.get("name"), kid, kcfg, "Suspended account tried to use a booking code")
-        return jsonify({"success": False, "reason": "suspended",
-                        "error": "Your arena access is suspended. Please speak with a staff member at the front desk."}), 403
+        _wc = (_susp.get("suspended_by") or "") == WELLNESS_SUSPENDER
+        return jsonify({"success": False, "reason": "suspended_wellness" if _wc else "suspended",
+                        "error": SUSPENDED_WELLNESS_KIOSK_MESSAGE if _wc else SUSPENDED_KIOSK_MESSAGE}), 403
     _w = _arena_watch_entry(cfg, bk.get("email"))
     if _w and (_w.get("mode") or "watch") == "ban":
         _arena_add_flag("ban", "high", bk.get("email"), bk.get("name"), kid, kcfg, "Banned email tried to use a booking code")

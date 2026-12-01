@@ -1,0 +1,212 @@
+{# Shared by every kiosk (PC + console): the "Need help?" button in the top bar, and the friendly
+   notice a student sees when Nova can't check them in (suspended, wellness suspension, banned).
+   Asking for help puts an alert (with 5 beeps) on every Arena Staff screen until someone dismisses it;
+   the kiosk then shows "A staff member is on the way". Uses the .nmx-* card style from
+   _arena_name_check.html, so include this after it. #}
+<style>
+  .khelp-btn{ display:inline-flex; align-items:center; gap:9px; height:46px; padding:0 16px 0 13px; margin-right:10px; border-radius:14px; cursor:pointer;
+    border:1.5px solid var(--border-strong, rgba(207,185,145,.35)); background:linear-gradient(155deg, var(--surface-raised,#161D33), var(--navy-2,#0E1730));
+    color:var(--text-primary,#F3EFE6); font:700 15px/1 'Inter', system-ui, sans-serif; box-shadow:0 4px 12px rgba(0,0,0,.3);
+    transition:border-color .15s, transform .15s, background .15s; -webkit-tap-highlight-color:transparent; }
+  .khelp-btn:hover{ border-color:var(--gold,#CFB991); transform:translateY(-1px); }
+  .khelp-btn:active{ transform:scale(.97); }
+  .khelp-btn svg{ width:20px; height:20px; flex:none; color:var(--gold-bright,#E8D5A8); }
+  .khelp-btn .dot{ display:none; width:9px; height:9px; border-radius:50%; background:#34D399; box-shadow:0 0 0 0 rgba(52,211,153,.6); animation:khelpPing 1.6s ease-out infinite; }
+  .khelp-btn.pending{ border-color:rgba(52,211,153,.55); background:linear-gradient(155deg, rgba(52,211,153,.16), rgba(52,211,153,.05)); }
+  .khelp-btn.pending .dot{ display:block; }
+  .khelp-btn.pending svg{ display:none; }
+  @keyframes khelpPing{ 0%{ box-shadow:0 0 0 0 rgba(52,211,153,.55); } 80%,100%{ box-shadow:0 0 0 10px rgba(52,211,153,0); } }
+  .topbar .khelp-right{ display:flex; align-items:center; }
+  /* help sheet + blocked notice share the name-check card style */
+  .khelp-ov{ z-index:9150; }
+  /* the same buttons on every kiosk (the console kiosk has no gold button style of its own) */
+  .nmx-card .kbtn{ border-radius:16px; border:1.5px solid var(--border-strong, rgba(207,185,145,.35)); font-weight:800; cursor:pointer; font-family:inherit; }
+  .nmx-card .kbtn-primary{ background:linear-gradient(180deg, var(--gold-bright,#E8D5A8), var(--gold,#CFB991)); color:#1B1706; border-color:transparent; }
+  .nmx-card .kbtn-primary:disabled{ opacity:.6; cursor:default; }
+  .nmx-card .kbtn-back{ background:transparent; color:var(--text-primary,#F3EFE6); border-color:var(--border-soft, rgba(255,255,255,.14)); }
+  .nmx-card .khelp-row{ display:flex; gap:12px; margin-top:6px; }
+  .nmx-card .khelp-row .kbtn{ flex:1; margin:0; padding:17px 18px; font-size:18px; }
+  .nmx-ico.ok{ color:#6EE7B7; background:radial-gradient(circle at 50% 35%, rgba(52,211,153,.22), rgba(52,211,153,.06)); border-color:rgba(52,211,153,.45); box-shadow:0 0 0 8px rgba(52,211,153,.05); }
+  .nmx-ico.hold{ color:#FCA5A5; background:radial-gradient(circle at 50% 35%, rgba(239,68,68,.2), rgba(239,68,68,.05)); border-color:rgba(239,68,68,.42); box-shadow:0 0 0 8px rgba(239,68,68,.05); }
+  .nmx-card .khelp-note{ margin-top:14px; font-size:14px; color:var(--text-muted,#8A8473); }
+  .nmx-card .khelp-sent{ display:none; align-items:center; justify-content:center; gap:10px; margin-top:4px; padding:14px 16px; border-radius:14px;
+    font-size:16.5px; font-weight:600; color:#A7F3D0; background:rgba(52,211,153,.1); border:1px solid rgba(52,211,153,.35); }
+  .nmx-card .khelp-sent.on{ display:flex; }
+</style>
+
+<!-- "Need help?" confirm / sent -->
+<div class="nmx-ov khelp-ov" id="khelpSheet" role="dialog" aria-modal="true" aria-labelledby="khelpTitle">
+  <div class="nmx-card">
+    <div class="nmx-ico ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v1M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></svg></div>
+    <div class="nmx-eyebrow">Need a hand?</div>
+    <h3 id="khelpTitle">Get a staff member</h3>
+    <p id="khelpBody">We'll let the staff at the front desk know, and someone will come over to help you.</p>
+    <div class="khelp-sent" id="khelpSent"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span id="khelpSentTxt">Staff have been notified. Someone will be right with you.</span></div>
+    <div class="khelp-row" id="khelpRow" style="margin-top:26px;">
+      <button class="kbtn kbtn-back" id="khelpCancel" type="button">Never mind</button>
+      <button class="kbtn kbtn-primary" id="khelpGo" type="button">Call a staff member</button>
+    </div>
+    <div class="khelp-note" id="khelpNote"></div>
+  </div>
+</div>
+
+<!-- Friendly notice when a check-in is blocked -->
+<div class="nmx-ov khelp-ov" id="kblock" role="alertdialog" aria-modal="true" aria-labelledby="kblockTitle" aria-describedby="kblockBody">
+  <div class="nmx-card">
+    <div class="nmx-ico hold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/></svg></div>
+    <div class="nmx-eyebrow" id="kblockEyebrow">Access on hold</div>
+    <h3 id="kblockTitle">Your arena access is on hold</h3>
+    <p id="kblockBody">Please see the staff member at the front desk.</p>
+    <div class="khelp-sent" id="kblockSent"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Staff have been notified. Someone will be right with you.</span></div>
+    <div class="khelp-row" id="kblockRow" style="margin-top:26px;">
+      <button class="kbtn kbtn-back" id="kblockOk" type="button">Back</button>
+      <button class="kbtn kbtn-primary" id="kblockHelp" type="button">Get a staff member</button>
+    </div>
+    <div class="nmx-timer"><i id="kblockBar"></i></div>
+    <div class="nmx-foot">This message closes automatically.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const KID = {{ (kiosk.kiosk_id or '')|tojson }};
+  if (!KID) return;
+  const $ = id => document.getElementById(id);
+  let pending = false, pollT = null, sheetT = null;
+
+  // ---- the button, next to the staff shield in the top bar
+  function mountButton(){
+    const admin = $('adminBtn'); if (!admin || $('khelpBtn')) return;
+    const wrap = document.createElement('div'); wrap.className = 'khelp-right';
+    admin.parentNode.insertBefore(wrap, admin);
+    wrap.innerHTML = '<button type="button" class="khelp-btn" id="khelpBtn" aria-label="Need help? Get a staff member">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4.1"/><path d="M12 17.6h.01"/></svg>'
+      + '<span class="dot"></span><span id="khelpBtnTxt">Need help?</span></button>';
+    wrap.appendChild(admin);
+    $('khelpBtn').addEventListener('click', openSheet);
+  }
+  function setPending(on, text){
+    pending = !!on;
+    const b = $('khelpBtn'); if (!b) return;
+    b.classList.toggle('pending', pending || !!text);
+    $('khelpBtnTxt').textContent = text || (pending ? 'Help is on the way' : 'Need help?');
+  }
+
+  // ---- asking for help
+  async function sendHelp(reason){
+    try {
+      const r = await fetch('/api/arena/kiosk/' + encodeURIComponent(KID) + '/help', { method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ reason: reason || '' }) });
+      const d = await r.json();
+      if (!d.success) return false;
+      setPending(true); startPoll();
+      return true;
+    } catch (e) { return false; }
+  }
+  function startPoll(){
+    clearInterval(pollT);
+    pollT = setInterval(async () => {
+      try {
+        const d = await (await fetch('/api/arena/kiosk/' + encodeURIComponent(KID) + '/help', { cache:'no-store' })).json();
+        if (d.on_the_way){ clearInterval(pollT); setPending(false, 'A staff member is on the way'); setTimeout(() => setPending(false), 60000); }
+        else if (!d.pending){ clearInterval(pollT); setPending(false); }
+      } catch (e) {}
+    }, 6000);
+  }
+  function closeSheet(){ $('khelpSheet').classList.remove('show'); clearTimeout(sheetT); }
+  function openSheet(){
+    try { if (window._arenaNameMismatchClose) window._arenaNameMismatchClose(); } catch (e) {}
+    const sent = pending;
+    $('khelpSent').classList.toggle('on', sent);
+    $('khelpRow').style.display = sent ? 'none' : '';
+    $('khelpBody').style.display = sent ? 'none' : '';
+    $('khelpTitle').textContent = sent ? 'Help is on the way' : 'Get a staff member';
+    $('khelpNote').textContent = '';
+    $('khelpSheet').classList.add('show');
+    clearTimeout(sheetT); sheetT = setTimeout(closeSheet, sent ? 6000 : 30000);
+  }
+  $('khelpCancel').addEventListener('click', closeSheet);
+  $('khelpSheet').addEventListener('click', e => { if (e.target.id === 'khelpSheet') closeSheet(); });
+  $('khelpGo').addEventListener('click', async () => {
+    const go = $('khelpGo'); go.disabled = true; go.textContent = 'Sending…';
+    const ok = await sendHelp('');
+    go.disabled = false; go.textContent = 'Call a staff member';
+    if (!ok){ $('khelpNote').textContent = 'That didn’t go through. Please walk over to the front desk.'; return; }
+    $('khelpTitle').textContent = 'Help is on the way';
+    $('khelpBody').style.display = 'none'; $('khelpRow').style.display = 'none'; $('khelpSent').classList.add('on');
+    clearTimeout(sheetT); sheetT = setTimeout(closeSheet, 6000);
+  });
+
+  // ---- friendly notice when Nova can't check someone in
+  const NOTICES = {
+    suspended: { eyebrow:'Access on hold', title:'Your arena access is on hold', body:'Please see the staff member at the front desk.' },
+    suspended_wellness: { eyebrow:'Access on hold', title:'Your arena access is on hold',
+      body:'Because of refused wellness checks, please meet with one of the directors of the PNW Esports Program to get it lifted. A staff member at the front desk can help you set that up.' },
+    banned: { eyebrow:'Front desk', title:'Please see the front desk', body:'' },
+  };
+  let blockT = null, blockAnim = null, blockReason = '';
+  function closeBlock(){ $('kblock').classList.remove('show'); clearTimeout(blockT); try { if (blockAnim) blockAnim.cancel(); } catch (e) {} }
+  window._arenaBlocked = function(reason, message){
+    const n = NOTICES[reason]; if (!n) return false;
+    blockReason = reason;
+    try { if (typeof hideBanner === 'function') hideBanner(); } catch (e) {}
+    try { if (typeof hidePickBanner === 'function') hidePickBanner(); } catch (e) {}
+    try { if (typeof playScanErrorSound === 'function') playScanErrorSound(); } catch (e) {}
+    $('kblockEyebrow').textContent = n.eyebrow;
+    $('kblockTitle').textContent = n.title;
+    $('kblockBody').textContent = n.body || message || 'Please see the staff member at the front desk.';
+    $('kblockSent').classList.toggle('on', pending);
+    $('kblockRow').style.display = '';
+    $('kblockHelp').style.display = pending ? 'none' : '';
+    $('kblock').classList.add('show');
+    const SECS = 30;
+    clearTimeout(blockT); blockT = setTimeout(closeBlock, SECS * 1000);
+    try { if (blockAnim) blockAnim.cancel(); blockAnim = $('kblockBar').animate([{ transform:'scaleX(1)' }, { transform:'scaleX(0)' }], { duration: SECS * 1000, easing:'linear', fill:'forwards' }); } catch (e) {}
+    setTimeout(() => { try { $('kblockOk').focus(); } catch (e) {} }, 60);
+    return true;
+  };
+  $('kblockOk').addEventListener('click', closeBlock);
+  $('kblockHelp').addEventListener('click', async () => {
+    const b = $('kblockHelp'); b.disabled = true; b.textContent = 'Sending…';
+    const ok = await sendHelp(blockReason);
+    b.disabled = false; b.textContent = 'Get a staff member';
+    if (ok){ b.style.display = 'none'; $('kblockSent').classList.add('on'); clearTimeout(blockT); blockT = setTimeout(closeBlock, 8000); }
+  });
+  // The name-mismatch card gets the same "Get a staff member" button.
+  (function addNameMismatchHelp(){
+    const ok = $('nmxOk'); if (!ok || $('nmxHelp')) return;
+    const row = document.createElement('div'); row.className = 'khelp-row';
+    ok.parentNode.insertBefore(row, ok);
+    ok.classList.remove('kbtn-primary'); ok.classList.add('kbtn-back'); ok.textContent = 'Back';
+    row.appendChild(ok);
+    const h = document.createElement('button'); h.type = 'button'; h.id = 'nmxHelp'; h.className = 'kbtn kbtn-primary'; h.textContent = 'Get a staff member';
+    row.appendChild(h);
+    h.addEventListener('click', async () => {
+      h.disabled = true; h.textContent = 'Sending…';
+      const sent = await sendHelp('name_mismatch');
+      h.disabled = false; h.textContent = sent ? 'Staff notified ✓' : 'Get a staff member';
+      if (sent) h.disabled = true;
+    });
+  })();
+
+  // Every kiosk check-in path (form, PC booking, booking code) reports *why* it was blocked;
+  // show the matching friendly notice whichever path it came from.
+  const WATCH = /\/api\/arena\/(signin|kiosk\/book|booking\/redeem)(\?|$)/;
+  const _fetch = window.fetch.bind(window);
+  window.fetch = function(input, init){
+    const p = _fetch(input, init);
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (WATCH.test(url)) p.then(r => r.clone().json()).then(d => {
+        if (d && !d.success && NOTICES[d.reason]) setTimeout(() => window._arenaBlocked(d.reason, d.error), 80);
+      }).catch(() => {});
+    } catch (e) {}
+    return p;
+  };
+
+  mountButton();
+  // A request still open from before a reload? Show it.
+  fetch('/api/arena/kiosk/' + encodeURIComponent(KID) + '/help', { cache:'no-store' }).then(r => r.json())
+    .then(d => { if (d.pending){ setPending(true); startPoll(); } }).catch(() => {});
+})();
+</script>
