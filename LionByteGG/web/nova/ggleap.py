@@ -1836,6 +1836,59 @@ def _reconcile_pc_locks():
 # Pure local timestamp math on every loop tick (no extra GGLeap calls) — the
 # only GGLeap call this ever makes is the already-throttled screen-lock, and
 # only the moment a grace period genuinely expires.
+def _wellness_upcoming(cfg):
+    """Players whose wellness check comes up within the next `upcoming_minutes`, soonest first.
+    Uses exactly the reconciler's rules (tier hours from the logged-in time, verified student,
+    kiosk PC that's logged in, no check already open) and skips anyone whose check would land
+    after today's closing time. Read-only: never creates or changes a check."""
+    from .arena_kiosk import _arena_is_open_now, _arena_today_entry, _parse_hhmm
+    wc = cfg.get("wellness") or {}
+    if not wc.get("enabled") or not _arena_is_open_now(cfg):
+        return []
+    try:
+        within_s = max(5, min(120, int(wc.get("upcoming_minutes", 30) or 30))) * 60
+    except (TypeError, ValueError):
+        within_s = 1800
+    thresholds = {"varsity": wc.get("varsity_hours", 4), "jv": wc.get("jv_hours", 3), "general": wc.get("general_hours", 2)}
+    now = datetime.now()
+    close_dt = None
+    try:
+        entry, _ = _arena_today_entry(cfg, now)
+        day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        close_dt = day0 + timedelta(hours=_parse_hhmm(entry.get("end"), 24.0))
+    except Exception:
+        pass
+    try:
+        pcs = {p.get("uuid"): p for p in (_fetch_ggleap_status(max_age=_ggleap_cache_ttl()).get("pcs") or [])}
+    except Exception:
+        return []
+    busy = {c.get("machine_uuid") for c in arena_db.list_active_wellness_checks()}
+    out = []
+    for uid, occ in list(_arena_pc_occupants.items()):
+        p = pcs.get(uid)
+        if not p or uid in busy or not _is_kiosk_pc(p.get("name", "")):
+            continue
+        if p.get("state") != "UserLoggedIn" or not occ.get("email") or not occ.get("logged_in_at"):
+            continue
+        tier = occ.get("tier") or "general"
+        try:
+            started = datetime.fromisoformat(occ["logged_in_at"])
+            due = started + timedelta(hours=float(thresholds.get(tier, thresholds["general"])))
+        except Exception:
+            continue
+        left = (due - now).total_seconds()
+        if left > within_s or left < -90:          # not soon yet / the reconciler is about to open it
+            continue
+        if close_dt and due > close_dt:
+            continue                                # the arena closes first, so no check today
+        out.append({"uuid": uid, "machine_name": p.get("name", ""), "student_name": occ.get("name", ""),
+                    "tier": tier, "due_at": due.isoformat(timespec="seconds"), "due_in_s": max(0, int(left)),
+                    "playing_s": max(0, int((now - started).total_seconds())),
+                    "limit_s": int(float(thresholds.get(tier, thresholds["general"])) * 3600)})
+    out.sort(key=lambda x: x["due_in_s"])
+    return out
+
+
 def _reconcile_wellness_checks():
     from .arena_kiosk import _arena_is_open_now, load_arena_config
     from .arena_public import _norm_email

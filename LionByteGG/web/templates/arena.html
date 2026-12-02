@@ -1705,6 +1705,32 @@ body.wx-on #ar-alert-stack .wc-alert { display:none; }
 
 .wx-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:14px; }
 .wx-stat { background:var(--surface); padding:12px 16px; min-width:0; }
+/* Coming up */
+.wx-sec-up { margin-top:22px; }
+.wx-sec-up > i { color:#5eead4; font-size:12px; margin-right:2px; }
+.wx-up { display:flex; flex-direction:column; gap:8px; }
+.wx-up-row { display:flex; align-items:center; gap:13px; padding:12px 14px; border-radius:12px; border:1px solid var(--border); background:var(--surface); transition:border-color .2s, background .2s; }
+.wx-up-av { width:38px; height:38px; border-radius:11px; display:grid; place-items:center; flex-shrink:0; font-size:13px; font-weight:700; color:#fff; background:#0f766e; }
+.wx-up-row.t-varsity .wx-up-av { background:linear-gradient(160deg,#b8925a,#8a6a3a); }
+.wx-up-row.t-jv .wx-up-av { background:linear-gradient(160deg,#8b6fd4,#6346b8); }
+.wx-up-main { flex:1; min-width:0; }
+.wx-up-top { display:flex; align-items:center; gap:8px; min-width:0; }
+.wx-up-top b { font-size:14px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wx-up-tier { flex-shrink:0; font-size:11px; font-weight:600; padding:1px 8px; border-radius:999px; color:var(--text-secondary); background:rgba(255,255,255,.06); }
+.wx-up-row.t-varsity .wx-up-tier { color:#e8c98f; background:rgba(207,185,145,.12); }
+.wx-up-row.t-jv .wx-up-tier { color:#c4b5fd; background:rgba(139,92,246,.14); }
+.wx-up-meta { margin-top:2px; font-size:12.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wx-up-meta i { font-size:11px; margin-right:3px; }
+.wx-up-bar { height:4px; margin-top:8px; border-radius:4px; background:rgba(255,255,255,.06); overflow:hidden; }
+.wx-up-bar i { display:block; height:100%; width:0; border-radius:4px; background:#2dd4bf; transition:width .8s linear; }
+.wx-up-when { flex-shrink:0; display:flex; flex-direction:column; align-items:flex-end; min-width:84px; }
+.wx-up-clock { font-size:20px; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums; color:#5eead4; line-height:1.1; }
+.wx-up-when small { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.wx-up-row.soon { border-color:rgba(245,158,11,.4); background:linear-gradient(90deg, rgba(245,158,11,.06), transparent 60%), var(--surface); }
+.wx-up-row.soon .wx-up-clock { color:#fbbf24; }
+.wx-up-row.soon .wx-up-bar i { background:#f59e0b; }
+.wx-up-row.now .wx-up-clock { color:#fbbf24; font-size:15px; }
+.wx-up-empty { padding:12px 14px; border-radius:12px; border:1px dashed var(--border); font-size:13px; color:var(--text-muted); }
 .wx-stat .n { display:block; font-size:22px; font-weight:600; letter-spacing:-.02em; line-height:1.15; font-variant-numeric:tabular-nums; color:var(--text-primary); }
 .wx-stat .l { display:flex; align-items:center; gap:7px; margin-top:3px; font-size:12px; color:var(--text-muted); }
 .wx-stat .l::before { content:''; width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.14); flex-shrink:0; }
@@ -2898,7 +2924,10 @@ html.density-compact .pcm-floor { grid-template-columns:repeat(auto-fill,minmax(
         <section class="wc-col wc-col-active">
             <div class="wx-sec">Needs action <span class="cnt" id="wc-active-cnt" style="display:none;">0</span></div>
             <div id="wellness-active-list" class="wellness-list"></div>
-            <div id="wellness-active-empty" class="wx-empty" style="display:none;"><i class="fas fa-circle-check"></i><b>All clear</b><span>Nobody needs a wellness check right now. New checks appear here on their own.</span></div>
+            <div id="wellness-active-empty" class="wx-empty" style="display:none;"><i class="fas fa-circle-check"></i><b>All clear</b><span id="wellness-active-empty-txt">Nobody needs a wellness check right now. New checks appear here on their own.</span></div>
+            <div class="wx-sec wx-sec-up"><i class="fas fa-hourglass-half"></i> Coming up <span class="note" id="wc-up-note">next 30 min</span><span class="cnt" id="wc-up-cnt" style="display:none;">0</span></div>
+            <div id="wellness-upcoming-list" class="wx-up"></div>
+            <div id="wellness-upcoming-empty" class="wx-up-empty" style="display:none;">Nobody has a check coming up in the next 30 minutes.</div>
         </section>
         <section class="wc-col wc-col-history">
             <div class="wx-sec">History <span class="note" id="wc-history-note"></span></div>
@@ -8292,6 +8321,10 @@ async function loadWellness() {
         _wellnessHistory = d.history || [];
         _wellnessHistoryDays = d.history_days ?? 1;
         WC_AWAY_MINUTES = d.away_hold_minutes ?? 30;
+        _wellnessUpcoming = d.upcoming || [];
+        _wcUpMinutes = d.upcoming_minutes ?? 30;
+        _wcUpAt = Date.now();
+        _wcUpRefreshed = false;
         _wcHistAt = Date.now();
         renderWellnessLists();
     } catch (e) {}
@@ -8553,6 +8586,7 @@ function renderWellnessLists() {
         if (sig !== _wcHistSig) { histBox.innerHTML = resolved.map(w => wellnessHistoryCardHTML(w)).join(''); _wcHistSig = sig; }
         if (histEmpty) histEmpty.style.display = resolved.length ? 'none' : '';
     }
+    renderUpcoming();
     const histNote = document.getElementById('wc-history-note');
     if (histNote) histNote.textContent = _wellnessHistoryDays === 0 ? 'all' : (_wellnessHistoryDays === 1 ? 'clears daily' : `last ${_wellnessHistoryDays} days`);
 }
@@ -8561,7 +8595,65 @@ setInterval(() => {
     const panel = document.getElementById('panel-wellness');
     if (!panel || !panel.classList.contains('active')) return;
     _wellnessActive.forEach(w => { const card = document.getElementById('wc-card-' + w.id); if (card) _wcPaintTimer(card, w); });
+    _wcTickUpcoming();
 }, 250);
+
+// ── Coming up: players whose check is due soon (Nova works it out with the same rules that open the check) ──
+let _wellnessUpcoming = [], _wcUpAt = 0, _wcUpMinutes = 30, _wcUpRefreshed = false, _wcUpSig = '';
+const WC_TIER_LABEL = { varsity: 'Varsity', jv: 'JV', general: 'General' };
+function _wcUpLeft(u) { return Math.max(0, (u.due_in_s || 0) - Math.floor((Date.now() - _wcUpAt) / 1000)); }
+function _wcClock(sec) { const m = Math.floor(sec / 60), s = sec % 60; return m + ':' + String(s).padStart(2, '0'); }
+function _wcDur(sec) { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; }
+function _wcUpRowHTML(u) {
+    const tier = u.tier || 'general', name = u.student_name || 'Player';
+    const ini = name.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('') || '?';
+    return `<div class="wx-up-row t-${esc(tier)}" data-uuid="${esc(u.uuid)}">
+        <span class="wx-up-av">${esc(ini)}</span>
+        <div class="wx-up-main">
+            <div class="wx-up-top"><b>${esc(name)}</b><span class="wx-up-tier">${esc(WC_TIER_LABEL[tier] || tier)}</span></div>
+            <div class="wx-up-meta"><i class="fas fa-desktop"></i> ${esc(u.machine_name || 'Station')} <span>\u00b7</span> <span class="wx-up-play">playing ${_wcDur(u.playing_s || 0)}</span></div>
+            <div class="wx-up-bar"><i></i></div>
+        </div>
+        <div class="wx-up-when"><span class="wx-up-clock">--:--</span><small>until check</small></div>
+    </div>`;
+}
+function renderUpcoming() {
+    const box = document.getElementById('wellness-upcoming-list'); if (!box) return;
+    const list = _wellnessUpcoming;
+    const sig = list.map(u => u.uuid + ':' + u.due_at).join('|');
+    if (sig !== _wcUpSig) { box.innerHTML = list.map(_wcUpRowHTML).join(''); _wcUpSig = sig; }
+    const empty = document.getElementById('wellness-upcoming-empty');
+    const note = document.getElementById('wc-up-note'), cnt = document.getElementById('wc-up-cnt');
+    if (note) note.textContent = 'next ' + _wcUpMinutes + ' min';
+    if (cnt) { cnt.textContent = list.length; cnt.style.display = list.length ? '' : 'none'; }
+    if (empty) { empty.textContent = `Nobody has a check coming up in the next ${_wcUpMinutes} minutes.`; empty.style.display = list.length ? 'none' : ''; }
+    // "All clear" also says who's next
+    const allClear = document.getElementById('wellness-active-empty-txt');
+    if (allClear) {
+        const n = list[0];
+        allClear.textContent = n ? `Nobody needs a check right now. Next up: ${n.student_name || 'a player'} at ${n.machine_name || 'a station'}, in about ${Math.max(1, Math.round(_wcUpLeft(n) / 60))} min.`
+                                 : 'Nobody needs a wellness check right now. New checks appear here on their own.';
+    }
+    _wcTickUpcoming();
+}
+function _wcTickUpcoming() {
+    const box = document.getElementById('wellness-upcoming-list'); if (!box || !_wellnessUpcoming.length) return;
+    let due = false;
+    _wellnessUpcoming.forEach(u => {
+        const row = box.querySelector('.wx-up-row[data-uuid="' + CSS.escape(u.uuid) + '"]'); if (!row) return;
+        const left = _wcUpLeft(u), clock = row.querySelector('.wx-up-clock');
+        const txt = left > 0 ? _wcClock(left) : 'Any moment';
+        if (clock && clock.textContent !== txt) clock.textContent = txt;
+        row.classList.toggle('soon', left > 0 && left <= 600);
+        row.classList.toggle('now', left <= 0);
+        const played = (u.playing_s || 0) + Math.floor((Date.now() - _wcUpAt) / 1000);
+        const pct = u.limit_s ? Math.min(100, Math.max(0, played / u.limit_s * 100)) : 0;
+        const bar = row.querySelector('.wx-up-bar i'); if (bar) bar.style.width = pct.toFixed(1) + '%';
+        if (left <= 0) due = true;
+    });
+    // When one reaches zero, the check opens within seconds: refresh once to move it up to "Needs action".
+    if (due && !_wcUpRefreshed && Date.now() - _wcUpAt > 4000) { _wcUpRefreshed = true; setTimeout(loadWellness, 6000); }
+}
 function toggleWellnessExpand(id, which) {
     const opening = _wellnessExpanded[id] !== which;
     _wellnessExpanded[id] = opening ? which : null;

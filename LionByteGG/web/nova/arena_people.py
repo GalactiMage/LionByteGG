@@ -1229,8 +1229,17 @@ def api_arena_wellness_list():
     except (TypeError, ValueError):
         hist_days = 1
     history = arena_db.list_wellness_history(150, since_days=hist_days if hist_days > 0 else None)
-    away_min = max(5, min(120, int((load_arena_config().get("wellness") or {}).get("away_hold_minutes", 30) or 30)))
-    resp = jsonify({"success": True, "active": active, "history": history, "history_days": hist_days, "away_hold_minutes": away_min})
+    _cfg = load_arena_config()
+    away_min = max(5, min(120, int((_cfg.get("wellness") or {}).get("away_hold_minutes", 30) or 30)))
+    try:
+        from .ggleap import _wellness_upcoming
+        upcoming = _wellness_upcoming(_cfg)
+    except Exception as e:
+        logger.warning(f"[WELLNESS] upcoming list failed: {e}")
+        upcoming = []
+    upcoming_min = max(5, min(120, int((_cfg.get("wellness") or {}).get("upcoming_minutes", 30) or 30)))
+    resp = jsonify({"success": True, "active": active, "history": history, "history_days": hist_days, "away_hold_minutes": away_min,
+                    "upcoming": upcoming, "upcoming_minutes": upcoming_min})
     resp.headers["Cache-Control"] = "no-store"
     return resp
 

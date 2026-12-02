@@ -76,6 +76,7 @@ DEFAULT_ARENA_CONFIG = {
         "pushback_minutes": 30,
         "hold_minutes": 10,
         "away_hold_minutes": 30,     # "Student is not at the machine" hold
+        "upcoming_minutes": 30,      # Wellness tab: show checks coming up in the next N minutes
         "refusals_before_ban": 3,
         "history_days": 1,
         "lock_message": "Your Wellness Check is Due. Please see the Student Worker on Duty.",
