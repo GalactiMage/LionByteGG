@@ -242,6 +242,31 @@
 .wk-block-worker { font-size:10px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
 .wk-block .wk-resize { position:absolute;bottom:0;left:0;right:0;height:8px;cursor:ns-resize;border-radius:0 0 8px 8px; }
 .wk-block .wk-resize:hover { background:rgba(255,255,255,.12); }
+/* Several people at the same time: shifts that overlap sit side by side (lanes), with a room stripe */
+.wk-block.lane { border-left-width:3px; padding:3px 5px; }
+.wk-block .wk-block-who { font-size:11px; font-weight:700; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wk-block .wk-block-who.none { color:var(--text-muted); font-weight:600; font-style:italic; }
+.wk-block .wk-block-room { display:inline-flex; align-items:center; gap:4px; margin-top:2px; max-width:100%; font-size:9.5px; font-weight:700; letter-spacing:.02em;
+  padding:1px 6px; border-radius:999px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:rgba(255,255,255,.08); color:var(--text-secondary); }
+.wk-block .wk-block-room i { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+.wk-block.narrow .wk-block-time, .wk-block.narrow .wk-block-type { display:none; }
+.wk-block.filtered { opacity:.18; pointer-events:none; }
+.wk-roomfilter { display:flex; gap:6px; flex-wrap:wrap; }
+.wk-rf { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--text-secondary);
+  font:600 12px 'Inter',sans-serif; cursor:pointer; transition:border-color .15s, color .15s, background .15s; }
+.wk-rf i { width:8px; height:8px; border-radius:50%; }
+.wk-rf .n { font-size:11px; color:var(--text-muted); font-weight:700; }
+.wk-rf:hover { color:var(--text-primary); }
+.wk-rf.active { color:var(--text-primary); border-color:rgba(245,158,11,.55); background:rgba(245,158,11,.10); }
+/* edit panel: several workers + add another person */
+.wk-multi-note { display:none; align-items:center; gap:8px; margin:0 0 10px; padding:9px 12px; border-radius:10px; font-size:12.5px; line-height:1.4;
+  color:#fcd34d; background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.25); }
+.wk-multi-note.on { display:flex; }
+.wk-add-person { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:2px; padding:11px 14px; border-radius:12px; cursor:pointer;
+  border:1.5px dashed rgba(245,158,11,.45); background:rgba(245,158,11,.06); color:#fbbf24; font:600 13px 'Inter',sans-serif; transition:background .15s, border-color .15s; }
+.wk-add-person:hover { background:rgba(245,158,11,.12); border-color:#f59e0b; }
+.wk-add-person small { color:var(--text-muted); font-weight:500; }
+.wk-worker-item .wk-busy { display:block; margin-top:2px; font-size:11px; color:#f87171; }
 .wk-ghost { position:absolute;left:2px;right:2px;border-radius:8px;background:rgba(245,158,11,.14);border:2px dashed rgba(245,158,11,.5);z-index:1;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#f59e0b;font-size:11px;font-weight:700; }
 .wk-empty { text-align:center;padding:48px 14px;color:var(--text-secondary); }
 .wk-empty i { font-size:32px;opacity:.2;display:block;margin-bottom:12px; }
@@ -1262,7 +1287,8 @@
         </div>
         <!-- Worker -->
         <div class="wk-edit-section">
-            <div class="wk-edit-section-title"><i class="fas fa-user"></i> Assign Worker</div>
+            <div class="wk-edit-section-title"><i class="fas fa-user"></i> Assign Workers <span style="margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted)">pick one or more</span></div>
+            <div class="wk-multi-note" id="panelMultiNote"><i class="fas fa-users"></i><span id="panelMultiText"></span></div>
             <div class="wk-worker-list" id="panelWorkerList">
                 <div class="wk-worker-search">
                     <i class="fas fa-search"></i>
@@ -1276,6 +1302,7 @@
             <div class="wk-edit-section-title"><i class="fas fa-sticky-note"></i> Notes (optional)</div>
             <input type="text" class="ls-input" id="panelNotes" placeholder="e.g. Cover for Katie, training shift...">
         </div>
+        <button type="button" class="wk-add-person" onclick="addPersonSameTime()"><i class="fas fa-user-plus"></i> Add another person at this time <small id="panelAddHint"></small></button>
     </div>
     <div class="wk-edit-panel-foot">
         <button class="ls-btn ls-btn-danger" onclick="deletePanelShift()"><i class="fas fa-trash"></i> Delete</button>
@@ -2612,7 +2639,8 @@ function buildWeekGrid() {
 
     container.innerHTML = `
         <div class="wk-toolbar">
-            <div class="wk-toolbar-hint"><i class="fas fa-mouse-pointer"></i> Click & drag on the grid to create shifts</div>
+            <div class="wk-toolbar-hint"><i class="fas fa-mouse-pointer"></i> Click & drag to create a shift. Several people at the same time sit side by side.</div>
+            <div class="wk-roomfilter" id="wkRoomFilter"></div>
             <div class="wk-legend">
                 <div class="wk-legend-item"><div class="wk-legend-dot opener"></div> Opener</div>
                 <div class="wk-legend-item"><div class="wk-legend-dot mid"></div> Mid</div>
@@ -2632,24 +2660,62 @@ function buildWeekGrid() {
     attachGridHandlers();
 }
 
+// Overlapping shifts on a day share the column side by side: each gets a lane, and every shift in a
+// group of overlapping shifts uses the same number of lanes (like a calendar app).
+function _wkLanes(shifts) {
+    const items = shifts.map((s, i) => ({ i, a: timeToSlot(s.start), b: Math.max(timeToSlot(s.end), timeToSlot(s.start) + 1) }))
+                        .sort((x, y) => x.a - y.a || y.b - x.b);
+    const out = {};
+    let group = [], groupEnd = -1, laneEnds = [];
+    const flush = () => { const n = Math.max(1, laneEnds.length); group.forEach(g => { out[g.i] = { lane: g.lane, n }; }); group = []; laneEnds = []; };
+    items.forEach(it => {
+        if (group.length && it.a >= groupEnd) { flush(); groupEnd = -1; }
+        let lane = laneEnds.findIndex(e => e <= it.a);
+        if (lane === -1) { lane = laneEnds.length; laneEnds.push(it.b); } else laneEnds[lane] = it.b;
+        group.push({ i: it.i, lane }); groupEnd = Math.max(groupEnd, it.b);
+    });
+    flush();
+    return out;
+}
+let _wkRoomFilter = '';
+function setWkRoomFilter(id) { _wkRoomFilter = id || ''; renderWeekBlocks(); }
+function _renderRoomFilter() {
+    const box = document.getElementById('wkRoomFilter'); if (!box) return;
+    if (_lsRooms.length < 2) { box.innerHTML = ''; return; }
+    const all = Object.values(editorShifts).flat();
+    const count = id => all.filter(x => (x.room || (_lsRooms[0] && _lsRooms[0].id)) === id).length;
+    box.innerHTML = `<button type="button" class="wk-rf${!_wkRoomFilter ? ' active' : ''}" onclick="setWkRoomFilter('')">All rooms <span class="n">${all.length}</span></button>`
+        + _lsRooms.map(r => `<button type="button" class="wk-rf${_wkRoomFilter === r.id ? ' active' : ''}" onclick="setWkRoomFilter('${esc(r.id)}')"><i style="background:${esc(r.color || '#3b82f6')}"></i>${esc(r.name)} <span class="n">${count(r.id)}</span></button>`).join('');
+}
 function renderWeekBlocks() {
     document.querySelectorAll('.wk-block').forEach(b => b.remove());
+    _renderRoomFilter();
     document.querySelectorAll('.wk-col').forEach(col => {
         const dk = col.dataset.day;
         const shifts = editorShifts[dk] || [];
+        const lanes = _wkLanes(shifts);
         shifts.forEach((s, i) => {
             const startSlot = timeToSlot(s.start), endSlot = timeToSlot(s.end);
             const top = startSlot * SLOT_HEIGHT;
             const height = Math.max((endSlot - startSlot) * SLOT_HEIGHT, SLOT_HEIGHT);
+            const ln = lanes[i] || { lane: 0, n: 1 };
+            const room = _roomById(s.room) || _lsRooms[0] || null;
             const block = document.createElement('div');
-            block.className = `wk-block ${s.type || 'mid'}`;
+            block.className = `wk-block ${s.type || 'mid'}${ln.n > 1 ? ' lane' : ''}${ln.n > 2 ? ' narrow' : ''}`
+                + (_wkRoomFilter && (s.room || (_lsRooms[0] && _lsRooms[0].id)) !== _wkRoomFilter ? ' filtered' : '');
             block.style.top = top + 'px';
             block.style.height = height + 'px';
+            block.style.left = `calc(${(ln.lane * 100 / ln.n).toFixed(3)}% + 2px)`;
+            block.style.right = 'auto';
+            block.style.width = `calc(${(100 / ln.n).toFixed(3)}% - 4px)`;
+            if (room && _lsRooms.length > 1) block.style.borderLeft = `3px solid ${room.color || '#3b82f6'}`;
             block.dataset.day = dk;
             block.dataset.idx = i;
-            let inner = `<div class="wk-block-type">${(_roomById(s.room)?.emoji||'')} ${s.type || 'shift'}</div>`;
+            block.title = `${s.worker_name || 'Unassigned'} · ${fmtTimeShort(s.start)} – ${fmtTimeShort(s.end)}${room ? ' · ' + room.name : ''}`;
+            let inner = `<div class="wk-block-type">${(room?.emoji || '')} ${s.type || 'shift'}</div>`;
             if (height >= 40) inner += `<div class="wk-block-time">${fmtTimeShort(s.start)} – ${fmtTimeShort(s.end)}</div>`;
-            if (height >= 55 && s.worker_name) inner += `<div class="wk-block-worker"><i class="fas fa-user" style="margin-right:3px"></i>${esc(s.worker_name)}</div>`;
+            if (height >= 55) inner += `<div class="wk-block-who${s.worker_name ? '' : ' none'}">${esc(s.worker_name || 'Unassigned')}</div>`;
+            if (height >= 75 && room && _lsRooms.length > 1) inner += `<div class="wk-block-room"><i style="background:${esc(room.color || '#3b82f6')}"></i>${esc(room.name)}</div>`;
             inner += '<div class="wk-resize"></div>';
             block.innerHTML = inner;
             block.addEventListener('click', e => { if (!e.target.closest('.wk-resize')) { e.stopPropagation(); openEditPanel(dk, i); } });
@@ -2755,7 +2821,7 @@ function startBlockResize(block, dayKey, idx, e) {
 }
 
 /* ═══ SHIFT EDIT PANEL (Slide-in Side Panel) ═══ */
-let editPanelDay = null, editPanelIdx = null, panelSelectedWorker = null;
+let editPanelDay = null, editPanelIdx = null, panelSelectedWorker = null, panelExtraWorkers = [];
 
 /* ── Eagerly load availability for scheduling checks ── */
 async function loadAvailabilityData() {
@@ -2833,8 +2899,12 @@ function openEditPanel(dayKey, idx) {
 
     // Worker list
     panelSelectedWorker = shift.worker_id || null;
+    panelExtraWorkers = [];
+    _updateMultiNote();
     document.getElementById('panelWorkerSearch').value = '';
     renderPanelWorkers(workers);
+    const nextRoom = _nextRoomFor(dayKey, shift);
+    const hint = document.getElementById('panelAddHint'); if (hint) hint.textContent = nextRoom ? `(${nextRoom.name})` : '';
 
     // Open
     document.getElementById('wkOverlay').classList.add('open');
@@ -2880,8 +2950,9 @@ function renderPanelWorkers(list) {
     }).sort((a,b) => a.sort - b.sort);
 
     scored.forEach(({ w, wId, chk }) => {
-        const sel = panelSelectedWorker === wId;
+        const sel = panelSelectedWorker === wId || panelExtraWorkers.includes(wId);
         const isUnavail = chk.available === false;
+        const busy = dateStr ? _workerBusy(wId, dateStr, shiftStart, shiftEnd, editPanelIdx) : null;
         let badge = '';
         let subExtra = '';
         if (chk.available === true) {
@@ -2898,7 +2969,7 @@ function renderPanelWorkers(list) {
             <div class="wk-worker-item-info">
                 <div class="wk-worker-item-name">${esc(w.name||w.username)} ${badge}</div>
                 <div class="wk-worker-item-sub">@${esc(w.username||'')}</div>
-                ${subExtra}
+                ${subExtra}${busy ? `<span class="wk-busy"><i class="fas fa-user-clock"></i> Already working ${esc(busy)}</span>` : ''}
             </div>
             <div class="wk-worker-item-check"><i class="fas fa-check"></i></div>
         </div>`;
@@ -2906,8 +2977,51 @@ function renderPanelWorkers(list) {
     container.innerHTML = html;
 }
 
+// Already on another shift that overlaps? -> "1 PM – 5 PM in Console Room", else null
+function _workerBusy(wId, day, start, end, exceptIdx) {
+    if (!wId) return null;
+    const a = timeToMinutes(start), b = timeToMinutes(end);
+    const hit = (editorShifts[day] || []).find((x, i) => i !== exceptIdx && x.worker_id === wId && timeToMinutes(x.start) < b && a < timeToMinutes(x.end));
+    if (!hit) return null;
+    const r = _roomById(hit.room);
+    return `${fmtTimeShort(hit.start)} – ${fmtTimeShort(hit.end)}${r ? ' in ' + r.name : ''}`;
+}
+// The room to suggest for "another person at this time": the first room nobody has at that time yet.
+function _nextRoomFor(day, shift) {
+    if (!_lsRooms.length) return null;
+    const a = timeToMinutes(shift.start), b = timeToMinutes(shift.end);
+    const used = new Set((editorShifts[day] || []).filter(x => timeToMinutes(x.start) < b && a < timeToMinutes(x.end)).map(x => x.room || _lsRooms[0].id));
+    return _lsRooms.find(r => !used.has(r.id)) || _lsRooms.find(r => r.id !== shift.room) || _lsRooms[0];
+}
+function _updateMultiNote() {
+    const n = (panelSelectedWorker ? 1 : 0) + panelExtraWorkers.length;
+    const box = document.getElementById('panelMultiNote'), txt = document.getElementById('panelMultiText');
+    if (!box || !txt) return;
+    box.classList.toggle('on', n > 1);
+    txt.textContent = n > 1 ? `${n} people selected. Each gets their own shift at this time, in the room above (you can change rooms after).` : '';
+}
+// "Add another person at this time": copy this shift (same day, time and type) into the next free room and open it.
+function addPersonSameTime() {
+    if (!editPanelDay || editPanelIdx === null) return;
+    savePanelShift(true);
+    const day = editPanelDayLast, base = editorShifts[day] && editorShifts[day][editPanelIdxLast];
+    if (!base) return;
+    const room = _nextRoomFor(day, base);
+    editorShifts[day].push({ type: base.type, start: base.start, end: base.end, room: room ? room.id : base.room, worker_id: null, worker_name: null, notes: null });
+    renderWeekBlocks();
+    openEditPanel(day, editorShifts[day].length - 1);
+    if (typeof showToast === 'function') showToast(`Added a ${room ? room.name + ' ' : ''}shift at the same time. Pick who works it.`, 'success');
+}
+let editPanelDayLast = null, editPanelIdxLast = null;
 function selectPanelWorker(id, name) {
-    panelSelectedWorker = id;
+    // Click to add or remove people. "Unassigned" clears everyone.
+    if (!id) { panelSelectedWorker = null; panelExtraWorkers = []; }
+    else if (panelSelectedWorker === id) { panelSelectedWorker = panelExtraWorkers.shift() || null; }
+    else if (panelExtraWorkers.includes(id)) { panelExtraWorkers = panelExtraWorkers.filter(x => x !== id); }
+    else if (!panelSelectedWorker) { panelSelectedWorker = id; }
+    else { panelExtraWorkers.push(id); }
+    _updateMultiNote();
+    id = panelSelectedWorker; name = id ? (workers.find(x => (x.id || x.discord_id) === id) || {}).name : null;
     // Check availability & show/hide conflict banner
     const banner = document.getElementById('panelConflictBanner');
     if (id && editPanelDay) {
@@ -2956,9 +3070,20 @@ function onPanelTimeChange() {
     }
 }
 
-function savePanelShift() {
+function savePanelShift(keepOpen) {
     if (!editPanelDay || editPanelIdx === null || !editorShifts[editPanelDay]?.[editPanelIdx]) return;
     const shift = editorShifts[editPanelDay][editPanelIdx];
+    editPanelDayLast = editPanelDay; editPanelIdxLast = editPanelIdx;
+    // Anyone picked who's already working an overlapping shift that day?
+    {
+        const st = document.getElementById('panelStart').value || shift.start, en = document.getElementById('panelEnd').value || shift.end;
+        const clash = [panelSelectedWorker, ...panelExtraWorkers].filter(Boolean).map(id => {
+            const b = _workerBusy(id, editPanelDay, st, en, editPanelIdx);
+            const nm = (workers.find(x => (x.id || x.discord_id) === id) || {}).name || 'A worker';
+            return b ? `${nm} is already working ${b}.` : null;
+        }).filter(Boolean);
+        if (clash.length && !confirm(clash.join('\n') + '\n\nSchedule anyway?')) return;
+    }
     // Get type
     const activeType = document.querySelector('.wk-type-btn-lg.active');
     shift.type = activeType ? activeType.dataset.type : 'mid';
@@ -2989,9 +3114,18 @@ function savePanelShift() {
     }
     // Notes
     shift.notes = document.getElementById('panelNotes').value.trim() || null;
+    // Everyone else picked gets their own copy of this shift (same day, time, type and room).
+    const extras = panelExtraWorkers.slice();
+    extras.forEach(id => {
+        const w = workers.find(x => (x.id || x.discord_id) === id);
+        editorShifts[editPanelDay].push({ type: shift.type, start: shift.start, end: shift.end, room: shift.room,
+                                          worker_id: id, worker_name: w ? (w.name || w.username) : null, notes: shift.notes });
+    });
+    panelExtraWorkers = [];
+    if (keepOpen === true) { renderWeekBlocks(); return; }
     closeEditPanel();
     renderWeekBlocks();
-    if (typeof showToast === 'function') showToast('Shift updated', 'success');
+    if (typeof showToast === 'function') showToast(extras.length ? `Saved ${extras.length + 1} shifts at the same time` : 'Shift updated', 'success');
 }
 
 function deletePanelShift() {
@@ -4558,7 +4692,7 @@ Object.assign(window, {
     saveSched, publishSched, announceSched, deleteSched, removeCalShift,
     buildWeekGrid, renderWeekBlocks,
     openEditPanel, closeEditPanel, setPanelType,
-    filterPanelWorkers, renderPanelWorkers, selectPanelWorker, savePanelShift, deletePanelShift, onPanelTimeChange,
+    filterPanelWorkers, renderPanelWorkers, selectPanelWorker, savePanelShift, deletePanelShift, onPanelTimeChange, addPersonSameTime, setWkRoomFilter,
     scrollToEdSection,
     showShiftWpicker, filterShiftWpicker, pickShiftWorker,
     filterWk, switchSub, switchWkSub,
