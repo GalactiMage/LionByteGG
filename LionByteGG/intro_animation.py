@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
-"""LionByteGG — cinematic Matrix startup intro."""
-import sys, time, random, os
+"""LionByteGG startup intro (runs before the service launcher).
+
+1. "Starting LionServices..." typed out (unchanged).
+2. The LIONBYTEGG logo decodes in: every letter scrambles through glyphs, then snaps into
+   place left to right with a white flash.
+3. A beam of light sweeps across the gold, an underline draws out from the centre and the
+   tagline types in.
+4. A short hold, then everything fades out and the launcher takes over.
+
+    python intro_animation.py            normal use (called by "Start LionServices.bat")
+"""
+import sys, time, random, os, math
 
 # ── Windows: ANSI + UTF-8 ────────────────────────────────────────────────────
 os.system('')
@@ -16,116 +26,146 @@ if sys.platform == 'win32':
     except Exception:
         pass
 
-# ── ANSI ─────────────────────────────────────────────────────────────────────
 RST = "\033[0m"
-W   = "\033[97m"       # bright white
-G0  = "\033[32;2m"     # dim green  (far tail)
-G1  = "\033[32m"       # green      (mid tail)
-G2  = "\033[92m"       # bright green (near tail)
-GH  = "\033[97;1m"     # white      (drop head)
-GO  = "\033[93;1m"     # bold gold  (logo)
-GY  = "\033[90m"       # dark grey
-HID = "\033[?25l"
-SHW = "\033[?25h"
+W = "\033[97m"
+HID, SHW = "\033[?25l", "\033[?25h"
 CLS = "\033[2J\033[H"
-EL  = "\033[2K"
-UP  = lambda n: f"\033[{n}A"
 
-GLYPHS = list(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-    "0123456789@#$%&*|/\\<>[]{}!?+=-_~^"
-)
 
-# ── Block font: 8 wide × 6 tall using █ ──────────────────────────────────────
+def rgb(c):
+    c = c.lstrip("#")
+    return f"\033[38;2;{int(c[0:2], 16)};{int(c[2:4], 16)};{int(c[4:6], 16)}m"
+
+
+def mix(a, b, t):
+    a, b = a.lstrip("#"), b.lstrip("#")
+    t = max(0.0, min(1.0, t))
+    return "#" + "".join(f"{round(int(a[i:i+2], 16) + (int(b[i:i+2], 16) - int(a[i:i+2], 16)) * t):02x}" for i in (0, 2, 4))
+
+
+def at(row, col):
+    return f"\033[{row};{col}H"
+
+
+def ease(x):
+    x = max(0.0, min(1.0, x))
+    return 1 - (1 - x) ** 3
+
+
+# ── The logo, in a 3D "shadow" block style ───────────────────────────────────
 FONT = {
-    'L': ["█       ", "█       ", "█       ", "█       ", "█       ", "████████"],
-    'i': [" ██████ ", "   ██   ", "   ██   ", "   ██   ", "   ██   ", " ██████ "],
-    'o': [" ██████ ", "██    ██", "██    ██", "██    ██", "██    ██", " ██████ "],
-    'n': ["██    ██", "███   ██", "████  ██", "██ ██ ██", "██  ████", "██   ███"],
-    'B': ["██████  ", "██    ██", "██    ██", "██████  ", "██    ██", "██████  "],
-    'y': ["██    ██", "██    ██", " ██  ██ ", "  ████  ", "   ██   ", "  ██    "],
-    't': ["████████", "  ██    ", "  ██    ", "  ██    ", "  ██    ", "  █████ "],
-    'e': [" ██████ ", "██    ██", "████████", "██      ", "██    ██", " ██████ "],
-    'G': [" ██████ ", "██      ", "██      ", "██  ████", "██    ██", " ██████ "],
+    "L": ["██╗     ", "██║     ", "██║     ", "██║     ", "███████╗", "╚══════╝"],
+    "I": ["██╗", "██║", "██║", "██║", "██║", "╚═╝"],
+    "O": [" ██████╗ ", "██╔═══██╗", "██║   ██║", "██║   ██║", "╚██████╔╝", " ╚═════╝ "],
+    "N": ["███╗   ██╗", "████╗  ██║", "██╔██╗ ██║", "██║╚██╗██║", "██║ ╚████║", "╚═╝  ╚═══╝"],
+    "B": ["██████╗ ", "██╔══██╗", "██████╔╝", "██╔══██╗", "██████╔╝", "╚═════╝ "],
+    "Y": ["██╗   ██╗", "╚██╗ ██╔╝", " ╚████╔╝ ", "  ╚██╔╝  ", "   ██║   ", "   ╚═╝   "],
+    "T": ["████████╗", "╚══██╔══╝", "   ██║   ", "   ██║   ", "   ██║   ", "   ╚═╝   "],
+    "E": ["███████╗", "██╔════╝", "█████╗  ", "██╔══╝  ", "███████╗", "╚══════╝"],
+    "G": [" ██████╗ ", "██╔════╝ ", "██║  ███╗", "██║   ██║", "╚██████╔╝", " ╚═════╝ "],
 }
+WORD = "LIONBYTEGG"
+ART = ["" for _ in range(6)]
+for i, ch in enumerate(WORD):
+    for r in range(6):
+        ART[r] += FONT[ch][r] + (" " if i < len(WORD) - 1 else "")
+LW, LH = len(ART[0]), len(ART)
 
-AH   = 6    # art height (rows per letter)
-LGAP = 2    # gap chars between letters
-WORD = "LionByteGG"
+TERM_W, TERM_H = 110, 48
+LEFT = (TERM_W - LW) // 2 + 1           # 1-based column where the logo starts
+TOP = 17                                 # 1-based row of the logo's first line
+TAG = "P N W   E S P O R T S   ·   S E R V I C E   S U I T E"
+VER = "v26.12.9"
 
-def build_art():
-    rows = [""] * AH
-    for idx, ch in enumerate(WORD):
-        ltr = FONT.get(ch, [" " * 8] * AH)
-        for r in range(AH):
-            rows[r] += ltr[r]
-            if idx < len(WORD) - 1:
-                rows[r] += " " * LGAP
-    w = max(len(r) for r in rows)
-    return [r.ljust(w) for r in rows], w
+# colours
+G_DEEP, G_MID, G_HI = "#b8862f", "#e8c26a", "#fbe3a1"
+SHADOW = "#6e5527"
+SCRAMBLE = "▓▒░#%&*+=<>/\\"
 
-ART, ART_W = build_art()
+_rng = random.Random(7)
+CELLS = []                               # (row, col, char, lock_time)
+for r in range(LH):
+    for c in range(LW):
+        ch = ART[r][c]
+        if ch != " ":
+            lock = 0.15 + (c / LW) * 1.15 + _rng.uniform(0, 0.2) + r * 0.015
+            CELLS.append((r, c, ch, lock))
+_scr = {(r, c): [_rng.choice(SCRAMBLE) for _ in range(8)] for r, c, _, _ in CELLS}
 
-TERM_W   = 110
-PAD      = (TERM_W - ART_W) // 2   # left padding to centre logo (≈6)
-ART_L    = PAD                       # terminal col where logo starts
-ART_R    = PAD + ART_W               # terminal col where logo ends
+T_DECODE = 1.55                          # every cell has locked by here
+T_SWEEP = (1.55, 2.45)
+T_LINE = (2.15, 2.75)
+T_TAG = (2.55, 3.55)
+T_END = 4.75
+T_FADE = (4.35, 4.75)
 
-RAIN_H   = 34
-LOGO_ROW = RAIN_H - AH              # row where the art begins inside rain canvas
-SNAKE    = 22                        # drop tail length
 
-# ── Drop state: [float_pos, speed, char_list] per terminal column ─────────────
-_rng = random.Random()
+def base_color(r, c, ch):
+    """The settled colour of one cell: a gold gradient across, lighter at the top; shadow strokes darker."""
+    if ch != "█":
+        return SHADOW
+    across = 0.5 + 0.5 * math.sin(c / LW * math.pi * 1.6 - 0.6)
+    col = mix(G_DEEP, G_MID, across)
+    return mix(col, G_HI, max(0.0, 0.45 - r * 0.11))
 
-def _make_drop(stagger=True):
-    pos   = _rng.uniform(-SNAKE, RAIN_H if not stagger else 0)
-    spd   = _rng.uniform(0.30, 0.80)
-    chars = [_rng.choice(GLYPHS) for _ in range(RAIN_H + SNAKE + 8)]
-    return [pos, spd, chars]
 
-drops = [_make_drop() for _ in range(TERM_W)]
-
-def _advance():
-    for dp in drops:
-        dp[0] += dp[1]
-        if dp[0] > RAIN_H + SNAKE:
-            dp[0] = _rng.uniform(-SNAKE, -1)
-            dp[1] = _rng.uniform(0.30, 0.80)
-            # Refresh a third of chars for the glitch effect
-            idxs = _rng.sample(range(len(dp[2])), len(dp[2]) // 3)
-            for i in idxs:
-                dp[2][i] = _rng.choice(GLYPHS)
-
-def _drop_color(dist):
-    if dist == 0:      return GH
-    if dist <= 2:      return G2
-    if dist <= 7:      return G1
-    if dist <= 14:     return G0
-    return GY
-
-def _render(locked_set):
-    """locked_set: set of ART-relative column indices frozen into the logo."""
-    out = []
-    for r in range(RAIN_H):
-        row = []
-        for c in range(TERM_W):
-            art_c = c - ART_L
-            in_logo = (0 <= art_c < ART_W) and (r >= LOGO_ROW) and (art_c in locked_set)
-            if in_logo:
-                ch = ART[r - LOGO_ROW][art_c]
-                row.append(GO + '█' + RST if ch == '█' else ' ')
+def compose(t):
+    """The intro at time t (seconds after the typewriter): a list of (row, col, text) writes."""
+    fade = 1.0 - ease((t - T_FADE[0]) / (T_FADE[1] - T_FADE[0])) if t > T_FADE[0] else 1.0
+    beam = None
+    if T_SWEEP[0] <= t <= T_SWEEP[1]:
+        beam = -12 + (LW + 24) * ease((t - T_SWEEP[0]) / (T_SWEEP[1] - T_SWEEP[0]))
+    rows = []
+    grid = [[" "] * LW for _ in range(LH)]
+    for r, c, ch, lock in CELLS:
+        if t < lock - 0.42:
+            continue
+        if t < lock:                                             # scrambling
+            k = int((t * 30 + r * 3 + c) % 8)
+            g = _scr[(r, c)][k]
+            p = 1 - (lock - t) / 0.42
+            grid[r][c] = rgb(mix("#2a2418", "#8a6a2e", p)) + g
+            continue
+        col = base_color(r, c, ch)
+        since = t - lock
+        if since < 0.16:                                          # the snap: a quick white flash
+            col = mix("#ffffff", col, since / 0.16)
+        if beam is not None:                                      # the light sweep
+            d = abs(c - beam + r * 1.6)
+            if d < 7:
+                col = mix(col, "#fffaf0", (1 - d / 7) * (0.85 if ch == "█" else 0.4))
+        if fade < 1:
+            col = mix("#000000", col, fade)
+        grid[r][c] = rgb(col) + ch
+    for r in range(LH):
+        rows.append((TOP + r, LEFT, "".join(grid[r]) + RST))
+    # underline, drawn out from the centre
+    if t >= T_LINE[0]:
+        p = ease((t - T_LINE[0]) / (T_LINE[1] - T_LINE[0]))
+        half = int((LW // 2) * p)
+        mid = LW // 2
+        line = []
+        for c in range(LW):
+            if mid - half <= c <= mid + half:
+                edge = 1 - abs(c - mid) / max(1, LW / 2)
+                col = mix("#3a2f1a", G_MID, edge)
+                if fade < 1:
+                    col = mix("#000000", col, fade)
+                line.append(rgb(col) + "━")
             else:
-                dp   = drops[c]
-                dist = int(dp[0]) - r
-                if 0 <= dist < SNAKE:
-                    g = dp[2][(r + int(dp[0] * 7) + c * 3) % len(dp[2])]
-                    row.append(_drop_color(dist) + g + RST)
-                else:
-                    row.append(' ')
-        out.append(EL + "".join(row))
-    sys.stdout.write(UP(RAIN_H) + "\n".join(out) + "\n")
-    sys.stdout.flush()
+                line.append(" ")
+        rows.append((TOP + LH + 1, LEFT, "".join(line) + RST))
+    # tagline + version, typed in
+    if t >= T_TAG[0]:
+        n = int(len(TAG) * min(1.0, (t - T_TAG[0]) / (T_TAG[1] - T_TAG[0])))
+        tcol = mix("#000000", "#a1a1aa", fade)
+        cursor = rgb(mix("#000000", G_MID, fade)) + "▍" if n < len(TAG) and int(t * 6) % 2 == 0 else " "
+        rows.append((TOP + LH + 3, (TERM_W - len(TAG)) // 2 + 1, rgb(tcol) + TAG[:n] + cursor + " " * (len(TAG) - n) + RST))
+        if t >= T_TAG[1]:
+            vcol = mix("#000000", "#5b5b66", fade * ease((t - T_TAG[1]) / 0.4))
+            rows.append((TOP + LH + 5, (TERM_W - len(VER)) // 2 + 1, rgb(vcol) + VER + RST))
+    return rows
+
 
 def _typewrite(msg, color=W, delay=0.05):
     for ch in msg:
@@ -134,91 +174,39 @@ def _typewrite(msg, color=W, delay=0.05):
         time.sleep(delay)
     print()
 
-def _show_final():
-    sys.stdout.write(CLS)
-    sys.stdout.flush()
-    IW       = TERM_W - 2                    # inner border width = 108
-    art_pad  = " " * ((IW - ART_W) // 2)
-    tag      = "[ P N W   E S P O R T S ]"
-    tl       = (IW - len(tag)) // 2
-    tr       = IW - len(tag) - tl
-    ver      = "v2026   ·   PNW Esports"
-    vl       = (IW - len(ver)) // 2
-    vr       = IW - len(ver) - vl
 
-    def border_line(inner=""):
-        pad = " " * (IW - len(inner)) if inner else " " * IW
-        return GO + "║" + RST + inner + pad + GO + "║" + RST
+def main():
+    out = sys.stdout
+    try:
+        out.write(HID + CLS)
+        out.flush()
+        # ── 1. "Starting LionServices..." (unchanged) ──
+        print("\n" * (34 // 2 - 1), end="")
+        _typewrite("         Starting LionServices...", W, 0.055)
+        time.sleep(2.0)
+        out.write(CLS)
+        out.flush()
+        # ── 2-4. decode, sweep, tagline, fade ──
+        start = time.time()
+        while True:
+            t = time.time() - start
+            buf = "".join(at(r, c) + s for r, c, s in compose(min(t, T_END)))
+            out.write(buf)
+            out.flush()
+            if t >= T_END:
+                break
+            time.sleep(1 / 40)
+        time.sleep(0.15)
+        out.write(CLS)
+        out.flush()
+    finally:
+        out.write(RST + SHW)
+        out.flush()
 
-    print(GO + "╔" + "═" * IW + "╗" + RST)
-    print(GO + "║" + " " * IW + "║" + RST)
-    for art_line in ART:
-        row_out = "".join((GO + ch + RST) if ch == '█' else ' ' for ch in art_line)
-        print(GO + "║" + RST + art_pad + row_out + art_pad + GO + "║" + RST)
-    print(GO + "║" + " " * IW + "║" + RST)
-    print(GO + "║" + RST + " " * tl + GY + tag + RST + " " * tr + GO + "║" + RST)
-    print(GO + "║" + RST + " " * vl + GY + ver + RST + " " * vr + GO + "║" + RST)
-    print(GO + "║" + " " * IW + "║" + RST)
-    print(GO + "╚" + "═" * IW + "╝" + RST)
-    sys.stdout.flush()
 
-# ── Sweep order: left-to-right with a little per-chunk jitter ────────────────
-def _sweep_order():
-    order = list(range(ART_W))
-    for i in range(0, ART_W - 5, 5):
-        chunk = order[i:i + 7]
-        random.shuffle(chunk)
-        order[i:i + 7] = chunk
-    return order
-
-try:
-    sys.stdout.write(HID + CLS)
-    sys.stdout.flush()
-
-    # ── Phase 1: Typewriter ───────────────────────────────────────────────────
-    print("\n" * (RAIN_H // 2 - 1), end="")
-    _typewrite("         Starting LionServices...", W, 0.055)
-    time.sleep(2.0)
-
-    # ── Phase 2: Pure rain warmup ─────────────────────────────────────────────
-    sys.stdout.write(CLS)
-    sys.stdout.flush()
-    for _ in range(RAIN_H):
-        sys.stdout.write("\n")
-
-    locked = set()
-    for _ in range(35):
-        _advance()
-        _render(locked)
-        time.sleep(0.042)
-
-    # ── Phase 3: Sweep reveal (left → right) ─────────────────────────────────
-    sweep = _sweep_order()
-    cols_per_frame = max(1, ART_W // 38)
-    idx = 0
-    while idx < len(sweep):
-        _advance()
-        for _ in range(cols_per_frame):
-            if idx < len(sweep):
-                locked.add(sweep[idx])
-                idx += 1
-        _render(locked)
-        time.sleep(0.038)
-
-    # ── Phase 4: Hold with rain on sides ─────────────────────────────────────
-    locked = set(range(ART_W))
-    for _ in range(28):
-        _advance()
-        _render(locked)
-        time.sleep(0.042)
-
-    # ── Phase 5: Final framed display ────────────────────────────────────────
-    _show_final()
-    time.sleep(3.2)
-
-    sys.stdout.write(CLS)
-    sys.stdout.flush()
-
-finally:
-    sys.stdout.write(SHW)
-    sys.stdout.flush()
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.stdout.write(RST + SHW)
+        sys.exit(0)
