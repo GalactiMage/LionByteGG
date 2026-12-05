@@ -354,3 +354,91 @@ def staff_message(*, name, subject, message, sender="", logo_src=None):
                   reason="You're receiving this because a staff member at the PNW Esports Arena wrote to you.", logo_src=logo_src)
     text = (f"Hi {first},\n\n" + (message or "").strip() + f"\n\nThanks,\n{sender}\nPNW Esports Arena staff\n" + M.text_footer())
     return subject, text, html
+
+
+# ---------------------------------------------------------------- weekly arena report (to the director list)
+
+def _hm(sec):
+    sec = int(sec or 0)
+    h, m = divmod(sec // 60, 60)
+    return f"{h}h {m}m" if h else f"{m}m"
+
+
+def _hour_label(h):
+    if h is None:
+        return ""
+    return f"{(h % 12) or 12} {'AM' if h < 12 else 'PM'}"
+
+
+def _day_bars(by_day):
+    """Check-ins per day as simple bars (tables only, so every mail app shows them)."""
+    top = max([d["count"] for d in by_day] or [0]) or 1
+    rows = []
+    for d in by_day:
+        try:
+            lbl = datetime.strptime(d["date"], "%Y-%m-%d").strftime("%a %b %d").replace(" 0", " ")
+        except ValueError:
+            lbl = d["date"]
+        w = max(2, round(d["count"] / top * 100)) if d["count"] else 0
+        bar = (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="{w}%" style="border-collapse:collapse;"><tr>'
+               f'<td height="12" bgcolor="#cfb991" style="height:12px;line-height:12px;font-size:0;background:#cfb991;border-radius:6px;">&nbsp;</td></tr></table>') if w else ""
+        rows.append(f'<tr><td style="padding:6px 10px 6px 0;font:13px/1.4 {M.FONT};color:{M.MUTED};white-space:nowrap;width:92px;">{esc(lbl)}</td>'
+                    f'<td style="padding:6px 0;">{bar}</td>'
+                    f'<td align="right" style="padding:6px 0 6px 10px;font:600 13.5px/1.4 {M.FONT};color:{M.INK};width:40px;">{d["count"]}</td></tr>')
+    return ('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px;border-collapse:collapse;">'
+            + "".join(rows) + "</table>")
+
+
+def weekly_report(data, logo_src=None):
+    """Last week at the arena, for directors."""
+    start, end = data["start"], data["end"]
+    span = f"{start.strftime('%b %d').replace(' 0', ' ')} \u2013 {end.strftime('%b %d, %Y').replace(' 0', ' ')}"
+    tp = data.get("trend_pct")
+    trend = (f"{'+' if tp >= 0 else ''}{tp}% vs the week before" if tp is not None else "No data for the week before")
+    intro = paragraph(f"Here's how the <b>PNW Esports Arena</b> did last week, <b>{esc(span)}</b>.")
+    body = stat_row([("Check-ins", str(data["checkins"]), None), ("Players", str(data["unique"]), None),
+                     ("Play time", _hm(data["play_seconds"]), None)])
+    body += small(esc(trend) + (f" ({data['prev_checkins']} check-ins)" if tp is not None else ""))
+    # busiest times
+    bd, ph, ps = data.get("busiest_day") or {}, data.get("peak_hour") or {}, data.get("peak_slot") or {}
+    try:
+        bd_lbl = datetime.strptime(bd["date"], "%Y-%m-%d").strftime("%A, %b %d").replace(" 0", " ") if bd.get("date") else ""
+    except (ValueError, KeyError):
+        bd_lbl = ""
+    body += details_table([("Busiest day", f"{bd_lbl} ({bd.get('count', 0)} check-ins)" if bd_lbl else ""),
+                           ("Busiest hour", f"{_hour_label(ph.get('hour'))} ({ph.get('count', 0)} check-ins)" if ph.get("hour") is not None else ""),
+                           ("Peak time", f"{ps.get('day')} at {_hour_label(ps.get('hour'))}" if ps.get("day") else "")], "Busiest times")
+    if data.get("by_day"):
+        body += M.section_label("Check-ins by day") + _day_bars(data["by_day"])
+    # players
+    bt = data.get("by_type") or {}
+    body += details_table([("New players", str(data["new"])), ("Returning players", str(data["returning"])),
+                           ("Guests / Varsity & JV / Staff", f"{bt.get('guest', 0)} / {bt.get('varsity', 0)} / {bt.get('staff', 0)}")], "Players")
+    if data.get("top_visitors"):
+        body += details_table([(v.get("name") or v.get("email") or "Player", f"{v['count']} visit{'s' if v['count'] != 1 else ''}")
+                               for v in data["top_visitors"]], "Regulars")
+    if data.get("top_stations"):
+        body += details_table([(x["machine"], f"{_hm(x['seconds'])} \u00b7 {x['sessions']} session{'s' if x['sessions'] != 1 else ''}")
+                               for x in data["top_stations"]], "Top stations by play time")
+    w = data["wellness"]
+    body += details_table([("Checks", str(w["total"])), ("Completed", str(w["completed"])),
+                           ("Left the arena (completed)", str(w["left_arena"]) if w["left_arena"] else ""),
+                           ("Refused", str(w["refused"])), ("Put on hold", str(w["holds"]) if w["holds"] else ""),
+                           ("Stations that locked (missed)", str(w["missed"]) if w["missed"] else ""),
+                           ("Automatic suspensions", str(w["auto_suspended"]) if w["auto_suspended"] else "")], "Wellness checks")
+    i = data["incidents"]
+    body += details_table([("Incident reports filed", str(i["total"])), ("Still open", str(i["open"]) if i["total"] else ""),
+                           ("High severity", str(i["high"]) if i["high"] else ""),
+                           ("Suspensions", str(data["suspensions"])), ("Kiosk help requests", str(data["help_requests"]))], "Safety")
+    body += small("The full numbers are in Nova under <b>Arena Staff &rsaquo; Activity</b>.")
+    html = layout(heading="Weekly arena report", badge=span, badge_color="purple", intro_html=intro, body_html=body,
+                  reason="You're receiving this because you're on the director list in Nova and the weekly report is turned on "
+                         "(Settings > Email & Notifications).", logo_src=logo_src)
+    lines = [f"PNW Esports Arena weekly report: {span}", "",
+             f"Check-ins: {data['checkins']} ({trend})", f"Players: {data['unique']} ({data['new']} new, {data['returning']} returning)",
+             f"Play time: {_hm(data['play_seconds'])}", "",
+             f"Wellness checks: {w['total']} (completed {w['completed']}, refused {w['refused']}, left the arena {w['left_arena']})",
+             f"Incident reports: {i['total']} ({i['open']} still open) · Suspensions: {data['suspensions']} · Kiosk help requests: {data['help_requests']}",
+             "", "The full numbers are in Nova under Arena Staff > Activity."]
+    text = "\n".join(lines) + "\n" + M.text_footer()
+    return f"Weekly arena report: {span}", text, html

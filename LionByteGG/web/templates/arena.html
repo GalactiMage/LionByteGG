@@ -761,6 +761,13 @@ body.arena-modal-open { overflow:hidden; }
 .stu-stat .n { font-weight:800;font-size:16px;color:var(--text-primary); }
 .stu-stat .l { font-size:9.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);margin-top:2px; }
 .stu-badge { font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:3px 9px;border-radius:999px; }
+.st-pill { display:inline-flex; align-items:center; gap:5px; margin-left:8px; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:600; white-space:nowrap; vertical-align:2px; cursor:default; }
+.st-pill i { font-size:10px; }
+.st-pill.st-good { color:#4ade80; background:rgba(34,197,94,.12); border:1px solid rgba(34,197,94,.28); }
+.st-pill.st-warned { color:#fbbf24; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.32); }
+.st-pill.st-hold { color:#f87171; background:rgba(239,68,68,.13); border:1px solid rgba(239,68,68,.35); }
+#pf-status-badge .st-pill { margin-left:0; margin-right:6px; }
+.lv-c-where .st-pill { margin-left:0; font-size:11.5px; padding:3px 9px; }
 .stu-badge.ban { background:rgba(239,68,68,.16);color:#f87171; }
 .stu-badge.watch { background:rgba(245,158,11,.16);color:#fbbf24; }
 .stu-badge.note { background:rgba(34,211,238,.14);color:#22d3ee; }
@@ -4242,7 +4249,16 @@ function lvStationPill(rec) {
     if (rec.machine) return `<span class="lv-pill"><i class="fas fa-desktop"></i> ${esc(rec.machine)}</span>`;
     return '';
 }
-function lvSig(rec) { const pc = lvPc(rec); return [rec.name, rec.email, rec.room, rec.machine, rec.reason, rec.returning, pc ? pc.machine + pc.status : (LV.ov && LV.ov.pcs ? 'off' : '')].join('|'); }
+function lvSig(rec) { const pc = lvPc(rec); return [rec.name, rec.email, rec.room, rec.machine, rec.reason, rec.returning, pc ? pc.machine + pc.status : (LV.ov && LV.ov.pcs ? 'off' : ''), rec.standing ? rec.standing.level + (rec.standing.why || []).join(',') : ''].join('|'); }
+// ── Student standing: good / warned / on hold (profile header, Details, Live Feed) ──
+const STANDING_LABEL = { good: 'Good standing', warned: 'Warned', hold: 'On hold' };
+const STANDING_ICON = { good: 'fa-circle-check', warned: 'fa-triangle-exclamation', hold: 'fa-lock' };
+function standingPillHTML(st, always) {
+    st = st || { level: 'good', why: [] };
+    if (!always && st.level === 'good') return '';
+    const why = (st.why || []).join(' \u00b7 ');
+    return `<span class="st-pill st-${esc(st.level)}" title="${esc(why || 'No incidents, refusals, suspensions or bans')}"><i class="fas ${STANDING_ICON[st.level] || 'fa-circle-check'}"></i>${esc(STANDING_LABEL[st.level] || 'Good standing')}</span>`;
+}
 function liveCardHTML(rec){
     const t = lvType(rec);
     const fresh = (Date.now() - new Date(rec.signed_in_at).getTime()) < 5 * 60000;
@@ -4275,6 +4291,7 @@ function liveCardHTML(rec){
                 ${typeTag}
             </div>
             <div class="lv-c-where">
+                ${standingPillHTML(rec.standing, false)}
                 <span class="lv-pill room"><i class="fas fa-location-dot"></i> ${esc(rec.room || rec.kiosk_label || 'Arena')}</span>
                 ${lvStationPill(rec)}${reason}
             </div>
@@ -6288,6 +6305,7 @@ function renderProfile(p) {
     const banBtn = document.getElementById('pf-ban-btn');
     if (banBtn) banBtn.innerHTML = p.status === 'ban' ? '<i class="fas fa-user-check"></i> Unban' : '<i class="fas fa-ban"></i> Ban';
     if (p.suspension) badge.insertAdjacentHTML('afterbegin', '<span class="stu-badge susp" style="margin-right:6px;"><i class="fas fa-lock"></i>Suspended</span>');
+    badge.insertAdjacentHTML('afterbegin', standingPillHTML(p.standing, true));
     renderSuspension(p);
 
     const times = p.session_times || [];
@@ -6322,14 +6340,15 @@ function renderProfile(p) {
         + `<div class="pf-stat accent4"><i class="fas fa-flag"></i><div><div class="pf-v">${(p.flags || []).length}</div><div class="pf-l">Flags</div></div></div>`;
 
     // Overview → Details grid (the secondary info, tucked out of the header)
-    const statusTxt = p.suspension ? 'Suspended' : (p.status === 'ban' ? 'Banned' : (p.status === 'watch' ? 'Watch List' : 'Good standing'));
+    const _st = p.standing || { level: 'good', why: [] };
+    const statusTxt = (STANDING_LABEL[_st.level] || 'Good standing') + ((_st.why || []).length ? `<div style="font-size:11.5px;font-weight:500;color:var(--text-muted);margin-top:2px;">${esc(_st.why.join(' \u00b7 '))}</div>` : '');
     document.getElementById('pf-details').innerHTML =
           `<div class="pf-detail"><i class="fas fa-hourglass-half"></i><div><div class="k">Avg Session</div><div class="v">${avgSecs ? fmtDuration(avgSecs) : '—'}</div></div></div>`
         + `<div class="pf-detail"><i class="fas fa-star"></i><div><div class="k">Top Station</div><div class="v">${fav ? esc(fav.name) : '—'}</div></div></div>`
         + `<div class="pf-detail"><i class="fas fa-calendar-day"></i><div><div class="k">First Seen</div><div class="v">${p.first_at ? dateLabel(p.first_at) : '—'}</div></div></div>`
         + `<div class="pf-detail"><i class="fas fa-clock"></i><div><div class="k">Last Seen</div><div class="v">${p.last_at ? dateLabel(p.last_at) : '—'}</div></div></div>`
         + `<div class="pf-detail"><i class="fas fa-heart-pulse"></i><div><div class="k">Wellness Refusals</div><div class="v" style="${p.wellness_refusal_count ? 'color:#f87171;' : ''}">${p.wellness_refusal_count || 0}</div></div></div>`
-        + `<div class="pf-detail"><i class="fas fa-user-shield"></i><div><div class="k">Status</div><div class="v" style="${(p.suspension || p.status === 'ban') ? 'color:#f87171;' : (p.status === 'watch' ? 'color:#fbbf24;' : '')}">${statusTxt}</div></div></div>`;
+        + `<div class="pf-detail"><i class="fas fa-user-shield"></i><div><div class="k">Status</div><div class="v" style="${_st.level === 'hold' ? 'color:#f87171;' : (_st.level === 'warned' ? 'color:#fbbf24;' : 'color:#4ade80;')}">${statusTxt}</div></div></div>`;
 
     // Tab counts
     const setCnt = (id, n) => { const b = document.getElementById(id); if (b) { const ex = b.querySelector('.pf-tab-cnt'); if (ex) ex.remove(); if (n) b.insertAdjacentHTML('beforeend', ` <span class="pf-tab-cnt">${n}</span>`); } };

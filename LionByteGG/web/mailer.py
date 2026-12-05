@@ -58,6 +58,7 @@ def _default_settings():
         "director_incident": True,
         "director_emails": [],
         "director_include_description": True,
+        "weekly_report": False,            # Monday 8 AM: last week's numbers to the director list
         "booking_confirm": True,
         "booking_updates": True,
         "discord_invite": "",
@@ -93,7 +94,7 @@ def _clean_email(v):
 def save_email_settings(changes):
     """Validate and save. Returns (settings, error)."""
     d = email_settings()
-    for k in ("student_incident", "director_incident", "director_include_description", "booking_confirm", "booking_updates"):
+    for k in ("student_incident", "director_incident", "director_include_description", "booking_confirm", "booking_updates", "weekly_report"):
         if k in changes:
             d[k] = bool(changes[k])
     if "director_emails" in changes:

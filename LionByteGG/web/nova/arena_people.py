@@ -116,6 +116,7 @@ def api_arena_student():
             "suspension_history": arena_db.suspension_history(email),
             "can_suspend": _is_full_access_user(),
             "can_clear": can_clear,
+            "standing": arena_db.standing_for_email(email),
         },
     })
 
@@ -624,6 +625,7 @@ EMAIL_SAMPLE_KINDS = {
     "student_reinstated": "Access restored (to the student)",
     "student_suspended_wellness": "Suspended after refused wellness checks (to the student)",
     "director_wellness_suspension": "Student suspended after refused wellness checks (to directors)",
+    "weekly_report": "Weekly arena report (to directors, last week's real numbers)",
 }
 
 
@@ -656,6 +658,9 @@ def _email_sample(kind, logo_src=None):
     if kind == "student_suspended":
         return T.student_suspended(name="Jordan Blake", reason="Repeated violations of the arena's food and drink policy after two written warnings.",
                                    bookings_cancelled=1, logo_src=logo_src)
+    if kind == "weekly_report":
+        from .weekly_report import render
+        return render(logo_src=logo_src)
     if kind == "student_suspended_wellness":
         return T.student_suspended(name="Jordan Blake", reason="", bookings_cancelled=1, wellness_refusals=3, logo_src=logo_src)
     if kind == "director_wellness_suspension":

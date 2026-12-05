@@ -1053,6 +1053,60 @@ def suspension_delete(sid):
         return conn.execute("DELETE FROM suspensions WHERE id=? AND lifted_at IS NOT NULL", (sid,)).rowcount
 
 
+STANDING_INCIDENT_DAYS = 60
+
+
+def standing_for(hashes):
+    """Standing for each email hash: {"level": "good" | "warned" | "hold", "why": [...]}.
+      hold   = an active suspension, or banned
+      warned = an incident report in the last 60 days, a wellness refusal since their last
+               reset, or on the watch list
+      good   = none of the above
+    One query per table, so the Live Feed can ask about everyone at once."""
+    hashes = [h for h in dict.fromkeys(hashes or []) if h]
+    out = {h: {"level": "good", "why": []} for h in hashes}
+    if not hashes:
+        return out
+    q = ",".join("?" * len(hashes))
+    since = (datetime.now() - timedelta(days=STANDING_INCIDENT_DAYS)).isoformat(timespec="seconds")
+    with _susp_conn() as conn:
+        susp = {r["email_hash"] for r in conn.execute(
+            f"SELECT email_hash FROM suspensions WHERE lifted_at IS NULL AND email_hash IN ({q})", hashes)}
+        watch = {r["email_hash"]: (r["mode"] or "watch") for r in conn.execute(
+            f"SELECT email_hash, mode FROM watchlist WHERE email_hash IN ({q})", hashes)}
+        inc = {r["involved_hash"]: r["n"] for r in conn.execute(
+            f"SELECT involved_hash, COUNT(*) AS n FROM incident_reports WHERE involved_hash IN ({q}) AND created_at >= ? "
+            f"GROUP BY involved_hash", (*hashes, since))}
+        ref = {r["student_hash"]: r["n"] for r in conn.execute(
+            f"""SELECT w.student_hash, COUNT(*) AS n FROM wellness_checks w
+                LEFT JOIN wellness_resets z ON z.student_hash = w.student_hash
+                WHERE w.student_hash IN ({q}) AND w.status = 'refused' AND w.created_at > COALESCE(z.reset_at, '')
+                GROUP BY w.student_hash""", hashes)}
+    for h in hashes:
+        o = out[h]
+        if h in susp:
+            o["why"].append("Suspended")
+        if watch.get(h) == "ban":
+            o["why"].append("Banned")
+        if o["why"]:
+            o["level"] = "hold"
+            continue
+        if inc.get(h):
+            o["why"].append(f"{inc[h]} incident report{'s' if inc[h] != 1 else ''} in the last {STANDING_INCIDENT_DAYS} days")
+        if ref.get(h):
+            o["why"].append(f"{ref[h]} wellness refusal{'s' if ref[h] != 1 else ''}")
+        if watch.get(h) == "watch":
+            o["why"].append("On the watch list")
+        if o["why"]:
+            o["level"] = "warned"
+    return out
+
+
+def standing_for_email(email):
+    h = _email_hash(email)
+    return standing_for([h]).get(h, {"level": "good", "why": []}) if h else {"level": "good", "why": []}
+
+
 def suspended_hashes():
     """Email hashes of everyone suspended right now (for the Students list)."""
     with _susp_conn() as conn:

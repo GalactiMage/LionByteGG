@@ -2148,6 +2148,11 @@ def _reconcile_equipment_after_close():
 
 _pc_lock_thread_started = False
 
+def _weekly_report_tick():
+    from .weekly_report import tick
+    tick()
+
+
 def _start_pc_lock_thread():
     """Start the background PC-lock reconcile loop once per process."""
     from .bookings import _reconcile_bookings
@@ -2164,7 +2169,7 @@ def _start_pc_lock_thread():
         while True:
             for fn, tag in ((_reconcile_occupants, "OCCUPANTS"), (_reconcile_wellness_checks, "WELLNESS"),
                             (_reconcile_session_times, "SESSIONTIME"), (_reconcile_bookings, "BOOKINGS"),
-                            (_reconcile_equipment_after_close, "EQUIPMENT")):
+                            (_reconcile_equipment_after_close, "EQUIPMENT"), (_weekly_report_tick, "WEEKLY REPORT")):
                 try:
                     fn()
                 except Exception as e:

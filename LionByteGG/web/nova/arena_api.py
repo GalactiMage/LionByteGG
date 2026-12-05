@@ -81,6 +81,16 @@ def api_arena_active():
     today = _arena_live_records(records, cfg)
     today.sort(key=lambda r: r.get("signed_in_at", ""), reverse=True)
     _arena_mark_returning(today, records)
+    # Standing badge (warned / on hold) for the people on the feed: one lookup for all of them.
+    try:
+        hmap = {id(r): arena_db._email_hash((r.get("email") or "").strip().lower()) for r in today if r.get("email")}
+        st = arena_db.standing_for(list(hmap.values()))
+        for r in today:
+            h = hmap.get(id(r))
+            if h and st.get(h, {}).get("level") in ("warned", "hold"):
+                r["standing"] = st[h]
+    except Exception as e:
+        logger.warning(f"[STANDING] live feed lookup failed: {e}")
     # Merge transient system events (admin unlocks) newer than the last live clear.
     cutoff = _arena_live_cutoff(cfg)
     sys_events = [e for e in _arena_system_events
@@ -465,6 +475,27 @@ def _arena_build_analytics(records):
     }
 
 
+def arena_new_returning(records, filtered, kiosk=""):
+    """New vs returning visitors. Returning = they've been here on an earlier day than their
+    latest visit in this range (an earlier day inside the range counts too), so it stays
+    meaningful even when the range covers all kept history. Also used by the weekly report."""
+    vkey = lambda r: (r.get("email") or r.get("name", "")).strip().lower()
+    first_ever = {}
+    for r in records:
+        if kiosk and r.get("kiosk_id") != kiosk:
+            continue
+        k, day = vkey(r), (r.get("signed_in_at", "") or "")[:10]
+        if k and day and (k not in first_ever or day < first_ever[k]):
+            first_ever[k] = day
+    last_in_range = {}
+    for r in filtered:
+        k, day = vkey(r), (r.get("signed_in_at", "") or "")[:10]
+        if k and day and day > last_in_range.get(k, ""):
+            last_in_range[k] = day
+    ret_c = sum(1 for k, d in last_in_range.items() if first_ever.get(k, d) < d)
+    return {"new": len(last_in_range) - ret_c, "returning": ret_c}
+
+
 @app.route('/api/arena/analytics')
 @api_auth_required
 def api_arena_analytics():
@@ -502,25 +533,7 @@ def api_arena_analytics():
             trend = None
     data["trend"] = trend
 
-    # New vs returning visitors. Returning = they've been here on an earlier day
-    # than their latest visit in this range (an earlier day inside the range counts
-    # too), so it stays meaningful even when the range covers all kept history.
-    vkey = lambda r: (r.get("email") or r.get("name", "")).strip().lower()
-    first_ever = {}
-    for r in records:
-        if kiosk and r.get("kiosk_id") != kiosk:
-            continue
-        k, day = vkey(r), (r.get("signed_in_at", "") or "")[:10]
-        if k and day and (k not in first_ever or day < first_ever[k]):
-            first_ever[k] = day
-    last_in_range = {}
-    for r in filtered:
-        k, day = vkey(r), (r.get("signed_in_at", "") or "")[:10]
-        if k and day and day > last_in_range.get(k, ""):
-            last_in_range[k] = day
-    ret_c = sum(1 for k, d in last_in_range.items() if first_ever.get(k, d) < d)
-    new_c = len(last_in_range) - ret_c
-    data["new_returning"] = {"new": new_c, "returning": ret_c}
+    data["new_returning"] = arena_new_returning(records, filtered, kiosk)
 
     return jsonify({"success": True, "kiosks": kiosks, **data})
 

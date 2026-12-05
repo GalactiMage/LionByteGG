@@ -528,6 +528,8 @@ const PAGES = [
             TOG('director_incident', 'Email the directors', 'Every new incident report is emailed to the addresses below, with all the details and a link to open it in Nova.'),
             { k: 'director_emails', type: 'tags', label: 'Director emails', desc: 'Who gets every incident report. Up to 25.', max: 25, clean: v => v.trim().toLowerCase() },
             TOG('director_include_description', 'Include the staff description', 'Directors see what happened right in the email. Turn off to send only the summary.') ] },
+        { title: 'Weekly report', icon: 'fa-chart-column', store: 'email', fields: [
+            TOG('weekly_report', 'Email the weekly arena report', 'Every Monday at 8 AM, last week\'s numbers go to the director emails above: check-ins, busiest times, new vs returning players, top stations, wellness checks, incidents and suspensions. Use "Preview the emails" below to see it.') ] },
         { title: 'Bookings', icon: 'fa-calendar-check', store: 'email', fields: [
             TOG('booking_confirm', 'Booking confirmations', 'Code, date, time and station, sent when someone books online or staff book for them, and when an event request comes in.'),
             TOG('booking_updates', 'Cancellations and event decisions', 'Sent when a booking is cancelled, or an event request is approved or declined.') ] },
