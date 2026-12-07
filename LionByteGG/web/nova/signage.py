@@ -29,7 +29,9 @@ from .arena_kiosk import (
 DISCORD_EVENTS_FILE = os.path.join(DATA_DIR, "discord_events.json")
 SIGNAGE_MEDIA_DIR = os.path.join(DATA_DIR, "signage_media")
 SIGNAGE_MEDIA_MAX_BYTES = 12 * 1024 * 1024
-_SIGNAGE_MEDIA_NAME_RE = re.compile(r"^[a-f0-9]{32}\.(png|jpg)$")
+_SIGNAGE_MEDIA_NAME_RE = re.compile(r"^[a-f0-9]{32}\.(png|jpg|mp4|webm)$")
+SIGNAGE_VIDEO_MAX_BYTES = 95 * 1024 * 1024          # under the tunnel's 100 MB upload limit
+_SIGNAGE_VIDEO_RE = re.compile(r"^(https://[^\s\"'()<>\\]{1,500}\.(mp4|webm)(\?[^\s\"'()<>\\]{0,200})?|/signage/media/[a-f0-9]{32}\.(mp4|webm))$", re.IGNORECASE)
 _SIGNAGE_URL_RE = re.compile(r"^(https://[^\s\"'()<>\\]{1,500}|/signage/media/[a-f0-9]{32}\.(png|jpg))$")
 _SIGNAGE_YT_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
 _SIGNAGE_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -53,6 +55,12 @@ def _sg_img(v):
     return v if _SIGNAGE_URL_RE.match(v) else ""
 
 
+def _sg_video(v):
+    """A video for a slide: one uploaded to the media library, or a direct https link to an .mp4/.webm file."""
+    v = _clean_str(v, 700)
+    return v if _SIGNAGE_VIDEO_RE.match(v) else ""
+
+
 def _sg_num(v, lo, hi, default, cast=int):
     try:
         return max(lo, min(hi, cast(v)))
@@ -69,9 +77,11 @@ def _clean_signage_cfg(raw):
         if not isinstance(s, dict):
             continue
         h = _clean_str(s.get("h"), 160)
-        if not h:
+        video = _sg_video(s.get("video"))
+        if not h and not video:          # a slide needs a headline, unless it's a video slide
             continue
         slides.append({
+            "video": video,
             "bg": _sg_img(s.get("bg")),
             "tag": _clean_str(s.get("tag"), 40),
             "h": h,
@@ -79,7 +89,7 @@ def _clean_signage_cfg(raw):
             "seconds": _sg_num(s.get("seconds"), 0, 120, 0),
         })
     sponsors = []
-    for x in (raw.get("sponsors") or [])[:16]:
+    for x in (raw.get("sponsors") or [])[:40]:     # more than fit on the bar: the TVs rotate through them
         if isinstance(x, str):
             x = {"name": x}
         if not isinstance(x, dict):
@@ -126,14 +136,54 @@ def _clean_signage_cfg(raw):
 
 
 # WMO weather codes (Open-Meteo) -> (label, icon key used by the signage page)
-_WMO = {0: ("Clear", "sun"), 1: ("Mostly Clear", "sun"), 2: ("Partly Cloudy", "cloud"), 3: ("Overcast", "cloud"),
-        45: ("Fog", "cloud"), 48: ("Fog", "cloud"), 51: ("Light Drizzle", "rain"), 53: ("Drizzle", "rain"),
+_WMO = {0: ("Clear", "sun"), 1: ("Mostly Clear", "sun"), 2: ("Partly Cloudy", "partly"), 3: ("Overcast", "cloud"),
+        45: ("Fog", "fog"), 48: ("Fog", "fog"), 51: ("Light Drizzle", "rain"), 53: ("Drizzle", "rain"),
         55: ("Heavy Drizzle", "rain"), 61: ("Light Rain", "rain"), 63: ("Rain", "rain"), 65: ("Heavy Rain", "rain"),
         66: ("Freezing Rain", "rain"), 67: ("Freezing Rain", "rain"), 71: ("Light Snow", "snow"), 73: ("Snow", "snow"),
         75: ("Heavy Snow", "snow"), 77: ("Snow Grains", "snow"), 80: ("Rain Showers", "rain"), 81: ("Rain Showers", "rain"),
         82: ("Heavy Showers", "rain"), 85: ("Snow Showers", "snow"), 86: ("Snow Showers", "snow"),
         95: ("Thunderstorm", "storm"), 96: ("Thunderstorm", "storm"), 99: ("Thunderstorm", "storm")}
 _signage_weather_cache = {}   # (lat, lon) -> {"at", "data"}
+_nws_station_cache = {}       # (lat, lon) -> {"at", "id"}
+_NWS_HEADERS = {"User-Agent": "PNW Esports Arena signage (Nova)", "Accept": "application/geo+json"}
+
+
+def _nws_icon(code, night):
+    """NWS icon code (skc, sct, ovc, rain, snow, tsra ...) -> the signage icon key."""
+    c = (code or "").split(",")[0].replace("wind_", "")
+    if c.startswith("tsra") or c.startswith("hurricane") or c.startswith("tropical") or c == "tornado":
+        return "storm"
+    if c in ("snow", "blizzard", "rain_snow", "snow_sleet", "snow_fzra", "cold"):
+        return "snow"
+    if c.startswith("rain") or c in ("fzra", "sleet", "rain_fzra", "rain_sleet"):
+        return "rain"
+    if c in ("fog", "haze", "smoke", "dust"):
+        return "fog"
+    if c in ("bkn", "ovc"):
+        return "cloud"
+    if c == "sct":
+        return "partly_night" if night else "partly"
+    return "moon" if night else "sun"                       # skc, few, hot
+
+
+def _nws_observation(lat, lon):
+    """Latest real reading from the nearest NWS weather station (e.g. Gary airport for Hammond)."""
+    key = (round(lat, 3), round(lon, 3))
+    st = _nws_station_cache.get(key)
+    if not st or time.time() - st["at"] > 86400:
+        pts = requests.get(f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}", headers=_NWS_HEADERS, timeout=6).json()
+        stations = requests.get(pts["properties"]["observationStations"], headers=_NWS_HEADERS, timeout=6).json()
+        st = _nws_station_cache[key] = {"at": time.time(), "id": stations["features"][0]["properties"]["stationIdentifier"]}
+    o = requests.get(f"https://api.weather.gov/stations/{st['id']}/observations/latest", headers=_NWS_HEADERS, timeout=6).json()["properties"]
+    icon_url = o.get("icon") or ""
+    night = "/night/" in icon_url
+    code = icon_url.rsplit("/", 1)[-1].split("?")[0] if icon_url else ""
+    t = (o.get("temperature") or {}).get("value")
+    h = (o.get("relativeHumidity") or {}).get("value")
+    w = (o.get("windSpeed") or {}).get("value")           # km/h
+    return {"station": st["id"], "tempF": None if t is None else round(t * 9 / 5 + 32), "humid": None if h is None else round(h),
+            "wind": None if w is None else round(w * 0.621371), "cond": (o.get("textDescription") or "").strip(),
+            "icon": _nws_icon(code, night) if code else None}
 
 
 def _signage_weather(lat=41.5834, lon=-87.5):
@@ -145,7 +195,7 @@ def _signage_weather(lat=41.5834, lon=-87.5):
     try:
         r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=6, params={
             "latitude": lat, "longitude": lon,
-            "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+            "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day",
             "daily": "temperature_2m_max,temperature_2m_min",
             "temperature_unit": "fahrenheit", "wind_speed_unit": "mph",
             "timezone": "America/Chicago", "forecast_days": 1,
@@ -154,12 +204,35 @@ def _signage_weather(lat=41.5834, lon=-87.5):
         j = r.json()
         cur, daily = j.get("current") or {}, j.get("daily") or {}
         cond, icon = _WMO.get(int(cur.get("weather_code", -1)), ("—", "cloud"))
+        if not cur.get("is_day", 1):                          # clear / partly cloudy at night
+            icon = {"sun": "moon", "partly": "partly_night"}.get(icon, icon)
+        temp, humid, wind = round(cur.get("temperature_2m")), round(cur.get("relative_humidity_2m", 0)), round(cur.get("wind_speed_10m", 0))
+        # Open-Meteo is a forecast model and can be well off for "right now" (e.g. 82% humidity when the
+        # airport measured 52%). Use the real reading from the nearest NWS station when it's available.
+        source = "model"
+        try:
+            obs = _nws_observation(lat, lon)
+            if obs.get("tempF") is not None:
+                temp = obs["tempF"]
+            if obs.get("humid") is not None:
+                humid = obs["humid"]
+            if obs.get("wind") is not None:
+                wind = obs["wind"]
+            if obs.get("cond"):
+                cond = obs["cond"]
+            if obs.get("icon"):
+                icon = obs["icon"]
+            source = obs.get("station") or source
+        except Exception as e:
+            logger.info(f"[SIGNAGE] NWS observation unavailable, using the forecast model: {e}")
+        high = round((daily.get("temperature_2m_max") or [temp])[0])
+        low = round((daily.get("temperature_2m_min") or [temp])[0])
         data = {
-            "tempF": round(cur.get("temperature_2m")), "cond": cond, "icon": icon,
-            "high": round((daily.get("temperature_2m_max") or [0])[0]),
-            "low": round((daily.get("temperature_2m_min") or [0])[0]),
-            "humid": f"{round(cur.get('relative_humidity_2m', 0))}%",
-            "wind": f"{round(cur.get('wind_speed_10m', 0))} mph",
+            "tempF": temp, "cond": cond, "icon": icon,
+            "high": max(high, temp), "low": min(low, temp),   # never "43° now, high 38°"
+            "humid": f"{humid}%",
+            "wind": f"{wind} mph",
+            "source": source,
         }
         cache.update(at=time.time(), data=data)
     except Exception as e:
@@ -411,7 +484,7 @@ def _signage_media_list():
         if _SIGNAGE_MEDIA_NAME_RE.match(name):
             p = os.path.join(SIGNAGE_MEDIA_DIR, name)
             out.append({"name": name, "url": f"/signage/media/{name}", "size": os.path.getsize(p),
-                        "mtime": os.path.getmtime(p)})
+                        "mtime": os.path.getmtime(p), "kind": "video" if name.endswith((".mp4", ".webm")) else "image"})
     out.sort(key=lambda m: m["mtime"], reverse=True)
     return out
 
@@ -439,6 +512,9 @@ def api_arena_signage_upload():
     file = request.files.get("file")
     if not file:
         return jsonify({"success": False, "error": "No file received."}), 400
+    fname = (file.filename or "").lower()
+    if (file.mimetype or "").startswith("video/") or fname.endswith((".mp4", ".webm", ".m4v", ".mov")):
+        return _signage_upload_video(file)
     raw = file.read(SIGNAGE_MEDIA_MAX_BYTES + 1)
     if len(raw) > SIGNAGE_MEDIA_MAX_BYTES:
         return jsonify({"success": False, "error": "Image is too large (12 MB max)."}), 400
@@ -466,6 +542,50 @@ def api_arena_signage_upload():
     with open(os.path.join(SIGNAGE_MEDIA_DIR, name), "wb") as f:
         f.write(out.getvalue())
     return jsonify({"success": True, "url": f"/signage/media/{name}", "name": name})
+
+
+def _signage_upload_video(file):
+    if len(_signage_media_list()) >= 200:
+        return jsonify({"success": False, "error": "Media library is full (200 files). Delete some first."}), 400
+    os.makedirs(SIGNAGE_MEDIA_DIR, exist_ok=True)
+    tmp = os.path.join(SIGNAGE_MEDIA_DIR, f".upload-{uuid.uuid4().hex}")
+    size = 0
+    try:
+        with open(tmp, "wb") as f:
+            while True:
+                chunk = file.stream.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > SIGNAGE_VIDEO_MAX_BYTES:
+                    raise ValueError("too big")
+                f.write(chunk)
+        with open(tmp, "rb") as f:
+            head = f.read(16)
+        if len(head) >= 12 and head[4:8] == b"ftyp":
+            brand = head[8:12]
+            if brand in (b"qt  ",):
+                raise TypeError("mov")
+            ext = "mp4"
+        elif head[:4] == b"\x1a\x45\xdf\xa3":
+            ext = "webm"
+        else:
+            raise TypeError("unknown")
+        name = f"{uuid.uuid4().hex}.{ext}"
+        os.replace(tmp, os.path.join(SIGNAGE_MEDIA_DIR, name))
+        return jsonify({"success": True, "url": f"/signage/media/{name}", "name": name, "kind": "video"})
+    except ValueError:
+        return jsonify({"success": False, "error": "That video is too big (95 MB max). Try exporting it at 1080p."}), 400
+    except TypeError as e:
+        msg = ("That's a QuickTime (.mov) file. Please export it as MP4 (H.264) so the TVs can play it."
+               if str(e) == "mov" else "That file isn't an MP4 or WebM video.")
+        return jsonify({"success": False, "error": msg}), 400
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
 
 
 @app.route('/api/arena/signage/media/<name>', methods=['DELETE'])

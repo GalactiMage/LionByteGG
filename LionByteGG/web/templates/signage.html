@@ -206,7 +206,7 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
   background: rgba(255,255,255,0.02); border-right: 1px solid var(--border);
   font-size: 13px; font-weight: 800; letter-spacing: 0.15em; color: var(--sub); text-transform: uppercase; flex-shrink: 0;
 }
-.spons-logos { flex: 1; display: flex; justify-content: space-around; align-items: center; padding: 0 40px; }
+.spons-logos { flex: 1; display: flex; justify-content: space-around; align-items: center; padding: 0 40px; position: relative; align-self: stretch; min-width: 0; }
 .sp { font-weight: 800; font-size: 20px; letter-spacing: 0.05em; color: #555; text-transform: uppercase; display: flex; align-items: center; }
 .sp img { max-height: 38px; max-width: 170px; object-fit: contain; display: block; }
 
@@ -382,6 +382,7 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
   <div class="clov-sub" id="ovCS">Thank you for visiting! Have a great day.</div>
 </div>
 
+{% include '_signage_shared.html' %}
 <script>
 /* ══════════════════════════════════════════════════════════════
    LIVE DATA — everything below comes from Nova (/api/signage/data):
@@ -524,7 +525,7 @@ function renderHours(d) {
 
 function renderWeather(w) {
   if (!w) return;
-  document.getElementById('wsvg').innerHTML = WSVG[w.icon] || WSVG.cloud;
+  if (window.sigSetWeatherIcon) sigSetWeatherIcon(document.getElementById('wsvg'), w.icon); else document.getElementById('wsvg').innerHTML = WSVG[w.icon] || WSVG.cloud;
   setText('wt', w.tempF + '°F'); setText('wc', w.cond);
   setText('wh', w.high + '°'); setText('wlo', w.low + '°');
   setText('wu', w.humid); setText('ww', w.wind);
@@ -589,12 +590,16 @@ function renderEvents(list) {
 }
 
 function renderSponsors(list) {
-  document.getElementById('sponsList').innerHTML = (list || []).map(s => {
+  const item = s => {
     if (typeof s === 'string') s = { name: s };
     return s.logo && SAFE_BG.test(s.logo)
       ? `<div class="sp"><img src="${esc(s.logo)}" alt="${esc(s.name || '')}"></div>`
       : `<div class="sp">${esc(s.name)}</div>`;
-  }).join('');
+  };
+  const box = document.getElementById('sponsList');
+  // More sponsors than fit? The bar fades through them a page at a time (shared signage script).
+  if (window.sigSponsors) { sigSponsors(box, list, item, CFG.sponsor_seconds); return; }
+  box.innerHTML = (list || []).map(item).join('');
 }
 
 function renderTicker(d) {
@@ -724,22 +729,25 @@ function renderRadio(c) {
 }
 
 /* ─── SLIDESHOW ─── */
-let slides = [], sIdx = 0, sTimer = null, slideSig = '';
+let slides = [], sIdx = 0, sTimer = null, slideSig = '', vidWait = null;
 function buildSlideshow(list) {
   const sig = JSON.stringify([list, CFG.slide_seconds]);
   if (sig === slideSig) return;      // unchanged — don't interrupt the rotation
-  slideSig = sig; slides = (list || []).filter(s => s && String(s.h || '').trim()); sIdx = 0;
+  const isVid = s => !!(s && s.video && window.sigSafeVideo && sigSafeVideo(s.video));
+  slideSig = sig; slides = (list || []).filter(s => s && (String(s.h || '').trim() || isVid(s))); sIdx = 0;
   const ss = document.getElementById('slideshow');
   ss.querySelectorAll('.slide').forEach(el => el.remove());
   const dots = document.getElementById('slide-dots');
   slides.forEach((sl, i) => {
     const d = document.createElement('div');
-    d.className = 'slide' + (i === 0 ? ' active' : '');
+    const hasText = !!String(sl.h || '').trim();
+    d.className = 'slide' + (i === 0 ? ' active' : '') + (!hasText ? ' video-only' : '');
     d.innerHTML = `<div class="slide-bg"></div><div class="slide-content">
         ${sl.tag ? `<div class="slide-tag">${esc(sl.tag)}</div>` : ''}
-        <div class="slide-h">${safeHeadline(sl.h)}</div>
+        ${hasText ? `<div class="slide-h">${safeHeadline(sl.h)}</div>` : ''}
         ${sl.p ? `<div class="slide-p">${esc(sl.p)}</div>` : ''}</div>`;
     if (sl.bg && SAFE_BG.test(sl.bg)) d.querySelector('.slide-bg').style.backgroundImage = `url("${sl.bg}")`;
+    if (isVid(sl)) sigAddVideo(d, sl.video, slides.length === 1);
     ss.insertBefore(d, dots);
   });
   dots.innerHTML = slides.map((_, i) => `<div class="sdot${i === 0 ? ' active' : ''}" data-si="${i}"></div>`).join('');
@@ -751,11 +759,26 @@ function slideMs(i) {
 }
 function scheduleSlide() {
   clearTimeout(sTimer);
-  if (slides.length > 1) sTimer = setTimeout(() => { gotoSlide(sIdx + 1); scheduleSlide(); }, slideMs(sIdx));
+  if (vidWait) { vidWait(); vidWait = null; }
+  const el = document.querySelectorAll('.slide')[sIdx];
+  const v = el && window.sigPlaySlideVideo ? sigPlaySlideVideo(el) : null;
+  if (slides.length <= 1) return;
+  // A video slide with no seconds set plays to the end (at most 10 minutes), then moves on.
+  if (v && !(Number((slides[sIdx] || {}).seconds) > 0) && !v.error) {
+    let done = false;
+    const next = () => { if (done) return; done = true; cleanup(); gotoSlide(sIdx + 1); scheduleSlide(); };
+    const cleanup = () => { v.removeEventListener('ended', next); v.removeEventListener('error', next); clearTimeout(sTimer); };
+    v.addEventListener('ended', next); v.addEventListener('error', next);
+    vidWait = () => { done = true; cleanup(); };
+    sTimer = setTimeout(next, 10 * 60 * 1000);
+    return;
+  }
+  sTimer = setTimeout(() => { gotoSlide(sIdx + 1); scheduleSlide(); }, slideMs(sIdx));
 }
 function gotoSlide(i) {
   const all = document.querySelectorAll('.slide'), dots = document.querySelectorAll('.sdot');
   if (!all.length) return;
+  if (window.sigStopSlideVideo) sigStopSlideVideo(all[sIdx]);
   all[sIdx].classList.remove('active'); dots[sIdx].classList.remove('active');
   sIdx = i % all.length;
   all[sIdx].classList.add('active'); dots[sIdx].classList.add('active');

@@ -84,6 +84,10 @@
 .se-img.busy::after { content:'Uploading…';position:absolute;inset:0;border-radius:11px;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#CEB888; }
 .se-img-thumb { width:96px;height:58px;border-radius:9px;flex-shrink:0;background:#0d0d0d center/cover no-repeat;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:18px; }
 .se-img-thumb.contain { background-size:contain;background-color:#1a1a1a; }
+.se-img-thumb video, .se-m video { width:100%; height:100%; object-fit:cover; border-radius:inherit; display:block; }
+.se-m { position:relative; }
+.se-m .vtag { position:absolute; left:6px; bottom:6px; padding:1px 7px; border-radius:6px; font-size:10.5px; font-weight:700; color:#fff; background:rgba(0,0,0,.65); }
+.se-vid-hint { font-size:11.5px; color:var(--text-muted); margin-top:3px; }
 .se-img-body { flex:1;min-width:0; }
 .se-img-body .t { font-size:12.5px;color:var(--text-secondary);line-height:1.4; }
 .se-img-body .t b { color:var(--text-primary); }
@@ -188,7 +192,7 @@
                 </div>
                 <div class="se-hint" style="margin:-4px 0 14px;">Headline styling: wrap words in <code>&lt;em&gt;…&lt;/em&gt;</code> for the accent color, <code>&lt;br&gt;</code> for a new line. Drag images from your computer or the Media tab onto any slide.</div>
                 <div class="se-list" id="se-slides"></div>
-                <div class="se-drop" id="se-slide-drop" data-edit style="margin-top:12px;"><i class="fas fa-cloud-arrow-up"></i>Drop images here to create new slides — or click to choose files</div>
+                <div class="se-drop" id="se-slide-drop" data-edit style="margin-top:12px;"><i class="fas fa-cloud-arrow-up"></i>Drop images or videos here to create new slides — or click to choose files</div>
             </div>
         </div>
 
@@ -352,7 +356,7 @@
         <div class="se-pane" data-pane="media">
             <div class="se-card">
                 <h3><i class="fas fa-photo-film"></i> Media Library</h3>
-                <div class="se-drop" id="se-media-drop" data-edit><i class="fas fa-cloud-arrow-up"></i>Drag &amp; drop images here (PNG, JPG, WEBP, GIF — up to 12 MB each) or click to choose</div>
+                <div class="se-drop" id="se-media-drop" data-edit><i class="fas fa-cloud-arrow-up"></i>Drag &amp; drop images (PNG, JPG, WEBP, GIF, up to 12 MB) or videos (MP4 or WebM, up to 95 MB) here, or click to choose</div>
                 <div class="se-hint" style="margin-top:8px;">Drag any image below onto a slide, the logo, or a sponsor. Images marked <b>IN USE</b> are on the screen right now.</div>
                 <div class="se-media" id="se-media"></div>
             </div>
@@ -393,7 +397,7 @@
         <div class="se-media" id="se-picker-grid"></div>
     </div>
 </div>
-<input type="file" id="se-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden multiple>
+<input type="file" id="se-file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" hidden multiple>
 {% endblock %}
 
 {% block scripts %}
@@ -404,6 +408,8 @@
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const SAFE_IMG = /^(https:\/\/[^\s"'()<>\\]{1,500}|\/signage\/media\/[a-f0-9]{32}\.(png|jpg))$/;
+    const SAFE_VID = /^(https:\/\/[^\s"'()<>\\]{1,500}\.(mp4|webm)(\?[^\s"'()<>\\]{0,200})?|\/signage\/media\/[a-f0-9]{32}\.(mp4|webm))$/i;
+    const isVideoFile = f => /^video\/(mp4|webm)$/.test(f.type) || /\.(mp4|webm)$/i.test(f.name || '');
     const DEFAULT_THEME = { accent: '#CEB888', bg: '#000000', card: '#0F0F0F' };
     const PRESETS = [
         ['Purdue Gold', { accent: '#CEB888', bg: '#000000', card: '#0F0F0F' }],
@@ -487,6 +493,32 @@
                 ${v ? '<button class="se-btn xs" type="button" data-imgact="clear"><i class="fas fa-xmark"></i> Remove</button>' : ''}</div>` : ''}
             </div></div>`;
     }
+    function vidFieldHTML(path) {
+        const v = getPath(draft, path) || '';
+        const ok = SAFE_VID.test(v);
+        return `<div class="se-img" data-vidpath="${path}">
+            <div class="se-img-thumb">${ok ? `<video src="${v}" muted preload="metadata"></video>` : '<i class="fas fa-film"></i>'}</div>
+            <div class="se-img-body"><div class="t">${ok ? '<b>Video set</b>, plays muted on the TVs' : 'Video (optional): plays behind the slide'}</div>
+                ${CAN_EDIT ? `<div class="se-img-btns"><button class="se-btn xs" type="button" data-vidact="upload"><i class="fas fa-upload"></i> Upload video</button>
+                <button class="se-btn xs" type="button" data-vidact="library"><i class="fas fa-photo-film"></i> Library</button>
+                <button class="se-btn xs" type="button" data-vidact="url"><i class="fas fa-link"></i> Link</button>
+                ${v ? '<button class="se-btn xs" type="button" data-vidact="clear"><i class="fas fa-xmark"></i> Remove</button>' : ''}</div>` : ''}
+                ${ok ? '<div class="se-vid-hint">Secs at 0 = the slide stays until the video ends.</div>' : ''}
+            </div></div>`;
+    }
+    document.addEventListener('click', e => {
+        const b = e.target.closest('[data-vidact]'); if (!b || !CAN_EDIT) return;
+        const path = b.closest('[data-vidpath]').dataset.vidpath, act = b.dataset.vidact;
+        if (act === 'upload') { filePurpose = { vidpath: path }; $('se-file').multiple = false; $('se-file').click(); }
+        else if (act === 'library') openPicker(path, 'video');
+        else if (act === 'clear') setImage(path, '');
+        else if (act === 'url') {
+            const u = prompt('Paste an https:// link to an .mp4 or .webm video file:', getPath(draft, path) || '');
+            if (u == null) return;
+            if (u && !SAFE_VID.test(u.trim())) { showToast('Video links must be https:// and end in .mp4 or .webm', 'warning'); return; }
+            setImage(path, u.trim());
+        }
+    });
     function renderImgFields() {
         document.querySelectorAll('[data-img]').forEach(el => { el.innerHTML = imgFieldHTML(el.dataset.img, el.hasAttribute('data-contain')); });
     }
@@ -511,18 +543,21 @@
         return d.url;
     }
     async function handleFiles(files, purpose, busyEl) {
-        files = files.filter(f => /^image\//.test(f.type));
-        if (!files.length) { showToast('Only image files can be used', 'warning'); return; }
+        const forVideo = purpose && purpose.vidpath, forImage = purpose && purpose.path;
+        files = files.filter(f => forVideo ? isVideoFile(f) : forImage ? /^image\//.test(f.type) : (/^image\//.test(f.type) || isVideoFile(f)));
+        if (!files.length) { showToast(forVideo ? 'Choose an MP4 or WebM video' : forImage ? 'Only image files can be used here' : 'Only images and MP4/WebM videos can be used', 'warning'); return; }
+        if (files.some(isVideoFile)) showToast('Uploading video\u2026 big files can take a minute', 'info');
         if (busyEl) busyEl.classList.add('busy');
         let n = 0;
         try {
-            for (const f of (purpose && purpose.path ? files.slice(0, 1) : files)) {
+            for (const f of (forImage || forVideo ? files.slice(0, 1) : files)) {
                 const url = await uploadOne(f); n++;
-                if (purpose && purpose.path) setImage(purpose.path, url);
-                else if (purpose === 'slides') { draft.slides.push({ tag: '', h: '', p: '', bg: url, seconds: 0 }); }
+                if (forImage) setImage(purpose.path, url);
+                else if (forVideo) setImage(purpose.vidpath, url);
+                else if (purpose === 'slides') draft.slides.push(isVideoFile(f) ? { tag: '', h: '', p: '', bg: '', video: url, seconds: 0 } : { tag: '', h: '', p: '', bg: url, video: '', seconds: 0 });
             }
             if (purpose === 'slides') { renderSlides(); onChange(); showToast(`${n} slide${n === 1 ? '' : 's'} added — give ${n === 1 ? 'it' : 'them'} a headline`, 'success'); }
-            else if (purpose === 'media') showToast(`${n} image${n === 1 ? '' : 's'} uploaded`, 'success');
+            else if (purpose === 'media') showToast(`${n} file${n === 1 ? '' : 's'} uploaded`, 'success');
         } catch (err) {
             showToast(err.message, 'error');
         } finally {
@@ -587,9 +622,10 @@
             </div></div>
             <div class="se-item-f">
                 <div class="full">${imgFieldHTML('slides.' + i + '.bg')}</div>
+                <div class="full">${vidFieldHTML('slides.' + i + '.video')}</div>
                 <input type="text" maxlength="40" placeholder="Tag (e.g. COMMUNITY)" data-path="slides.${i}.tag">
                 <input type="number" min="0" max="120" placeholder="Secs" title="Seconds on screen (0 = default)" data-path="slides.${i}.seconds" data-type="int">
-                <input type="text" class="full ${String(s.h || '').trim() ? '' : 'bad'}" maxlength="160" placeholder="Headline (required)" data-path="slides.${i}.h">
+                <input type="text" class="full ${String(s.h || '').trim() || SAFE_VID.test(s.video || '') ? '' : 'bad'}" maxlength="160" placeholder="${SAFE_VID.test(s.video || '') ? 'Headline (optional on a video slide)' : 'Headline (required)'}" data-path="slides.${i}.h">
                 <textarea class="full" maxlength="300" placeholder="Body text" data-path="slides.${i}.p"></textarea>
             </div></div>`).join('');
         syncFields(box);
@@ -605,7 +641,7 @@
     $('se-slides').addEventListener('focusin', e => { const it = e.target.closest('[data-slide]'); if (it) post({ type: 'signage-goto', index: +it.dataset.slide }); });
     window.seAddSlide = function () {
         if (draft.slides.length >= 20) { showToast('Maximum of 20 slides', 'warning'); return; }
-        draft.slides.push({ tag: '', h: '', p: '', bg: '', seconds: 0 });
+        draft.slides.push({ tag: '', h: '', p: '', bg: '', video: '', seconds: 0 });
         renderSlides(); onChange();
         const hs = $('se-slides').querySelectorAll('[data-path$=".h"]'); if (hs.length) hs[hs.length - 1].focus();
     };
@@ -703,7 +739,10 @@
     function inUse(url) { const s = JSON.stringify(saved || {}) + JSON.stringify(draft || {}); return s.includes(url); }
     function renderMedia() {
         const box = $('se-media');
-        box.innerHTML = media.length ? media.map(m => `<div class="se-m" draggable="true" data-url="${m.url}" style="background-image:url('${m.url}')" title="Drag onto a slide, the logo or a sponsor">
+        box.innerHTML = media.length ? media.map(m => m.kind === 'video' ? `<div class="se-m" data-url="${m.url}" title="Video: pick it from a slide's Video field">
+            <video src="${m.url}" muted preload="metadata"></video><span class="vtag"><i class="fas fa-film"></i> Video</span>
+            ${inUse(m.url) ? '<span class="use">IN USE</span>' : ''}${CAN_EDIT ? `<button type="button" data-del="${m.name}" title="Delete"><i class="fas fa-trash"></i></button>` : ''}</div>`
+            : `<div class="se-m" draggable="true" data-url="${m.url}" style="background-image:url('${m.url}')" title="Drag onto a slide, the logo or a sponsor">
             ${inUse(m.url) ? '<span class="use">IN USE</span>' : ''}${CAN_EDIT ? `<button type="button" data-del="${m.name}" title="Delete"><i class="fas fa-trash"></i></button>` : ''}</div>`).join('')
             : '<div class="se-empty" style="grid-column:1/-1;">No images uploaded yet.</div>';
     }
@@ -723,10 +762,13 @@
         try { const d = await (await fetch('/api/arena/signage/media')).json(); if (d.success) { media = d.media; renderMedia(); } } catch (e) {}
     }
     let pickerPath = null;
-    function openPicker(path) {
+    function openPicker(path, kind) {
         pickerPath = path;
-        $('se-picker-grid').innerHTML = media.length ? media.map(m => `<div class="se-m" data-pick="${m.url}" style="background-image:url('${m.url}');cursor:pointer;"></div>`).join('')
-            : '<div class="se-empty" style="grid-column:1/-1;">No images yet — upload some in the Media tab or drop one onto the field.</div>';
+        const list = media.filter(m => (m.kind || 'image') === (kind || 'image'));
+        $('se-picker-grid').innerHTML = list.length ? list.map(m => kind === 'video'
+                ? `<div class="se-m" data-pick="${m.url}" style="cursor:pointer;"><video src="${m.url}" muted preload="metadata"></video><span class="vtag"><i class="fas fa-film"></i> Video</span></div>`
+                : `<div class="se-m" data-pick="${m.url}" style="background-image:url('${m.url}');cursor:pointer;"></div>`).join('')
+            : `<div class="se-empty" style="grid-column:1/-1;">No ${kind === 'video' ? 'videos' : 'images'} yet. Upload some in the Media tab or with the Upload button.</div>`;
         $('se-picker').classList.add('on');
     }
     window.sePickerClose = () => $('se-picker').classList.remove('on');
@@ -735,7 +777,7 @@
     // ── state ──
     function fill(c) {
         draft = JSON.parse(JSON.stringify(c));
-        draft.slides = (draft.slides || []).map(s => Object.assign({ tag: '', h: '', p: '', bg: '', seconds: 0 }, s));
+        draft.slides = (draft.slides || []).map(s => Object.assign({ tag: '', h: '', p: '', bg: '', video: '', seconds: 0 }, s));
         draft.sponsors = (draft.sponsors || []).map(s => typeof s === 'string' ? { name: s, logo: '' } : Object.assign({ name: '', logo: '' }, s));
         renderSlides(); renderSponsors(); renderImgFields(); syncFields();
         if (!CAN_EDIT) document.querySelectorAll('[data-edit]').forEach(el => { el.disabled = true; el.style.pointerEvents = 'none'; el.style.opacity = '.5'; });

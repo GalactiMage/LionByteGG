@@ -1,0 +1,125 @@
+{# Shared by every signage design (default / Halloween / Christmas):
+   - animated weather icons (sun, moon, partly cloudy, clouds, fog, rain, snow, storm)
+   - the Proud Sponsors bar rotates through pages when there are more sponsors than fit
+   - video slides (muted, play to the end or for the slide's seconds)
+   Everything animates with transform/opacity only, so the Samsung TVs stay smooth.
+   Include before the page's main script tag. #}
+<style>
+  .wxa { overflow: visible; }
+  .wxa .spin { transform-box: fill-box; transform-origin: center; animation: wxSpin 18s linear infinite; }
+  .wxa .pulse { transform-box: fill-box; transform-origin: center; animation: wxPulse 3.2s ease-in-out infinite; }
+  .wxa .drift { animation: wxDrift 6s ease-in-out infinite alternate; }
+  .wxa .drift2 { animation: wxDrift 8s ease-in-out infinite alternate-reverse; }
+  .wxa .drop { animation: wxDrop 1.1s linear infinite; }
+  .wxa .flake { animation: wxFlake 3.2s linear infinite; }
+  .wxa .twinkle { animation: wxTwinkle 2.6s ease-in-out infinite; }
+  .wxa .bolt { animation: wxBolt 3.6s steps(1, end) infinite; }
+  .wxa .fogl { animation: wxFog 5s ease-in-out infinite alternate; }
+  @keyframes wxSpin { to { transform: rotate(360deg); } }
+  @keyframes wxPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  @keyframes wxDrift { from { transform: translateX(-2px); } to { transform: translateX(3px); } }
+  @keyframes wxDrop { 0% { transform: translateY(-5px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(12px); opacity: 0; } }
+  @keyframes wxFlake { 0% { transform: translate(0, -5px); opacity: 0; } 20% { opacity: 1; } 50% { transform: translate(2px, 4px); } 100% { transform: translate(-1px, 13px); opacity: 0; } }
+  @keyframes wxTwinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  @keyframes wxBolt { 0%, 60%, 76%, 100% { opacity: .8; } 62% { opacity: .15; } 64% { opacity: 1; } 68% { opacity: .2; } 70% { opacity: 1; } }
+  @keyframes wxFog { from { transform: translateX(-3px); opacity: .55; } to { transform: translateX(3px); opacity: .95; } }
+  .fx-off .wxa * { animation: none !important; }
+  /* sponsors: pages fade between each other */
+  .sp-pages { position: relative; flex: 1; align-self: stretch; overflow: hidden; }
+  .sp-page { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-around; padding: 0 40px;
+    opacity: 0; transition: opacity .9s ease; }
+  .sp-page.on { opacity: 1; }
+  .sp-measure { position: absolute; visibility: hidden; display: flex; gap: 0; white-space: nowrap; pointer-events: none; }
+  /* video slides */
+  .slide-bg .slide-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .slide.video-only .slide-content { display: none; }
+  .slide.video-only::before { display: none; }
+</style>
+<script>
+(function () {
+  const G = '#CEB888', CLOUD = '#cbd5e1', CLOUD2 = '#94a3b8';
+  const sunRays = (cx, cy, r1, r2) => [0, 45, 90, 135, 180, 225, 270, 315].map(a => {
+    const t = a * Math.PI / 180;
+    return `<line x1="${(cx + Math.cos(t) * r1).toFixed(1)}" y1="${(cy + Math.sin(t) * r1).toFixed(1)}" x2="${(cx + Math.cos(t) * r2).toFixed(1)}" y2="${(cy + Math.sin(t) * r2).toFixed(1)}"/>`;
+  }).join('');
+  // position on the outer group, animation on the inner one (a CSS animation would override the SVG transform)
+  const cloud = (x, y, s, fill, cls) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="${cls || ''}"><path fill="${fill}" d="M0 23h28a10 10 0 0 0 0-20 13 13 0 0 0-25-3A9 9 0 0 0 0 23z"/></g></g>`;
+  const ICONS = {
+    sun: `<g class="spin" stroke="${G}" stroke-width="3" stroke-linecap="round">${sunRays(32, 32, 17, 25)}</g><circle class="pulse" cx="32" cy="32" r="11" fill="${G}"/>`,
+    moon: `<path class="pulse" fill="#e5e7eb" d="M38 10a22 22 0 1 0 16 34A18 18 0 0 1 38 10z"/><circle class="twinkle" cx="14" cy="14" r="1.8" fill="#fff"/><circle class="twinkle" style="animation-delay:-1.2s" cx="52" cy="20" r="1.4" fill="#fff"/><circle class="twinkle" style="animation-delay:-.6s" cx="48" cy="50" r="1.2" fill="#fff"/>`,
+    partly: `<g class="spin" stroke="${G}" stroke-width="2.6" stroke-linecap="round">${sunRays(23, 21, 12, 18)}</g><circle cx="23" cy="21" r="8.5" fill="${G}"/>${cloud(16, 26, .92, CLOUD, 'drift')}`,
+    partly_night: `<g transform="translate(-9 -5)"><path fill="#e5e7eb" d="M30 8a14 14 0 1 0 12 22A11 11 0 0 1 30 8z"/></g><circle class="twinkle" cx="52" cy="12" r="1.4" fill="#fff"/>${cloud(16, 26, .92, CLOUD2, 'drift')}`,
+    cloud: `${cloud(6, 16, .82, CLOUD2, 'drift2')}${cloud(15, 27, 1, CLOUD, 'drift')}`,
+    fog: `${cloud(15, 12, .9, CLOUD2, '')}<g stroke="${CLOUD}" stroke-width="3" stroke-linecap="round"><line class="fogl" x1="12" y1="44" x2="52" y2="44"/><line class="fogl" style="animation-delay:-1.6s" x1="16" y1="51" x2="48" y2="51"/><line class="fogl" style="animation-delay:-3s" x1="12" y1="58" x2="44" y2="58"/></g>`,
+    rain: `${cloud(13, 12, 1, CLOUD2, 'drift')}<g stroke="#60a5fa" stroke-width="2.6" stroke-linecap="round"><line class="drop" x1="22" y1="42" x2="20" y2="48"/><line class="drop" style="animation-delay:-.4s" x1="32" y1="42" x2="30" y2="48"/><line class="drop" style="animation-delay:-.75s" x1="42" y1="42" x2="40" y2="48"/></g>`,
+    snow: `${cloud(13, 12, 1, CLOUD, 'drift')}<g fill="#fff"><circle class="flake" cx="22" cy="44" r="2.3"/><circle class="flake" style="animation-delay:-1.1s" cx="32" cy="44" r="2.3"/><circle class="flake" style="animation-delay:-2.2s" cx="42" cy="44" r="2.3"/><circle class="flake" style="animation-delay:-1.7s" cx="27" cy="48" r="1.7"/></g>`,
+    storm: `${cloud(13, 10, 1, '#64748b', 'drift')}<path class="bolt" fill="#facc15" d="M33 36l-8 13h6l-3 11 10-15h-6l3-9z"/><g stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round"><line class="drop" x1="20" y1="42" x2="18" y2="48"/><line class="drop" style="animation-delay:-.55s" x1="44" y1="42" x2="42" y2="48"/></g>`,
+  };
+  window.sigWeatherSVG = key => ICONS[key] || ICONS.cloud;
+  // Only redraw when the weather changes (redrawing every poll would restart the animation).
+  window.sigSetWeatherIcon = function (el, key) {
+    if (!el) return;
+    key = ICONS[key] ? key : 'cloud';
+    if (el.dataset.wx === key) return;
+    el.dataset.wx = key;
+    el.classList.add('wxa');
+    el.innerHTML = ICONS[key];
+  };
+
+  // ── Proud Sponsors: as many as fit, then fade to the next page every few seconds ──
+  let spSig = '', spTimer = null, spPage = 0;
+  window.sigSponsors = function (box, list, itemHTML, seconds) {
+    if (!box) return;
+    const sig = JSON.stringify(list || []);
+    if (sig === spSig && box.querySelector('.sp-page')) return;      // unchanged: keep rotating
+    spSig = sig; clearInterval(spTimer); spPage = 0;
+    const items = (list || []).map(itemHTML);
+    if (!items.length) { box.innerHTML = ''; return; }
+    // measure every logo once, then pack them into pages that fit the bar
+    box.innerHTML = '<div class="sp-measure">' + items.join('') + '</div>';
+    const avail = Math.max(200, box.clientWidth - 80);
+    const widths = [...box.querySelector('.sp-measure').children].map(el => el.getBoundingClientRect().width + 56);
+    const pages = []; let cur = [], w = 0;
+    items.forEach((html, i) => {
+      if (cur.length && w + widths[i] > avail) { pages.push(cur); cur = []; w = 0; }
+      cur.push(html); w += widths[i];
+    });
+    if (cur.length) pages.push(cur);
+    box.innerHTML = '<div class="sp-pages">' + pages.map((p, i) => `<div class="sp-page${i === 0 ? ' on' : ''}">${p.join('')}</div>`).join('') + '</div>';
+    box.style.padding = '0';
+    if (pages.length > 1) {
+      const els = box.querySelectorAll('.sp-page');
+      spTimer = setInterval(() => {
+        if (document.hidden) return;
+        els[spPage].classList.remove('on');
+        spPage = (spPage + 1) % els.length;
+        els[spPage].classList.add('on');
+      }, Math.max(4, Number(seconds) || 8) * 1000);
+    }
+  };
+
+  // ── Video slides ──
+  const SAFE_VID = /^(https:\/\/[^\s"'()<>\\]{1,500}\.(mp4|webm)(\?[^\s"'()<>\\]{0,200})?|\/signage\/media\/[a-f0-9]{32}\.(mp4|webm))$/i;
+  window.sigSafeVideo = v => !!v && SAFE_VID.test(String(v));
+  window.sigAddVideo = function (slideEl, url, loop) {
+    if (!window.sigSafeVideo(url)) return;
+    const v = document.createElement('video');
+    v.className = 'slide-video';
+    v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto'; v.loop = !!loop;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    v.src = url;
+    slideEl.querySelector('.slide-bg').appendChild(v);
+  };
+  window.sigPlaySlideVideo = function (slideEl) {
+    const v = slideEl && slideEl.querySelector('video.slide-video');
+    if (!v) return null;
+    try { v.currentTime = 0; } catch (e) {}
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+    return v;
+  };
+  window.sigStopSlideVideo = function (slideEl) {
+    const v = slideEl && slideEl.querySelector('video.slide-video');
+    if (v) { try { v.pause(); } catch (e) {} }
+  };
+})();
+</script>
