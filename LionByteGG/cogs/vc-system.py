@@ -34,17 +34,225 @@ def _save_json(data):
 
 
 # ---------------------------------------------------------------------------
-# VC Controls View (sent in the VC text-chat)
+# VC control panel: posted in the voice channel's own chat when it's created.
+# Only the owner (whoever made it, or got it transferred to them) can use it,
+# plus anyone with Administrator or one of the staff roles below, always.
 # ---------------------------------------------------------------------------
 
-class VCControls(View):
-    def __init__(self, owner_id, vc):
-        super().__init__(timeout=None)
-        self.owner_id = owner_id
-        self.vc = vc
+STAFF_ROLE_NAMES = {"admin", "staff", "director", "assistant director"}   # lower-case role names
 
-    async def interaction_check(self, interaction: Interaction) -> bool:
-        return interaction.user.id == self.owner_id
+
+def is_staff(member) -> bool:
+    if not isinstance(member, discord.Member):
+        return False
+    if member.guild_permissions.administrator:
+        return True
+    extra = {str(n).strip().lower() for n in _load_json().get("staff_role_names", [])}
+    names = STAFF_ROLE_NAMES | extra
+    return any(r.name.strip().lower() in names for r in member.roles)
+
+
+def _staff_roles(guild):
+    extra = {str(n).strip().lower() for n in _load_json().get("staff_role_names", [])}
+    names = STAFF_ROLE_NAMES | extra
+    return [r for r in guild.roles if r.permissions.administrator or r.name.strip().lower() in names]
+
+
+def is_locked(vc) -> bool:
+    ow = vc.overwrites_for(vc.guild.default_role)
+    return ow.connect is False
+
+
+def panel_embed(vc, owner_id):
+    locked = is_locked(vc)
+    limit = vc.user_limit or 0
+    e = Embed(
+        title="\U0001f39b\ufe0f  Voice Channel Controls",
+        description=(f"**{vc.name}** belongs to {f'<@{owner_id}>' if owner_id else 'nobody yet'}.\n"
+                     "Only the owner can use these buttons. Admins and Staff can always help."),
+        color=0xEF4444 if locked else 0x22C55E)
+    e.add_field(name="Status", value="\U0001f512 Locked\nonly admins & staff can join" if locked else "\U0001f513 Open\nanyone can join", inline=True)
+    e.add_field(name="Limit", value=f"\U0001f465 {limit} people" if limit else "\U0001f465 No limit", inline=True)
+    e.add_field(name="Owner", value=f"\U0001f451 <@{owner_id}>" if owner_id else "\u2014", inline=True)
+    e.set_footer(text="Lock \u00b7 Unlock \u00b7 Limit \u00b7 Rename \u00b7 Transfer   |   The channel deletes itself when everyone leaves.")
+    return e
+
+
+def _cog(interaction):
+    return interaction.client.get_cog("VCSystem")
+
+
+async def _check(interaction) -> bool:
+    """Owner, admins and staff only. Everyone else gets a quiet 'not yours' message."""
+    vc = interaction.channel
+    cog = _cog(interaction)
+    if not isinstance(vc, discord.VoiceChannel) or not cog or vc.id not in cog.generated_vc_ids:
+        await interaction.response.send_message("This control panel isn't active any more.", ephemeral=True)
+        return False
+    owner_id = cog.owners.get(vc.id)
+    if interaction.user.id == owner_id or is_staff(interaction.user):
+        return True
+    await interaction.response.send_message(
+        f"Only <@{owner_id}> (the owner) or an Admin/Staff member can control this channel." if owner_id
+        else "Only an Admin or Staff member can control this channel.", ephemeral=True)
+    return False
+
+
+async def _refresh_panel(interaction, vc):
+    cog = _cog(interaction)
+    owner_id = cog.owners.get(vc.id) if cog else None
+    msg = interaction.message if (interaction.message is not None and cog and interaction.message.id == cog.panels.get(vc.id)) else None
+    if msg is None and cog and cog.panels.get(vc.id):
+        try:
+            msg = await vc.fetch_message(cog.panels[vc.id])
+        except Exception:
+            msg = None
+    if msg is not None:
+        try:
+            await msg.edit(embed=panel_embed(vc, owner_id), view=VCPanel())
+        except Exception as e:
+            print(f"[VCSystem] panel refresh failed: {e}")
+
+
+class LimitModal(discord.ui.Modal, title="Limit how many people can join"):
+    amount = discord.ui.TextInput(label="Max people (0 = no limit)", placeholder="e.g. 5", max_length=2, required=True)
+
+    async def on_submit(self, interaction: Interaction):
+        vc = interaction.channel
+        try:
+            n = int(str(self.amount.value).strip())
+            if not 0 <= n <= 99:
+                raise ValueError
+        except ValueError:
+            await interaction.response.send_message("Please enter a number from 0 to 99 (0 = no limit).", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        await vc.edit(user_limit=n, reason=f"VC limit set by {interaction.user}")
+        await interaction.followup.send(f"\U0001f465 Limit set to **{n} people**." if n else "\U0001f465 Limit removed.", ephemeral=True)
+        await _refresh_panel(interaction, vc)
+
+
+class RenameModal(discord.ui.Modal, title="Rename your voice channel"):
+    name = discord.ui.TextInput(label="New name", max_length=100, required=True)
+
+    def __init__(self, current: str):
+        super().__init__()
+        self.name.default = current[:100]
+
+    async def on_submit(self, interaction: Interaction):
+        vc = interaction.channel
+        new = str(self.name.value).strip()
+        if not new:
+            await interaction.response.send_message("The name can't be empty.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        try:
+            await asyncio.wait_for(vc.edit(name=new, reason=f"VC renamed by {interaction.user}"), timeout=8)
+        except asyncio.TimeoutError:
+            await interaction.followup.send("Discord only lets a channel be renamed twice every 10 minutes. Try again in a few minutes.", ephemeral=True)
+            return
+        except discord.HTTPException as e:
+            await interaction.followup.send(f"Couldn't rename it: {e.text or e}", ephemeral=True)
+            return
+        await interaction.followup.send(f"\u270f\ufe0f Renamed to **{new}**.", ephemeral=True)
+        await _refresh_panel(interaction, vc)
+
+
+class TransferSelect(discord.ui.Select):
+    def __init__(self, vc, members):
+        self.vc_id = vc.id
+        super().__init__(placeholder="Pick who gets the controls", min_values=1, max_values=1,
+                         options=[discord.SelectOption(label=m.display_name[:100], value=str(m.id), description=f"@{m.name}"[:100]) for m in members[:25]])
+
+    async def callback(self, interaction: Interaction):
+        vc = interaction.guild.get_channel(self.vc_id)
+        cog = _cog(interaction)
+        if not vc or not cog or vc.id not in cog.generated_vc_ids:
+            await interaction.response.edit_message(content="That channel is gone.", view=None)
+            return
+        if interaction.user.id != cog.owners.get(vc.id) and not is_staff(interaction.user):
+            await interaction.response.edit_message(content="Only the owner or staff can transfer the controls.", view=None)
+            return
+        new = interaction.guild.get_member(int(self.values[0]))
+        if not new or new not in vc.members:
+            await interaction.response.edit_message(content="They're not in the channel any more. Try again.", view=None)
+            return
+        await interaction.response.edit_message(content=f"\U0001f451 {new.mention} now controls this channel.", view=None)
+        await cog.set_owner(vc, new)
+        try:
+            await vc.send(f"\U0001f451 {new.mention} now has the controls for this channel.")
+        except Exception:
+            pass
+        await _refresh_panel(interaction, vc)
+
+
+class VCPanel(View):
+    """Persistent: the buttons keep working after the bot restarts (fixed custom_ids)."""
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Lock", emoji="\U0001f512", style=discord.ButtonStyle.danger, custom_id="lbvc:lock", row=0)
+    async def lock(self, interaction: Interaction, button: discord.ui.Button):
+        if not await _check(interaction):
+            return
+        await interaction.response.defer(ephemeral=True)
+        vc = interaction.channel
+        ow = dict(vc.overwrites)
+        d = ow.get(vc.guild.default_role, discord.PermissionOverwrite())
+        d.connect = False
+        ow[vc.guild.default_role] = d
+        for r in _staff_roles(vc.guild):
+            o = ow.get(r, discord.PermissionOverwrite()); o.connect = True; o.view_channel = True; ow[r] = o
+        owner = vc.guild.get_member(_cog(interaction).owners.get(vc.id) or 0)
+        if owner:
+            o = ow.get(owner, discord.PermissionOverwrite()); o.connect = True; o.view_channel = True; ow[owner] = o
+        await vc.edit(overwrites=ow, reason=f"VC locked by {interaction.user}")
+        await interaction.followup.send("\U0001f512 Locked. Only admins and staff (and you) can join now. People already inside can stay.", ephemeral=True)
+        await _refresh_panel(interaction, vc)
+
+    @discord.ui.button(label="Unlock", emoji="\U0001f513", style=discord.ButtonStyle.success, custom_id="lbvc:unlock", row=0)
+    async def unlock(self, interaction: Interaction, button: discord.ui.Button):
+        if not await _check(interaction):
+            return
+        await interaction.response.defer(ephemeral=True)
+        vc = interaction.channel
+        ow = dict(vc.overwrites)
+        d = ow.get(vc.guild.default_role, discord.PermissionOverwrite())
+        d.connect = None if d.view_channel is False else True     # tryout VCs stay hidden, just joinable by invite/drag
+        ow[vc.guild.default_role] = d
+        await vc.edit(overwrites=ow, reason=f"VC unlocked by {interaction.user}")
+        await interaction.followup.send("\U0001f513 Unlocked. Anyone can join again.", ephemeral=True)
+        await _refresh_panel(interaction, vc)
+
+    @discord.ui.button(label="Limit", emoji="\U0001f465", style=discord.ButtonStyle.secondary, custom_id="lbvc:limit", row=0)
+    async def limit(self, interaction: Interaction, button: discord.ui.Button):
+        if not await _check(interaction):
+            return
+        await interaction.response.send_modal(LimitModal())
+
+    @discord.ui.button(label="Rename", emoji="\u270f\ufe0f", style=discord.ButtonStyle.secondary, custom_id="lbvc:rename", row=1)
+    async def rename(self, interaction: Interaction, button: discord.ui.Button):
+        if not await _check(interaction):
+            return
+        await interaction.response.send_modal(RenameModal(interaction.channel.name))
+
+    @discord.ui.button(label="Transfer", emoji="\U0001f451", style=discord.ButtonStyle.primary, custom_id="lbvc:transfer", row=1)
+    async def transfer(self, interaction: Interaction, button: discord.ui.Button):
+        if not await _check(interaction):
+            return
+        vc = interaction.channel
+        owner_id = _cog(interaction).owners.get(vc.id)
+        others = [m for m in vc.members if not m.bot and m.id != owner_id]
+        if not others:
+            await interaction.response.send_message("Nobody else is in the channel to hand the controls to.", ephemeral=True)
+            return
+        v = View(timeout=120)
+        v.add_item(TransferSelect(vc, others))
+        await interaction.response.send_message("Who should get the controls?", view=v, ephemeral=True)
+
+
+# kept so older imports don't break
+VCControls = VCPanel
 
 
 # ---------------------------------------------------------------------------
@@ -60,6 +268,8 @@ class VCSystem(commands.Cog):
         self.generator_vc_ids: set[int] = set()
         self.tryout_generator_vc_ids: set[int] = set()
         self.generated_vc_ids: set[int] = set()
+        self.owners: dict[int, int] = {}      # generated VC id -> owner's user id
+        self.panels: dict[int, int] = {}      # generated VC id -> control panel message id
         # Load from disk
         self._load_from_disk()
         self._print_status()
@@ -74,14 +284,20 @@ class VCSystem(commands.Cog):
         self.generator_vc_ids = set(int(x) for x in data.get("normal", []))
         self.tryout_generator_vc_ids = set(int(x) for x in data.get("tryout", []))
         self.generated_vc_ids = set(int(x) for x in data.get("generated", []))
+        self.owners = {int(k): int(v) for k, v in (data.get("owners") or {}).items()}
+        self.panels = {int(k): int(v) for k, v in (data.get("panels") or {}).items()}
 
     def _save_to_disk(self):
         """Persist all three sets to the JSON file."""
-        _save_json({
+        data = _load_json()                       # keep anything else in the file (e.g. staff_role_names)
+        data.update({
             "normal": [int(x) for x in self.generator_vc_ids],
             "tryout": [int(x) for x in self.tryout_generator_vc_ids],
             "generated": [int(x) for x in self.generated_vc_ids],
+            "owners": {str(k): v for k, v in self.owners.items() if k in self.generated_vc_ids},
+            "panels": {str(k): v for k, v in self.panels.items() if k in self.generated_vc_ids},
         })
+        _save_json(data)
 
     def _track(self, vc_id: int):
         """Start tracking a generated VC and save to disk."""
@@ -91,6 +307,38 @@ class VCSystem(commands.Cog):
     def _untrack(self, vc_id: int):
         """Stop tracking a generated VC and save to disk."""
         self.generated_vc_ids.discard(vc_id)
+        self.owners.pop(vc_id, None)
+        self.panels.pop(vc_id, None)
+        self._save_to_disk()
+
+    async def set_owner(self, vc, member):
+        """Hand the channel to someone else: they get the channel's manage rights, the old owner loses them."""
+        old = vc.guild.get_member(self.owners.get(vc.id) or 0)
+        ow = dict(vc.overwrites)
+        if old and old in ow and not is_staff(old):
+            o = ow[old]; o.manage_channels = None; o.move_members = None
+            ow[old] = o
+        o = ow.get(member, discord.PermissionOverwrite())
+        o.manage_channels = True; o.connect = True; o.view_channel = True
+        if vc.name.endswith("'s Tryout VC"):
+            o.move_members = True
+        ow[member] = o
+        try:
+            await vc.edit(overwrites=ow, reason=f"VC controls transferred to {member}")
+        except Exception as e:
+            print(f"[VCSystem] transfer overwrite failed: {e}")
+        self.owners[vc.id] = member.id
+        self._save_to_disk()
+
+    async def _post_panel(self, vc, member):
+        """The control panel, in the voice channel's own chat, as soon as it's made."""
+        self.owners[vc.id] = member.id
+        try:
+            msg = await vc.send(content=f"{member.mention} this is your channel. Here are your controls:",
+                                embed=panel_embed(vc, member.id), view=VCPanel())
+            self.panels[vc.id] = msg.id
+        except Exception as e:
+            print(f"[VCSystem] couldn't post the control panel in {vc.name}: {e}")
         self._save_to_disk()
 
     # ------------------------------------------------------------------
@@ -252,10 +500,11 @@ class VCSystem(commands.Cog):
             self._untrack(new_vc.id)
             return
 
+        await self._post_panel(new_vc, member)
         try:
             await member.send(embed=Embed(
                 title="Tryout VC Created",
-                description="You can now drag players from the waiting room into your Tryout VC.",
+                description="You can now drag players from the waiting room into your Tryout VC. Its control panel is in the channel's chat.",
                 color=0x00ff00))
         except Exception:
             pass
@@ -284,36 +533,8 @@ class VCSystem(commands.Cog):
             self._untrack(new_vc.id)
             return
 
-        # Try to find the auto-generated VC text chat
-        vc_chat = None
-        for _ in range(10):
-            vc_chat = getattr(new_vc, "text_channel", None)
-            if vc_chat:
-                break
-            await asyncio.sleep(0.5)
-        if not vc_chat:
-            expected = new_vc.name.replace(" ", "-").lower()
-            for ch in category.text_channels:
-                if ch.name.startswith(expected):
-                    vc_chat = ch
-                    break
-
-        if vc_chat:
-            chat_ow = {
-                member.guild.default_role: discord.PermissionOverwrite(read_messages=False),
-                member: discord.PermissionOverwrite(read_messages=True, send_messages=True),
-            }
-            for role in member.guild.roles:
-                if role.permissions.administrator:
-                    chat_ow[role] = discord.PermissionOverwrite(
-                        read_messages=True, send_messages=True)
-            await vc_chat.edit(overwrites=chat_ow)
-            await vc_chat.send(
-                content=f"{member.mention}",
-                embed=Embed(title="VC Controls",
-                            description="Use the buttons below to manage your VC.",
-                            color=0x00ff00),
-                view=VCControls(member.id, new_vc))
+        # The voice channel has its own chat: post the control panel there.
+        await self._post_panel(new_vc, member)
 
     # ------------------------------------------------------------------
     # Lifecycle events
@@ -424,5 +645,6 @@ class VCSystem(commands.Cog):
 
 
 async def setup(bot):
+    bot.add_view(VCPanel())          # persistent: old panels keep working after a restart
     await bot.add_cog(VCSystem(bot))
 
