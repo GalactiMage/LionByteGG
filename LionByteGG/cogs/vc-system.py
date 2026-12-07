@@ -58,13 +58,86 @@ def _staff_roles(guild):
     return [r for r in guild.roles if r.permissions.administrator or r.name.strip().lower() in names]
 
 
-def is_locked(vc) -> bool:
-    ow = vc.overwrites_for(vc.guild.default_role)
-    return ow.connect is False
+LOCK_PREFIX = "(LOCKED) "
 
 
-def panel_embed(vc, owner_id):
-    locked = is_locked(vc)
+def base_name(name: str) -> str:
+    """The channel name without the "(LOCKED) " prefix."""
+    n = name or ""
+    while n.startswith(LOCK_PREFIX):
+        n = n[len(LOCK_PREFIX):]
+    return n
+
+
+def is_locked(vc, cog=None) -> bool:
+    if cog is not None and hasattr(cog, "locked"):
+        return vc.id in cog.locked
+    return (vc.name or "").startswith(LOCK_PREFIX)
+
+
+def owner_overwrite(tryout=False):
+    o = discord.PermissionOverwrite(manage_channels=True, connect=True, view_channel=True)
+    if tryout:
+        o.move_members = True
+    return o
+
+
+def normal_overwrites(category, member):
+    """A generated channel starts with its category's permissions (so only verified students can
+    see and join it, exactly like the category), plus the owner's controls."""
+    if category is not None:
+        ow = {t: discord.PermissionOverwrite(**dict(o)) for t, o in category.overwrites.items()}
+    else:
+        ow = {member.guild.default_role: discord.PermissionOverwrite(connect=True, view_channel=True)}
+    ow[member] = owner_overwrite()
+    return ow
+
+
+def tryout_overwrites(guild, member):
+    """Tryout channels are private: hidden from everyone except the owner and admins/staff."""
+    ow = {guild.default_role: discord.PermissionOverwrite(connect=False, view_channel=False)}
+    for r in _staff_roles(guild):
+        ow[r] = discord.PermissionOverwrite(view_channel=True, connect=True, move_members=True)
+    ow[member] = owner_overwrite(tryout=True)
+    return ow
+
+
+def locked_overwrites(vc, owner):
+    """Nobody can join except admins/staff (and the owner). Every other role, including the
+    category's verified role, loses Connect; people already inside can stay."""
+    staff = set(_staff_roles(vc.guild))
+    ow = {t: discord.PermissionOverwrite(**dict(o)) for t, o in vc.overwrites.items()}
+    for t, o in list(ow.items()):
+        if isinstance(t, discord.Role) and t not in staff:
+            o.connect = False
+    d = ow.get(vc.guild.default_role, discord.PermissionOverwrite()); d.connect = False; ow[vc.guild.default_role] = d
+    for r in staff:
+        o = ow.get(r, discord.PermissionOverwrite()); o.connect = True; o.view_channel = True; ow[r] = o
+    if owner:
+        o = ow.get(owner, discord.PermissionOverwrite()); o.connect = True; o.view_channel = True; ow[owner] = o
+    return ow
+
+
+def unlocked_overwrites(vc, owner, tryout=False):
+    """Back to normal: the category's permissions again (tryout: private again), keeping the
+    per-person permissions (the owner, anyone dragged into a tryout)."""
+    if tryout:
+        ow = tryout_overwrites(vc.guild, owner) if owner else {t: discord.PermissionOverwrite(**dict(o)) for t, o in vc.overwrites.items()}
+    elif vc.category is not None:
+        ow = {t: discord.PermissionOverwrite(**dict(o)) for t, o in vc.category.overwrites.items()}
+    else:
+        ow = {vc.guild.default_role: discord.PermissionOverwrite(connect=True, view_channel=True)}
+    for t, o in vc.overwrites.items():
+        if isinstance(t, discord.Member):
+            ow[t] = discord.PermissionOverwrite(**dict(o))
+    if owner:
+        o = ow.get(owner, discord.PermissionOverwrite()); o.manage_channels = True; o.connect = True; o.view_channel = True; ow[owner] = o
+    return ow
+
+
+def panel_embed(vc, owner_id, locked=None):
+    if locked is None:
+        locked = is_locked(vc)
     limit = vc.user_limit or 0
     e = Embed(
         title="\U0001f39b\ufe0f  Voice Channel Controls",
@@ -109,7 +182,7 @@ async def _refresh_panel(interaction, vc):
             msg = None
     if msg is not None:
         try:
-            await msg.edit(embed=panel_embed(vc, owner_id), view=VCPanel())
+            await msg.edit(embed=panel_embed(vc, owner_id, is_locked(vc, cog) if cog else None), view=VCPanel())
         except Exception as e:
             print(f"[VCSystem] panel refresh failed: {e}")
 
@@ -137,24 +210,22 @@ class RenameModal(discord.ui.Modal, title="Rename your voice channel"):
 
     def __init__(self, current: str):
         super().__init__()
-        self.name.default = current[:100]
+        self.name.default = base_name(current)[:100]
 
     async def on_submit(self, interaction: Interaction):
         vc = interaction.channel
-        new = str(self.name.value).strip()
+        new = base_name(str(self.name.value).strip()).strip()
         if not new:
             await interaction.response.send_message("The name can't be empty.", ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True)
-        try:
-            await asyncio.wait_for(vc.edit(name=new, reason=f"VC renamed by {interaction.user}"), timeout=8)
-        except asyncio.TimeoutError:
-            await interaction.followup.send("Discord only lets a channel be renamed twice every 10 minutes. Try again in a few minutes.", ephemeral=True)
-            return
-        except discord.HTTPException as e:
-            await interaction.followup.send(f"Couldn't rename it: {e.text or e}", ephemeral=True)
-            return
-        await interaction.followup.send(f"\u270f\ufe0f Renamed to **{new}**.", ephemeral=True)
+        cog = _cog(interaction)
+        target = (LOCK_PREFIX + new) if is_locked(vc, cog) else new
+        done = await cog.rename(vc, target[:100], wait=4)
+        await interaction.followup.send(
+            f"\u270f\ufe0f Renamed to **{target[:100]}**." if done else
+            f"\u270f\ufe0f It'll change to **{target[:100]}** in a few minutes. Discord only lets a channel be renamed twice every 10 minutes.",
+            ephemeral=True)
         await _refresh_panel(interaction, vc)
 
 
@@ -196,18 +267,15 @@ class VCPanel(View):
         if not await _check(interaction):
             return
         await interaction.response.defer(ephemeral=True)
-        vc = interaction.channel
-        ow = dict(vc.overwrites)
-        d = ow.get(vc.guild.default_role, discord.PermissionOverwrite())
-        d.connect = False
-        ow[vc.guild.default_role] = d
-        for r in _staff_roles(vc.guild):
-            o = ow.get(r, discord.PermissionOverwrite()); o.connect = True; o.view_channel = True; ow[r] = o
-        owner = vc.guild.get_member(_cog(interaction).owners.get(vc.id) or 0)
-        if owner:
-            o = ow.get(owner, discord.PermissionOverwrite()); o.connect = True; o.view_channel = True; ow[owner] = o
-        await vc.edit(overwrites=ow, reason=f"VC locked by {interaction.user}")
-        await interaction.followup.send("\U0001f512 Locked. Only admins and staff (and you) can join now. People already inside can stay.", ephemeral=True)
+        vc, cog = interaction.channel, _cog(interaction)
+        owner = vc.guild.get_member(cog.owners.get(vc.id) or 0)
+        await vc.edit(overwrites=locked_overwrites(vc, owner), reason=f"VC locked by {interaction.user}")
+        cog.locked.add(vc.id); cog._save_to_disk()
+        done = await cog.rename(vc, (LOCK_PREFIX + base_name(vc.name))[:100], wait=4)
+        await interaction.followup.send(
+            "\U0001f512 Locked. Only admins and staff (and you) can join now. People already inside can stay."
+            + ("" if done else " The name will show (LOCKED) in a few minutes. Discord limits how often a channel can be renamed."),
+            ephemeral=True)
         await _refresh_panel(interaction, vc)
 
     @discord.ui.button(label="Unlock", emoji="\U0001f513", style=discord.ButtonStyle.success, custom_id="lbvc:unlock", row=0)
@@ -215,13 +283,16 @@ class VCPanel(View):
         if not await _check(interaction):
             return
         await interaction.response.defer(ephemeral=True)
-        vc = interaction.channel
-        ow = dict(vc.overwrites)
-        d = ow.get(vc.guild.default_role, discord.PermissionOverwrite())
-        d.connect = None if d.view_channel is False else True     # tryout VCs stay hidden, just joinable by invite/drag
-        ow[vc.guild.default_role] = d
-        await vc.edit(overwrites=ow, reason=f"VC unlocked by {interaction.user}")
-        await interaction.followup.send("\U0001f513 Unlocked. Anyone can join again.", ephemeral=True)
+        vc, cog = interaction.channel, _cog(interaction)
+        owner = vc.guild.get_member(cog.owners.get(vc.id) or 0)
+        await vc.edit(overwrites=unlocked_overwrites(vc, owner, tryout=cog.kinds.get(vc.id) == "tryout"),
+                      reason=f"VC unlocked by {interaction.user}")
+        cog.locked.discard(vc.id); cog._save_to_disk()
+        done = await cog.rename(vc, base_name(vc.name)[:100], wait=4)
+        await interaction.followup.send(
+            "\U0001f513 Unlocked. It's back to the category's normal permissions."
+            + ("" if done else " The (LOCKED) tag will come off the name in a few minutes. Discord limits how often a channel can be renamed."),
+            ephemeral=True)
         await _refresh_panel(interaction, vc)
 
     @discord.ui.button(label="Limit", emoji="\U0001f465", style=discord.ButtonStyle.secondary, custom_id="lbvc:limit", row=0)
@@ -270,6 +341,10 @@ class VCSystem(commands.Cog):
         self.generated_vc_ids: set[int] = set()
         self.owners: dict[int, int] = {}      # generated VC id -> owner's user id
         self.panels: dict[int, int] = {}      # generated VC id -> control panel message id
+        self.locked: set[int] = set()         # generated VC ids that are locked
+        self.kinds: dict[int, str] = {}       # generated VC id -> "normal" | "tryout"
+        self._want_name: dict[int, str] = {}  # background renames (Discord: 2 per 10 min per channel)
+        self._name_tasks: dict[int, asyncio.Task] = {}
         # Load from disk
         self._load_from_disk()
         self._print_status()
@@ -286,6 +361,8 @@ class VCSystem(commands.Cog):
         self.generated_vc_ids = set(int(x) for x in data.get("generated", []))
         self.owners = {int(k): int(v) for k, v in (data.get("owners") or {}).items()}
         self.panels = {int(k): int(v) for k, v in (data.get("panels") or {}).items()}
+        self.locked = set(int(x) for x in data.get("locked", []))
+        self.kinds = {int(k): str(v) for k, v in (data.get("kinds") or {}).items()}
 
     def _save_to_disk(self):
         """Persist all three sets to the JSON file."""
@@ -296,6 +373,8 @@ class VCSystem(commands.Cog):
             "generated": [int(x) for x in self.generated_vc_ids],
             "owners": {str(k): v for k, v in self.owners.items() if k in self.generated_vc_ids},
             "panels": {str(k): v for k, v in self.panels.items() if k in self.generated_vc_ids},
+            "locked": [k for k in getattr(self, "locked", set()) if k in self.generated_vc_ids],
+            "kinds": {str(k): v for k, v in getattr(self, "kinds", {}).items() if k in self.generated_vc_ids},
         })
         _save_json(data)
 
@@ -309,7 +388,46 @@ class VCSystem(commands.Cog):
         self.generated_vc_ids.discard(vc_id)
         self.owners.pop(vc_id, None)
         self.panels.pop(vc_id, None)
+        if hasattr(self, "locked"):
+            self.locked.discard(vc_id)
+            self.kinds.pop(vc_id, None)
+            self._want_name.pop(vc_id, None)
         self._save_to_disk()
+
+    async def rename(self, vc, name: str, wait: float = 4) -> bool:
+        """Rename in the background. Discord allows 2 renames per channel every 10 minutes, so this may
+        have to wait; the last name asked for always wins. Returns True if it's done within `wait` seconds."""
+        self._want_name[vc.id] = name
+        t = self._name_tasks.get(vc.id)
+        if not t or t.done():
+            t = self._name_tasks[vc.id] = asyncio.get_event_loop().create_task(self._rename_worker(vc))
+        try:
+            await asyncio.wait_for(asyncio.shield(t), timeout=wait)
+        except asyncio.TimeoutError:
+            return False
+        except Exception:
+            return False
+        return vc.name == name
+
+    async def _rename_worker(self, vc):
+        for _ in range(6):
+            want = self._want_name.get(vc.id)
+            if want is None or vc.id not in self.generated_vc_ids or vc.name == want:
+                break
+            try:
+                await vc.edit(name=want, reason="VC controls")
+            except discord.NotFound:
+                break
+            except Exception as e:
+                print(f"[VCSystem] rename {vc.id} failed: {e}")
+                await asyncio.sleep(30)
+        # keep the control panel in step with the final name
+        if self.panels.get(vc.id):
+            try:
+                msg = await vc.fetch_message(self.panels[vc.id])
+                await msg.edit(embed=panel_embed(vc, self.owners.get(vc.id), vc.id in self.locked), view=VCPanel())
+            except Exception:
+                pass
 
     async def set_owner(self, vc, member):
         """Hand the channel to someone else: they get the channel's manage rights, the old owner loses them."""
@@ -320,7 +438,7 @@ class VCSystem(commands.Cog):
             ow[old] = o
         o = ow.get(member, discord.PermissionOverwrite())
         o.manage_channels = True; o.connect = True; o.view_channel = True
-        if vc.name.endswith("'s Tryout VC"):
+        if self.kinds.get(vc.id) == "tryout" or base_name(vc.name).endswith("'s Tryout VC"):
             o.move_members = True
         ow[member] = o
         try:
@@ -335,7 +453,7 @@ class VCSystem(commands.Cog):
         self.owners[vc.id] = member.id
         try:
             msg = await vc.send(content=f"{member.mention} this is your channel. Here are your controls:",
-                                embed=panel_embed(vc, member.id), view=VCPanel())
+                                embed=panel_embed(vc, member.id, vc.id in self.locked), view=VCPanel())
             self.panels[vc.id] = msg.id
         except Exception as e:
             print(f"[VCSystem] couldn't post the control panel in {vc.name}: {e}")
@@ -474,19 +592,11 @@ class VCSystem(commands.Cog):
 
     async def _create_tryout_vc(self, member: discord.Member, generator: discord.VoiceChannel):
         category = generator.category
-        overwrites = {
-            member.guild.default_role: discord.PermissionOverwrite(
-                connect=False, view_channel=False),
-            member: discord.PermissionOverwrite(
-                manage_channels=True, connect=True, view_channel=True, move_members=True),
-        }
-        for role in member.guild.roles:
-            if role.permissions.administrator:
-                overwrites[role] = discord.PermissionOverwrite(
-                    view_channel=True, connect=True, move_members=True)
+        overwrites = tryout_overwrites(member.guild, member)
 
         new_vc = await category.create_voice_channel(
             f"{member.display_name}'s Tryout VC", overwrites=overwrites)
+        self.kinds[new_vc.id] = "tryout"
         self._track(new_vc.id)
 
         try:
@@ -511,15 +621,12 @@ class VCSystem(commands.Cog):
 
     async def _create_normal_vc(self, member: discord.Member, generator: discord.VoiceChannel):
         category = generator.category
-        overwrites = {
-            member.guild.default_role: discord.PermissionOverwrite(
-                connect=True, view_channel=True),
-            member: discord.PermissionOverwrite(
-                manage_channels=True, connect=True, view_channel=True),
-        }
+        # Same permissions as the category (only verified students can see/join), plus the owner's controls.
+        overwrites = normal_overwrites(category, member)
 
         new_vc = await category.create_voice_channel(
             f"{member.display_name}'s VC", overwrites=overwrites)
+        self.kinds[new_vc.id] = "normal"
         self._track(new_vc.id)
 
         try:
@@ -601,7 +708,7 @@ class VCSystem(commands.Cog):
                 for vc in ch.category.voice_channels:
                     if vc.id in all_gens:
                         continue
-                    if vc.name.endswith("'s VC") or vc.name.endswith("'s Tryout VC"):
+                    if base_name(vc.name).endswith("'s VC") or base_name(vc.name).endswith("'s Tryout VC"):
                         humans = [m for m in vc.members if not m.bot]
                         if not humans:
                             try:
