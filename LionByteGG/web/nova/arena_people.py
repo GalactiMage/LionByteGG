@@ -768,8 +768,8 @@ def _staff_email_parts(data):
 @api_auth_required
 def api_arena_student_email_preview():
     """Admins: exactly what the student will receive (rendered, nothing sent)."""
-    if not _is_full_access_user():
-        return jsonify({"success": False, "error": "Admins only"}), 403
+    if not has_perm('arena.email_students'):
+        return jsonify({"success": False, "error": "You don't have permission to email students."}), 403
     email, name, subject, message, err = _staff_email_parts(request.get_json(silent=True) or {})
     if err:
         return jsonify({"success": False, "error": err}), 400
@@ -782,10 +782,10 @@ def api_arena_student_email_preview():
 @app.route('/api/arena/student/email', methods=['POST'])
 @api_auth_required
 def api_arena_student_email():
-    """Admins: send a student an email from their profile. Waits for the mail server so the
+    """Staff with "Email students" (Student Workers, directors, admins): send a student an email from their profile. Waits for the mail server so the
     admin sees whether it really went out. Logged in the Staff Log and the delivery log."""
-    if not _is_full_access_user():
-        return jsonify({"success": False, "error": "Admins only"}), 403
+    if not has_perm('arena.email_students'):
+        return jsonify({"success": False, "error": "You don't have permission to email students."}), 403
     if not mailer.is_ready():
         return jsonify({"success": False, "error": "Email isn't set up on this server yet."}), 503
     email, name, subject, message, err = _staff_email_parts(request.get_json(silent=True) or {})

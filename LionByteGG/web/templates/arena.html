@@ -767,6 +767,11 @@ body.arena-modal-open { overflow:hidden; }
 .st-pill.st-warned { color:#fbbf24; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.32); }
 .st-pill.st-hold { color:#f87171; background:rgba(239,68,68,.13); border:1px solid rgba(239,68,68,.35); }
 #pf-status-badge .st-pill { margin-left:0; margin-right:6px; }
+.pf-email-row { display:flex; align-items:center; gap:8px; min-width:0; }
+.pf-email-row #pf-email { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pf-mail-btn { flex-shrink:0; width:26px; height:26px; border-radius:7px; display:inline-grid; place-items:center; cursor:pointer; font-size:11.5px;
+  border:1px solid var(--border); background:var(--surface-light); color:var(--text-secondary); transition:color .15s, border-color .15s, background .15s; }
+.pf-mail-btn:hover { color:#60a5fa; border-color:rgba(59,130,246,.5); background:rgba(59,130,246,.1); }
 .lv-c-where .st-pill { margin-left:0; font-size:11.5px; padding:3px 9px; }
 .stu-badge.ban { background:rgba(239,68,68,.16);color:#f87171; }
 .stu-badge.watch { background:rgba(245,158,11,.16);color:#fbbf24; }
@@ -3655,7 +3660,7 @@ window.bkExport = function(){
             </div>
             <div class="pf-id">
                 <div class="pf-name-row"><h3 id="pf-name">—</h3><span id="pf-status-badge"></span></div>
-                <div class="msub" id="pf-email"></div>
+                <div class="pf-email-row"><div class="msub" id="pf-email"></div>{% if has_perm('arena.email_students') %}<button type="button" class="pf-mail-btn" onclick="openStudentEmail()" title="Email this student" aria-label="Email this student"><i class="fas fa-envelope"></i></button>{% endif %}</div>
                 <div class="pf-meta" id="pf-meta"></div>
             </div>
             <div class="pf-head-actions">
@@ -3774,11 +3779,11 @@ window.bkExport = function(){
         <div class="ar-modal-actions pf-foot">
             <button class="ar-btn ar-btn-ghost" onclick="closeProfile()">Close</button>
             <span class="pf-foot-sp"></span>
+            {% if has_perm('arena.email_students') %}<button class="ar-btn ar-btn-ghost" onclick="openStudentEmail()"><i class="fas fa-envelope"></i> Email</button>{% endif %}
             {% if has_perm('arena.reports') %}<button class="ar-btn ar-btn-ghost" onclick="fileReportForProfile()"><i class="fas fa-file-shield"></i> File report</button>{% endif %}
 <div class="pf-more" id="pf-more"><button type="button" class="ar-btn ar-btn-ghost" onclick="pfMoreToggle(event)" aria-haspopup="menu" title="More actions"><i class="fas fa-ellipsis"></i> More</button>
                 <div class="pf-more-menu" id="pf-more-menu" role="menu">
-                    {% if (session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login'))) %}<div class="pf-mm-label">Contact</div>
-                    <button type="button" role="menuitem" onclick="pfMoreClose();openStudentEmail()"><i class="fas fa-envelope"></i><span>Email student<small>Write to them from Nova</small></span></button>{% endif %}
+                    <div class="pf-mm-label">Contact</div>
                     <button type="button" role="menuitem" onclick="pfMoreClose();pfCopyEmail()"><i class="fas fa-copy"></i><span>Copy email address</span></button>
                     {% if has_perm('arena.students_manage') %}<div class="pf-mm-label">Student</div>
                     <button type="button" role="menuitem" onclick="pfMoreClose();openEditStudent()"><i class="fas fa-pen"></i><span>Edit name or email</span></button>
@@ -3813,8 +3818,8 @@ window.bkExport = function(){
     </div>
 </div>
 
-{% if (session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login'))) %}
-<!-- Email a student (admins) -->
+{% if has_perm('arena.email_students') %}
+<!-- Email a student (anyone with "Email students": Student Workers, directors, admins) -->
 <div class="ar-modal" id="student-email-modal" role="dialog" aria-modal="true" aria-labelledby="sem-title">
     <div class="ar-modal-box sp-box sem-box">
         <div class="sp-head sem-head">
@@ -3852,6 +3857,9 @@ window.bkExport = function(){
     </div>
 </div>
 
+{% endif %}
+
+{% if (session.get('dashboard_user', {}).get('is_admin') or (session.get('authenticated') and session.get('legacy_login'))) %}
 <!-- Suspend / lift suspension (admins) -->
 <div class="ar-modal" id="suspend-modal" role="dialog" aria-modal="true" aria-labelledby="sp-title">
     <div class="ar-modal-box sp-box">

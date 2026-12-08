@@ -46,6 +46,14 @@ try:
 except Exception as _e:
     logger.warning(f"Could not initialise shift tracking: {_e}")
 
+# Student Workers (and Supervisors / Directors) can email a student from their profile.
+try:
+  if auth_db.run_once("grant_email_students_v1"):
+    for _grp in ("Student Workers", "Supervisors", "Directors"):
+        auth_db.ensure_group_permissions(_grp, ["arena.email_students"])
+except Exception as _e:
+    logger.warning(f"Could not grant arena.email_students: {_e}")
+
 # Ensure Student Workers can view + manage arena students (edit / reset / notes).
 try:
   if auth_db.run_once("grant_student_workers_students_v1"):

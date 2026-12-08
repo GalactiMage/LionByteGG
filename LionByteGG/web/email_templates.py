@@ -346,13 +346,13 @@ def staff_message(*, name, subject, message, sender="", logo_src=None):
     """An email an admin writes to a student from their profile in Nova."""
     first = _first(name)
     sender = (sender or "").strip() or "Arena staff"
-    sign = (f'<p style="margin:22px 0 0;font:15.5px/1.6 {M.FONT};color:{M.BODY};">Thanks,<br>'
+    sign = (f'<p style="margin:22px 0 0;font:15.5px/1.6 {M.FONT};color:{M.BODY};">Best regards,<br>'
             f'<b style="color:{M.INK};">{esc(sender)}</b><br>'
             f'<span style="font-size:13.5px;color:{M.MUTED};">PNW Esports Arena staff</span></p>')
     html = layout(heading=subject, badge="Message from arena staff", badge_color="blue",
                   intro_html=paragraph(f"Hi {esc(first)},"), body_html=_message_html(message) + sign,
                   reason="You're receiving this because a staff member at the PNW Esports Arena wrote to you.", logo_src=logo_src)
-    text = (f"Hi {first},\n\n" + (message or "").strip() + f"\n\nThanks,\n{sender}\nPNW Esports Arena staff\n" + M.text_footer())
+    text = (f"Hi {first},\n\n" + (message or "").strip() + f"\n\nBest regards,\n{sender}\nPNW Esports Arena staff\n" + M.text_footer())
     return subject, text, html
 
 

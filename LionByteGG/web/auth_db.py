@@ -97,6 +97,7 @@ ALL_PERMISSIONS = [
     "equipment.manage",                   # Add/edit/delete items, reports, export
     "page.arena_students",                # View student profiles, visit history & notes
     "arena.notes",                        # Add / remove notes on students
+    "arena.email_students",               # Email a student from their profile (signed with your name)
     "arena.ban",                          # Ban / watch-list students
     "arena.students_manage",              # Delete students & their records
     "page.arena_reports",                 # View incident reports (own by default)
