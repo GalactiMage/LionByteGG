@@ -990,6 +990,214 @@
 .as-who { font-size:11.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted); margin:14px 0 2px; }
 .as-who:first-child { margin-top:4px; }
 @media (max-width:1100px) { .ov-grid, .as-grid { grid-template-columns:1fr; } }
+/* ═══════════════════════════════════════════════════
+   7SHIFTS-STYLE SCHEDULER + CALMER PAGE SKIN
+   ═══════════════════════════════════════════════════ */
+.ls-head { background:var(--surface) !important; padding:18px 20px !important; border-radius:14px !important; }
+.ls-head::after { display:none; }
+.ls-head-ico { width:46px !important; height:46px !important; border-radius:12px !important; font-size:19px !important; box-shadow:none !important; }
+.ls-head-t h1 { font-size:22px !important; }
+.ls-stat { min-width:112px !important; border-radius:10px !important; }
+.ls-btn { border-radius:8px !important; font-weight:600 !important; transform:none !important; }
+.ls-btn-primary { background:#e0a13a !important; box-shadow:none !important; }
+.ls-btn-primary:hover { background:#ebb256 !important; filter:none !important; }
+.ls-btn-success { background:#2fb67c !important; color:#fff !important; border-color:transparent !important; box-shadow:none !important; }
+.ls-btn-success:hover { background:#36c487 !important; }
+.ls-input, .ls-select, .ls-textarea { border-radius:8px !important; border-width:1px !important; background:var(--background-secondary) !important; }
+.ls-input:focus, .ls-select:focus, .ls-textarea:focus { border-color:#e0a13a !important; box-shadow:0 0 0 3px rgba(224,161,58,.12) !important; }
+.ls-modal { border-radius:14px !important; border-width:1px !important; }
+.ls-overlay { backdrop-filter:blur(3px) !important; }
+.ls-card:hover, .sched-card:hover, .offer-card:hover, .trade-card:hover, .timeoff-card:hover, .wk-card:hover, .hours-card:hover, .avail-card:hover { transform:none !important; box-shadow:none !important; }
+.log-tbl th { font-size:11px !important; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted) !important; background:var(--background-secondary) !important; }
+.log-tbl tbody tr:hover td { background:var(--surface-hover); }
+kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; border:1px solid var(--border-light); background:var(--background-secondary); color:var(--text-primary); }
+
+/* toolbar pieces */
+.sx-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.sx-sp { flex:1; }
+.sx-seg { display:inline-flex; padding:3px; border-radius:10px; background:var(--background-secondary); border:1px solid var(--border); }
+.sx-seg button { border:0; background:none; color:var(--text-secondary); font:600 12.5px 'Inter',sans-serif; padding:7px 12px; border-radius:7px; cursor:pointer; display:inline-flex; gap:7px; align-items:center; white-space:nowrap; }
+.sx-seg button:hover { color:var(--text-primary); }
+.sx-seg button.active { background:var(--surface-light); color:var(--text-primary); box-shadow:0 1px 2px rgba(0,0,0,.45); }
+.sx-seg button.active i { color:#e0a13a; }
+.sx-weeknav { display:inline-flex; align-items:stretch; height:36px; border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--surface); }
+.sx-weeknav button { width:36px; border:0; background:none; color:var(--text-secondary); cursor:pointer; }
+.sx-weeknav button:hover { background:var(--surface-hover); color:var(--text-primary); }
+.sx-weeknav span { display:flex; align-items:center; justify-content:center; padding:0 14px; min-width:190px; font-weight:700; font-size:13.5px; color:var(--text-primary); border-left:1px solid var(--border); border-right:1px solid var(--border); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sx-btn { height:36px; padding:0 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--text-secondary); font:600 12.5px 'Inter',sans-serif; cursor:pointer; display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
+.sx-btn:hover { color:var(--text-primary); border-color:var(--border-light); background:var(--surface-hover); }
+.sx-btn.on { color:#f0c06a; border-color:rgba(224,161,58,.45); background:rgba(224,161,58,.08); }
+.sx-btn.danger:hover { color:#f2877f; border-color:rgba(229,83,75,.45); }
+.sx-sel { height:36px; padding:0 30px 0 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--text-primary); font:600 12.5px 'Inter',sans-serif; max-width:280px; cursor:pointer; }
+.sx-sel:focus { outline:none; border-color:#e0a13a; }
+
+/* the grid: people down the side, days across */
+.sx-card { border:1px solid var(--border); border-radius:12px; background:var(--surface); overflow:hidden; }
+.sx-scroll { overflow:auto; max-height:calc(100vh - 260px); min-height:220px; }
+#weekView .sx-scroll { max-height:calc(100vh - 300px); }
+.sx-grid { display:grid; width:100%; }
+.sx-c { border-right:1px solid var(--border); border-bottom:1px solid var(--border); background:var(--surface); min-width:0; }
+.sx-h { position:sticky; top:0; z-index:3; background:var(--background-secondary); padding:9px 10px 8px; }
+.sx-h small { display:block; font-size:10.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted); }
+.sx-h b { display:block; font-size:14px; font-weight:700; color:var(--text-primary); margin-top:1px; }
+.sx-h span { display:block; font-size:11px; color:var(--text-muted); margin-top:2px; white-space:nowrap; }
+.sx-h.today { box-shadow:inset 0 -2px 0 #e0a13a; background:color-mix(in srgb, #e0a13a 7%, var(--background-secondary)); }
+.sx-h.today small, .sx-h.today b { color:#f0c06a; }
+.sx-corner { left:0; z-index:5; display:flex; align-items:flex-end; }
+.sx-p { position:sticky; left:0; z-index:2; display:flex; align-items:center; gap:10px; padding:8px 12px; }
+.sx-p .nm { min-width:0; }
+.sx-p .nm b { display:block; font-size:13px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px; }
+.sx-p .nm small { display:block; font-size:11.5px; color:var(--text-muted); margin-top:1px; white-space:nowrap; }
+.sx-p.open { background:color-mix(in srgb, #e0a13a 5%, var(--surface)); }
+.sx-av { --c:#e0a13a; width:32px; height:32px; border-radius:50%; flex-shrink:0; display:grid; place-items:center; overflow:hidden; font-size:13px; font-weight:800; color:var(--c); background:color-mix(in srgb, var(--c) 18%, transparent); }
+.sx-av img { width:100%; height:100%; object-fit:cover; }
+.sx-av.open { color:#f0c06a; background:rgba(224,161,58,.14); font-size:13px; }
+.sx-av.more { color:var(--text-secondary); background:var(--surface-light); font-size:11px; }
+.sx-cell { position:relative; display:flex; flex-direction:column; gap:4px; padding:5px; min-height:62px; transition:background .12s; }
+.sx-cell.open { background:color-mix(in srgb, #e0a13a 3%, var(--surface)); }
+.sx-cell.wknd { background:color-mix(in srgb, #fff 1.2%, var(--surface)); }
+.sx-cell.unavail, .sx-cell.timeoff { background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.028) 0 6px, transparent 6px 12px); }
+.sx-edit .sx-cell, .sx-clk .sx-cell { cursor:pointer; }
+.sx-edit .sx-cell:hover, .sx-clk .sx-cell:hover { background-color:var(--surface-hover); }
+.sx-clk .sx-shift { cursor:pointer; }
+.sx-add { display:none; align-self:center; margin:auto 0; width:26px; height:26px; border-radius:7px; place-items:center; color:#f0c06a; background:rgba(224,161,58,.12); font-size:12px; }
+.sx-edit .sx-cell:hover .sx-add, .sx-clk .sx-cell:hover .sx-add { display:grid; }
+.sx-cell:has(.sx-shift:hover) .sx-add { display:none !important; }
+.sx-cell.drop { outline:2px dashed #e0a13a; outline-offset:-3px; background-color:rgba(224,161,58,.07) !important; }
+.sx-tag { align-self:flex-start; font-size:10.5px; font-weight:600; color:var(--text-muted); padding:2px 6px; border-radius:6px; background:rgba(255,255,255,.035); white-space:nowrap; }
+.sx-tag.off { color:#8b8b96; }
+.sx-tag.to { color:#c4b5fd; background:rgba(167,139,250,.12); }
+.sx-shift { --c:#4c8df6; position:relative; border-radius:7px; padding:6px 8px 6px 9px; background:color-mix(in srgb, var(--c) 16%, var(--surface)); border:1px solid color-mix(in srgb, var(--c) 30%, transparent); border-left:3px solid var(--c); line-height:1.25; min-width:0; transition:transform .12s, box-shadow .12s; }
+.sx-edit .sx-shift { cursor:grab; }
+.sx-edit .sx-shift:active { cursor:grabbing; }
+.sx-shift:hover { box-shadow:0 4px 14px -6px rgba(0,0,0,.6); transform:translateY(-1px); }
+.sx-shift { overflow:hidden; }
+.sx-shift b { display:block; font-size:12.5px; font-weight:700; color:var(--text-primary); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:12px; }
+.sx-shift span { display:block; font-size:11px; color:color-mix(in srgb, var(--c) 50%, var(--text-secondary)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sx-shift .nt { color:var(--text-muted); font-style:italic; }
+.sx-shift .ic { position:absolute; top:6px; right:6px; font-size:10px; color:#f0c06a; }
+.sx-shift em { display:inline-flex; align-items:center; gap:4px; margin-top:4px; font-style:normal; font-size:10px; font-weight:700; padding:1px 6px; border-radius:99px; }
+.sx-shift em.ok { background:rgba(47,182,124,.16); color:#5fd39f; }
+.sx-shift em.warn { background:rgba(224,161,58,.18); color:#f0c06a; }
+.sx-shift em.info { background:rgba(76,141,246,.16); color:#8fb6fa; }
+.sx-shift.draft { background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.05) 0 5px, transparent 5px 10px); border-style:dashed; border-left-style:solid; }
+.sx-shift.dim { opacity:.25; }
+.sx-shift.dragging { opacity:.35; }
+.sx-f { position:sticky; bottom:0; z-index:3; background:var(--background-secondary); padding:8px 10px; border-bottom:0; }
+.sx-f b { display:block; font-size:13px; font-weight:700; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.sx-f small { display:block; font-size:11px; color:var(--text-muted); }
+.sx-f.sx-fl { left:0; z-index:5; display:flex; align-items:baseline; gap:8px; padding-left:14px; }
+.sx-f.sx-fl small { font-weight:800; letter-spacing:.07em; text-transform:uppercase; }
+.sx-f.today { box-shadow:inset 0 2px 0 rgba(224,161,58,.5); }
+.wv-note { display:flex; align-items:center; gap:14px; padding:12px 16px; margin-bottom:12px; border-radius:12px; border:1px dashed var(--border-light); background:var(--background-secondary); }
+.wv-note > i { font-size:18px; color:#f0c06a; }
+.wv-note > div { flex:1; min-width:0; }
+.wv-note b { display:block; font-size:13.5px; color:var(--text-primary); }
+.wv-note span { font-size:12.5px; color:var(--text-muted); }
+.wv-note.draft { border-style:solid; border-color:rgba(224,161,58,.3); background:rgba(224,161,58,.05); }
+
+/* the schedule builder's top bar */
+.sb-top { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:12px 14px; margin-bottom:10px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.sb-back { width:36px; padding:0; justify-content:center; }
+.sb-title { flex:1 1 300px; min-width:0; }
+.sb-name-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.sb-name { flex:0 1 auto; field-sizing:content; min-width:140px; max-width:100%; font:800 19px 'Inter',sans-serif; letter-spacing:-.01em; color:var(--text-primary); background:transparent; border:1px solid transparent; border-radius:8px; padding:3px 8px; margin-left:-8px; }
+.sb-name:hover { border-color:var(--border); }
+.sb-name:focus { outline:none; border-color:#e0a13a; background:var(--background-secondary); }
+.sb-dirty { font-size:11.5px; font-weight:700; color:#f0c06a; display:inline-flex; align-items:center; gap:6px; }
+.sb-dirty i { font-size:6px; }
+.sb-dirty[hidden] { display:none; }
+.sb-dates { display:flex; align-items:center; gap:8px; margin-top:4px; font-size:12.5px; color:var(--text-muted); }
+.sb-dates i { color:var(--text-muted); }
+.sb-dates input { height:30px; padding:0 8px; border-radius:7px; border:1px solid var(--border); background:var(--background-secondary); color:var(--text-primary); font:600 12.5px 'Inter',sans-serif; color-scheme:dark; }
+.sb-dates input:focus { outline:none; border-color:#e0a13a; }
+.sb-kpis { display:flex; gap:6px; }
+.sb-kpi { min-width:64px; padding:6px 10px; border-radius:9px; background:var(--background-secondary); border:1px solid var(--border); text-align:center; }
+.sb-kpi b { display:block; font-size:16px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.sb-kpi small { display:block; font-size:10px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--text-muted); }
+.sb-kpi.warn b { color:#f0c06a; }
+.sb-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.sb-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.sb-tools .wk-roomfilter { margin:0; }
+.sb-legend { display:flex; gap:12px; flex-wrap:wrap; }
+.sb-lg { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary); }
+.sb-lg i { width:10px; height:10px; border-radius:3px; }
+.sb-trade { cursor:pointer; }
+.sb-trade input { accent-color:#e0a13a; margin:0; }
+.sb-menu-wrap { position:relative; }
+.sb-menu { display:none; position:absolute; right:0; top:calc(100% + 6px); z-index:40; width:300px; padding:6px; border-radius:12px; border:1px solid var(--border-light); background:var(--surface-light); box-shadow:0 18px 40px -12px rgba(0,0,0,.7); }
+.sb-menu.open { display:block; }
+.sb-menu button { width:100%; display:flex; gap:12px; align-items:flex-start; padding:9px 10px; border:0; border-radius:8px; background:none; color:var(--text-primary); cursor:pointer; text-align:left; font-family:'Inter',sans-serif; }
+.sb-menu button:hover { background:var(--surface-hover); }
+.sb-menu button > i { width:16px; margin-top:2px; color:var(--text-muted); }
+.sb-menu button b { display:block; font-size:13px; font-weight:600; }
+.sb-menu button small { display:block; font-size:11.5px; color:var(--text-muted); margin-top:1px; }
+.sb-menu button.danger b, .sb-menu button.danger > i { color:#f2877f; }
+.sb-tip { margin-top:10px; font-size:12.5px; color:var(--text-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.sb-tip i { color:#f0c06a; }
+#schedEditorView .wk-wrap { border-radius:12px; }
+
+/* publish + copy dialogs */
+.pub-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:20px; }
+.pub-sum { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+.pub-k { flex:1 1 80px; padding:10px 12px; border-radius:10px; background:var(--background-secondary); border:1px solid var(--border); }
+.pub-k b { display:block; font-size:20px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.pub-k small { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); }
+.pub-warn, .pub-info { flex-basis:100%; display:flex; gap:9px; align-items:flex-start; padding:10px 12px; border-radius:10px; font-size:12.5px; line-height:1.45; }
+.pub-warn { background:rgba(224,161,58,.09); border:1px solid rgba(224,161,58,.3); color:#f0c06a; }
+.pub-info { background:rgba(76,141,246,.08); border:1px solid rgba(76,141,246,.28); color:#a9c7fb; }
+.pub-prev-lbl { font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:8px; display:flex; align-items:center; gap:7px; }
+.cp-lead { margin:0 0 14px; font-size:13px; line-height:1.55; color:var(--text-secondary); }
+.cp-check { display:flex; gap:10px; align-items:flex-start; padding:11px 12px; border-radius:10px; border:1px solid var(--border); background:var(--background-secondary); cursor:pointer; }
+.cp-check input { margin-top:3px; accent-color:#e0a13a; }
+.cp-check b { display:block; font-size:13px; color:var(--text-primary); }
+.cp-check small { font-size:12px; color:var(--text-muted); }
+
+/* the shift side panel */
+.wk-edit-panel { width:440px; right:-470px; border-left-width:1px !important; }
+.wk-edit-panel-head .panel-ico { background:rgba(224,161,58,.15) !important; color:#f0c06a !important; }
+.wk-presets { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.wk-preset { height:30px; padding:0 10px; border-radius:8px; border:1px solid var(--border); background:var(--background-secondary); color:var(--text-secondary); font:600 12px 'Inter',sans-serif; cursor:pointer; font-variant-numeric:tabular-nums; }
+.wk-preset:hover { color:var(--text-primary); border-color:var(--border-light); }
+.wk-preset.active { color:#f0c06a; border-color:rgba(224,161,58,.5); background:rgba(224,161,58,.1); }
+
+/* all schedules: a list, newest first */
+.sched-grid.sl-mode { display:block !important; }
+.sl-list { border:1px solid var(--border); border-radius:12px; background:var(--surface); overflow:hidden; }
+.sl-row { display:grid; grid-template-columns:minmax(220px,2fr) minmax(130px,1.1fr) 80px 80px minmax(120px,1fr) 110px 120px; gap:12px; align-items:center; padding:11px 16px; border-bottom:1px solid var(--border); cursor:pointer; }
+.sl-row:last-child { border-bottom:0; }
+.sl-row:not(.sl-hd):hover { background:var(--surface-hover); }
+.sl-row.sl-hd { cursor:default; padding:9px 16px; background:var(--background-secondary); font-size:10.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted); }
+.sl-row.past { opacity:.62; }
+.sl-name { display:flex; align-items:center; gap:11px; min-width:0; }
+.sl-name b { display:block; font-size:13.5px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sl-name small { display:block; font-size:11.5px; color:var(--text-muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sl-ico { width:34px; height:34px; border-radius:9px; flex-shrink:0; display:grid; place-items:center; font-size:14px; color:#5fd39f; background:rgba(47,182,124,.13); }
+.sl-ico.draft { color:#f0c06a; background:rgba(224,161,58,.14); }
+.sl-dates { font-size:13px; color:var(--text-secondary); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sl-num { font-size:13.5px; font-weight:700; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.sl-num small { display:block; font-size:11px; font-weight:600; color:#f0c06a; }
+.sl-team { display:flex; align-items:center; }
+.sl-team .sx-av { width:28px; height:28px; font-size:11.5px; border:2px solid var(--surface); margin-left:-7px; }
+.sl-team .sx-av:first-child { margin-left:0; }
+.sl-act { display:flex; gap:6px; justify-content:flex-end; }
+.sl-act .sx-btn { height:32px; padding:0 10px; }
+.sl-act .ls-btn-sm { height:32px; padding:0 12px !important; }
+.sched-badge.live { background:rgba(47,182,124,.16); color:#5fd39f; }
+.sched-badge.live::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:#2fb67c; margin-right:6px; vertical-align:middle; }
+.sched-badge.past { background:rgba(255,255,255,.06); color:var(--text-muted); }
+@media (max-width:1100px) {
+  .sl-row { grid-template-columns:minmax(200px,2fr) minmax(120px,1fr) 70px 110px 110px; }
+  .sl-row > :nth-child(4), .sl-row > :nth-child(5) { display:none; }
+  .pub-body { grid-template-columns:1fr; }
+}
+@media (max-width:700px) {
+  .sb-kpis { width:100%; } .sb-kpi { flex:1; min-width:0; }
+  .sl-row { grid-template-columns:1fr auto; } .sl-row > :not(.sl-name):not(:nth-child(6)) { display:none; }
+  .sx-weeknav span { min-width:150px; }
+  .wk-edit-panel { width:100%; right:-110%; }
+}
+
 @media (max-width:640px) {
   .ls-head { padding:18px; } .ls-head-stats { width:100%; } .ls-stat { flex:1 1 calc(50% - 10px); min-width:0; }
   .ov-week { grid-template-columns:repeat(4, minmax(0,1fr)); }
@@ -1008,7 +1216,7 @@
     <div class="ls-head-stats">
         <div class="ls-stat live" onclick="switchTab('overview')"><b id="heroClocked">-</b><small>On shift now</small></div>
         <div class="ls-stat" onclick="switchTab('workers')"><b id="heroWorkers">-</b><small>Workers</small></div>
-        <div class="ls-stat" onclick="switchTab('schedules')"><b id="heroScheds">-</b><small>Schedules</small></div>
+        <div class="ls-stat" onclick="switchTab('calendar')"><b id="heroHours">-</b><small>Hours this week</small></div><span id="heroScheds" hidden></span>
         <div class="ls-stat" id="heroReqBox" onclick="switchTab('activity')"><b id="heroReq">-</b><small>Open requests</small></div>
         <span id="heroOffers" hidden></span>
     </div>
@@ -1043,24 +1251,17 @@
 <!-- ═══════════════════ CALENDAR TAB ═══════════════════ -->
 <div class="ls-panel" id="panel-calendar">
     <div class="ls-subnav"><button data-go="calendar"><i class="fas fa-calendar-alt"></i> Calendar</button><button data-go="schedules"><i class="fas fa-layer-group"></i> All schedules <span class="cnt" id="cntSched2">0</span></button></div>
-    <div class="cal-wrapper">
+    <div class="sx-bar">
+        <div class="sx-seg" id="calViewSeg"><button type="button" data-cv="week" onclick="setCalView('week')"><i class="fas fa-table-cells"></i> Week</button><button type="button" data-cv="month" onclick="setCalView('month')"><i class="fas fa-calendar"></i> Month</button></div>
+        <div class="sx-weeknav"><button type="button" onclick="calNav(-1)" aria-label="Previous"><i class="fas fa-chevron-left"></i></button><span id="calMonthLabel"></span><button type="button" onclick="calNav(1)" aria-label="Next"><i class="fas fa-chevron-right"></i></button></div>
+        <button type="button" class="sx-btn" onclick="goToday()">Today</button>
+        <select class="sx-sel" id="calSchedFilter" onchange="onSchedFilterChange()" aria-label="Which schedules to show"><option value="-1">All schedules</option></select>
+        <span class="sx-sp"></span>
+        {% if has_perm('schedules.manage') %}<button type="button" class="ls-btn ls-btn-primary ls-btn-sm" onclick="newSchedForView()"><i class="fas fa-plus"></i> New schedule</button>{% endif %}
+    </div>
+    <div id="weekView"><div id="wvNote"></div><div id="wvGrid"></div></div>
+    <div class="cal-wrapper" id="monthView">
         <div class="cal-main">
-            <div class="cal-toolbar">
-                <div class="cal-toolbar-left">
-                    <select class="cal-sched-sel" id="calSchedFilter" onchange="onSchedFilterChange()">
-                        <option value="-1">All Schedules</option>
-                    </select>
-                    <div class="cal-nav">
-                        <button class="cal-nav-btn" onclick="navMonth(-1)"><i class="fas fa-chevron-left"></i></button>
-                        <span class="cal-month-label" id="calMonthLabel"></span>
-                        <button class="cal-nav-btn" onclick="navMonth(1)"><i class="fas fa-chevron-right"></i></button>
-                    </div>
-                    <button class="cal-today-btn" onclick="goToday()">Today</button>
-                </div>
-                <div class="cal-toolbar-right">
-                    <button class="ls-btn ls-btn-primary ls-btn-sm" onclick="goToSchedEditor(null)"><i class="fas fa-plus"></i> New Schedule</button>
-                </div>
-            </div>
             <div class="cal-header">
                 <div class="cal-header-cell">Sun</div>
                 <div class="cal-header-cell">Mon</div>
@@ -1113,133 +1314,39 @@
             <div class="ls-loading"><i class="fas fa-spinner fa-spin"></i> Loading schedules...</div>
         </div>
     </div>
-    <!-- Editor View -->
+    <!-- Editor View: 7shifts-style schedule builder (people down the side, days across) -->
     <div id="schedEditorView" style="display:none">
-        <button class="sched-editor-back" onclick="closeSchedEditor()"><i class="fas fa-arrow-left"></i> Back to Schedules</button>
-        <!-- Editor Banner -->
-        <div class="editor-banner">
-            <div class="editor-banner-left">
-                <div class="editor-banner-ico"><i class="fas fa-calendar-plus"></i></div>
-                <div>
-                    <h3 id="edBannerTitle">Create New Schedule</h3>
-                    <p id="edBannerSub">Fill in the details, build shifts, then publish when ready</p>
-                </div>
+        <div class="sb-top">
+            <button type="button" class="sx-btn sb-back" onclick="closeSchedEditor()" title="Back to all schedules" aria-label="Back to all schedules"><i class="fas fa-arrow-left"></i></button>
+            <div class="sb-title">
+                <div class="sb-name-row"><input type="text" class="sb-name" id="edName" placeholder="Schedule name" aria-label="Schedule name"><span id="edBannerBadge"></span><span class="sb-dirty" id="sbDirty" hidden><i class="fas fa-circle"></i> Unsaved changes</span></div>
+                <div class="sb-dates"><i class="fas fa-calendar-week"></i><input type="date" id="edStart" aria-label="Start date"><span>to</span><input type="date" id="edEnd" aria-label="End date"></div>
             </div>
-            <div id="edBannerBadge"></div>
-        </div>
-        <!-- Workflow Stepper -->
-        <div class="wf-stepper">
-            <div class="wf-step active" id="wfStep1" onclick="scrollToEdSection('details')">
-                <div class="wf-num" id="wfNum1">1</div>
-                <div class="wf-step-info"><div class="wf-step-title">Details</div><div class="wf-step-sub">Name & dates</div></div>
-            </div>
-            <i class="fas fa-chevron-right wf-arrow"></i>
-            <div class="wf-step" id="wfStep2" onclick="scrollToEdSection('shifts')">
-                <div class="wf-num" id="wfNum2">2</div>
-                <div class="wf-step-info"><div class="wf-step-title">Build Shifts</div><div class="wf-step-sub">Assign workers</div></div>
-            </div>
-            <i class="fas fa-chevron-right wf-arrow"></i>
-            <div class="wf-step" id="wfStep3" onclick="scrollToEdSection('publish')">
-                <div class="wf-num" id="wfNum3">3</div>
-                <div class="wf-step-info"><div class="wf-step-title">Publish</div><div class="wf-step-sub">Announce to team</div></div>
+            <div class="sb-kpis" id="sbKpis"></div>
+            <div class="sb-actions">
+                <div class="sx-seg" id="sbViewSeg"><button type="button" data-sv="team" onclick="setSbView('team')"><i class="fas fa-table-cells"></i> Team</button><button type="button" data-sv="timeline" onclick="setSbView('timeline')"><i class="fas fa-clock"></i> Timeline</button></div>
+                <button type="button" class="ls-btn ls-btn-secondary ls-btn-sm" id="sbSaveBtn" onclick="saveSchedKeep()"><i class="fas fa-floppy-disk"></i> Save draft</button>
+                <button type="button" class="ls-btn ls-btn-primary ls-btn-sm" id="sbPubBtn" onclick="openPublishModal()"><i class="fas fa-paper-plane"></i> Publish</button>
             </div>
         </div>
-        <div class="sched-editor-layout">
-            <!-- Left: Details + Shift Builder -->
-            <div>
-                <!-- Details Card -->
-                <div class="ls-card" id="edSectionDetails" style="margin-bottom:22px;">
-                    <div class="ls-card-head">
-                        <div class="ls-card-ico amber"><i class="fas fa-info-circle"></i></div>
-                        <div><div class="ls-card-title">Schedule Details</div><div class="ls-card-sub">Name, dates, and options</div></div>
-                    </div>
-                    <div class="ls-card-body">
-                        <div class="ls-fg">
-                            <label class="ls-label"><i class="fas fa-tag"></i> Schedule Name</label>
-                            <input type="text" class="ls-input" id="edName" placeholder="e.g. Apr 14 – Apr 20">
-                            <div class="ls-hint"><i class="fas fa-info-circle"></i> Auto-fills from dates if left blank</div>
-                        </div>
-                        <div class="ls-row">
-                            <div class="ls-fg">
-                                <label class="ls-label"><i class="fas fa-play"></i> Start Date</label>
-                                <input type="date" class="ls-input" id="edStart">
-                            </div>
-                            <div class="ls-fg">
-                                <label class="ls-label"><i class="fas fa-stop"></i> End Date</label>
-                                <input type="date" class="ls-input" id="edEnd">
-                            </div>
-                        </div>
-                        <div class="ls-toggle-row">
-                            <div class="ls-toggle-info">
-                                <span class="ls-toggle-title">Allow Shift Trading</span>
-                                <span class="ls-toggle-desc">Workers can offer and trade shifts with each other</span>
-                            </div>
-                            <label class="ls-toggle"><input type="checkbox" id="edOffers" checked><span class="ls-toggle-slider"></span></label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- Right: Publish + Preview -->
-            <div>
-                <!-- Publish Card -->
-                <div class="ls-card sched-publish" id="edSectionPublish" style="margin-bottom:22px;">
-                    <div class="ls-card-head">
-                        <div class="ls-card-ico green"><i class="fas fa-paper-plane"></i></div>
-                        <div><div class="ls-card-title">Publish & Announce</div><div class="ls-card-sub">Save draft or publish live</div></div>
-                    </div>
-                    <div class="ls-card-body">
-                        <div class="ls-fg">
-                            <label class="ls-label"><i class="fas fa-flag"></i> Status</label>
-                            <select class="ls-select" id="edStatus">
-                                <option value="draft">📝 Draft</option>
-                                <option value="published">✅ Published</option>
-                            </select>
-                        </div>
-                        <div class="ls-toggle-row">
-                            <div class="ls-toggle-info">
-                                <span class="ls-toggle-title">DM Workers</span>
-                                <span class="ls-toggle-desc">Notify all workers via Discord DM</span>
-                            </div>
-                            <label class="ls-toggle"><input type="checkbox" id="edNotify"><span class="ls-toggle-slider"></span></label>
-                        </div>
-                        <div class="ls-fg" style="margin-top:14px;">
-                            <label class="ls-label"><i class="fas fa-comment-dots"></i> Custom Message <span class="opt">(optional)</span></label>
-                            <textarea class="ls-textarea" id="edMessage" placeholder="Hey team, here's the new schedule!"></textarea>
-                        </div>
-                        <div class="publish-actions">
-                            <button class="ls-btn ls-btn-primary ls-btn-block" onclick="saveSched('draft')"><i class="fas fa-save"></i> Save as Draft</button>
-                            <button class="ls-btn ls-btn-success ls-btn-block" onclick="saveSched('published')"><i class="fas fa-paper-plane"></i> Publish & Announce</button>
-                        </div>
-                    </div>
-                </div>
-                <!-- Discord Preview -->
-                <div class="ls-card">
-                    <div class="ls-card-head">
-                        <div class="ls-card-ico indigo"><i class="fab fa-discord"></i></div>
-                        <div><div class="ls-card-title">Discord Preview</div><div class="ls-card-sub">Image announcement preview</div></div>
-                    </div>
-                    <div class="ls-card-body" style="padding:18px;">
-                        <canvas id="dcCanvas" width="800" height="420" style="width:100%;border-radius:10px;background:#0f111a;"></canvas>
-                    </div>
+        <div class="sb-tools">
+            <div class="wk-roomfilter" id="wkRoomFilter"></div>
+            <div class="sb-legend" id="sbLegend"></div>
+            <span class="sx-sp"></span>
+            <button type="button" class="sx-btn" id="sbHideBtn" onclick="toggleSbHideEmpty()"><i class="fas fa-eye-slash"></i> Hide people with no shifts</button>
+            <label class="sx-btn sb-trade" title="Workers can offer and trade shifts on this schedule"><input type="checkbox" id="edOffers" checked> Shift trading</label>
+            <div class="sb-menu-wrap">
+                <button type="button" class="sx-btn" onclick="toggleSbMenu(event)"><i class="fas fa-wand-magic-sparkles"></i> Tools <i class="fas fa-chevron-down" style="font-size:10px"></i></button>
+                <div class="sb-menu" id="sbMenu">
+                    <button type="button" onclick="openCopyModal()"><i class="fas fa-copy"></i><span><b>Copy shifts from another schedule</b><small>Same weekdays, same people</small></span></button>
+                    <button type="button" onclick="toggleSbMenu(null,false);openShiftModalFromEditor()"><i class="fas fa-plus"></i><span><b>Add a shift with all the details</b><small>Pick the date, time, room and worker</small></span></button>
+                    <button type="button" class="danger" onclick="clearAllSbShifts()"><i class="fas fa-trash-can"></i><span><b>Clear all shifts</b><small>Start this schedule over</small></span></button>
                 </div>
             </div>
         </div>
-        <!-- Shift Builder Card (Full Width) -->
-        <div class="ls-card" id="edSectionShifts" style="margin-top:24px;">
-            <div class="ls-card-head">
-                <div class="ls-card-ico blue"><i class="fas fa-th-large"></i></div>
-                <div><div class="ls-card-title">Shift Builder</div><div class="ls-card-sub">Drag on the grid to create shifts, click blocks to edit</div></div>
-                <div style="margin-left:auto;display:flex;align-items:center;gap:10px;">
-                    <span id="edShiftCount" style="padding:4px 12px;border-radius:10px;background:rgba(59,130,246,.1);color:#3b82f6;font-size:12px;font-weight:700;">0 shifts</span>
-                    <button class="ls-btn ls-btn-secondary ls-btn-sm" onclick="openShiftModalFromEditor()"><i class="fas fa-plus"></i> Add Manually</button>
-                </div>
-            </div>
-            <div class="ls-card-body" style="padding:16px;">
-                <div id="edShifts">
-                    <div class="wk-empty"><i class="fas fa-calendar-alt"></i><p>Set start & end dates above to see the schedule grid</p></div>
-                </div>
-            </div>
-        </div>
+        <div id="edSectionShifts"><div id="edShifts"><div class="wk-empty"><i class="fas fa-calendar-alt"></i><p>Pick the start and end dates at the top to start building</p></div></div></div>
+        <div class="sb-tip" id="sbTip"></div>
+        <span id="edShiftCount" hidden></span>
     </div>
 </div>
 
@@ -1280,6 +1387,7 @@
         <!-- Time -->
         <div class="wk-edit-section">
             <div class="wk-edit-section-title"><i class="fas fa-clock"></i> Time</div>
+            <div class="wk-presets" id="panelPresets"></div>
             <div class="ls-row" style="gap:12px">
                 <div class="ls-fg"><label class="ls-label">Start Time</label><input type="time" class="ls-input" id="panelStart" oninput="onPanelTimeChange()"></div>
                 <div class="ls-fg"><label class="ls-label">End Time</label><input type="time" class="ls-input" id="panelEnd" oninput="onPanelTimeChange()"></div>
@@ -1305,7 +1413,7 @@
         <button type="button" class="wk-add-person" onclick="addPersonSameTime()"><i class="fas fa-user-plus"></i> Add another person at this time <small id="panelAddHint"></small></button>
     </div>
     <div class="wk-edit-panel-foot">
-        <button class="ls-btn ls-btn-danger" onclick="deletePanelShift()"><i class="fas fa-trash"></i> Delete</button>
+        <button class="ls-btn ls-btn-danger" id="panelDelBtn" onclick="deletePanelShift()"><i class="fas fa-trash"></i> Delete</button>
         <button class="ls-btn ls-btn-primary" onclick="savePanelShift()"><i class="fas fa-check"></i> Save Shift</button>
     </div>
 </div>
@@ -1838,6 +1946,57 @@
     </div>
 </div>
 
+<!-- Publish dialog (schedule builder) -->
+<div class="ls-overlay" id="pubModal">
+    <div class="ls-modal" style="width:820px">
+        <div class="ls-modal-head">
+            <h3><span class="m-ico"><i class="fas fa-paper-plane"></i></span> <span id="pubTitle">Publish schedule</span></h3>
+            <button class="ls-modal-close" onclick="closePublishModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="ls-modal-body pub-body">
+            <div class="pub-left">
+                <div class="pub-sum" id="pubSummary"></div>
+                <select id="edStatus" hidden><option value="draft">Draft</option><option value="published">Published</option></select>
+                <div class="ls-toggle-row">
+                    <div class="ls-toggle-info"><span class="ls-toggle-title">DM workers on Discord</span><span class="ls-toggle-desc">Each worker gets a direct message with their shifts</span></div>
+                    <label class="ls-toggle"><input type="checkbox" id="edNotify"><span class="ls-toggle-slider"></span></label>
+                </div>
+                <div class="ls-fg" style="margin-top:14px">
+                    <label class="ls-label"><i class="fas fa-comment-dots"></i> Message to the team <span class="opt">(optional)</span></label>
+                    <textarea class="ls-textarea" id="edMessage" placeholder="Hey team, here's next week's schedule!"></textarea>
+                </div>
+            </div>
+            <div class="pub-right">
+                <div class="pub-prev-lbl"><i class="fab fa-discord"></i> What the Discord announcement looks like</div>
+                <canvas id="dcCanvas" width="800" height="420" style="width:100%;border-radius:10px;background:#0f111a;"></canvas>
+            </div>
+        </div>
+        <div class="ls-modal-foot">
+            <button class="ls-btn ls-btn-secondary" onclick="closePublishModal()">Cancel</button>
+            <button class="ls-btn ls-btn-success" id="pubGo" onclick="publishFromBuilder()"><i class="fas fa-paper-plane"></i> Publish &amp; announce</button>
+        </div>
+    </div>
+</div>
+
+<!-- Copy shifts dialog (schedule builder) -->
+<div class="ls-overlay" id="copyModal">
+    <div class="ls-modal" style="width:500px">
+        <div class="ls-modal-head">
+            <h3><span class="m-ico"><i class="fas fa-copy"></i></span> Copy shifts from another schedule</h3>
+            <button class="ls-modal-close" onclick="closeCopyModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="ls-modal-body">
+            <p class="cp-lead">Every shift lands on the same weekday in this schedule (Monday to Monday, and so on). Shifts that are already here are skipped.</p>
+            <div class="ls-fg"><label class="ls-label" for="copyFrom"><i class="fas fa-calendar-week"></i> Copy from</label><select class="ls-select" id="copyFrom"></select></div>
+            <label class="cp-check"><input type="checkbox" id="copyPeople" checked><span><b>Keep the same people</b><small>Untick to copy them as open shifts with nobody assigned</small></span></label>
+        </div>
+        <div class="ls-modal-foot">
+            <button class="ls-btn ls-btn-secondary" onclick="closeCopyModal()">Cancel</button>
+            <button class="ls-btn ls-btn-primary" onclick="doCopyShifts()"><i class="fas fa-copy"></i> Copy shifts</button>
+        </div>
+    </div>
+</div>
+
 <!-- DM Workers Modal -->
 <div class="ls-overlay" id="dmModal">
     <div class="ls-modal" style="width:520px">
@@ -1922,6 +2081,15 @@ let selectedDate = null, selectedSchedFilter = -1;
 let shiftsByDate = {};
 let editorIndex = null, editorShifts = {}, editorSelectedDay = null;
 let shiftModalSource = null; // 'calendar' | 'editor'
+// 7shifts-style builder + week view
+const _ls = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+const _lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let sbView = _ls('ls_sb_view', 'team') === 'timeline' ? 'timeline' : 'team';
+let _sbHideEmpty = _ls('ls_sb_hide', '0') === '1';
+let _sbLast = null, _sbSnap = '', _panelRef = null, _sxDrag = null, lsTimeoff = [];
+let calView = _ls('ls_cal_view', 'week') === 'month' ? 'month' : 'week';
+let wvStart = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; })();
+const CAN_MANAGE = {{ has_perm('schedules.manage')|tojson }};
 const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
 
 const tabToUrl = { overview:'/lionshift', calendar:'/lionshift/calendar',schedules:'/lionshift/schedules',workers:'/lionshift/workers',activity:'/lionshift/activity',logs:'/lionshift/logs',tasks:'/lionshift/tasks','bot-settings':'/lionshift/bot-settings' };
@@ -1955,6 +2123,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         el.addEventListener('change', updateDcPreview);
     });
     document.getElementById('edName').addEventListener('input', function(){ this.dataset.edited = '1'; });
+    ['edName','edStart','edEnd','edOffers'].forEach(id => { const el = document.getElementById(id); el.addEventListener('input', _sbUpdateDirty); el.addEventListener('change', _sbUpdateDirty); });
+    document.addEventListener('click', e => { if (!e.target.closest('.sb-menu-wrap')) toggleSbMenu(null, false); });
+    window.addEventListener('beforeunload', e => { if (_sbIsDirty()) { e.preventDefault(); e.returnValue = ''; } });
+    _sbSyncChrome();
 
     // Close worker picker on outside click
     document.addEventListener('click', e => {
@@ -1962,7 +2134,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // Load data
-    await Promise.all([loadStats(), loadSchedules(), loadWorkers(), loadAvailabilityData(), loadOffersAndTrades(), loadRooms()]);
+    await Promise.all([loadStats(), loadSchedules(), loadWorkers(), loadAvailabilityData(), loadOffersAndTrades(), loadRooms(), loadTimeoffData()]);
     // Rebuild now that both schedules AND offers/trades are guaranteed loaded
     buildShiftsByDate();
 
@@ -2087,8 +2259,9 @@ function renderOverview() {
 }
 function ovOpenDay(k) {
     switchTab('calendar');
-    const [y, m] = k.split('-').map(Number);
-    try { calYear = y; calMonth = m - 1; renderCalendar(); selectCalDay(k); } catch (e) {}
+    const d = new Date(k + 'T12:00:00');
+    if (calView === 'week') { wvStart = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()); renderCalendar(); return; }
+    try { calYear = d.getFullYear(); calMonth = d.getMonth(); renderCalendar(); selectCalDay(k); } catch (e) {}
 }
 function openTeamWorker(did) { switchTab('workers'); switchWkSub('list'); if (window.lsTeam) { window.lsTeam.start(); window.lsTeam.open(did); } }
 
@@ -2162,7 +2335,7 @@ async function loadStats() {
         setText('cntWorkers', d.worker_count);
         setText('cntActivity', (d.open_offers||0)+(d.pending_trades||0)+(d.pending_timeoff||0));
         setText('cntLogs', d.log_count);
-        setText('cntSched2', d.schedule_count);
+        document.querySelectorAll('[id="cntSched2"]').forEach(e => { e.textContent = d.schedule_count; });
         const req = (d.open_offers||0)+(d.pending_trades||0)+(d.pending_timeoff||0);
         setText('heroReq', req);
         document.getElementById('heroReqBox')?.classList.toggle('warn', req > 0);
@@ -2273,6 +2446,14 @@ function buildShiftsByDate() {
     );
     const legend = document.getElementById('calLegend');
     if (legend) legend.style.display = hasFlags ? 'flex' : 'none';
+    _updateHeroHours();
+}
+function _updateHeroHours() {
+    const a = new Date(); a.setHours(0, 0, 0, 0); a.setDate(a.getDate() - a.getDay());
+    const b = new Date(a); b.setDate(b.getDate() + 6);
+    const ka = dateKey(a), kb = dateKey(b); let h = 0;
+    schedules.forEach(s => { if ((s.status || 'published') === 'draft') return; (s.shifts || []).forEach(x => { if (x.date >= ka && x.date <= kb) h += _shiftHrs(x); }); });
+    setText('heroHours', _fh(h).replace(/h$/, ''));
 }
 
 function populateSchedFilter() {
@@ -2287,6 +2468,96 @@ function populateSchedFilter() {
    CALENDAR TAB
    ═══════════════════════════════════════════════ */
 function loadCalTab() { renderCalendar(); }
+function _applyCalView() {
+    const wv = document.getElementById('weekView'), mv = document.getElementById('monthView');
+    if (wv) wv.style.display = calView === 'week' ? '' : 'none';
+    if (mv) mv.style.display = calView === 'week' ? 'none' : '';
+    document.querySelectorAll('#calViewSeg [data-cv]').forEach(b => b.classList.toggle('active', b.dataset.cv === calView));
+}
+function setCalView(v) {
+    const nv = v === 'month' ? 'month' : 'week';
+    if (nv === 'month' && calView === 'week') { const mid = new Date(wvStart); mid.setDate(mid.getDate() + 3); calYear = mid.getFullYear(); calMonth = mid.getMonth(); }
+    if (nv === 'week' && calView === 'month') {
+        const t = new Date(); const ref = (t.getFullYear() === calYear && t.getMonth() === calMonth) ? t : new Date(calYear, calMonth, 1);
+        wvStart = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - ref.getDay());
+    }
+    calView = nv; _lsSet('ls_cal_view', nv);
+    renderCalendar();
+}
+function calNav(dir) {
+    if (calView === 'week') { wvStart = new Date(wvStart.getFullYear(), wvStart.getMonth(), wvStart.getDate() + 7 * dir); renderCalendar(); }
+    else navMonth(dir);
+}
+function renderCalendar() { _applyCalView(); if (calView === 'week') renderWeekView(); else _renderMonth(); }
+function renderWeekView() {
+    const box = document.getElementById('wvGrid'); if (!box) return;
+    _wvBind();
+    const days = []; for (let i = 0; i < 7; i++) days.push(dateKey(new Date(wvStart.getFullYear(), wvStart.getMonth(), wvStart.getDate() + i)));
+    setText('calMonthLabel', _rangeLabel(days[0], days[6]));
+    const isDraft = s => ((schedules[s._schedIdx] || {}).status || 'published') === 'draft';
+    const all = days.flatMap(dk => shiftsByDate[dk] || []);
+    const people = _sxPeople(all);
+    const openN = all.filter(s => !s.worker_id).length;
+    const covering = schedules.filter((s, i) => (selectedSchedFilter < 0 || i === selectedSchedFilter) && s.start_date && s.end_date && s.start_date <= days[6] && s.end_date >= days[0]);
+    const nDraft = covering.filter(s => s.status === 'draft').length;
+    const note = document.getElementById('wvNote');
+    if (note) note.innerHTML = !covering.length
+        ? `<div class="wv-note"><i class="fas fa-calendar-plus"></i><div><b>No schedule for this week yet</b><span>${CAN_MANAGE ? 'Build one and it shows up here.' : 'A director will post it here.'}</span></div>${CAN_MANAGE ? `<button class="ls-btn ls-btn-primary ls-btn-sm" onclick="newSchedForView()"><i class="fas fa-plus"></i> Create this week's schedule</button>` : ''}</div>`
+        : nDraft ? `<div class="wv-note draft"><i class="fas fa-file-pen"></i><div><b>${nDraft === 1 ? 'A draft covers' : nDraft + ' drafts cover'} this week</b><span>Striped shifts are on a draft. Workers can't see them until it's published.</span></div></div>` : '';
+    const stat = dk => { const l = shiftsByDate[dk] || []; return { n: l.length, h: l.reduce((a, s) => a + _shiftHrs(s), 0), people: new Set(l.filter(s => s.worker_id).map(s => String(s.worker_id))).size }; };
+    const rows = [{ id: '', name: 'Open shifts', open: true, sub: openN ? `${openN} need${openN === 1 ? 's' : ''} someone` : 'Up for anyone' }]
+        .concat(people.map(p => ({ ...p, sub: p.n ? `${_fh(p.h)} · ${p.n} shift${p.n === 1 ? '' : 's'}` : (p.gone ? 'Not on the team' : 'Off this week') })));
+    const cell = (p, dk) => {
+        const list = (shiftsByDate[dk] || []).map((s, k) => ({ s, k })).filter(x => p.open ? !x.s.worker_id : String(x.s.worker_id) === p.id)
+            .sort((a, b) => (a.s.start || '').localeCompare(b.s.start || ''));
+        const to = p.open ? null : _timeoffFor(p.id, dk);
+        let inner = list.map(({ s, k }) => {
+            let flag = '';
+            if (s._taken) flag = `<em class="ok"><i class="fas fa-right-left"></i> ${esc(s._takenBy ? 'Covered by ' + String(s._takenBy).split(' ')[0] : 'Covered')}</em>`;
+            else if (s._offered) flag = '<em class="warn"><i class="fas fa-hand"></i> Up for grabs</em>';
+            else if (s._tradeApproved) flag = '<em class="ok"><i class="fas fa-check-double"></i> Traded</em>';
+            else if (s._tradePending) flag = '<em class="info"><i class="fas fa-right-left"></i> Trade asked</em>';
+            return _sxTile(s, `data-day="${dk}" data-k="${k}"`, isDraft(s) ? 'draft' : '', flag);
+        }).join('');
+        if (to) inner += `<span class="sx-tag to"><i class="fas fa-umbrella-beach"></i> ${(to.status || '').toLowerCase() === 'approved' ? 'Time off' : 'Asked for time off'}</span>`;
+        if (CAN_MANAGE) inner += '<span class="sx-add"><i class="fas fa-plus"></i></span>';
+        const wd = new Date(dk + 'T12:00:00').getDay();
+        return `<div class="sx-c sx-cell${p.open ? ' open' : ''}${(wd === 0 || wd === 6) ? ' wknd' : ''}${to ? ' timeoff' : ''}" data-wid="${escAttr(p.id)}" data-day="${dk}">${inner}</div>`;
+    };
+    const tot = all.reduce((a, s) => a + _shiftHrs(s), 0);
+    box.innerHTML = _sxGrid(days, rows, cell, stat, tot);
+    box.classList.toggle('sx-clk', !!CAN_MANAGE);
+}
+function _wvBind() {
+    const box = document.getElementById('wvGrid'); if (!box || box._sxBound) return; box._sxBound = true;
+    box.addEventListener('click', e => {
+        if (!CAN_MANAGE) return;
+        const t = e.target.closest('.sx-shift');
+        if (t) { const sh = (shiftsByDate[t.dataset.day] || [])[+t.dataset.k]; if (sh) openShiftInEditor(sh); return; }
+        const c = e.target.closest('.sx-cell'); if (c) addFromWeekView(c.dataset.wid, c.dataset.day);
+    });
+}
+function openShiftInEditor(sh) {
+    if (goToSchedEditor(sh._schedIdx) === false) return;
+    const list = editorShifts[sh.date] || [];
+    const i = list.findIndex(x => x.start === sh.start && x.end === sh.end && String(x.worker_id || '') === String(sh.worker_id || '') && (x.room || '') === (sh.room || '') && (x.type || '') === (sh.type || ''));
+    if (i >= 0) openEditPanel(sh.date, i);
+}
+function addFromWeekView(wid, dk) {
+    const cover = schedules.map((s, i) => ({ s, i })).filter(x => x.s.start_date <= dk && dk <= x.s.end_date && (selectedSchedFilter < 0 || x.i === selectedSchedFilter));
+    const pick = cover.find(x => x.s.status === 'draft') || cover[0];
+    if (pick) { if (goToSchedEditor(pick.i) === false) return; addShiftAt(wid, dk); return; }
+    if (!confirm("There's no schedule for this week yet. Start one now?")) return;
+    if (newSchedForView() === false) return;
+    addShiftAt(wid, dk);
+}
+function newSchedForView() {
+    if (calView === 'week' && document.getElementById('panel-calendar').classList.contains('active')) {
+        const b = new Date(wvStart.getFullYear(), wvStart.getMonth(), wvStart.getDate() + 6);
+        return goToSchedEditor(null, [dateKey(wvStart), dateKey(b)]);
+    }
+    return goToSchedEditor(null);
+}
 function onSchedFilterChange() {
     selectedSchedFilter = parseInt(document.getElementById('calSchedFilter').value);
     buildShiftsByDate();
@@ -2294,9 +2565,13 @@ function onSchedFilterChange() {
     if (selectedDate) renderDayPanel(selectedDate);
 }
 function navMonth(dir) { calMonth += dir; if (calMonth > 11) { calMonth = 0; calYear++; } if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); }
-function goToday() { const d = new Date(); calYear = d.getFullYear(); calMonth = d.getMonth(); selectedDate = todayStr; renderCalendar(); openDayPanel(todayStr); }
+function goToday() {
+    const d = new Date();
+    if (calView === 'week') { wvStart = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()); renderCalendar(); return; }
+    calYear = d.getFullYear(); calMonth = d.getMonth(); selectedDate = todayStr; renderCalendar(); openDayPanel(todayStr);
+}
 
-function renderCalendar() {
+function _renderMonth() {
     const first = new Date(calYear, calMonth, 1);
     const last = new Date(calYear, calMonth + 1, 0);
     const startDow = first.getDay();
@@ -2448,8 +2723,6 @@ function loadSchedTab() { renderSchedCards(); }
 function renderSchedCards() {
     const g = document.getElementById('schedGrid');
     const statRow = document.getElementById('schedStatRow');
-
-    // Stats row
     const drafts = schedules.filter(s => s.status === 'draft').length;
     const published = schedules.filter(s => s.status !== 'draft').length;
     const totalShifts = schedules.reduce((acc,s) => acc + (s.shifts||[]).length, 0);
@@ -2459,58 +2732,57 @@ function renderSchedCards() {
         <div class="sched-stat-chip"><i class="fas fa-pencil-alt" style="color:#f59e0b"></i> <span class="stat-n">${drafts}</span> Drafts</div>
         <div class="sched-stat-chip"><i class="fas fa-clock" style="color:#3b82f6"></i> <span class="stat-n">${totalShifts}</span> Total Shifts</div>
     `;
-
+    g.classList.add('sl-mode');
     if (!schedules.length) {
-        g.innerHTML = `<div class="ls-empty" style="grid-column:1/-1">
+        g.innerHTML = `<div class="ls-empty">
             <div class="ls-empty-ico"><i class="fas fa-calendar-plus"></i></div>
-            <h3>No Schedules Yet</h3>
+            <h3>No schedules yet</h3>
             <p>Create your first schedule to start managing shifts</p>
-            <button class="ls-btn ls-btn-primary" style="margin-top:16px" onclick="openSchedEditor(null)"><i class="fas fa-plus"></i> Create Schedule</button>
+            ${CAN_MANAGE ? '<button class="ls-btn ls-btn-primary" style="margin-top:16px" onclick="openSchedEditor(null)"><i class="fas fa-plus"></i> Create schedule</button>' : ''}
         </div>`;
         return;
     }
-    g.innerHTML = schedules.map((s,i) => {
-        const st = s.status || 'published';
-        const sc = (s.shifts||[]).length;
-        const created = s.created_at ? new Date(s.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '';
-        return `<div class="sched-card" onclick="openSchedEditor(${i})">
-            <div class="sched-card-head">
-                <div>
-                    <div class="sched-card-name">${esc(s.name||'Untitled')}</div>
-                    <div class="sched-card-dates"><i class="fas fa-calendar-alt"></i> ${s.start_date||'?'} → ${s.end_date||'?'}</div>
-                </div>
-                <span class="sched-badge ${st}">${st}</span>
-            </div>
-            <div class="sched-card-body">
-                <div class="sched-card-meta">
-                    <span><i class="fas fa-clock"></i> ${sc} shift${sc!==1?'s':''}</span>
-                    <span><i class="fas fa-user"></i> ${esc(s.created_by||'?')}</span>
-                    ${created ? `<span><i class="fas fa-calendar-check"></i> ${created}</span>` : ''}
-                    ${s.allow_offers ? '<span style="color:#22c55e"><i class="fas fa-exchange-alt"></i> Trading</span>' : ''}
-                </div>
-                <div class="sched-card-actions">
-                    ${st==='draft'
-                        ? `<button class="ls-btn ls-btn-success ls-btn-sm" onclick="event.stopPropagation();publishSched(${i})"><i class="fas fa-paper-plane"></i> Publish</button>`
-                        : `<button class="ls-btn ls-btn-secondary ls-btn-sm" onclick="event.stopPropagation();announceSched(${i})"><i class="fas fa-bullhorn"></i> Announce</button>`
-                    }
-                    <button class="ls-btn ls-btn-danger ls-btn-sm" onclick="event.stopPropagation();deleteSched(${i})"><i class="fas fa-trash"></i></button>
-                </div>
-            </div>
+    const rows = schedules.map((s, i) => ({ s, i })).sort((a, b) => (b.s.start_date || '').localeCompare(a.s.start_date || ''));
+    g.innerHTML = '<div class="sl-list"><div class="sl-row sl-hd"><span>Schedule</span><span>Dates</span><span>Shifts</span><span>Hours</span><span>Team</span><span>Status</span><span></span></div>' + rows.map(({ s, i }) => {
+        const st = s.status || 'published', sh = s.shifts || [];
+        const hrs = sh.reduce((a, x) => a + _shiftHrs(x), 0);
+        const ppl = [...new Set(sh.filter(x => x.worker_id).map(x => String(x.worker_id)))];
+        const open = sh.filter(x => !x.worker_id).length;
+        const live = st !== 'draft' && s.start_date <= todayStr && todayStr <= s.end_date;
+        const past = !!s.end_date && s.end_date < todayStr;
+        const stack = ppl.slice(0, 5).map(id => { const w = workers.find(x => _wkey(x) === id) || {}; return _avatar({ id, name: w.name || (sh.find(x => String(x.worker_id) === id) || {}).worker_name || '?', av: w.avatar_url || '' }); }).join('')
+            + (ppl.length > 5 ? `<span class="sx-av more">+${ppl.length - 5}</span>` : '');
+        const who = s.updated_by ? `Edited by ${s.updated_by}` : s.created_by ? `Made by ${s.created_by}` : '';
+        const badge = live ? '<span class="sched-badge live">Live now</span>' : `<span class="sched-badge ${st === 'draft' ? 'draft' : past ? 'past' : 'published'}">${st === 'draft' ? 'Draft' : past ? 'Past' : 'Published'}</span>`;
+        const acts = !CAN_MANAGE ? '' : (st === 'draft'
+            ? `<button class="ls-btn ls-btn-success ls-btn-sm" onclick="event.stopPropagation();publishSched(${i})"><i class="fas fa-paper-plane"></i> Publish</button>`
+            : `<button class="sx-btn" title="Post the announcement again" aria-label="Announce again" onclick="event.stopPropagation();announceSched(${i})"><i class="fas fa-bullhorn"></i></button>`)
+            + `<button class="sx-btn danger" title="Delete schedule" aria-label="Delete schedule" onclick="event.stopPropagation();deleteSched(${i})"><i class="fas fa-trash"></i></button>`;
+        return `<div class="sl-row${past ? ' past' : ''}" onclick="openSchedEditor(${i})">
+            <span class="sl-name"><span class="sl-ico ${st}"><i class="fas fa-calendar-week"></i></span><span style="min-width:0"><b>${esc(s.name || 'Untitled')}</b><small>${esc(who)}</small></span></span>
+            <span class="sl-dates">${esc(_rangeLabel(s.start_date, s.end_date))}</span>
+            <span class="sl-num">${sh.length}${open ? `<small>${open} open</small>` : ''}</span>
+            <span class="sl-num">${_fh(hrs)}</span>
+            <span class="sl-team">${stack || '<small style="color:var(--text-muted)">Nobody yet</small>'}</span>
+            <span>${badge}</span>
+            <span class="sl-act">${acts}</span>
         </div>`;
-    }).join('');
+    }).join('') + '</div>';
 }
 
-function goToSchedEditor(index) { switchTab('schedules'); openSchedEditor(index); }
+function goToSchedEditor(index, dates) { switchTab('schedules'); return openSchedEditor(index, dates); }
 
-function openSchedEditor(index) {
+function openSchedEditor(index, dates) {
+    const _ev = document.getElementById('schedEditorView');
+    if (index !== null && index !== undefined && index === editorIndex && _ev.style.display !== 'none') return true;   // already open: keep your work
+    if (_sbIsDirty() && !confirm('You have unsaved changes to the schedule you were building. Throw them away?')) return false;
+    closeEditPanel();
     document.getElementById('schedListView').style.display = 'none';
     document.getElementById('schedEditorView').style.display = '';
     editorIndex = index;
 
     const isEdit = index !== null && schedules[index];
     // Update banner
-    document.getElementById('edBannerTitle').textContent = isEdit ? `Editing: ${schedules[index].name||'Untitled'}` : 'Create New Schedule';
-    document.getElementById('edBannerSub').textContent = isEdit ? 'Modify details, shifts, or republish' : 'Fill in the details, build shifts, then publish when ready';
     document.getElementById('edBannerBadge').innerHTML = isEdit
         ? `<span class="sched-badge ${schedules[index].status||'draft'}">${schedules[index].status||'draft'}</span>`
         : '<span class="sched-badge draft">New</span>';
@@ -2529,7 +2801,7 @@ function openSchedEditor(index) {
         editorShifts = {};
         (s.shifts||[]).forEach(sh => {
             if (!editorShifts[sh.date]) editorShifts[sh.date] = [];
-            editorShifts[sh.date].push({ type:sh.type, start:sh.start, end:sh.end, worker_id:sh.worker_id, worker_name:sh.worker_name, notes:sh.notes });
+            editorShifts[sh.date].push(Object.fromEntries(Object.entries(sh).filter(([k]) => k !== 'date' && k[0] !== '_')));
         });
         editorSelectedDay = null;
         buildWeekGrid();
@@ -2537,24 +2809,30 @@ function openSchedEditor(index) {
         // New schedule
         document.getElementById('edName').value = '';
         document.getElementById('edName').dataset.edited = '';
-        document.getElementById('edStart').value = '';
-        document.getElementById('edEnd').value = '';
+        const [sd, ed] = (dates && dates.length === 2) ? dates : _suggestNewDates();
+        document.getElementById('edStart').value = sd;
+        document.getElementById('edEnd').value = ed;
         document.getElementById('edOffers').checked = true;
         document.getElementById('edStatus').value = 'draft';
         document.getElementById('edNotify').checked = _botSettings.dm_new_schedule !== false;
         document.getElementById('edMessage').value = '';
         editorShifts = {};
         editorSelectedDay = null;
-        document.getElementById('edShifts').innerHTML = '<div class="wk-empty"><i class="fas fa-calendar-alt"></i><p>Set start & end dates above to see the schedule grid</p></div>';
+        onEditorDateChange();
     }
+    _sbSyncChrome();
     updateDcPreview();
     updateEditorStepper();
     updateEditorShiftCount();
+    _sbSnap = _sbSnapshot(); _sbUpdateDirty();
     // Scroll to top of editor
     document.getElementById('schedEditorView').scrollIntoView({ behavior:'smooth', block:'start' });
+    return true;
 }
 
-function closeSchedEditor() {
+function closeSchedEditor(force) {
+    if (force !== true && _sbIsDirty() && !confirm('You have unsaved changes. Leave without saving?')) return;
+    closeEditPanel(); closePublishModal(); _sbSnap = '';
     document.getElementById('schedEditorView').style.display = 'none';
     document.getElementById('schedListView').style.display = '';
     editorIndex = null;
@@ -2601,7 +2879,9 @@ function autoType(startSlot) {
     return 'closer';
 }
 
-function buildWeekGrid() {
+function buildWeekGrid() { _sbSyncChrome(); if (sbView === 'timeline') { _buildTimeGrid(); _sbUpdateDirty(); } else renderTeamGrid(); }
+function renderWeekBlocks() { if (sbView === 'timeline') { _renderTimeBlocks(); _sbUpdateDirty(); } else renderTeamGrid(); }
+function _buildTimeGrid() {
     const startStr = document.getElementById('edStart').value;
     const endStr = document.getElementById('edEnd').value;
     const container = document.getElementById('edShifts');
@@ -2638,15 +2918,6 @@ function buildWeekGrid() {
     });
 
     container.innerHTML = `
-        <div class="wk-toolbar">
-            <div class="wk-toolbar-hint"><i class="fas fa-mouse-pointer"></i> Click & drag to create a shift. Several people at the same time sit side by side.</div>
-            <div class="wk-roomfilter" id="wkRoomFilter"></div>
-            <div class="wk-legend">
-                <div class="wk-legend-item"><div class="wk-legend-dot opener"></div> Opener</div>
-                <div class="wk-legend-item"><div class="wk-legend-dot mid"></div> Mid</div>
-                <div class="wk-legend-item"><div class="wk-legend-dot closer"></div> Closer</div>
-            </div>
-        </div>
         <div class="wk-wrap">
             <div class="wk-header">${headerHtml}</div>
             <div class="wk-scroll">
@@ -2680,6 +2951,8 @@ function _wkLanes(shifts) {
 let _wkRoomFilter = '';
 function setWkRoomFilter(id) { _wkRoomFilter = id || ''; renderWeekBlocks(); }
 function _renderRoomFilter() {
+    const lg = document.getElementById('sbLegend');
+    if (lg) lg.innerHTML = (_lsRooms.length > 1 && sbView === 'team') ? '' : ['opener', 'mid', 'closer'].map(t => `<span class="sb-lg"><i style="background:${_TYPE_C[t]}"></i>${_TYPE[t]}</span>`).join('');
     const box = document.getElementById('wkRoomFilter'); if (!box) return;
     if (_lsRooms.length < 2) { box.innerHTML = ''; return; }
     const all = Object.values(editorShifts).flat();
@@ -2687,7 +2960,7 @@ function _renderRoomFilter() {
     box.innerHTML = `<button type="button" class="wk-rf${!_wkRoomFilter ? ' active' : ''}" onclick="setWkRoomFilter('')">All rooms <span class="n">${all.length}</span></button>`
         + _lsRooms.map(r => `<button type="button" class="wk-rf${_wkRoomFilter === r.id ? ' active' : ''}" onclick="setWkRoomFilter('${esc(r.id)}')"><i style="background:${esc(r.color || '#3b82f6')}"></i>${esc(r.name)} <span class="n">${count(r.id)}</span></button>`).join('');
 }
-function renderWeekBlocks() {
+function _renderTimeBlocks() {
     document.querySelectorAll('.wk-block').forEach(b => b.remove());
     _renderRoomFilter();
     document.querySelectorAll('.wk-col').forEach(col => {
@@ -2782,7 +3055,7 @@ function onGridMouseUp(e) {
     if (!col) return;
     const dk = col.dataset.day;
     if (!editorShifts[dk]) editorShifts[dk] = [];
-    editorShifts[dk].push({ type: autoType(minSlot), start: slotToTime(minSlot), end: slotToTime(maxSlot), worker_id: null, worker_name: null, notes: null });
+    editorShifts[dk].push({ type: autoType(minSlot), start: slotToTime(minSlot), end: slotToTime(maxSlot), room: _wkRoomFilter || (_lsRooms[0] && _lsRooms[0].id) || null, worker_id: null, worker_name: null, notes: null, _new: true });
     renderWeekBlocks();
     const idx = editorShifts[dk].length - 1;
     setTimeout(() => openEditPanel(dk, idx), 50);
@@ -2872,10 +3145,18 @@ function fmtAvailSlots(slots) {
 }
 
 function openEditPanel(dayKey, idx) {
+    const target = editorShifts[dayKey]?.[idx];
+    if (_panelRef && _panelRef !== target && _panelRef._new) {
+        const pl = editorShifts[editPanelDay] || [], pi = pl.indexOf(_panelRef);
+        if (pi >= 0) pl.splice(pi, 1);
+        _panelRef = null;
+        if (target) { idx = editorShifts[dayKey].indexOf(target); renderWeekBlocks(); }
+    }
     editPanelDay = dayKey;
     editPanelIdx = idx;
     const shift = editorShifts[dayKey]?.[idx];
     if (!shift) return;
+    _panelRef = shift;
 
     // Highlight the block
     document.querySelectorAll('.wk-block.selected').forEach(b => b.classList.remove('selected'));
@@ -2884,7 +3165,7 @@ function openEditPanel(dayKey, idx) {
 
     // Title
     const d = new Date(dayKey + 'T12:00:00');
-    document.getElementById('editPanelTitle').textContent = d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    document.getElementById('editPanelTitle').textContent = (shift._new ? 'New shift · ' : '') + d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
     // Type buttons
     document.querySelectorAll('.wk-type-btn-lg').forEach(b => b.classList.toggle('active', b.dataset.type === shift.type));
@@ -2893,6 +3174,8 @@ function openEditPanel(dayKey, idx) {
     document.getElementById('panelStart').value = shift.start || '09:00';
     document.getElementById('panelEnd').value = shift.end || '13:00';
     _fillRoomSelects(undefined, shift.room);
+    _renderPanelPresets();
+    { const db = document.getElementById('panelDelBtn'); if (db) db.innerHTML = shift._new ? '<i class="fas fa-xmark"></i> Discard' : '<i class="fas fa-trash"></i> Delete'; }
 
     // Notes
     document.getElementById('panelNotes').value = shift.notes || '';
@@ -2912,6 +3195,11 @@ function openEditPanel(dayKey, idx) {
 }
 
 function closeEditPanel() {
+    const ref = _panelRef, refDay = editPanelDay; _panelRef = null;
+    if (ref && ref._new && refDay && editorShifts[refDay]) {
+        const i = editorShifts[refDay].indexOf(ref);
+        if (i >= 0) { editorShifts[refDay].splice(i, 1); setTimeout(renderWeekBlocks, 0); }
+    }
     document.getElementById('wkOverlay').classList.remove('open');
     document.getElementById('wkEditPanel').classList.remove('open');
     document.querySelectorAll('.wk-block.selected').forEach(b => b.classList.remove('selected'));
@@ -2981,7 +3269,7 @@ function renderPanelWorkers(list) {
 function _workerBusy(wId, day, start, end, exceptIdx) {
     if (!wId) return null;
     const a = timeToMinutes(start), b = timeToMinutes(end);
-    const hit = (editorShifts[day] || []).find((x, i) => i !== exceptIdx && x.worker_id === wId && timeToMinutes(x.start) < b && a < timeToMinutes(x.end));
+    const hit = (editorShifts[day] || []).find((x, i) => i !== exceptIdx && !x._new && String(x.worker_id) === String(wId) && timeToMinutes(x.start) < b && a < timeToMinutes(x.end));
     if (!hit) return null;
     const r = _roomById(hit.room);
     return `${fmtTimeShort(hit.start)} – ${fmtTimeShort(hit.end)}${r ? ' in ' + r.name : ''}`;
@@ -3007,7 +3295,7 @@ function addPersonSameTime() {
     const day = editPanelDayLast, base = editorShifts[day] && editorShifts[day][editPanelIdxLast];
     if (!base) return;
     const room = _nextRoomFor(day, base);
-    editorShifts[day].push({ type: base.type, start: base.start, end: base.end, room: room ? room.id : base.room, worker_id: null, worker_name: null, notes: null });
+    editorShifts[day].push({ type: base.type, start: base.start, end: base.end, room: room ? room.id : base.room, worker_id: null, worker_name: null, notes: null, _new: true });
     renderWeekBlocks();
     openEditPanel(day, editorShifts[day].length - 1);
     if (typeof showToast === 'function') showToast(`Added a ${room ? room.name + ' ' : ''}shift at the same time. Pick who works it.`, 'success');
@@ -3048,6 +3336,7 @@ function selectPanelWorker(id, name) {
 }
 
 function onPanelTimeChange() {
+    _renderPanelPresets();
     // Re-render worker list with updated availability badges
     const q = document.getElementById('panelWorkerSearch').value.toLowerCase();
     const filtered = q ? workers.filter(w => (w.name||w.username||'').toLowerCase().includes(q)) : workers;
@@ -3114,6 +3403,8 @@ function savePanelShift(keepOpen) {
     }
     // Notes
     shift.notes = document.getElementById('panelNotes').value.trim() || null;
+    delete shift._new;
+    _sbLast = { start: shift.start, end: shift.end, type: shift.type, room: shift.room };
     // Everyone else picked gets their own copy of this shift (same day, time, type and room).
     const extras = panelExtraWorkers.slice();
     extras.forEach(id => {
@@ -3131,8 +3422,11 @@ function savePanelShift(keepOpen) {
 function deletePanelShift() {
     if (!editPanelDay || editPanelIdx === null) return;
     if (editorShifts[editPanelDay]) {
+        const wasNew = _panelRef && _panelRef._new;
         editorShifts[editPanelDay].splice(editPanelIdx, 1);
+        _panelRef = null;
         closeEditPanel();
+        if (wasNew) { renderWeekBlocks(); return; }
         renderWeekBlocks();
         if (typeof showToast === 'function') showToast('Shift removed', 'success');
     }
@@ -3147,7 +3441,12 @@ async function saveSched(status) {
 
     const shifts = [];
     for (const [day, dayShifts] of Object.entries(editorShifts)) {
-        for (const s of dayShifts) shifts.push({ ...s, date: day });
+        for (const s of dayShifts) {
+            if (s._new) continue;
+            const o = { ...s, date: day };
+            Object.keys(o).forEach(k => { if (k[0] === '_') delete o[k]; });
+            shifts.push(o);
+        }
     }
 
     const payload = {
@@ -3164,15 +3463,358 @@ async function saveSched(status) {
         const res = method === 'PUT' ? await apiPut(url, payload) : await apiPost(url, payload);
         if (res.success) {
             if (typeof showToast==='function') showToast(res.message,'success');
+            if (editorIndex === null && res.index != null) editorIndex = res.index;
+            document.getElementById('edStatus').value = payload.status;
+            document.getElementById('edBannerBadge').innerHTML = `<span class="sched-badge ${payload.status}">${payload.status === 'draft' ? 'Draft' : 'Published'}</span>`;
+            _sbSnap = _sbSnapshot(); _sbUpdateDirty(); _sbSyncChrome();
+            closePublishModal();
             await loadSchedules();
             await loadStats();
             renderCalendar();
-            if (editorIndex === null) closeSchedEditor();
-            else renderSchedCards();
+            renderSchedCards();
+            return true;
         } else {
             if (typeof showToast==='function') showToast(res.message||'Save failed','error');
         }
     } catch(e) { console.error(e); if (typeof showToast==='function') showToast('Failed to save','error'); }
+    return false;
+}
+
+/* ═══ 7SHIFTS-STYLE BUILDER (people down the side, days across) ═══ */
+const _TYPE_C = { opener: '#2fb67c', mid: '#4c8df6', closer: '#a78bfa' };
+const _AVC = ['#e0a13a', '#4c8df6', '#2fb67c', '#a78bfa', '#f2877f', '#22d3ee', '#f472b6'];
+const _toast = (m, t) => { if (typeof showToast === 'function') showToast(m, t || 'success'); };
+function _wkey(w) { return String((w && (w.id || w.discord_id)) || ''); }
+function _shiftHrs(s) { let a = timeToMinutes(s.start), b = timeToMinutes(s.end); if (b <= a) b += 1440; return (b - a) / 60; }
+function _fh(h) { return (Math.round(h * 10) / 10).toString() + 'h'; }
+function _rangeLabel(a, b) {
+    if (!a || !b) return (a || '?') + ' – ' + (b || '?');
+    const x = new Date(a + 'T12:00:00'), y = new Date(b + 'T12:00:00');
+    const md = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (x.getFullYear() !== y.getFullYear()) return `${md(x)}, ${x.getFullYear()} – ${md(y)}, ${y.getFullYear()}`;
+    return x.getMonth() === y.getMonth() ? `${md(x)} – ${y.getDate()}, ${y.getFullYear()}` : `${md(x)} – ${md(y)}, ${y.getFullYear()}`;
+}
+function _avatar(p) {
+    if (p.open) return '<span class="sx-av open"><i class="fas fa-inbox"></i></span>';
+    if (p.av) return `<span class="sx-av"><img src="${escAttr(p.av)}" alt=""></span>`;
+    const id = String(p.id || p.name || '?'), c = _AVC[[...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % _AVC.length];
+    return `<span class="sx-av" style="--c:${c}">${esc(String(p.name || '?').charAt(0).toUpperCase())}</span>`;
+}
+function _shiftColor(s) {
+    const r = _lsRooms.length > 1 ? (_roomById(s.room) || _lsRooms[0]) : null;
+    return (r && /^#[0-9a-fA-F]{6}$/.test(r.color || '') ? r.color : null) || _TYPE_C[s.type] || '#4c8df6';
+}
+function _sxTile(s, attrs, cls, extra) {
+    const room = _lsRooms.length > 1 ? (_roomById(s.room) || _lsRooms[0]) : null;
+    const sub = [room ? `${room.emoji ? room.emoji + ' ' : ''}${room.name}` : '', _TYPE[s.type] || s.type || 'Shift'].filter(Boolean).join(' · ');
+    const tip = `${s.worker_name || 'Open shift'} · ${fmtTime(s.start)} – ${fmtTime(s.end)} · ${sub}${s.notes ? ' · ' + s.notes : ''}`;
+    return `<div class="sx-shift ${cls || ''}" style="--c:${_shiftColor(s)}" ${attrs} title="${escAttr(tip)}"><b>${esc(fmtTimeShort(s.start))} – ${esc(fmtTimeShort(s.end))}</b><span>${esc(sub)}</span>${s.notes ? `<span class="nt">${esc(s.notes)}</span>` : ''}${extra || ''}</div>`;
+}
+// Everyone on the team, plus anyone a shift points at who isn't (left the team). People with shifts first.
+function _sxPeople(list) {
+    const map = new Map();
+    workers.forEach(w => { const id = _wkey(w); if (id) map.set(id, { id, name: w.name || w.username || 'Worker', av: w.avatar_url || '', n: 0, h: 0 }); });
+    list.forEach(s => {
+        if (!s.worker_id) return;
+        const id = String(s.worker_id);
+        if (!map.has(id)) map.set(id, { id, name: s.worker_name || 'Former worker', av: '', gone: true, n: 0, h: 0 });
+        const p = map.get(id); p.n++; p.h += _shiftHrs(s);
+    });
+    return [...map.values()].sort((a, b) => (b.n > 0) - (a.n > 0) || a.name.localeCompare(b.name));
+}
+function _sxGrid(days, rows, cellFn, statFn, totalH) {
+    const minCol = days.length > 7 ? 112 : 124;
+    const cols = `grid-template-columns:minmax(190px,230px) repeat(${days.length}, minmax(${minCol}px, 1fr));min-width:${190 + days.length * minCol}px`;
+    const nP = rows.filter(r => !r.open).length;
+    let h = `<div class="sx-c sx-h sx-corner"><small>${nP} ${nP === 1 ? 'person' : 'people'}</small></div>`;
+    days.forEach(dk => {
+        const d = new Date(dk + 'T12:00:00'), st = statFn(dk);
+        h += `<div class="sx-c sx-h${dk === todayStr ? ' today' : ''}"><small>${d.toLocaleDateString('en-US', { weekday: 'short' })}${dk === todayStr ? ' · Today' : ''}</small><b>${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</b><span>${st.n ? `${st.n} shift${st.n === 1 ? '' : 's'} · ${_fh(st.h)}` : 'No shifts'}</span></div>`;
+    });
+    rows.forEach(p => {
+        h += `<div class="sx-c sx-p${p.open ? ' open' : ''}">${_avatar(p)}<div class="nm"><b title="${escAttr(p.name || '')}">${esc(p.name || '')}</b><small>${esc(p.sub || '')}</small></div></div>`;
+        days.forEach(dk => { h += cellFn(p, dk); });
+    });
+    h += `<div class="sx-c sx-f sx-fl"><small>Total</small><b>${_fh(totalH)}</b></div>`;
+    days.forEach(dk => { const st = statFn(dk); h += `<div class="sx-c sx-f${dk === todayStr ? ' today' : ''}"><b>${_fh(st.h)}</b><small>${st.people} ${st.people === 1 ? 'person' : 'people'}</small></div>`; });
+    return `<div class="sx-card"><div class="sx-scroll"><div class="sx-grid" style="${cols}">${h}</div></div></div>`;
+}
+function _normDate(d) {
+    if (!d) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+    const m = String(d).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if (!m) return null;
+    let y = parseInt(m[3]); if (y < 100) y += 2000;
+    return `${y}-${String(parseInt(m[1])).padStart(2, '0')}-${String(parseInt(m[2])).padStart(2, '0')}`;
+}
+async function loadTimeoffData() { try { const d = await api('/api/lionshift/timeoff'); lsTimeoff = d.requests || []; } catch (e) { lsTimeoff = []; } }
+function _timeoffFor(wid, dk) {
+    return lsTimeoff.find(t => {
+        const st = (t.status || 'pending').toLowerCase();
+        if (st !== 'approved' && st !== 'pending') return false;
+        if (String(t.user_id || t.requester_id || t.worker_id || '') !== String(wid)) return false;
+        const a = _normDate(t.from_date || t.start_date), b = _normDate(t.to_date || t.end_date) || a;
+        return !!a && dk >= a && dk <= b;
+    }) || null;
+}
+function _availNote(wid, dk) {
+    const a = workerAvailability[String(wid)];
+    if (!a || !a.slots) return null;
+    const sl = a.slots[DAY_NAMES_MAP[new Date(dk + 'T12:00:00').getDay()]] || [];
+    return sl.length ? { off: false, text: sl.map(x => fmtTimeShort(x.start) + '–' + fmtTimeShort(x.end)).join(', ') } : { off: true, text: 'Unavailable' };
+}
+function _sbRange() {
+    const s = document.getElementById('edStart').value, e = document.getElementById('edEnd').value;
+    if (!s || !e) return [];
+    const a = new Date(s + 'T00:00:00'), b = new Date(e + 'T00:00:00');
+    const n = Math.round((b - a) / 86400000) + 1;
+    if (n < 1 || n > 14) return [];
+    const out = []; for (let i = 0; i < n; i++) out.push(dateKey(new Date(a.getFullYear(), a.getMonth(), a.getDate() + i)));
+    return out;
+}
+function _sbStats() {
+    const all = _sbRange().flatMap(d => (editorShifts[d] || []).filter(s => !s._new));
+    return { n: all.length, h: all.reduce((a, s) => a + _shiftHrs(s), 0), people: new Set(all.filter(s => s.worker_id).map(s => String(s.worker_id))).size, open: all.filter(s => !s.worker_id).length };
+}
+function _suggestNewDates() {
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    let start = new Date(t.getFullYear(), t.getMonth(), t.getDate() - t.getDay() + 7);   // next Sunday
+    const lastEnd = schedules.map(s => s.end_date).filter(Boolean).sort().pop();
+    if (lastEnd) { const d = new Date(lastEnd + 'T00:00:00'); d.setDate(d.getDate() + 1); if (d > start && (d - start) / 86400000 < 60) start = d; }
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    return [dateKey(start), dateKey(end)];
+}
+function _sbSnapshot() {
+    const sh = [];
+    Object.keys(editorShifts).sort().forEach(d => (editorShifts[d] || []).forEach(s => { if (!s._new) sh.push([d, s.start, s.end, s.type || '', s.room || '', String(s.worker_id || ''), s.notes || ''].join('|')); }));
+    sh.sort();
+    return JSON.stringify([document.getElementById('edName').value.trim(), document.getElementById('edStart').value, document.getElementById('edEnd').value, document.getElementById('edOffers').checked, sh]);
+}
+function _sbIsDirty() { const v = document.getElementById('schedEditorView'); return !!(v && v.style.display !== 'none' && _sbSnap && _sbSnapshot() !== _sbSnap); }
+function _sbUpdateDirty() { const el = document.getElementById('sbDirty'); if (el) el.hidden = !_sbIsDirty(); }
+function _sbSyncChrome() {
+    document.querySelectorAll('#sbViewSeg [data-sv]').forEach(b => b.classList.toggle('active', b.dataset.sv === sbView));
+    const hb = document.getElementById('sbHideBtn');
+    if (hb) { hb.classList.toggle('on', _sbHideEmpty); hb.style.display = sbView === 'team' ? '' : 'none';
+              hb.innerHTML = _sbHideEmpty ? '<i class="fas fa-eye"></i> Show everyone' : '<i class="fas fa-eye-slash"></i> Hide people with no shifts'; }
+    const pub = document.getElementById('edStatus')?.value === 'published' && editorIndex !== null;
+    const sv = document.getElementById('sbSaveBtn'); if (sv) sv.innerHTML = pub ? '<i class="fas fa-floppy-disk"></i> Save changes' : '<i class="fas fa-floppy-disk"></i> Save draft';
+    const pb = document.getElementById('sbPubBtn'); if (pb) pb.innerHTML = pub ? '<i class="fas fa-bullhorn"></i> Announce' : '<i class="fas fa-paper-plane"></i> Publish';
+    const tip = document.getElementById('sbTip');
+    if (tip) tip.innerHTML = sbView === 'team'
+        ? '<i class="fas fa-lightbulb"></i> Click an empty box to add a shift. Drag a shift to move it to another day or person. Hold <kbd>Ctrl</kbd> while you drop to copy it instead.'
+        : '<i class="fas fa-lightbulb"></i> Click and drag down a day to make a shift. Drag the bottom edge of a shift to change how long it is.';
+}
+function setSbView(v) { sbView = v === 'timeline' ? 'timeline' : 'team'; _lsSet('ls_sb_view', sbView); closeEditPanel(); buildWeekGrid(); }
+function toggleSbHideEmpty() { _sbHideEmpty = !_sbHideEmpty; _lsSet('ls_sb_hide', _sbHideEmpty ? '1' : '0'); _sbSyncChrome(); renderWeekBlocks(); }
+function toggleSbMenu(e, force) {
+    if (e) e.stopPropagation();
+    const m = document.getElementById('sbMenu'); if (!m) return;
+    m.classList.toggle('open', force === undefined ? !m.classList.contains('open') : !!force);
+}
+function saveSchedKeep() { return saveSched(document.getElementById('edStatus').value === 'published' && editorIndex !== null ? 'published' : 'draft'); }
+function renderTeamGrid() {
+    const box = document.getElementById('edShifts'); if (!box) return;
+    _sbBind(box);
+    const s0 = document.getElementById('edStart').value, e0 = document.getElementById('edEnd').value;
+    const days = _sbRange();
+    if (!days.length) {
+        const msg = !s0 || !e0 ? 'Pick the start and end dates at the top to start building'
+            : (new Date(e0) < new Date(s0) ? 'The end date has to be after the start date' : 'A schedule can be up to 14 days long');
+        box.innerHTML = `<div class="wk-empty"><i class="fas fa-calendar-alt"></i><p>${esc(msg)}</p></div>`;
+    } else {
+        days.forEach(k => { if (!editorShifts[k]) editorShifts[k] = []; });
+        const all = days.flatMap(dk => editorShifts[dk] || []);
+        const roomOf = s => s.room || (_lsRooms[0] && _lsRooms[0].id);
+        const dim = s => _wkRoomFilter && roomOf(s) !== _wkRoomFilter;
+        const people = _sxPeople(all).filter(p => !_sbHideEmpty || p.n > 0);
+        const openN = all.filter(s => !s.worker_id).length;
+        const rows = [{ id: '', name: 'Open shifts', open: true, sub: openN ? `${openN} not assigned yet` : 'Shifts nobody has yet' }]
+            .concat(people.map(p => ({ ...p, sub: p.n ? `${_fh(p.h)} · ${p.n} shift${p.n === 1 ? '' : 's'}` : (p.gone ? 'Not on the team' : 'No shifts') })));
+        const stat = dk => { const l = editorShifts[dk] || []; return { n: l.length, h: l.reduce((a, s) => a + _shiftHrs(s), 0), people: new Set(l.filter(s => s.worker_id).map(s => String(s.worker_id))).size }; };
+        const cell = (p, dk) => {
+            const list = (editorShifts[dk] || []).map((s, i) => ({ s, i })).filter(x => p.open ? !x.s.worker_id : String(x.s.worker_id) === p.id)
+                .sort((a, b) => (a.s.start || '').localeCompare(b.s.start || ''));
+            const av = p.open ? null : _availNote(p.id, dk);
+            const to = p.open ? null : _timeoffFor(p.id, dk);
+            let inner = list.map(({ s, i }) => {
+                const chk = av ? checkWorkerAvailability(p.id, dk, s.start, s.end) : null;
+                const why = to ? 'Has time off this day' : (chk && chk.available === false ? 'Outside their availability (' + av.text + ')' : '');
+                return _sxTile(s, `draggable="true" data-day="${dk}" data-idx="${i}"`, (dim(s) ? 'dim' : ''), why ? `<i class="ic fas fa-triangle-exclamation" title="${escAttr(why)}"></i>` : '');
+            }).join('');
+            if (to) inner += `<span class="sx-tag to"><i class="fas fa-umbrella-beach"></i> ${(to.status || '').toLowerCase() === 'approved' ? 'Time off' : 'Asked for time off'}</span>`;
+            else if (av && !list.length) inner += `<span class="sx-tag${av.off ? ' off' : ''}">${esc(av.text)}</span>`;
+            inner += '<span class="sx-add"><i class="fas fa-plus"></i></span>';
+            const wd = new Date(dk + 'T12:00:00').getDay();
+            return `<div class="sx-c sx-cell${p.open ? ' open' : ''}${(wd === 0 || wd === 6) ? ' wknd' : ''}${av && av.off ? ' unavail' : ''}${to ? ' timeoff' : ''}" data-wid="${escAttr(p.id)}" data-day="${dk}">${inner}</div>`;
+        };
+        box.innerHTML = _sxGrid(days, rows, cell, stat, all.reduce((a, s) => a + _shiftHrs(s), 0));
+        box.classList.add('sx-edit');
+    }
+    _renderRoomFilter();
+    updateEditorShiftCount();
+    updateEditorStepper();
+    updateDcPreview();
+    _sbUpdateDirty();
+}
+function _sbBind(box) {
+    if (box._sxBound) return; box._sxBound = true;
+    box.addEventListener('click', e => {
+        if (sbView !== 'team') return;
+        const t = e.target.closest('.sx-shift');
+        if (t && t.dataset.idx != null) { openEditPanel(t.dataset.day, +t.dataset.idx); return; }
+        const c = e.target.closest('.sx-cell'); if (c) addShiftAt(c.dataset.wid, c.dataset.day);
+    });
+    box.addEventListener('dragstart', e => {
+        const t = e.target.closest && e.target.closest('.sx-shift[draggable]'); if (!t || sbView !== 'team') return;
+        _sxDrag = { day: t.dataset.day, idx: +t.dataset.idx };
+        e.dataTransfer.effectAllowed = 'copyMove';
+        try { e.dataTransfer.setData('text/plain', 'lionshift-shift'); } catch (_) {}
+        setTimeout(() => t.classList.add('dragging'), 0);
+    });
+    box.addEventListener('dragend', () => { _sxDrag = null; box.querySelectorAll('.dragging, .drop').forEach(x => x.classList.remove('dragging', 'drop')); });
+    box.addEventListener('dragover', e => {
+        if (!_sxDrag) return;
+        const c = e.target.closest('.sx-cell'); if (!c) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = (e.ctrlKey || e.altKey || e.metaKey) ? 'copy' : 'move';
+        box.querySelectorAll('.sx-cell.drop').forEach(x => { if (x !== c) x.classList.remove('drop'); });
+        c.classList.add('drop');
+    });
+    box.addEventListener('dragleave', e => { const c = e.target.closest && e.target.closest('.sx-cell'); if (c && !c.contains(e.relatedTarget)) c.classList.remove('drop'); });
+    box.addEventListener('drop', e => {
+        const c = e.target.closest('.sx-cell'); if (!c || !_sxDrag) return;
+        e.preventDefault();
+        const d = _sxDrag; _sxDrag = null;
+        moveShift(d.day, d.idx, c.dataset.wid, c.dataset.day, e.ctrlKey || e.altKey || e.metaKey);
+    });
+}
+function _workerById(wid) { return wid ? workers.find(x => _wkey(x) === String(wid)) || null : null; }
+function _nameFor(wid) {
+    if (!wid) return null;
+    const w = _workerById(wid); if (w) return w.name || w.username || null;
+    const s = Object.values(editorShifts).flat().find(x => String(x.worker_id) === String(wid));
+    return s ? s.worker_name : null;
+}
+function _idFor(wid) { const w = _workerById(wid); return w ? (w.id || w.discord_id) : (wid || null); }
+// Move (or with Ctrl, copy) a shift to another person and/or day.
+function moveShift(fromDay, fromIdx, wid, toDay, copy) {
+    const src = editorShifts[fromDay] && editorShifts[fromDay][fromIdx]; if (!src) return;
+    wid = wid || '';
+    if (!copy && fromDay === toDay && String(src.worker_id || '') === wid) return;
+    const moved = { ...src, worker_id: wid ? _idFor(wid) : null, worker_name: wid ? _nameFor(wid) : null };
+    delete moved._new;
+    const warn = [];
+    if (wid) {
+        const nm = moved.worker_name || 'They';
+        const busy = _workerBusy(wid, toDay, moved.start, moved.end, (!copy && fromDay === toDay) ? fromIdx : -1);
+        if (busy) warn.push(`${nm} already works ${busy} that day.`);
+        const chk = checkWorkerAvailability(wid, toDay, moved.start, moved.end);
+        if (chk.available === false) warn.push(`That's outside ${nm}'s availability.`);
+        if (_timeoffFor(wid, toDay)) warn.push(`${nm} has time off that day.`);
+    }
+    if (!copy) editorShifts[fromDay].splice(fromIdx, 1);
+    (editorShifts[toDay] = editorShifts[toDay] || []).push(moved);
+    renderWeekBlocks();
+    const what = `${copy ? 'Copied' : 'Moved'} to ${moved.worker_name || 'open shifts'}, ${new Date(toDay + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`;
+    _toast(warn.length ? what + '. ' + warn.join(' ') : what, warn.length ? 'warning' : 'success');
+}
+function _sbPresets(byCount) {
+    const cnt = {};
+    const add = s => { if (s && s.start && s.end) { const k = s.start + '-' + s.end; cnt[k] = (cnt[k] || 0) + 1; } };
+    schedules.forEach(sc => (sc.shifts || []).forEach(add));
+    Object.values(editorShifts).flat().forEach(s => { if (!s._new) add(s); });
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => { const [start, end] = k.split('-'); return { start, end, n, type: autoType(timeToSlot(start)) }; });
+    return byCount ? top : top.sort((a, b) => a.start.localeCompare(b.start));
+}
+// Click an empty box: a new shift for that person and day, using the last times you used (or the most common ones).
+function addShiftAt(wid, dk) {
+    if (!dk) return;
+    const top = _sbPresets(true)[0];
+    const base = _sbLast || (top ? { start: top.start, end: top.end, type: top.type } : { start: '10:00', end: '14:00', type: 'opener' });
+    const room = _wkRoomFilter || base.room || (_lsRooms[0] && _lsRooms[0].id) || null;
+    const s = { type: base.type || autoType(timeToSlot(base.start)), start: base.start, end: base.end, room,
+                worker_id: wid ? _idFor(wid) : null, worker_name: wid ? _nameFor(wid) : null, notes: null, _new: true };
+    (editorShifts[dk] = editorShifts[dk] || []).push(s);
+    renderWeekBlocks();
+    openEditPanel(dk, editorShifts[dk].length - 1);
+}
+function _renderPanelPresets() {
+    const box = document.getElementById('panelPresets'); if (!box) return;
+    const st = document.getElementById('panelStart').value, en = document.getElementById('panelEnd').value;
+    const list = _sbPresets(false);
+    box.innerHTML = list.length ? list.map(p => `<button type="button" class="wk-preset${p.start === st && p.end === en ? ' active' : ''}" onclick="applyPanelPreset('${p.start}','${p.end}')">${esc(fmtTimeShort(p.start))} – ${esc(fmtTimeShort(p.end))}</button>`).join('') : '';
+}
+function applyPanelPreset(st, en) {
+    document.getElementById('panelStart').value = st;
+    document.getElementById('panelEnd').value = en;
+    setPanelType(autoType(timeToSlot(st)));
+    onPanelTimeChange();
+}
+function openPublishModal() {
+    if (!document.getElementById('edName').value.trim() || !_sbRange().length) { _toast('Give the schedule a name and dates first', 'warning'); return; }
+    const st = _sbStats();
+    const pub = document.getElementById('edStatus').value === 'published' && editorIndex !== null;
+    document.getElementById('pubTitle').textContent = pub ? 'Announce this schedule again' : 'Publish schedule';
+    document.getElementById('pubSummary').innerHTML = `<div class="pub-k"><b>${st.n}</b><small>Shifts</small></div><div class="pub-k"><b>${_fh(st.h)}</b><small>Hours</small></div><div class="pub-k"><b>${st.people}</b><small>People</small></div>`
+        + (!st.n ? '<div class="pub-warn"><i class="fas fa-triangle-exclamation"></i><span>This schedule has no shifts yet.</span></div>' : '')
+        + (st.open ? `<div class="pub-warn"><i class="fas fa-triangle-exclamation"></i><span>${st.open} shift${st.open === 1 ? ' has' : 's have'} nobody assigned. ${st.open === 1 ? 'It shows' : 'They show'} as open.</span></div>` : '')
+        + (pub ? '<div class="pub-info"><i class="fas fa-circle-info"></i><span>This schedule is already published. This saves your changes and posts the announcement again.</span></div>' : '');
+    document.getElementById('pubGo').innerHTML = pub ? '<i class="fas fa-bullhorn"></i> Save &amp; announce again' : '<i class="fas fa-paper-plane"></i> Publish &amp; announce';
+    updateDcPreview();
+    document.getElementById('pubModal').classList.add('open');
+}
+function closePublishModal() { const m = document.getElementById('pubModal'); if (m) m.classList.remove('open'); }
+async function publishFromBuilder() {
+    const wasPub = document.getElementById('edStatus').value === 'published' && editorIndex !== null;
+    const ok = await saveSched('published');
+    if (ok && wasPub) {
+        try {
+            const r = await apiPost(`/api/lionshift/schedules/${editorIndex}/announce`, { notify_workers: document.getElementById('edNotify').checked, custom_message: document.getElementById('edMessage').value.trim() });
+            _toast(r.message || 'Announcement queued', r.success ? 'success' : 'error');
+        } catch (e) { _toast('Saved, but the announcement could not be sent', 'error'); }
+    }
+}
+function openCopyModal() {
+    toggleSbMenu(null, false);
+    const days = _sbRange(); if (!days.length) { _toast('Pick the dates first', 'warning'); return; }
+    const opts = schedules.map((s, i) => ({ s, i })).filter(x => x.i !== editorIndex && (x.s.shifts || []).length)
+        .sort((a, b) => (b.s.start_date || '').localeCompare(a.s.start_date || ''));
+    if (!opts.length) { _toast('There are no other schedules with shifts to copy from yet', 'warning'); return; }
+    const sel = document.getElementById('copyFrom');
+    sel.innerHTML = opts.map(x => `<option value="${x.i}">${esc(x.s.name || 'Untitled')} · ${esc(_rangeLabel(x.s.start_date, x.s.end_date))} · ${(x.s.shifts || []).length} shifts</option>`).join('');
+    const before = opts.find(x => (x.s.start_date || '') < days[0]); if (before) sel.value = String(before.i);
+    document.getElementById('copyModal').classList.add('open');
+}
+function closeCopyModal() { document.getElementById('copyModal').classList.remove('open'); }
+function doCopyShifts() {
+    const src = schedules[+document.getElementById('copyFrom').value]; if (!src) return;
+    const keep = document.getElementById('copyPeople').checked;
+    const byWd = {};
+    (src.shifts || []).forEach(s => { if (!s.date) return; const wd = new Date(s.date + 'T12:00:00').getDay(); (byWd[wd] = byWd[wd] || {}); (byWd[wd][s.date] = byWd[wd][s.date] || []).push(s); });
+    let added = 0, skipped = 0;
+    _sbRange().forEach((dk, off) => {
+        const wd = new Date(dk + 'T12:00:00').getDay(), dates = Object.keys(byWd[wd] || {}).sort();
+        if (!dates.length) return;
+        byWd[wd][dates[Math.floor(off / 7) % dates.length]].forEach(s => {
+            const o = {}; Object.entries(s).forEach(([k, v]) => { if (k !== 'date' && k[0] !== '_') o[k] = v; });
+            if (!keep) { o.worker_id = null; o.worker_name = null; }
+            const list = editorShifts[dk] = editorShifts[dk] || [];
+            if (list.some(x => x.start === o.start && x.end === o.end && String(x.worker_id || '') === String(o.worker_id || '') && (x.room || '') === (o.room || ''))) { skipped++; return; }
+            list.push(o); added++;
+        });
+    });
+    closeCopyModal();
+    renderWeekBlocks();
+    _toast(added ? `Copied ${added} shift${added === 1 ? '' : 's'}${skipped ? ` (${skipped} were already here)` : ''}. Press Save to keep them.` : 'Nothing new to copy. Those shifts are already here.', added ? 'success' : 'warning');
+}
+function clearAllSbShifts() {
+    toggleSbMenu(null, false);
+    const n = _sbStats().n;
+    if (!n) { _toast('There are no shifts to clear', 'warning'); return; }
+    if (!confirm(`Remove all ${n} shifts from this schedule? Nothing changes for workers until you save.`)) return;
+    _sbRange().forEach(d => { editorShifts[d] = []; });
+    renderWeekBlocks();
 }
 
 async function publishSched(i) {
@@ -3967,7 +4609,7 @@ async function loadTrades() {
             const isPending = st === 'pending' || st === 'awaiting_director';
             return `<div class="trade-card">
                 <div class="trade-card-head">
-                    <div class="trade-users"><span>${esc(t.requester_name||t.requester||'?')}</span><i class="fas fa-arrows-alt-h trade-arrow"></i><span>${esc(t.target_name||t.target||'?')}</span></div>
+                    <div class="trade-users"><span>${esc(t.requester_name||t.user_name||t.requester||'?')}</span><i class="fas fa-arrows-alt-h trade-arrow"></i><span>${esc(t.target_name||t.target||'?')}</span></div>
                     <span class="trade-badge ${st}">${st.charAt(0).toUpperCase()+st.slice(1).replace(/_/g,' ')}</span>
                 </div>
                 <div class="trade-card-body">
@@ -3998,7 +4640,7 @@ async function loadTimeoff() {
             const st = (t.status||'pending').toLowerCase();
             const isPending = st === 'pending';
             return `<div class="timeoff-card">
-                <div class="timeoff-card-head"><span style="font-weight:700;color:var(--text-primary)">${esc(t.requester_name||t.requester||'?')}</span><span class="trade-badge ${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></div>
+                <div class="timeoff-card-head"><span style="font-weight:700;color:var(--text-primary)">${esc(t.requester_name||t.user_name||t.requester||'?')}</span><span class="trade-badge ${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></div>
                 <div class="timeoff-card-body">
                     <div class="offer-row"><div class="offer-ico" style="color:#a855f7"><i class="fas fa-calendar"></i></div><div><div class="offer-lbl">Dates</div><div class="offer-val">${esc(t.start_date||t.from_date||'')} → ${esc(t.end_date||t.to_date||'')}</div></div></div>
                     ${t.reason ? `<div class="offer-row"><div class="offer-ico" style="color:#a855f7"><i class="fas fa-comment"></i></div><div><div class="offer-lbl">Reason</div><div class="offer-val">${esc(t.reason)}</div></div></div>` : ''}
@@ -4180,6 +4822,7 @@ async function submitDecline() {
    EDITOR STEPPER / HELPERS
    ═══════════════════════════════════════════════ */
 function updateEditorStepper() {
+    if (!document.getElementById('wfStep1')) return;   // the builder no longer has the 1-2-3 stepper
     const name = document.getElementById('edName').value.trim();
     const start = document.getElementById('edStart').value;
     const end = document.getElementById('edEnd').value;
@@ -4205,9 +4848,11 @@ function updateEditorStepper() {
 }
 
 function updateEditorShiftCount() {
-    const total = Object.values(editorShifts).reduce((a,s) => a + s.length, 0);
+    const st = _sbStats();
     const el = document.getElementById('edShiftCount');
-    if (el) el.textContent = total + ' shift' + (total !== 1 ? 's' : '');
+    if (el) el.textContent = st.n + ' shift' + (st.n !== 1 ? 's' : '');
+    const k = document.getElementById('sbKpis');
+    if (k) k.innerHTML = `<div class="sb-kpi"><b>${st.n}</b><small>Shifts</small></div><div class="sb-kpi"><b>${_fh(st.h)}</b><small>Hours</small></div><div class="sb-kpi"><b>${st.people}</b><small>People</small></div><div class="sb-kpi${st.open ? ' warn' : ''}" title="Shifts with nobody assigned"><b>${st.open}</b><small>Open</small></div>`;
 }
 
 function scrollToEdSection(section) {
@@ -4703,7 +5348,10 @@ Object.assign(window, {
     switchTaskRole, setPreviewMode, toggleTemplates,
     loadTasksTab, loadShiftDuties, saveShiftDuties, addTask, addTaskFromTemplate, removeTask, clearAllTasks, loadAllTemplates, _syncPreview,
     _setWhen, _toggleRequired,
-    switchRoom, openRoomsManager, closeRoomsManager, rmAddRow, rmDelRow, saveRooms, loadRooms
+    switchRoom, openRoomsManager, closeRoomsManager, rmAddRow, rmDelRow, saveRooms, loadRooms,
+    setCalView, calNav, newSchedForView, setSbView, toggleSbHideEmpty, toggleSbMenu, saveSchedKeep,
+    openPublishModal, closePublishModal, publishFromBuilder, openCopyModal, closeCopyModal, doCopyShifts, clearAllSbShifts,
+    applyPanelPreset, addShiftAt, moveShift
 });
 })();
 </script>
