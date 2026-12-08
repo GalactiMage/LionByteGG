@@ -43,6 +43,24 @@ This README is the quick-start. For everything else, read the docs:
 
 ---
 
+## ✨ What's New — Nova v26.12 (November – December 2026)
+
+The full list is in **[CHANGELOG.md](CHANGELOG.md)**. Highlights:
+
+| Area | What changed |
+|---|---|
+| **Arena kiosks** | "Need help?" button on every kiosk, friendly blocked-sign-in notices, and a modern Team Check-In screen |
+| **Wellness checks** | "Coming up" list of checks due soon; a 3rd refused check suspends the student (no automatic ban); "Student is not at the machine" starts a 30-minute hold (Leaving the Arena policy) |
+| **Student profiles** | Standing badge, grouped More menu, clearing of incident / suspension / wellness records (admins + directors), and an **Email** button for staff with the new `arena.email_students` permission. Emails are signed with the staff member's name |
+| **Email** | Redesigned emails (incident reports, bookings, suspensions) built to get through Purdue's Outlook filter, a delivery log, and an optional weekly arena report |
+| **Director alerts** | Notification bell for incidents, wellness problems and suspensions |
+| **Signage** | Video slides, a rotating sponsors bar, accurate National Weather Service weather with animated icons, and a lighter Christmas theme with a holiday countdown |
+| **LionShift** | Schedule several people at the same time (rooms side by side); My Shift team schedule + handoff notes |
+| **Voice channels** | Every generated VC gets a control panel (lock, unlock, limit, rename, transfer), copies its category's permissions, and shows "(LOCKED)" in the name when locked |
+| **Nova itself** | Split into the `nova/` package, new login page, new startup intro, release banner + About Nova window |
+
+---
+
 ## 🏗 System Overview
 
 <table>
@@ -389,7 +407,7 @@ npm update
 - **Onboarding** — Welcome messages and setup flow for new members
 - **Watchlist** — Track activity of flagged users (managed via dashboard)
 - **Reaction Roles** — Auto-assign roles on emoji reactions
-- **Temp Voice Channels** — Auto-create/delete voice channels
+- **Temp Voice Channels** — Auto-create/delete voice channels; each one gets a control panel (lock, unlock, limit, rename, transfer ownership) and copies its category's permissions
 - **AutoMod Integration** — Logs Discord AutoMod events to user records
 
 ---
@@ -528,8 +546,12 @@ system — every bot above is administered from this one login. Full walkthrough
 | **Arena Staff — PC Manager** | Live PC room map (matches the physical kiosk floor layout) with lock/unlock controls and right-click quick actions |
 | **Arena Staff — Kiosk Manager** | Kiosk hours, announcement banner, sign-in guard, PC screen-lock automation |
 | **Arena Staff — Activity** | Traffic analytics: heatmaps, busiest hours, top visitors |
-| **Arena Staff — Students** | Per-guest visit history, staff notes, ban/watch status |
-| **Arena Staff — Incident Reports** | File and track behavioral incidents |
+| **Arena Staff — Students** | Per-guest visit history, staff notes, standing badge, ban/watch/suspension status, email the student (signed with your name) |
+| **Arena Staff — Incident Reports** | File and track behavioral incidents (emailed to the student and directors) |
+| **Arena Staff — Wellness** | Wellness checks with a "Coming up" list, holds, and automatic suspension after 3 refusals |
+| **Signage Editor** | Slides (images, video, text), sponsors bar, weather, and seasonal themes for the arena TVs |
+| **My Shift** | A student worker's home page: their shifts, the team schedule, and handoff notes |
+| **Settings — Email & Notifications** | Email setup, delivery log, director alerts, weekly arena report |
 | **Arena Staff — Inventory** | Equipment checkout/checkin with QR-code self-service |
 | **LionShift Dashboard** | Shift calendar, schedule creator, worker roster, offers/trades/time-off approvals |
 | **Music Dashboard** | LionBeatsGG controls, now playing, history |
@@ -586,7 +608,8 @@ LionByteGG/              ← Main bot + web dashboard
 ├── utils/               ← Shared utilities
 ├── views/               ← Discord UI views (buttons, modals)
 └── web/                 ← Flask web dashboard
-    ├── app.py           ← Main web application
+    ├── app.py           ← Web app entry point
+    ├── nova/            ← Nova's routes and features, one file per area (arena, signage, lionshift, …)
     ├── templates/       ← HTML templates
     └── static/          ← CSS, JS, images
 
