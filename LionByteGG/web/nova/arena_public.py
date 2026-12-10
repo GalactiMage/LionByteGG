@@ -565,9 +565,9 @@ def api_arena_signin():
     if not _arena_is_open_now(cfg, kcfg):
         return jsonify({"success": False, "error": _arena_closed_message(cfg)}), 403
 
-    first = _clean_str(data.get("firstName") or data.get("first_name"), 60)
-    last = _clean_str(data.get("lastName") or data.get("last_name"), 60)
-    name = _clean_str(data.get("name"), 120) or (first + " " + last).strip()
+    first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
+    last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
+    name = arena_db.tidy_name(_clean_str(data.get("name"), 120)) or (first + " " + last).strip()
     if not name:
         return jsonify({"success": False, "error": "Please enter your full name."}), 400
 
@@ -626,9 +626,9 @@ def api_arena_manual_signin():
         kid = next(iter(cfg.get("kiosks", {})), "kiosk-1")
     kcfg = _arena_kiosk_cfg(cfg, kid)
 
-    first = _clean_str(data.get("firstName") or data.get("first_name"), 60)
-    last = _clean_str(data.get("lastName") or data.get("last_name"), 60)
-    name = _clean_str(data.get("name"), 120) or (first + " " + last).strip()
+    first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
+    last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
+    name = arena_db.tidy_name(_clean_str(data.get("name"), 120)) or (first + " " + last).strip()
     if not name:
         return jsonify({"success": False, "error": "Please enter the visitor's full name."}), 400
     email = _clean_str(data.get("email"), 120).lower()

@@ -349,7 +349,12 @@ def _insert(conn, rec):
 
 
 def add_signin(rec):
-    """Insert one sign-in (single indexed write). Returns the record id."""
+    """Insert one sign-in (single indexed write). Returns the record id.
+    Name capitals are tidied ('alex rivera' -> 'Alex Rivera'), see tidy_name()."""
+    rec = dict(rec)
+    for k in ("name", "first_name", "last_name"):
+        if rec.get(k):
+            rec[k] = tidy_name(rec[k])
     with get_db() as conn:
         return _insert(conn, rec)
 
@@ -442,6 +447,57 @@ def find_recent_guest(email):
         "visits": len(rows),
         "last_at": latest["signed_in_at"],
     }
+
+
+_NAME_PARTICLES = {"de", "del", "della", "da", "das", "di", "dos", "du", "la", "van", "von", "der", "den", "ter", "y"}
+_NAME_ROMAN = {"ii", "iii", "iv", "vi", "vii", "viii"}
+_NAME_VOWELS = set("aeiouy\u00e1\u00e9\u00ed\u00f3\u00fa\u00e0\u00e8\u00ec\u00f2\u00f9\u00e4\u00eb\u00ef\u00f6\u00fc\u00e2\u00ea\u00ee\u00f4\u00fb\u00e3\u00f5")
+
+
+def _tidy_part(p):
+    """One hyphen-free piece of a word: "o'neil" -> "O'Neil", 'mcdonald' -> 'McDonald'."""
+    if not p:
+        return p
+    q = "'" if "'" in p else ("\u2019" if "\u2019" in p else "")
+    if q:
+        head, _, rest = p.partition(q)
+        if len(head) == 1 and rest:
+            return head.upper() + q + _tidy_part(rest)
+        return head.capitalize() + q + rest.lower()          # "ja'mar" -> "Ja'mar"
+    if p.lower().startswith("mc") and len(p) > 3:
+        return "Mc" + p[2:].capitalize()
+    return p.capitalize()
+
+
+def tidy_name(name):
+    """Tidy the capitals of a typed name so the Students page stays clean:
+    'alex rivera' / 'ALEX RIVERA' -> 'Alex Rivera', "o'neil" -> "O'Neil", 'mcdonald' -> 'McDonald',
+    'mary-jane' -> 'Mary-Jane', 'maria de la cruz' -> 'Maria de la Cruz', 'john smith jr' -> 'John Smith Jr',
+    'james hill iii' -> 'James Hill III'. Only words typed all-lowercase or ALL-CAPS change; deliberate
+    capitals ('DeShawn', 'McKenzie') and initials ('JT') stay exactly as typed. Spaces are collapsed."""
+    words = str(name or "").split()
+    out = []
+    for i, w in enumerate(words):
+        letters = [c for c in w if c.isalpha()]
+        low, up = w == w.lower(), w == w.upper()
+        if not letters or (not low and not up):
+            out.append(w)                                  # nothing to fix, or deliberate mixed case
+            continue
+        core = w.lower().rstrip(".")
+        vowel = any(c.lower() in _NAME_VOWELS for c in letters)
+        if i > 0 and core in _NAME_ROMAN:
+            out.append(w.upper())
+        elif i > 0 and core in ("jr", "sr"):
+            out.append(core.capitalize() + ("." if w.endswith(".") else ""))
+        elif up and (len(letters) <= 2 or not vowel):
+            out.append(w)                                  # initials like JT, TJ
+        elif 0 < i < len(words) - 1 and core in _NAME_PARTICLES:
+            out.append(w.lower())                          # de, la, van... in the middle
+        elif low and len(letters) <= 2 and not vowel and "." not in w:
+            out.append(w.upper())                          # 'jt' -> 'JT', middle initial 'j' -> 'J'
+        else:
+            out.append("-".join(_tidy_part(x) for x in w.lower().split("-")))
+    return " ".join(out)
 
 
 _name_index_lock = threading.Lock()

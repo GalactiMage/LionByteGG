@@ -2207,9 +2207,9 @@ def api_arena_kiosk_book():
     kcfg = _arena_kiosk_cfg(cfg, kid)
     machine_uuid = _clean_str(data.get("machineUuid") or data.get("machine_uuid"), 60)
 
-    first = _clean_str(data.get("firstName") or data.get("first_name"), 60)
-    last = _clean_str(data.get("lastName") or data.get("last_name"), 60)
-    name = _clean_str(data.get("name"), 120) or (first + " " + last).strip()
+    first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
+    last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
+    name = arena_db.tidy_name(_clean_str(data.get("name"), 120)) or (first + " " + last).strip()
     email = _kiosk_email(data, kid)
     picked = _kiosk_pick_used(data)
 
@@ -2881,9 +2881,9 @@ def api_arena_session_checkin(uid):
     if not _is_kiosk_pc(name_m):
         return jsonify({"success": False, "error": f"{name_m} is an office PC — it doesn't use student check-in."}), 400
 
-    first = _clean_str(data.get("firstName") or data.get("first_name"), 60)
-    last = _clean_str(data.get("lastName") or data.get("last_name"), 60)
-    name = _clean_str(data.get("name"), 120) or (first + " " + last).strip()
+    first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
+    last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
+    name = arena_db.tidy_name(_clean_str(data.get("name"), 120)) or (first + " " + last).strip()
     if not name:
         return jsonify({"success": False, "error": "Please enter the student's full name."}), 400
     email = _clean_str(data.get("email"), 120).lower()
@@ -3070,9 +3070,9 @@ def api_arena_puid_register():
     raw = data.get("puid", "")
     if not puid_db.is_valid_puid(raw):
         return jsonify({"success": False, "error": "That card didn't scan correctly — please try again."}), 400
-    first = _clean_str(data.get("firstName") or data.get("first_name"), 60)
-    last = _clean_str(data.get("lastName") or data.get("last_name"), 60)
-    name = _clean_str(data.get("name"), 120) or (first + " " + last).strip()
+    first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
+    last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
+    name = arena_db.tidy_name(_clean_str(data.get("name"), 120)) or (first + " " + last).strip()
     if not first or not last:
         return jsonify({"success": False, "error": "Please enter your first and last name."}), 400
     email = _clean_str(data.get("email"), 120).lower()
@@ -3099,8 +3099,8 @@ def api_arena_varsity_checkin():
     data = request.get_json(silent=True) or {}
     kid = _clean_str(data.get("kioskId") or data.get("kiosk_id") or "kiosk-1", 40)
     kcfg = _arena_kiosk_cfg(cfg, kid)
-    first = _clean_str(data.get("firstName") or data.get("first_name"), 60)
-    last = _clean_str(data.get("lastName") or data.get("last_name"), 60)
+    first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
+    last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
     email = _clean_str(data.get("email"), 120).lower()
     machine_uuid = _clean_str(data.get("machineUuid") or data.get("machine_uuid"), 60)
 

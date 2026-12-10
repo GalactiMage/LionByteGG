@@ -307,7 +307,7 @@ def _booking_rate_ok(ip, limit=6, window=3600):
 
 def _booking_validate_person(bcfg, data, need_phone=True):
     """Shared name / email / phone validation. Returns (clean_dict, error)."""
-    name = re.sub(r"\s+", " ", _clean_str(data.get("name"), 80)).strip()
+    name = arena_db.tidy_name(re.sub(r"\s+", " ", _clean_str(data.get("name"), 80)).strip())
     email = _clean_str(data.get("email"), 120).lower().strip()
     phone_raw = _clean_str(data.get("phone"), 30)
     if len(name) < 3 or " " not in name:
