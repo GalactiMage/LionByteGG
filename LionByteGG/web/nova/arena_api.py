@@ -27,6 +27,7 @@ from .arena_kiosk import (
 )
 from .bookings import _bk_time_label
 from .arena_pages import _arena_normalize_kid
+from .kiosk_power import clean_power_off, kiosk_power_public
 from .signage import _clean_signage_cfg
 
 
@@ -57,6 +58,7 @@ def api_arena_stats():
             "open": _arena_is_open_now(cfg, kcfg),
             "online": online, "last_seen": last_seen,
             "locked": bool((state.get(kid) or {}).get("locked")),
+            "power": kiosk_power_public(cfg, kid),
         })
     return jsonify({
         "success": True,
@@ -1370,6 +1372,8 @@ def api_arena_save_config():
                 k["bypass"] = bool(kv["bypass"])
             if kv.get("type") in ("pc", "console"):
                 k["type"] = kv["type"]
+            if isinstance(kv.get("power_off"), dict):
+                k["power_off"] = clean_power_off(kv["power_off"])
     save_arena_config(cfg)
     log_activity("arena_settings", "settings", "Updated arena kiosk settings")
     return jsonify({"success": True, "config": cfg})

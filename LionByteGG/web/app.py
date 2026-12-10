@@ -28,6 +28,7 @@ from nova import (  # noqa: E402,F401  - order matters, see above
     arena_kiosk,    # Arena kiosk config, hours and sign-in records.
     bookings,       # Online station bookings: public site, kiosk check-in, staff tab.
     arena_pages,    # WebClock link and the Arena Staff pages.
+    kiosk_power,    # Kiosk shutdown timer: kiosk PCs turn themselves off at a set time.
     signage,        # Digital signage for the arena TVs.
     arena_api,      # Arena Staff API: live feed, PCs, kiosks, stats and controls.
     arena_people,   # Student profiles, incident reports (+ email notices), wellness checks.

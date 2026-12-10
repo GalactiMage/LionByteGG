@@ -4233,6 +4233,8 @@ function refreshKioskOnline() {
         if (b) { b.className = 'ar-kbadge ' + (k.online ? 'open' : 'closed'); b.textContent = k.online ? 'Online' : 'Offline'; }
         const l = document.getElementById('klock-' + k.id);
         if (l) l.style.display = k.locked ? 'inline-block' : 'none';
+        const pw = document.getElementById('kpower-' + k.id), ph = kioskPowerHtml(k);
+        if (pw && pw._h !== ph) { pw._h = ph; pw.innerHTML = ph; }
     });
 }
 
@@ -4443,7 +4445,7 @@ function lvSide() {
     const kb = document.getElementById('lv-kiosks');
     if (kb && LV.kiosks.length) {
         kb.innerHTML = LV.kiosks.map(k => {
-            const st = !k.online ? ['off', 'Offline'] : k.locked ? ['lock', 'Locked'] : k.enabled === false ? ['off', 'Disabled'] : !k.open ? ['lock', 'Closed'] : ['', 'Ready'];
+            const st = !k.online ? ['off', k.power && k.power.turned_off ? 'Off for the night' : 'Offline'] : k.locked ? ['lock', 'Locked'] : k.enabled === false ? ['off', 'Disabled'] : !k.open ? ['lock', 'Closed'] : ['', 'Ready'];
             return `<div class="lv-row"><span class="lv-kdot ${st[0]}"></span><div class="grow"><div class="nm">${esc(k.label || k.id)}</div><div class="sub">${esc(k.room || '')}</div></div><span class="sub">${st[1]}</span></div>`;
         }).join('');
     }
@@ -5766,6 +5768,25 @@ function resetActivity() {
 })();
 
 /* ── Arena Manager (live tools; settings live in /settings) ── */
+// "Turns off at 8:00 PM" + "Keep on tonight" for a kiosk with the shutdown timer (nova/kiosk_power.py)
+function kioskPowerHtml(k) {
+    const w = k && k.power;
+    if (!w || !w.on) return '';
+    if (!w.live) return w.turned_off ? '<span style="font-size:12px;color:var(--text-muted);"><i class="fas fa-moon"></i> Off for the night</span>' : '';
+    if (w.server || w.in == null || !w.today) return '';
+    const txt = w.skip ? '<i class="fas fa-mug-hot"></i> Staying on tonight' : w.state === 'count' ? '<i class="fas fa-power-off"></i> Turning off now' : '<i class="fas fa-power-off"></i> Off at ' + esc(w.time);
+    return '<span style="display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:' + (w.skip ? '#34d399' : w.state === 'count' ? '#fbbf24' : '#e6d3a3') + ';white-space:nowrap;"><span>' + txt + '</span>'
+        + (CAN_MANAGE ? '<button class="ar-btn ar-btn-ghost" style="padding:7px 12px;" onclick="kioskKeepOn(\'' + esc(k.id) + '\', ' + !w.skip + ')">' + (w.skip ? 'Undo' : 'Keep on tonight') + '</button>' : '') + '</span>';
+}
+async function kioskKeepOn(kid, on) {
+    try {
+        const r = await fetch('/api/arena/kiosk/' + encodeURIComponent(kid) + '/power/skip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: on }) });
+        const d = await r.json();
+        if (!d.success) { toast(d.error || 'Failed', 'error'); return; }
+        toast(on ? 'That kiosk is staying on tonight.' : 'Back to turning off as usual.', 'success');
+        if (kioskLive[kid]) { kioskLive[kid].power = d.power; refreshKioskOnline(); }
+    } catch (e) { toast('Failed', 'error'); }
+}
 function renderKioskEditors() {
     const el = document.getElementById('kiosk-editors');
     if (!el) return;
@@ -5777,6 +5798,7 @@ function renderKioskEditors() {
                 <div style="margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
                     <span class="ar-kbadge closed" id="klock-${k.id}" style="display:${(kioskLive[k.id]||{}).locked ? 'inline-block' : 'none'};">Locked</span>
                     <span class="ar-kbadge ${(kioskLive[k.id]||{}).online ? 'open' : 'closed'}" id="konline-${k.id}">${(kioskLive[k.id]||{}).online ? 'Online' : 'Offline'}</span>
+                    <span id="kpower-${k.id}">${kioskPowerHtml(kioskLive[k.id])}</span>
                     <a class="ar-btn ar-btn-ghost" style="padding:7px 12px;" href="/arena/kiosk/${k.id}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Open</a>
                     ${CAN_MANAGE ? `<button class="ar-btn ar-btn-ghost" style="padding:7px 12px;" onclick="unlockKiosk('${k.id}')"><i class="fas fa-unlock"></i> Unlock</button>` : ''}
                     ${CAN_MANAGE ? `<button class="ar-btn ar-btn-ghost" style="padding:7px 12px;" onclick="reloadKiosk('${k.id}')"><i class="fas fa-rotate"></i> Reload</button>` : ''}

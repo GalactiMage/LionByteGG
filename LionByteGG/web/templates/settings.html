@@ -206,6 +206,21 @@
 .sh-kio-f input, .sh-kio-f select { width:100%; }
 .sh-kio-f .full { grid-column:1/-1; }
 .sh-kio-t { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:10px; margin-top:10px; border-top:1px solid var(--sh-line); font-size:12.5px; color:var(--sh-t2); }
+.sh-kio-p { margin-top:10px; padding:12px; border-radius:10px; border:1px solid var(--sh-line); background:rgba(255,255,255,.02); }
+.sh-kio-p.on { border-color:rgba(207,185,145,.35); background:rgba(207,185,145,.06); }
+.sh-kio-p .sh-kio-t { border:none; margin:0; padding:0; color:var(--sh-t1); font-weight:600; }
+.sh-kio-p .sh-kio-t i { color:#CFB991; margin-right:7px; width:14px; text-align:center; }
+.sh-kio-pw { display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px 14px; margin-top:12px; }
+.sh-kio-pw label.f { display:block; font-size:11.5px; font-weight:600; color:var(--sh-t3); margin-bottom:4px; }
+.sh-kio-pw input[type=time] { width:124px; }
+.sh-kio-days { display:flex; gap:4px; }
+.sh-kio-days button { width:30px; height:36px; border-radius:8px; border:1px solid var(--sh-line2); background:var(--background-secondary, #111115); color:var(--sh-t3); font:600 12px/1 inherit; font-family:inherit; cursor:pointer; padding:0; }
+.sh-kio-days button.on { border-color:#CFB991; color:#1B1706; background:#CFB991; }
+.sh-kio-days button:disabled { cursor:not-allowed; opacity:.6; }
+.sh-kio-ps { display:flex; align-items:flex-start; gap:8px; margin-top:11px; font-size:12px; line-height:1.45; color:var(--sh-t3); }
+.sh-kio-ps i { margin-top:2px; flex:none; }
+.sh-kio-ps.ok { color:#6ee7b7; } .sh-kio-ps.warn { color:#fbbf24; } .sh-kio-ps.bad { color:#f2877f; }
+.sh-kio-ps button { margin-left:auto; flex:none; }
 
 /* announcement preview */
 .sh-annpv { width:100%; border:1px solid; border-radius:10px; overflow:hidden; white-space:nowrap; padding:11px 0; font-weight:700; font-size:14px; letter-spacing:.02em; }
@@ -561,7 +576,7 @@ const PAGES = [
             NUM('closing_soon_minutes', '"Closing soon" warning', 'How long before close the kiosk shows a closing-soon notice. 0 = off.', 0, 120, 'min') ] } ] },
     { id: 'arena-kiosks', group: 'arena', icon: 'fa-display', title: 'Kiosks', desc: 'Each check-in kiosk, its room and type, and the staff unlock PIN.', view: 'arena_view', stores: ['arena'],
       cards: [
-        { title: 'Kiosks', icon: 'fa-display', store: 'arena', fields: [ { k: 'kiosks', type: 'kiosks', label: 'Kiosks', desc: '', keywords: 'kiosk room label pc console enabled bypass add remove' } ], noRow: true },
+        { title: 'Kiosks', icon: 'fa-display', store: 'arena', fields: [ { k: 'kiosks', type: 'kiosks', label: 'Kiosks', desc: '', keywords: 'kiosk room label pc console enabled bypass add remove shutdown shut down turn off power timer night' } ], noRow: true },
         { title: 'Staff unlock', icon: 'fa-lock', store: 'arena', fields: [
             TXT('staff_passcode', 'Staff passcode', 'The PIN staff type to unlock a kiosk. 4–12 digits.', { secret: true, pattern: /^\d{4,12}$/, patternMsg: '4–12 digits' }),
             NUM('max_attempts', 'Failed attempts before lockout', 'Wrong entries in a row before a kiosk locks and needs staff.', 1, 20, 'tries') ] },
@@ -1266,6 +1281,13 @@ const WIDGETS = {
         }; draw();
     },
     kiosks(el, c){
+        // "Turn this PC off by itself": time + days. The kiosk's launcher does it (nova/kiosk_power.py).
+        const pow = k => Object.assign({ on: false, time: '20:00', days: [0, 1, 2, 3, 4, 5, 6] }, k.power_off || {});
+        const powerBox = (id, k) => { const p = pow(k), dis = c.ro ? 'disabled' : '';
+            return `<div class="sh-kio-p ${p.on ? 'on' : ''}"><div class="sh-kio-t"><span><i class="fas fa-power-off"></i>Turn this PC off by itself</span><label class="sh-sw"><input type="checkbox" data-p="${esc(id)}" data-x="on" ${p.on ? 'checked' : ''} ${dis}><span></span></label></div>
+                ${p.on ? `<div class="sh-kio-pw"><div><label class="f">Time</label><input type="time" data-p="${esc(id)}" data-x="time" value="${esc(p.time)}" ${dis}></div>
+                <div><label class="f">Days</label><div class="sh-kio-days">${DAYS.map((d, j) => `<button type="button" class="${p.days.includes(j) ? 'on' : ''}" data-pd="${j}" data-p="${esc(id)}" title="${d}" aria-pressed="${p.days.includes(j)}" ${dis}>${d[0]}</button>`).join('')}</div></div></div>
+                <div class="sh-kio-ps" data-kps="${esc(id)}"></div>` : ''}</div>`; };
         const draw = () => { const v = c.get() || {}; const ids = Object.keys(v);
             el.innerHTML = `<div class="sh-kiosks">${ids.map(id => { const k = v[id];
                 return `<div class="sh-kio"><div class="sh-kio-h"><div class="ic"><i class="fas ${k.type === 'pc' ? 'fa-desktop' : 'fa-gamepad'}"></i></div><div style="min-width:0"><b>${esc(k.label || id)}</b><code>${esc(id)}</code></div>
@@ -1278,7 +1300,7 @@ const WIDGETS = {
                     <div><label>Room</label><input type="text" data-k="${esc(id)}" data-x="room" value="${esc(k.room || '')}" maxlength="60" ${c.ro ? 'disabled' : ''}></div>
                     <div class="full"><label>Type</label><select data-k="${esc(id)}" data-x="type" ${c.ro ? 'disabled' : ''}><option value="pc" ${k.type === 'pc' ? 'selected' : ''}>PC room (station picker)</option><option value="console" ${k.type !== 'pc' ? 'selected' : ''}>Standard room (visiting / play)</option></select></div></div>
                     <div class="sh-kio-t"><span>Accept sign-ins</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="enabled" ${k.enabled !== false ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div>
-                    <div class="sh-kio-t" style="border:none;margin-top:0"><span>Bypass hours (force open)</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="bypass" ${k.bypass ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div></div>`; }).join('')}</div>
+                    <div class="sh-kio-t" style="border:none;margin-top:0"><span>Bypass hours (force open)</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="bypass" ${k.bypass ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div>${k.demo ? '' : powerBox(id, k)}</div>`; }).join('')}</div>
                 <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${c.ro ? '' : '<button class="sh-btn" data-add><i class="fas fa-plus"></i> Add kiosk</button>'}<button class="sh-btn" data-kact="reload" data-kid="all"><i class="fas fa-rotate"></i> Reload all kiosks</button><button class="sh-btn" data-kact="unlock" data-kid="all"><i class="fas fa-unlock"></i> Unlock all kiosks</button></div>`;
             $$('[data-kact]', el).forEach(b => b.addEventListener('click', async () => {
                 b.disabled = true;
@@ -1288,6 +1310,12 @@ const WIDGETS = {
                 if (okRes(d)) setTimeout(POLLS['arena-kiosks'], 800);
             }));
             paintKioskLive();
+            $$('[data-p]', el).forEach(i => i.addEventListener(i.dataset.pd != null ? 'click' : 'change', () => {
+                const a = c.get(), k = a[i.dataset.p], p = pow(k);
+                if (i.dataset.pd != null) { const d = +i.dataset.pd; p.days = p.days.includes(d) ? p.days.filter(x => x !== d) : [...p.days, d].sort(); if (!p.days.length) { toast('Pick at least one day, or switch it off', 'error'); return; } }
+                else if (i.dataset.x === 'on') p.on = i.checked;
+                else { if (!i.value) return; p.time = i.value; }
+                k.power_off = p; c.set(a); if (i.dataset.x !== 'time') draw(); else paintKioskLive(); }));
             $$('[data-k]', el).forEach(i => i.addEventListener(i.type === 'checkbox' || i.tagName === 'SELECT' ? 'change' : 'input', () => {
                 const a = c.get(); a[i.dataset.k][i.dataset.x] = i.type === 'checkbox' ? i.checked : i.value; c.set(a); }));
             $$('[data-del]', el).forEach(b => b.addEventListener('click', () => confirmBox('Remove ' + b.dataset.del + '?', 'Its sign-in history is kept, but the kiosk page stops working. This happens immediately.', 'Remove kiosk', async () => {
@@ -1597,7 +1625,33 @@ function paintKioskLive(){
         b.innerHTML = '<i class="fas fa-circle"></i> ' + (k.locked ? 'Locked' : k.online ? 'Online' : 'Offline');
         b.title = k.last_seen ? 'Last seen ' + new Date(k.last_seen).toLocaleString() : 'Never seen';
     });
+    // "Turn this PC off by itself": is that kiosk's launcher running, and what happens tonight?
+    $$('[data-kps]').forEach(b => {
+        const id = b.dataset.kps, w = (live[id] || {}).power, s = ST.arena;
+        const box = (cls, icon, txt, btn) => { const h = `<i class="fas ${icon}"></i><span>${txt}</span>${btn || ''}`; if (b._h !== cls + h) { b._h = cls + h; b.className = 'sh-kio-ps ' + cls; b.innerHTML = h; } };
+        const unsaved = s && JSON.stringify(((s.orig.kiosks || {})[id] || {}).power_off || null) !== JSON.stringify(((s.cur.kiosks || {})[id] || {}).power_off || null);
+        if (unsaved) return box('', 'fa-floppy-disk', 'Click Save changes to keep this.');
+        if (!w) return box('', 'fa-circle-notch', 'Checking the kiosk…');
+        if (w.server) return box('bad', 'fa-server', 'That kiosk is running on the Nova server, so it will never be turned off.');
+        if (w.state === 'failed') return box('bad', 'fa-triangle-exclamation', 'Windows on that PC would not turn off. Try restarting it.');
+        if (w.state === 'count' || w.state === 'hold') return box('warn', 'fa-power-off', w.state === 'hold' ? 'Turning off as soon as a student finishes.' : 'Turning off now…', skipBtn(id, true));
+        if (w.live) return w.skip ? box('ok', 'fa-mug-hot', 'Staying on ' + (w.today ? 'tonight.' : 'on ' + esc(w.day) + '.'), skipBtn(id, false))
+            : box('ok', 'fa-circle-check', w.in == null ? 'Ready.' : 'Turns off ' + (w.today ? 'today' : esc(w.day || '')) + ' at ' + esc(w.time) + '.', w.today ? skipBtn(id, true) : '');
+        if (w.turned_off) return box('', 'fa-moon', 'Turned itself off for the night.');
+        box('warn', 'fa-triangle-exclamation', 'Not ready: that PC is off, or still has the old launcher. On that PC, open Nova, click <b>Launch Kiosk</b> and run the new file.');
+    });
 }
+function skipBtn(id, on){ return `<button class="sh-btn sm" type="button" data-skip="${esc(id)}" data-on="${on ? 1 : 0}">${on ? 'Keep on tonight' : 'Undo'}</button>`; }
+document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-skip]'); if (!b) return;
+    b.disabled = true;
+    const d = await api('/api/arena/kiosk/' + encodeURIComponent(b.dataset.skip) + '/power/skip', { method: 'POST', body: { value: b.dataset.on === '1' } });
+    b.disabled = false;
+    if (!okRes(d)) { toast(d.error || 'Failed', 'error'); return; }
+    toast(b.dataset.on === '1' ? 'That kiosk is staying on tonight.' : 'Back to turning off as usual.', 'success');
+    if (EXTRA.kioskLive && EXTRA.kioskLive[b.dataset.skip]) EXTRA.kioskLive[b.dataset.skip].power = d.power;
+    paintKioskLive();
+});
 const POLLS = {
     'arena-kiosks': async () => { const d = await api('/api/arena/stats').catch(() => ({})); if (d && d.kiosks) { EXTRA.kioskLive = {}; d.kiosks.forEach(k => EXTRA.kioskLive[k.id] = k); paintKioskLive(); } },
     'arena-pcs': () => CUSTOM.pclive_refresh && CUSTOM.pclive_refresh(),

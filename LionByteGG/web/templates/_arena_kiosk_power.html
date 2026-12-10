@@ -1,0 +1,191 @@
+{# Shared by every kiosk: tells students when this kiosk's PC turns itself off (Settings > Arena > Kiosks).
+   1) A small note at the bottom of every screen ("Turns off at 8:00 PM"), amber for the last 15 minutes.
+   2) A full-screen countdown for the last 60 seconds, then "Good night".
+   3) A "keep it on tonight" switch in the staff Admin Panel (also reached from the countdown).
+   The launcher on the kiosk PC does the real shutting down; this only shows it, so it stays quiet
+   unless a launcher is actually running. Nothing is shown to staff previewing a kiosk that's off. #}
+<style>
+  .kp-pill { position:fixed; left:50%; bottom:calc(min(1vw,.5625vh) * 1.5 + 2px); transform:translate(-50%, 30px); z-index:40; display:flex; align-items:center; gap:.6em; white-space:nowrap; pointer-events:none;
+    font:600 clamp(13px, calc(min(1vw,.5625vh) * 1.95), 36px)/1 'Inter', system-ui, sans-serif; color:var(--text-secondary,#C9C3B6); padding:.72em 1.25em .72em 1em; border-radius:999px;
+    background:rgba(16,22,42,.82); border:1.5px solid rgba(207,185,145,.28); opacity:0; transition:opacity .5s ease, transform .5s cubic-bezier(.2,.9,.3,1.1), color .4s, border-color .4s, background .4s, box-shadow .4s; }
+  .kp-pill.show { opacity:1; transform:translate(-50%, 0); }
+  .kp-pill svg { width:1.15em; height:1.15em; flex:none; color:var(--gold-bright,#E8D5A8); }
+  .kp-pill b { color:var(--text-primary,#F3EFE6); font-weight:700; font-variant-numeric:tabular-nums; }
+  .kp-pill.soon { font-size:clamp(15px, calc(min(1vw,.5625vh) * 2.35), 44px); color:#FDE9BE; border-color:rgba(251,191,36,.6); background:linear-gradient(160deg, rgba(66,46,10,.95), rgba(30,22,10,.95)); box-shadow:0 0 34px -6px rgba(251,191,36,.45); }
+  .kp-pill.soon svg { color:#FBBF24; animation:kpBeat 2s ease-in-out infinite; }
+  .kp-pill.soon b { color:#FFD978; }
+  .kp-pill.ok { color:#A7F3D0; border-color:rgba(52,211,153,.5); }
+  .kp-pill.ok svg { color:#34D399; }
+  @keyframes kpBeat { 50% { transform:scale(1.18); } }
+  body.kp-on .kiosk-tag { visibility:hidden; }
+  body.admin-open .kp-pill { opacity:0; }
+
+  .kp-ov { --k:min(1vw,.5625vh); position:fixed; inset:0; z-index:9400; display:none; align-items:center; justify-content:center; overflow:hidden; text-align:center; color:#F3EFE6;
+    background:radial-gradient(90% 55% at 50% 44%, #1B2450 0%, #0C1230 45%, #04060F 100%); }
+  .kp-ov.show { display:flex; animation:kpIn .6s ease-out; }
+  @keyframes kpIn { from { opacity:0; } }
+  .kp-sky { position:absolute; inset:0; }
+  .kp-sky i { position:absolute; width:calc(var(--k) * var(--z)); height:calc(var(--k) * var(--z)); border-radius:50%; background:#fff; opacity:.15; animation:kpTwinkle var(--t) ease-in-out var(--d) infinite; }
+  @keyframes kpTwinkle { 50% { opacity:.85; } }
+  .kp-hill { position:absolute; left:-10%; right:-10%; bottom:calc(var(--k) * -34); height:calc(var(--k) * 60); border-radius:50%; background:linear-gradient(#0D1638, #070B1E 60%); box-shadow:0 calc(var(--k) * -.3) calc(var(--k) * 8) rgba(207,185,145,.16); }
+  .kp-in { position:relative; display:flex; flex-direction:column; align-items:center; padding:0 6vw; transition:opacity .6s, transform .8s cubic-bezier(.5,0,.6,1); }
+  .kp-ring { position:relative; width:calc(var(--k) * 46); height:calc(var(--k) * 46); margin-bottom:calc(var(--k) * 6); }
+  .kp-ring > svg:not(.kp-moon) { width:100%; height:100%; transform:rotate(-90deg); overflow:visible; }
+  .kp-ring circle { fill:none; stroke-width:7; }
+  .kp-ring .bg { stroke:rgba(255,255,255,.08); }
+  .kp-ring .fg { stroke:url(#kpGold); stroke-linecap:round; stroke-dasharray:578; stroke-dashoffset:0; filter:drop-shadow(0 0 9px rgba(232,213,168,.5)); }
+  .kp-ov.last .kp-ring .fg { stroke:#F59E6B; filter:drop-shadow(0 0 10px rgba(245,130,90,.6)); }
+  .kp-moon { position:absolute; top:14%; left:50%; width:calc(var(--k) * 6.4); height:calc(var(--k) * 6.4); transform:translateX(-50%); color:#F0DEB2; filter:drop-shadow(0 0 calc(var(--k) * 1.6) rgba(240,222,178,.55)); }
+  .kp-num { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding-top:13%; }
+  .kp-num b { font:700 calc(var(--k) * 16)/.95 'Space Grotesk', 'Inter', sans-serif; letter-spacing:-.03em; font-variant-numeric:tabular-nums; background:linear-gradient(180deg, #FFF6DF, #CFB991); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .kp-ov.last .kp-num b { background-image:linear-gradient(180deg, #FFE3CC, #F59E6B); }
+  .kp-num b.tick { animation:kpTick .45s cubic-bezier(.2,.9,.3,1.2); }
+  @keyframes kpTick { from { transform:scale(1.12); } }
+  .kp-num span { font-size:calc(var(--k) * 2); color:#AEB4CC; letter-spacing:.02em; margin-top:calc(var(--k) * .6); }
+  .kp-in h2 { font:700 calc(var(--k) * 6.4)/1.1 'Space Grotesk', 'Inter', sans-serif; letter-spacing:-.02em; margin:0 0 calc(var(--k) * 2); }
+  .kp-in p { font-size:calc(var(--k) * 2.7); line-height:1.5; color:#C5CAE0; margin:0; max-width:calc(var(--k) * 72); text-wrap:balance; }
+  .kp-staff { margin-top:calc(var(--k) * 8); display:inline-flex; align-items:center; gap:.7em; font:600 calc(var(--k) * 2.1)/1 'Inter', sans-serif; color:#DDE1F2; padding:1.1em 1.9em; border-radius:999px; background:rgba(255,255,255,.06); border:1.5px solid rgba(255,255,255,.2); cursor:pointer; transition:background .2s, border-color .2s; }
+  .kp-staff:hover { background:rgba(255,255,255,.12); border-color:var(--gold-bright,#E8D5A8); }
+  .kp-staff svg { width:1.1em; height:1.1em; color:#E8D5A8; }
+  .kp-bye { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(var(--k) * 2.4); opacity:0; pointer-events:none; transition:opacity .9s .3s; }
+  .kp-bye svg { width:calc(var(--k) * 15); height:calc(var(--k) * 15); color:#F0DEB2; filter:drop-shadow(0 0 calc(var(--k) * 4) rgba(240,222,178,.6)); }
+  .kp-bye h2 { font:700 calc(var(--k) * 11)/1 'Space Grotesk', 'Inter', sans-serif; letter-spacing:-.02em; margin:calc(var(--k) * 2) 0 0; background:linear-gradient(180deg, #FFF6DF, #CFB991); -webkit-background-clip:text; background-clip:text; color:transparent; padding-bottom:.08em; }
+  .kp-bye p { font-size:calc(var(--k) * 3); color:#C5CAE0; margin:0; }
+  .kp-ov.bye { cursor:none; }
+  .kp-ov.bye .kp-in { opacity:0; transform:scale(.94); pointer-events:none; }
+  .kp-ov.bye .kp-bye { opacity:1; }
+  /* the screen collapses to a line and goes dark, like an old TV */
+  .kp-tv { position:absolute; inset:0; z-index:3; pointer-events:none; }
+  .kp-tv::before, .kp-tv::after { content:""; position:absolute; left:0; right:0; height:50.5%; background:#000; transform:scaleY(0); }
+  .kp-tv::before { top:0; transform-origin:top; } .kp-tv::after { bottom:0; transform-origin:bottom; }
+  .kp-tv i { position:absolute; left:0; right:0; top:calc(50% - 2px); height:4px; background:#FFF6DF; box-shadow:0 0 30px 6px rgba(255,246,223,.8); opacity:0; }
+  .kp-ov.bye .kp-tv::before, .kp-ov.bye .kp-tv::after { animation:kpShut .42s 3.6s cubic-bezier(.7,0,.85,.4) forwards; }
+  .kp-ov.bye .kp-tv i { animation:kpLine .8s 3.9s cubic-bezier(.6,0,.4,1) both; }
+  @keyframes kpShut { to { transform:scaleY(1); } }
+  @keyframes kpLine { 0% { opacity:0; transform:scaleX(1); } 15% { opacity:1; transform:scaleX(1); } 80% { opacity:1; transform:scaleX(.01); } 100% { opacity:0; transform:scaleX(0); } }
+  @media (max-width:999px) { .kp-pill { bottom:78px; } }      /* clear of the Team Check-In button */
+  @media (prefers-reduced-motion:reduce) { .kp-sky i, .kp-pill.soon svg { animation:none; } }
+</style>
+<div class="kp-pill" id="kpPill" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg><span id="kpPillTxt"></span></div>
+<div class="kp-ov" id="kpOv" role="alertdialog" aria-labelledby="kpTitle">
+  <div class="kp-sky" id="kpSky"></div><div class="kp-hill"></div>
+  <div class="kp-in">
+    <div class="kp-ring">
+      <svg viewBox="0 0 200 200"><defs><linearGradient id="kpGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF1CC"/><stop offset="1" stop-color="#B89B62"/></linearGradient></defs><circle class="bg" cx="100" cy="100" r="92"/><circle class="fg" id="kpArc" cx="100" cy="100" r="92"/></svg>
+      <svg class="kp-moon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7 9.8 9.8 0 1 0 12.6 12.6.6.6 0 0 0-.7-.8z"/></svg>
+      <div class="kp-num"><b id="kpNum">60</b><span id="kpSec"></span></div>
+    </div>
+    <h2 id="kpTitle"></h2>
+    <p id="kpSub"></p>
+    <button class="kp-staff" id="kpStaff" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span id="kpStaffTxt"></span></button>
+  </div>
+  <div class="kp-bye"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7 9.8 9.8 0 1 0 12.6 12.6.6.6 0 0 0-.7-.8z"/></svg><h2 id="kpBye"></h2><p id="kpByeSub"></p></div>
+  <div class="kp-tv"><i></i></div>
+</div>
+<script>
+window.KioskPower = (function () {
+  const $ = id => document.getElementById(id);
+  const TXT = {
+    en: { at: t => `This kiosk turns off at <b>${t}</b>`, mins: n => `This kiosk turns off in <b>${n} min</b>`, secs: t => `This kiosk turns off in <b>${t}</b>`,
+      hold: 'This kiosk turns off <b>when you’re done</b>', stay: 'This kiosk is staying on tonight',
+      title: 'This kiosk is turning off', sub: 'Need to check in? Please see a staff member.', sec: n => n === 1 ? 'second left' : 'seconds left', staff: 'Staff: keep it on tonight',
+      bye: 'Good night', byeSub: 'See you next time!' },
+    es: { at: t => `Este kiosco se apaga a las <b>${t}</b>`, mins: n => `Este kiosco se apaga en <b>${n} min</b>`, secs: t => `Este kiosco se apaga en <b>${t}</b>`,
+      hold: 'Este kiosco se apaga <b>cuando termines</b>', stay: 'Este kiosco sigue encendido esta noche',
+      title: 'Este kiosco se está apagando', sub: '¿Necesitas registrarte? Habla con el personal.', sec: n => n === 1 ? 'segundo' : 'segundos', staff: 'Personal: dejarlo encendido',
+      bye: 'Buenas noches', byeSub: '¡Hasta la próxima!' },
+  };
+  const L = () => { try { return TXT[typeof LANG !== 'undefined' && LANG === 'es' ? 'es' : 'en']; } catch (e) { return TXT.en; } };
+  const COUNT = 60, SOON = 15 * 60;
+  let p = null, gotAt = 0;                 // what Nova last told us, and when
+  let staffUntil = 0, byeAt = 0, gaveUp = '', lastN = -1, wasSkip = false, stayUntil = 0;
+
+  const state = () => { try { return currentState; } catch (e) { return ''; } };
+  function busy() {
+    if (Date.now() < staffUntil) return true;
+    try { if (window.KioskIdle && KioskIdle.active()) return true; } catch (e) {}
+    const ms = $('msOv'); if (ms && ms.classList.contains('show')) return true;
+    const dc = $('disclaimerOverlay'); if (dc && dc.classList.contains('show')) return true;
+    return ['admin', 'unlockMap', 'success', 'pcSuccess'].includes(state());
+  }
+  // What to show right now: none | pill | soon | hold | count | bye
+  function mode() {
+    if (!p || !p.on || !p.live || p.server || p.skip) return { m: 'none' };
+    const ago = (Date.now() - gotAt) / 1000, left = p.in == null ? null : p.in - ago, b = busy();
+    if (p.state === 'off') return { m: 'bye' };
+    if (p.state === 'failed') return { m: 'none' };
+    if (p.state === 'count' && p.left != null) {
+      if (b && left > -600) return { m: 'hold' };
+      const s = p.left - ago; return s > 0 ? { m: 'count', s } : { m: 'bye' };
+    }
+    if (p.state === 'hold') return { m: 'hold' };
+    if (left == null || !p.today) return { m: 'none' };
+    if (left > SOON) return { m: 'pill' };
+    if (left > COUNT) return { m: 'soon', s: left };
+    if (left > 0 && !b) return { m: 'count', s: left };       // don't wait for the launcher's next check-in
+    if (left > 0) return { m: 'hold' };
+    return p.in > 0 && left > -45 && !b ? { m: 'bye' } : { m: 'none' };      // Nova went quiet during the countdown; the launcher carries on by itself
+  }
+  function put(id, html) { const e = $(id); if (e._v !== html) { e._v = html; e.innerHTML = html; } }
+  function paint() {
+    let { m, s } = mode();
+    const T = L(), ov = $('kpOv'), pill = $('kpPill');
+    // "Good night" has been up for 45 s and we're still here: Windows didn't shut down. Give the kiosk back.
+    if (m === 'bye') { byeAt = byeAt || Date.now(); if (Date.now() - byeAt > 45000) gaveUp = p.day || 'x'; } else byeAt = 0;
+    if (gaveUp && p && (p.state === 'idle' || p.state === 'failed' || !p.live) && p.in > 3600) gaveUp = '';
+    if (gaveUp && (m === 'bye' || m === 'count')) m = 'none';
+    const full = m === 'count' || m === 'bye';
+    if (full && !ov.classList.contains('show')) { try { window._kioskBookQr && _kioskBookQr.hide(); } catch (e) {} try { closeKeyboard(); closeKeypad(); } catch (e) {} lastN = -1; }
+    ov.classList.toggle('show', full); ov.classList.toggle('bye', m === 'bye'); ov.classList.toggle('last', m === 'count' && s <= 10);
+    if (full) {
+      put('kpTitle', T.title); put('kpSub', T.sub); put('kpStaffTxt', T.staff); put('kpBye', T.bye); put('kpByeSub', T.byeSub);
+      if (m === 'count') {
+        const n = Math.ceil(s);
+        $('kpArc').style.strokeDashoffset = String(578 * (1 - Math.min(1, s / COUNT)));
+        if (n !== lastN) { lastN = n; const e = $('kpNum'); e.textContent = n; e.classList.remove('tick'); void e.offsetWidth; e.classList.add('tick'); put('kpSec', T.sec(n)); }
+      }
+    }
+    if (p && p.on && p.live && p.skip && !wasSkip && gotAt) stayUntil = Date.now() + 8000;
+    wasSkip = !!(p && p.skip);
+    const stay = wasSkip && Date.now() < stayUntil;
+    const show = ['pill', 'soon', 'hold'].includes(m) || stay;
+    if (show) put('kpPillTxt', stay ? T.stay : m === 'hold' ? T.hold : m === 'pill' ? T.at(p.time) : s >= 300 ? T.mins(Math.ceil(s / 60)) : T.secs(Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')));
+    pill.classList.toggle('show', show); pill.classList.toggle('soon', !stay && (m === 'soon' || m === 'hold')); pill.classList.toggle('ok', stay);
+    document.body.classList.toggle('kp-on', show);
+    paintRow();
+  }
+  // Staff Admin Panel: "Keep it on tonight"
+  function paintRow() {
+    const body = document.querySelector('#adminPanel .admin-panel-body'); if (!body) return;
+    let row = $('kpRow');
+    if (!row) {
+      row = document.createElement('div'); row.className = 'admin-row'; row.id = 'kpRow';
+      row.innerHTML = '<div><div class="label" id="kpRowL"></div><div class="desc">Keep this kiosk on for tonight</div></div><div class="toggle" id="kpToggle" role="switch" aria-label="Keep this kiosk on for tonight"></div>';
+      body.appendChild(row);
+      $('kpToggle').addEventListener('click', async () => {
+        const on = !$('kpToggle').classList.contains('on');
+        try {
+          const r = await fetch('/api/arena/kiosk/' + KIOSK_CONFIG.id + '/power/skip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: on, pin: window._arenaPin || '' }) });
+          const d = await r.json(); if (d.success) update(d.power);
+        } catch (e) {}
+      });
+    }
+    const on = !!(p && p.on && p.live && !p.server && p.in != null);
+    row.style.display = on ? '' : 'none';
+    if (on) { put('kpRowL', p.skip ? 'Staying on tonight' : `Turns off ${p.today ? '' : p.day + ' '}at ${p.time}`); $('kpToggle').classList.toggle('on', !!p.skip); }
+  }
+  $('kpStaff').addEventListener('click', e => {
+    e.stopPropagation();
+    staffUntil = Date.now() + 45000; paint();
+    try { loadServerConfig(); } catch (x) {}               // tell the launcher to wait, right now
+    const b = $('adminBtn'); if (b) b.click();
+  });
+  $('kpOv').addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('keydown', e => { if ($('kpOv').classList.contains('show')) { e.stopPropagation(); e.preventDefault(); } }, true);
+  let sky = ''; for (let i = 0; i < 44; i++) { const r = (a, b) => (a + Math.random() * (b - a)).toFixed(2); sky += `<i style="left:${r(1, 99)}%;top:${r(1, 74)}%;--z:${r(.12, .34)};--t:${r(2.4, 6)}s;--d:-${r(0, 6)}s"></i>`; }
+  $('kpSky').innerHTML = sky;
+  function update(power) { p = power || null; gotAt = Date.now(); paint(); }
+  setInterval(paint, 200);
+  return { update, busy, heartbeat: () => '&busy=' + (busy() ? 1 : 0), mode: () => mode().m };
+})();
+</script>

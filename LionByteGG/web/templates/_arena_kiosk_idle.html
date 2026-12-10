@@ -60,6 +60,6 @@ window.KioskIdle = (function(){
       if (!warned) { warned = true; warn.classList.add('show'); }
     } else if (warned) hideWarn();
   }, 250);
-  return { register(c){ cfg = c; last = Date.now(); }, poke };
+  return { register(c){ cfg = c; last = Date.now(); }, poke, active(){ try { return !!(cfg && cfg.active()); } catch (e) { return false; } } };
 })();
 </script>

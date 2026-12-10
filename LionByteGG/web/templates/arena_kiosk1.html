@@ -1903,11 +1903,12 @@
 
   async function loadServerConfig(){
     try{
-      const hb = '?locked=' + ((isLockoutActive() || getAttempts() >= MAX_ATTEMPTS) ? 1 : 0) + '&attempts=' + getAttempts() + '&utok=' + (window._arenaUnlockToken || 0);
+      const hb = '?locked=' + ((isLockoutActive() || getAttempts() >= MAX_ATTEMPTS) ? 1 : 0) + '&attempts=' + getAttempts() + '&utok=' + (window._arenaUnlockToken || 0) + (window.KioskPower ? KioskPower.heartbeat() : '');
       const r = await fetch('/api/arena/kiosk/' + KIOSK_CONFIG.id + '/config' + hb, { cache:'no-store' });
       const d = await r.json();
       if (!d.success) return;
       const c = d.config;
+      if (window.KioskPower) KioskPower.update(c.power);
       if (window._arenaReloadToken === undefined) window._arenaReloadToken = c.reload_token;
       else if (c.reload_token !== window._arenaReloadToken) { window._arenaReloadToken = c.reload_token; showReloading(); return; }
       if (window._arenaBootId === undefined) window._arenaBootId = c.boot_id;
@@ -3473,6 +3474,7 @@
 {% include '_arena_kiosk_idle.html' %}
 {% include '_arena_kiosk_attract.html' %}
 {% include '_arena_kiosk_milestone.html' %}
+{% include '_arena_kiosk_power.html' %}
 {% include '_arena_kiosk_look.html' %}
 <script>
   // 30 s of no touches on any screen past the start screen -> back to the start.

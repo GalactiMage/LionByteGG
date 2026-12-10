@@ -207,13 +207,23 @@ Add-Type -AssemblyName System.Windows.Forms
 """
 
 
+_KIOSK_WATCHDOG_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "launcher", "kiosk_watchdog.ps1")
+
+
 def _arena_kiosk_launcher_bat(setup_lines):
     """Build the full kiosk lockdown + watchdog launcher. `setup_lines` must set
     KIOSK_URL, KIOSK_DISPLAY (address shown on screen, without the secret key),
     KIOSK_LABEL and PROFILE. Used for BOTH the per-kiosk download in
-    Nova and the local Launch Kiosk *.bat files, so they can never drift apart."""
+    Nova and the local Launch Kiosk *.bat files, so they can never drift apart.
+
+    The work is done by launcher/kiosk_watchdog.ps1 (lockdown, live status window and the
+    shutdown timer), which is added to the end of the file; the batch part just runs it, and
+    runs it again if it ever stops. If PowerShell won't run it at all, the plain batch
+    watchdog takes over so the kiosk still works (just without the shutdown timer)."""
     import base64 as _b64
     winkey_b64 = _b64.b64encode(_KIOSK_WINKEY_BLOCKER_PS.strip().encode("utf-16-le")).decode("ascii")
+    with open(_KIOSK_WATCHDOG_FILE, encoding="ascii") as f:
+        watchdog = f.read().splitlines()
     lines = [
         "@echo off",
         "setlocal EnableExtensions EnableDelayedExpansion",
@@ -223,38 +233,18 @@ def _arena_kiosk_launcher_bat(setup_lines):
         "REM  3) Opens the kiosk in Chrome --kiosk (true locked fullscreen)",
         "REM  4) Stays open as a WATCHDOG: re-kills Explorer, relaunches the browser",
         "REM     and keeps the Windows-key blocker alive for the whole session.",
+        "REM  5) Turns this PC off at the time set in Nova (Settings - Arena - Kiosks).",
         "REM  Reboot the PC to get the normal desktop back.",
         "REM ==========================================================================",
         "",
         *setup_lines,
+        'set "KIOSK_SELF=%~f0"',
+        'set "KIOSK_RESTARTED="',
         f'set "WINKEY_PS={winkey_b64}"',
         'title LIONBYTEGG KIOSK - WATCHDOG - %KIOSK_LABEL%',
-        "color 0E",
+        "mode con: cols=100 lines=32 >nul 2>&1",
+        "color 07",
         "cls",
-        "echo.",
-        "echo   ==============================================================",
-        "echo.",
-        "echo        L  I  O  N  B  Y  T  E  G  G      K  I  O  S  K",
-        "echo                 Lockdown  +  Watchdog  Launcher",
-        "echo.",
-        "echo   ==============================================================",
-        "echo.",
-        "echo     Kiosk  : %KIOSK_LABEL%",
-        "echo     Target : %KIOSK_DISPLAY%",
-        "echo.",
-        "echo   --------------------------------------------------------------",
-        "echo.",
-        "",
-        'call :step "[1/5] Initializing LionByteGG watchdog       "',
-        "",
-        'call :step "[2/5] Applying Windows-key lockdown policy   "',
-        'reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer" /v NoWinKeys /t REG_DWORD /d 1 /f >nul 2>&1',
-        "",
-        'call :step "[3/5] Starting Windows-key blocker            "',
-        "call :start_winkey",
-        "",
-        'call :step "[4/5] Terminating Windows Explorer            "',
-        "call :kill_explorer",
         "",
         "REM ---- Find Chrome (preferred); fall back to Edge ----",
         'set "BROWSER="',
@@ -281,18 +271,28 @@ def _arena_kiosk_launcher_bat(setup_lines):
         'set "BROWSER_EXE=chrome.exe"',
         'echo "%BROWSER%" | find /i "msedge.exe" >nul && set "BROWSER_EXE=msedge.exe"',
         "",
-        'call :step "[5/5] Launching kiosk browser                 "',
-        "call :launch_browser",
+        "REM ---- Run the watchdog at the end of this file. It only comes back here if it stopped. ----",
+        'set "WD_RUNS=0"',
+        ":run_watchdog",
+        "set /a WD_RUNS+=1",
+        """powershell -NoProfile -ExecutionPolicy Bypass -Command "$m='#KIOSK'+'-WATCHDOG#'; $t=[IO.File]::ReadAllText($env:KIOSK_SELF); & ([scriptblock]::Create($t.Substring($t.IndexOf($m))))\"""",
+        'set "KIOSK_RESTARTED=1"',
+        "timeout /t 2 /nobreak >nul",
+        "if %WD_RUNS% lss 4 goto run_watchdog",
         "",
-        "color 0A",
+        "REM ---- Backup: the plain watchdog, if the one above can't run on this PC (no shutdown timer) ----",
+        "cls",
+        "color 0E",
         "echo.",
-        "echo   ==============================================================",
-        "echo     KIOSK IS LIVE  -  WATCHDOG ACTIVE",
-        "echo     Explorer stays killed, the Windows key stays blocked, and",
-        "echo     the kiosk browser is relaunched if it ever closes.",
+        "echo     LIONBYTEGG KIOSK - backup watchdog - %KIOSK_LABEL%",
+        "echo     The main watchdog could not start, so the shutdown timer is off.",
         "echo     DO NOT CLOSE THIS WINDOW.",
-        "echo   ==============================================================",
         "echo.",
+        'reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer" /v NoWinKeys /t REG_DWORD /d 1 /f >nul 2>&1',
+        "call :start_winkey",
+        "call :kill_explorer",
+        'tasklist /FI "IMAGENAME eq %BROWSER_EXE%" 2>nul | find /i "%BROWSER_EXE%" >nul',
+        "if errorlevel 1 call :launch_browser",
         'set "WD_TICK=0"',
         "",
         ":watchdog",
@@ -317,15 +317,6 @@ def _arena_kiosk_launcher_bat(setup_lines):
         "goto watchdog",
         "",
         "REM ---------------------------------------------------------------- subroutines",
-        ":step",
-        '<nul set /p "=     %~1"',
-        "for /l %%D in (1,1,2) do (",
-        '  <nul set /p "=.."',
-        "  timeout /t 1 /nobreak >nul 2>&1",
-        ")",
-        "echo  [ OK ]",
-        "exit /b 0",
-        "",
         ":start_winkey",
         'start "" /min powershell -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand %WINKEY_PS%',
         "exit /b 0",
@@ -373,6 +364,9 @@ def _arena_kiosk_launcher_bat(setup_lines):
         "  --password-store=basic ^",
         '  "%KIOSK_URL%"',
         "exit /b 0",
+        "",
+        "REM ---------------------------------------------------------------- the watchdog (PowerShell)",
+        *watchdog,
         "",
     ]
     return "\r\n".join(lines)

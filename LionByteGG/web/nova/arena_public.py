@@ -21,6 +21,7 @@ from .arena_kiosk import (
     _arena_kiosk_public, _arena_parse_dt, _arena_pin_attempt, _arena_prune_signins, _clean_str,
     load_arena_config, load_arena_signins, load_arena_state, save_arena_config, save_arena_state,
 )
+from .kiosk_power import kiosk_page_beat, kiosk_power_public
 
 
 # -- Arena API — public kiosk endpoints (no login) -------------------------
@@ -50,7 +51,11 @@ def api_arena_kiosk_config(kid):
         except (ValueError, TypeError):
             ks["attempts"] = 0
     save_arena_state(state)
-    return jsonify({"success": True, "config": _arena_kiosk_public(cfg, kid)})
+    out = _arena_kiosk_public(cfg, kid)
+    if kid in cfg.get("kiosks", {}):
+        kiosk_page_beat(kid, request.args.get("busy") == "1")
+        out["power"] = kiosk_power_public(cfg, kid)
+    return jsonify({"success": True, "config": out})
 
 
 @app.route('/api/arena/kiosk/<kid>/disclaimers', methods=['POST'])
