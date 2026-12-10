@@ -5,6 +5,7 @@ Part of Nova (see app.py). Moved here verbatim from the old single app.py."""
 from datetime import datetime, timezone
 from flask import jsonify, request, session
 import os
+import secrets
 import time
 import uuid
 
@@ -61,7 +62,7 @@ def api_arena_kiosk_disclaimers(kid):
     if kid not in cfg.get("kiosks", {}):
         return jsonify({"success": False, "error": "Unknown kiosk"}), 404
     data = request.get_json(silent=True) or {}
-    email = _norm_email(data.get("email"))
+    email = _kiosk_email(data, kid)
     tier = _clean_str(data.get("tier"), 20).lower() or None
     if tier not in ("varsity", "jv"):
         tier = None
@@ -83,8 +84,8 @@ def api_arena_kiosk_disclaimer_ack():
     """Public: record that a student saw/accepted a disclaimer at a kiosk."""
     data = request.get_json(silent=True) or {}
     disclaimer_id = _clean_str(data.get("disclaimer_id"), 40)
-    email = _norm_email(data.get("email"))
     kiosk_id = _clean_str(data.get("kioskId") or data.get("kiosk_id"), 40)
+    email = _kiosk_email(data, kiosk_id or None)
     if not disclaimer_id:
         return jsonify({"success": False, "error": "Missing disclaimer_id"}), 400
     cfg = load_arena_config()
@@ -283,6 +284,128 @@ def _arena_name_mismatch_response():
     }), 403
 
 
+# -- Kiosk "Is this you?" email autofill ---------------------------------------
+# A returning student types their full name and the kiosk offers their email as a
+# masked hint ("ri•••4@purdue.edu"). Picking it fills the email in without the real
+# address ever reaching the kiosk: the form sends "pick:<token>" and the server swaps
+# it back (_kiosk_email). Exact full-name matches only, at most 3, rate-limited per
+# kiosk, and never for suspended or banned students (that would tell whoever typed
+# the name that the person is suspended).
+AUTOFILL_TTL_S = 10 * 60
+_AF_RATE, _AF_WINDOW = 60, 5 * 60
+_af_picks = {}      # token -> {"email", "kid", "exp"}
+_af_hits = {}       # (ip, kiosk) -> [monotonic times]
+
+
+def _af_mask(email, reveal=0):
+    """'rivera24@purdue.edu' -> 'ri•••4@purdue.edu' (more letters with reveal=1, 2)."""
+    local, _, dom = (email or "").partition("@")
+    if not local or not dom:
+        return ""
+    n = len(local)
+    head = (1 if n <= 4 else 2) + reveal
+    tail = (0 if n <= 3 else 1) + reveal
+    while head + tail >= n and (head > 1 or tail > 0):
+        if tail > 0:
+            tail -= 1
+        else:
+            head -= 1
+    return local[:head] + "•••" + (local[n - tail:] if tail else "") + "@" + dom
+
+
+def _af_hints(emails):
+    """Masked hints for a few emails, showing a little more when two would look the same."""
+    hints = []
+    for reveal in range(3):
+        hints = [_af_mask(e, reveal) for e in emails]
+        if len(set(hints)) == len(hints):
+            break
+    return hints
+
+
+def _af_rate_ok(kid):
+    now = time.monotonic()
+    k = (request.remote_addr or "", kid)
+    hits = [t for t in _af_hits.get(k, []) if now - t < _AF_WINDOW]
+    ok = len(hits) < _AF_RATE
+    if ok:
+        hits.append(now)
+    _af_hits[k] = hits
+    if len(_af_hits) > 2000:
+        _af_hits.clear()
+    return ok
+
+
+def _af_new_pick(email, kid):
+    now = time.monotonic()
+    if len(_af_picks) > 2000:
+        for t in [t for t, p in _af_picks.items() if p["exp"] < now]:
+            _af_picks.pop(t, None)
+        if len(_af_picks) > 2000:
+            _af_picks.clear()
+    tok = secrets.token_urlsafe(12)
+    _af_picks[tok] = {"email": email, "kid": kid, "exp": now + AUTOFILL_TTL_S}
+    return tok
+
+
+def _kiosk_pick_used(data):
+    return str((data or {}).get("email") or "").strip().lower().startswith("pick:")
+
+
+def _kiosk_email(data, kid=None):
+    """The email a kiosk form sent: what the student typed, or the real email behind an
+    autofill pick ("pick:<token>"). '' when a pick is unknown, expired or from another kiosk."""
+    raw = _clean_str((data or {}).get("email"), 120)
+    if not raw.lower().startswith("pick:"):
+        return raw.lower()
+    p = _af_picks.get(raw[5:])
+    if not p or p["exp"] < time.monotonic() or (kid and p["kid"] != kid):
+        return ""
+    return p["email"]
+
+
+def _pick_expired_response():
+    return jsonify({"success": False, "reason": "pick_expired",
+                    "error": "Please type your email to finish checking in."}), 400
+
+
+@app.route('/api/arena/kiosk/<kid>/whoami', methods=['POST'])
+def api_arena_kiosk_whoami(kid):
+    """Public (kiosk): "Is this you?" Returning students whose name on file is exactly
+    the full name typed. Returns masked email hints and short-lived pick tokens, never emails."""
+    cfg = load_arena_config()
+    if kid not in cfg.get("kiosks", {}):
+        return jsonify({"success": False, "error": "Unknown kiosk"}), 404
+    if (cfg.get("signin_guard") or {}).get("autofill", True) is False:
+        return jsonify({"success": True, "off": True, "matches": []})
+    kcfg = _arena_kiosk_cfg(cfg, kid)
+    data = request.get_json(silent=True) or {}
+    name = _clean_str(data.get("name"), 120)
+    key = _arena_name_key(name)
+    if (len(name.split()) < 2 or len(key) < 5 or not kcfg.get("enabled", True)
+            or not _arena_is_open_now(cfg, kcfg) or not _af_rate_ok(kid)):
+        return jsonify({"success": True, "matches": []})
+    domains = [d.lower().lstrip("@") for d in (cfg.get("email_domains") or [])]
+    found = []
+    try:
+        for g in arena_db.guests_by_name_key(key, _arena_name_key):
+            e = _norm_email(g.get("email"))
+            if not e or e in found or (domains and not any(e.endswith("@" + d) for d in domains)):
+                continue
+            if arena_db.suspension_active(e):
+                continue
+            w = arena_db.watchlist_get(e)
+            if w and (w.get("mode") or "watch") == "ban":
+                continue
+            found.append(e)
+            if len(found) == 3:
+                break
+    except Exception:
+        found = []
+    return jsonify({"success": True, "ttl": AUTOFILL_TTL_S,
+                    "matches": [{"pick": _af_new_pick(e, kid), "hint": h} for e, h in zip(found, _af_hints(found))]})
+
+
 def _signin_guard(cfg, email, name, kid, is_pc):
     """Enforce the ban/watch list + rate/duplicate limits. Returns (allowed, message).
     Bans, watches and blocked attempts are recorded as flags so staff see them in Nova."""
@@ -448,7 +571,10 @@ def api_arena_signin():
     if not name:
         return jsonify({"success": False, "error": "Please enter your full name."}), 400
 
-    email = _clean_str(data.get("email"), 120).lower()
+    email = _kiosk_email(data, kid)
+    picked = _kiosk_pick_used(data)
+    if picked and not email:
+        return _pick_expired_response()
     if cfg.get("require_email", True):
         domains = [d.lower().lstrip("@") for d in (cfg.get("email_domains") or [])]
         if not email or (domains and not any(email.endswith("@" + d) for d in domains)):
@@ -483,6 +609,8 @@ def api_arena_signin():
     }
     arena_db.add_signin(record)
     record["returning"] = returning
+    if picked:      # the kiosk never gets the real address back
+        record["email"] = _af_mask(email)
     return jsonify({"success": True, "record": record, "returning": returning})
 
 

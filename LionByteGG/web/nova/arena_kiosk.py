@@ -65,6 +65,7 @@ DEFAULT_ARENA_CONFIG = {
         "max_per_day": 0,
         "max_active_pc": 1,
         "name_match": True,
+        "autofill": True,            # kiosk "Is this you?" email autofill from the full name
         "ban_message": "Please see the front desk to check in.",
     },
     "wellness": {

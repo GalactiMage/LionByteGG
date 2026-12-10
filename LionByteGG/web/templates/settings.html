@@ -622,6 +622,7 @@ const PAGES = [
             NUM('signin_guard.max_per_day', 'Max check-ins a day (per email)', '0 = unlimited.', 0, 100, ''),
             NUM('signin_guard.max_active_pc', 'Max stations reserved at once', '0 = unlimited.', 0, 20, ''),
             TOG('signin_guard.name_match', 'Name must match records', 'A returning email must use the name it\'s on file with. A different name is stopped at the kiosk and sent to a student worker. Works even with guards off.', { keywords: 'wrong name typo verify mismatch student worker' }),
+            TOG('signin_guard.autofill', 'Fill in the email from the name', 'When a returning student types their full name, the kiosk offers their email as a hidden hint they can click instead of typing it.', { keywords: 'autofill auto fill email name suggestion returning faster is this you' }),
             TXT('signin_guard.ban_message', 'Message shown to a banned guest', '', { max: 160, wideInput: true }) ] },
         { title: 'Ban / watch list & alerts', icon: 'fa-user-slash', custom: 'banlist', keywords: 'ban watch flags alerts blocked name mismatch' },
       ] },
@@ -816,6 +817,7 @@ const INFO = {
     'arena:signin_guard.max_per_day': 'Most check-ins one email can make per day. 0 means unlimited.',
     'arena:signin_guard.max_active_pc': 'Most stations one email can have reserved at the same time. 1 stops people holding several PCs. 0 means unlimited.',
     'arena:signin_guard.name_match': 'A returning email must use the same name it\'s on file with (spacing, capitals and accents don\'t matter). A different name is stopped and the visitor is sent to a student worker. After 5 wrong names in 15 minutes that email is paused at the kiosk for 15 minutes. Fix a wrong name on the Students page.',
+    'arena:signin_guard.autofill': 'A returning student types their full name and the kiosk shows <b>Is this you?</b> with their email partly hidden (ri•••4@purdue.edu). One click fills it in. The real email never reaches the kiosk. Only exact full names match, and suspended or banned students never get the hint, so it can\'t reveal anyone\'s status.',
     'arena:signin_guard.ban_message': 'What a banned visitor sees when they try to check in. Keep it neutral, e.g. "Please see the front desk to check in."',
     'arena:signage.ticker': 'The line that scrolls along the bottom of the arena TVs.',
     'arena:signage.fx_sounds': 'Plays the holiday theme sound effects on the TVs (e.g. Halloween / Christmas templates).',
@@ -1683,6 +1685,7 @@ Object.assign(CUSTOM, {
             ['arena', 'pc_lock_enabled', 'PC screen locks', 'Lock idle PCs until check-in', 'fa-lock'],
             ['arena', 'signin_guard.enabled', 'Sign-in guards', 'Cooldowns and limits', 'fa-shield-halved'],
             ['arena', 'signin_guard.name_match', 'Name check', 'Returning names must match', 'fa-id-card'],
+            ['arena', 'signin_guard.autofill', 'Email autofill', 'Fill the email from the name', 'fa-wand-magic-sparkles'],
             ['arena', 'varsity_checkin', 'Team check-in', 'After-hours Varsity / JV button', 'fa-medal'],
             ['arena', 'wellness.enabled', 'Wellness timers', 'Break checks on long sessions', 'fa-heart-pulse'],
         ];

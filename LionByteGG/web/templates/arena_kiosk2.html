@@ -2090,7 +2090,7 @@
     const payload = {
       firstName: result.nameParts.firstName,
       lastName: result.nameParts.lastName,
-      email: result.emailVal,
+      email: window.KioskAutofill ? KioskAutofill.value(result.emailVal) : result.emailVal,
       acceptedRules: true,
       kioskId: KIOSK_CONFIG.id,
       room: KIOSK_CONFIG.room,
@@ -2244,6 +2244,7 @@
 </script>
 
 {% include '_arena_name_check.html' %}
+{% include '_arena_kiosk_autofill.html' %}
 {% include '_arena_kiosk_help.html' %}
 {% include '_arena_kiosk_team.html' %}
 {% include '_arena_kiosk_booking_qr.html' %}

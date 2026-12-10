@@ -13,6 +13,8 @@ import json
 import uuid
 import hashlib
 import sqlite3
+import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 
@@ -440,6 +442,45 @@ def find_recent_guest(email):
         "visits": len(rows),
         "last_at": latest["signed_in_at"],
     }
+
+
+_name_index_lock = threading.Lock()
+_name_index = {"sig": None, "at": 0.0, "map": {}}
+
+
+def guests_by_name_key(key, normalize, max_age=120):
+    """Returning guests whose name on file (from their latest sign-in) normalises to
+    `key`, newest first: [{"email", "name", "last_at", "visits"}]. Used by the kiosk's
+    "Is this you?" email autofill.
+
+    Names are encrypted at rest, so this keeps a small in-memory index (name key ->
+    guests). It is rebuilt only when the sign-ins table changes, or every couple of
+    minutes so name fixes made on the Students page show up. Emails stay encrypted in
+    the index and are decrypted only for the matches."""
+    if not key:
+        return []
+    with get_db() as conn:
+        sig = tuple(conn.execute("SELECT COUNT(*), MAX(signed_in_at) FROM signins").fetchone())
+        with _name_index_lock:
+            if _name_index["sig"] != sig or time.monotonic() - _name_index["at"] > max_age:
+                rows = conn.execute(
+                    "SELECT email_hash, name_enc, email_enc, signed_in_at FROM signins "
+                    "WHERE email_hash != '' ORDER BY signed_in_at DESC").fetchall()
+                by_hash, index = {}, {}
+                for r in rows:
+                    g = by_hash.get(r["email_hash"])
+                    if g:
+                        g["visits"] += 1
+                        continue
+                    g = by_hash[r["email_hash"]] = {"name": _dec(r["name_enc"]), "email_enc": r["email_enc"],
+                                                    "last_at": r["signed_in_at"], "visits": 1}
+                    k = normalize(g["name"])
+                    if k:
+                        index.setdefault(k, []).append(g)
+                _name_index.update(sig=sig, at=time.monotonic(), map=index)
+            hits = [dict(g) for g in _name_index["map"].get(key, [])]
+    return [{"email": _dec(g["email_enc"]), "name": g["name"], "last_at": g["last_at"], "visits": g["visits"]}
+            for g in hits]
 
 
 def migrate_json(json_path):

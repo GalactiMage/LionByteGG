@@ -1223,6 +1223,8 @@ def api_arena_save_config():
             sg["ban_message"] = _clean_str(d["ban_message"], 160)
         if "name_match" in d:
             sg["name_match"] = bool(d["name_match"])
+        if "autofill" in d:
+            sg["autofill"] = bool(d["autofill"])
         cfg["signin_guard"] = sg
     if "wellness" in data and isinstance(data["wellness"], dict):
         wc = dict(cfg.get("wellness") or {})

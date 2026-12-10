@@ -2199,7 +2199,8 @@ def api_arena_kiosk_book():
     the arena check-in. Play time is unlimited — the PC frees when they log out."""
     from .arena_kiosk import _arena_kiosk_cfg, _clean_str, load_arena_config
     from .bookings import _booking_kiosk_overlay, _booking_upcoming_today
-    from .arena_public import _arena_name_check, _arena_name_mismatch_response, _signin_guard, _blocked_reason
+    from .arena_public import (_arena_name_check, _arena_name_mismatch_response, _signin_guard, _blocked_reason,
+                               _af_mask, _kiosk_email, _kiosk_pick_used, _pick_expired_response)
     cfg = load_arena_config()
     data = request.get_json(silent=True) or {}
     kid = _clean_str(data.get("kioskId") or data.get("kiosk_id") or "kiosk-1", 40)
@@ -2209,12 +2210,15 @@ def api_arena_kiosk_book():
     first = _clean_str(data.get("firstName") or data.get("first_name"), 60)
     last = _clean_str(data.get("lastName") or data.get("last_name"), 60)
     name = _clean_str(data.get("name"), 120) or (first + " " + last).strip()
-    email = _clean_str(data.get("email"), 120).lower()
+    email = _kiosk_email(data, kid)
+    picked = _kiosk_pick_used(data)
 
     if not machine_uuid:
         return jsonify({"success": False, "error": "Please select a PC first."}), 400
     if not name:
         return jsonify({"success": False, "error": "Please enter your full name."}), 400
+    if picked and not email:
+        return _pick_expired_response()
     if cfg.get("require_email", True):
         domains = [d.lower().lstrip("@") for d in (cfg.get("email_domains") or [])]
         if not email or (domains and not any(email.endswith("@" + d) for d in domains)):
@@ -2279,6 +2283,8 @@ def api_arena_kiosk_book():
     log_activity("arena_pc_reserve", "arena",
                  f"{name} reserved {machine_name} via {kcfg.get('label') or kid}")
     record["returning"] = returning
+    if picked:      # the kiosk never gets the real address back
+        record["email"] = _af_mask(email)
     return jsonify({
         "success": True,
         "record": record,
