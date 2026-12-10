@@ -1,0 +1,169 @@
+{# Kiosk look: sizes every student-facing screen to the kiosk's display (both kiosks).
+   The screens were built for a 640px-wide column, so on a tall portrait display the text was
+   tiny and half the screen was empty. --u is 1% of a 1080x1920 kiosk and scales with the screen.
+   Styles only, included last. Remove the include to go back to the old sizes. #}
+<style>
+@media (orientation:portrait) and (min-width:700px) {
+  :root { --u:min(1vw,.5625vh); --text-muted:#858BA6; }
+  .card-wrap { max-width:min(88vw, calc(var(--u) * 84)); }
+
+  /* corners */
+  .kiosk-id { font-size:calc(var(--u) * 1.35); }
+  .kiosk-id .clock { font-size:calc(var(--u) * 2); }
+
+  /* ── start screen ── */
+  #attractPanel .attract-wrap { width:100% !important; padding:0 !important; gap:calc(var(--u) * 3) !important; }
+  #attractPanel .ak-emblem { width:calc(var(--u) * 21); height:calc(var(--u) * 21); margin-bottom:calc(var(--u) * .6); }
+  #attractPanel .attract-eyebrow { font-size:calc(var(--u) * 1.7) !important; }
+  #attractPanel .attract-title { font-size:calc(var(--u) * 11.6) !important; }
+  #attractPanel .ak-chip { font-size:calc(var(--u) * 1.9); padding:calc(var(--u) * 1.05) calc(var(--u) * 2); }
+  #attractPanel .attract-avail { padding:calc(var(--u) * 2.6) calc(var(--u) * 5) calc(var(--u) * 3); column-gap:calc(var(--u) * 1.6); border-radius:calc(var(--u) * 2.6); min-width:calc(var(--u) * 44); box-sizing:border-box; }
+  #attractPanel .attract-avail .n { font-size:calc(var(--u) * 13) !important; }
+  #attractPanel .attract-avail .of { font-size:calc(var(--u) * 3.6); }
+  #attractPanel .attract-avail .lbl { font-size:calc(var(--u) * 2) !important; margin-top:0; }
+  #attractPanel .attract-avail .ak-meter { height:calc(var(--u) * 1); margin-top:calc(var(--u) * .6); }
+  #attractPanel .attract-room { font-size:calc(var(--u) * 2.8) !important; padding:calc(var(--u) * 1.5) calc(var(--u) * 3.4); }
+  #attractPanel .attract-signin { font-size:calc(var(--u) * 3) !important; padding:calc(var(--u) * 2.7) calc(var(--u) * 6.4) !important; }
+  #attractPanel .attract-cta { gap:calc(var(--u) * 4) !important; width:100%; }
+  #attractPanel .ak-steps { display:grid; grid-template-columns:repeat(3, 1fr); gap:calc(var(--u) * 1.4); width:100%; }
+  #attractPanel .ak-step { padding:calc(var(--u) * 1.5); gap:calc(var(--u) * 1.3); border-radius:calc(var(--u) * 1.8); width:auto; }
+  #attractPanel .ak-step .k { width:calc(var(--u) * 4.2); height:calc(var(--u) * 4.2); font-size:calc(var(--u) * 2); border-radius:calc(var(--u) * 1.2); }
+  #attractPanel .ak-step .t { font-size:calc(var(--u) * 1.6); }
+  body.scan-kiosk #attractPanel .ak-steps { display:none; }
+  #attractPanel .ak-full { width:100%; padding:calc(var(--u) * 4) calc(var(--u) * 3); border-radius:calc(var(--u) * 3); }
+  #attractPanel .ak-full-h { font-size:calc(var(--u) * 11.4); }
+  #attractPanel .ak-full-p { font-size:calc(var(--u) * 2.5); margin-top:calc(var(--u) * 1.8); }
+  #attractPanel .ak-full-n { margin-top:calc(var(--u) * 2); }
+  #attractPanel .ak-full-n span { font-size:calc(var(--u) * 1.8); padding:calc(var(--u) * .8) calc(var(--u) * 1.8); }
+  #attractPanel.pcs-full .attract-title { font-size:calc(var(--u) * 7.4) !important; }
+  #attractPanel.pcs-full .ak-emblem { width:calc(var(--u) * 16); height:calc(var(--u) * 16); }
+
+  /* ── "What brings you in today?" : an even 2 x 2 ── */
+  #choosePanel .choose-h { font-size:calc(var(--u) * 6); }
+  #choosePanel .choose-sub { font-size:calc(var(--u) * 2.2); margin-bottom:calc(var(--u) * 4.4); }
+  #choosePanel .choose-cards { display:grid; grid-template-columns:1fr 1fr; gap:calc(var(--u) * 2.2); width:min(88vw, calc(var(--u) * 84)); max-width:none; }
+  #choosePanel .choose-card { width:100%; min-height:calc(var(--u) * 33); justify-content:center; padding:calc(var(--u) * 3) calc(var(--u) * 2); gap:calc(var(--u) * 1.7); border-radius:calc(var(--u) * 3); }
+  #choosePanel .choose-card:last-child:nth-child(odd) { grid-column:1 / -1; min-height:calc(var(--u) * 24); }
+  #choosePanel .choose-ico { width:calc(var(--u) * 12.5); height:calc(var(--u) * 12.5); font-size:calc(var(--u) * 6.6); border-radius:calc(var(--u) * 3.2); }
+  #choosePanel .choose-card .t { font-size:calc(var(--u) * 3.2); }
+  #choosePanel .choose-card .d { font-size:calc(var(--u) * 1.9); }
+  #choosePanel .choose-card .cs-tag { font-size:calc(var(--u) * 1.7) !important; }
+  #choosePanel .closing-soon-note { font-size:calc(var(--u) * 2); }
+  #choosePanel .kbtn { font-size:calc(var(--u) * 2.3); padding:calc(var(--u) * 2) calc(var(--u) * 5); border-radius:calc(var(--u) * 1.8); }
+
+  /* ── sign-in form ── */
+  #formPanel { padding:calc(var(--u) * 4.4) calc(var(--u) * 5); border-radius:calc(var(--u) * 3); }
+  #formPanel .entry-badge { width:calc(var(--u) * 7); height:calc(var(--u) * 7); border-radius:calc(var(--u) * 2.1); margin-bottom:calc(var(--u) * 1.6); }
+  #formPanel .entry-badge svg { width:48%; height:48%; }
+  #formPanel .eyebrow { font-size:calc(var(--u) * 1.6); margin-bottom:calc(var(--u) * 1); }
+  #formPanel h1 { font-size:calc(var(--u) * 4.2); }
+  #formPanel .sub { font-size:calc(var(--u) * 2); margin-bottom:calc(var(--u) * 2.2); }
+  #formPanel .lang-toggle { display:flex; width:max-content; margin:0 auto calc(var(--u) * 1.6); }
+  #formPanel .lang-opt { font-size:calc(var(--u) * 1.6); padding:calc(var(--u) * .8) calc(var(--u) * 2.2); }
+  #formPanel .banner { font-size:calc(var(--u) * 1.8); }
+  #formPanel .banner.show { max-height:calc(var(--u) * 14); }
+  #formPanel .form-pc-hint { font-size:calc(var(--u) * 1.9); }
+  #formPanel .form-nav-row { margin-bottom:calc(var(--u) * 2); gap:calc(var(--u) * 1.2); }
+  #formPanel .form-nav-btn { font-size:calc(var(--u) * 1.75); padding:calc(var(--u) * 1.1) calc(var(--u) * 2.4); border-radius:calc(var(--u) * 1.4); border-color:var(--border-strong); }
+  #checkinForm { gap:calc(var(--u) * 1.7); }
+  #checkinForm .field { gap:calc(var(--u) * .8); }
+  #checkinForm .field label { font-size:calc(var(--u) * 1.75); font-weight:600; color:var(--text-secondary); }
+  #checkinForm .field input[type="text"] { height:calc(var(--u) * 7.6); font-size:calc(var(--u) * 2.3); padding-left:calc(var(--u) * 6.6); border-radius:calc(var(--u) * 1.9); }
+  #checkinForm .inputwrap svg { width:calc(var(--u) * 2.4); height:calc(var(--u) * 2.4); left:calc(var(--u) * 2.4); }
+  #checkinForm .field-hint { font-size:calc(var(--u) * 1.5); }
+  #checkinForm .errmsg { font-size:calc(var(--u) * 1.7); }
+  #checkinForm .agree { padding:calc(var(--u) * 1.9) calc(var(--u) * 2.2); gap:calc(var(--u) * 1.7); border-radius:calc(var(--u) * 1.9); align-items:center; }
+  #checkinForm .agree .agreetext { font-size:calc(var(--u) * 1.75); line-height:1.45; }
+  #checkinForm .checkbox { width:calc(var(--u) * 3.6); height:calc(var(--u) * 3.6); border-radius:calc(var(--u) * 1); border-color:var(--border-strong); margin-top:0; }
+  #checkinForm .checkbox svg { width:62%; height:62%; }
+  #checkinForm .submit { height:calc(var(--u) * 8); font-size:calc(var(--u) * 2.4); border-radius:calc(var(--u) * 2.1); }
+  #formPanel .af-h { font-size:calc(var(--u) * 1.8); }
+  #formPanel .af-av { width:calc(var(--u) * 5); height:calc(var(--u) * 5); font-size:calc(var(--u) * 1.9); }
+  #formPanel .af-tx b { font-size:calc(var(--u) * 2.1); }
+  #formPanel .af-tx small { font-size:calc(var(--u) * 1.8); }
+  #formPanel .af-go { font-size:calc(var(--u) * 1.8); padding:calc(var(--u) * 1.2) calc(var(--u) * 2); }
+  #formPanel .af-foot, #formPanel .af-tag { font-size:calc(var(--u) * 1.55); }
+
+  /* ── PC map: the full width of the screen, with seat numbers you can read ── */
+  #pcPickerPanel, #pcSuccessPanel { width:96vw; }
+  #pcPickerPanel .pcpick { max-width:none; height:auto; padding:0 1vw; }
+  #pcPickerPanel .pcpick-grid { flex:none; overflow:visible; }
+  #pcPickerPanel .pcpick-top { margin-bottom:calc(var(--u) * 2.6); }
+  #pcPickerPanel .pcpick-head { text-align:left; }
+  #pcPickerPanel .pcpick-head h2 { font-size:calc(var(--u) * 4.4); }
+  #pcPickerPanel .pcpick-sub { font-size:calc(var(--u) * 2); margin-top:calc(var(--u) * .6); }
+  #pcPickerPanel .pcpick-legend { font-size:calc(var(--u) * 1.6); gap:calc(var(--u) * 1.7); }
+  #pcPickerPanel .pcpick-full { font-size:calc(var(--u) * 2); }
+  #pcPickerPanel .pcpick-foot { margin-top:calc(var(--u) * 3); }
+  #pcPickerPanel .kbtn { font-size:calc(var(--u) * 2.5); padding:calc(var(--u) * 2.2) calc(var(--u) * 5); border-radius:calc(var(--u) * 1.9); }
+  #pcPickerPanel .arena-map, #pcSuccessPanel .arena-map { max-width:none; padding:calc(var(--u) * 3) calc(var(--u) * 3) calc(var(--u) * 2); }
+  #pcPickerPanel .arena-islands, #pcSuccessPanel .arena-islands { --seat:calc((100cqw - 190px) / 10); gap:calc(var(--u) * 1.4); }
+  #pcPickerPanel .arena-islands .pc-seat { height:calc(var(--seat) * 1.3); }
+  #pcPickerPanel .arena-front { margin-top:calc(var(--u) * 3); padding-top:calc(var(--u) * 3); }
+  #pcPickerPanel .arena-tv { height:24%; }
+  #pcPickerPanel .arena-island .isl-cap, #pcSuccessPanel .arena-island .isl-cap { font-size:calc(var(--u) * 1.6); }
+  .pc-seat.in-use .s-num { opacity:.95; }
+  .pc-seat.in-use::after { font-size:calc(var(--seat) * .95); opacity:.3; text-shadow:none; }
+  .pc-seat.available { border-color:rgba(52,211,153,.95); color:#fff; background:linear-gradient(165deg, rgba(52,211,153,.5), rgba(52,211,153,.16)); box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 0 22px rgba(52,211,153,.34); }
+  .pc-seat.in-use { border-color:rgba(232,90,80,.38); }
+
+  /* ── success screens ── */
+  #successPanel .unlock-hero, #pcSuccessPanel .unlock-hero { width:calc(var(--u) * 15); height:calc(var(--u) * 15); margin-bottom:calc(var(--u) * 1); }
+  #successPanel .uh-check, #pcSuccessPanel .uh-check { width:calc(var(--u) * 14); height:calc(var(--u) * 14); }
+  #successPanel .uh-ring, #pcSuccessPanel .uh-ring { width:calc(var(--u) * 12); height:calc(var(--u) * 12); }
+  #successPanel .status-badge { font-size:calc(var(--u) * 1.6); padding:calc(var(--u) * .8) calc(var(--u) * 1.8); margin-bottom:calc(var(--u) * 2.4); }
+  #successPanel .status-badge svg { width:calc(var(--u) * 1.6); height:calc(var(--u) * 1.6); }
+  #successPanel .welcome-label { font-size:calc(var(--u) * 2.8); }
+  #successPanel h2 { font-size:calc(var(--u) * 10.5); line-height:1.1; }
+  #successPanel .arena-line { font-size:calc(var(--u) * 2.4); }
+  #successPanel .divider { margin:calc(var(--u) * 3.4) 0 calc(var(--u) * 3); width:calc(var(--u) * 14); }
+  #successPanel .enterline { font-size:calc(var(--u) * 2.6); font-weight:700; color:var(--text-primary); margin-bottom:calc(var(--u) * 3); }
+  #successPanel .arrows svg { width:calc(var(--u) * 6); height:calc(var(--u) * 3.5); }
+  #pcSuccessPanel .pcs2-wrap { max-width:none; padding:0 1vw; gap:calc(var(--u) * 1.2); }
+  #pcSuccessPanel .pcs2-badge { font-size:calc(var(--u) * 1.8); }
+  #pcSuccessPanel .pcs2-title { font-size:calc(var(--u) * 5.6); }
+  #pcSuccessPanel .pcs2-pill { font-size:calc(var(--u) * 3.4); padding:calc(var(--u) * 1.1) calc(var(--u) * 4); border-radius:calc(var(--u) * 1.8); }
+  #pcSuccessPanel .pcs2-map { margin-top:calc(var(--u) * 2); }
+  #pcSuccessPanel .pcs2-hint { font-size:calc(var(--u) * 2.1); color:var(--text-secondary); margin-top:calc(var(--u) * 1.8); }
+
+  /* ── booking code ── */
+  #bookingPanel .bk-wrap { width:min(88vw, calc(var(--u) * 84)); gap:calc(var(--u) * 2); }
+  #bookingPanel h2 { font-size:calc(var(--u) * 5.2); }
+  #bookingPanel .bk-sub, #bookingPanel .bk-msg { font-size:calc(var(--u) * 2.1); max-width:none; }
+  #bookingPanel .bk-sub { margin-top:calc(var(--u) * -1); }
+  #bookingPanel .bk-boxes { gap:calc(var(--u) * 1.3); margin:calc(var(--u) * 1.6) 0; }
+  #bookingPanel .bk-box { width:calc(var(--u) * 8.6); height:calc(var(--u) * 10.6); font-size:calc(var(--u) * 5.4); border-radius:calc(var(--u) * 1.7); }
+  #bookingPanel .bk-pad, #bookingPanel .bk-row { width:calc(var(--u) * 52); gap:calc(var(--u) * 1.4); }
+  #bookingPanel .bk-pad button { height:calc(var(--u) * 9); font-size:calc(var(--u) * 3.6); border-radius:calc(var(--u) * 2); }
+  #bookingPanel .bk-pad button.fn { font-size:calc(var(--u) * 2.1); }
+  #bookingPanel .bk-row .kbtn { font-size:calc(var(--u) * 2.3); padding:calc(var(--u) * 2.1); }
+
+  /* ── closed screen ── */
+  #closedPanel h2 { font-size:calc(var(--u) * 6) !important; }
+  #closedPanel .cs-caption { font-size:calc(var(--u) * 1.5); }
+  #closedPanel .closed-sub { font-size:calc(var(--u) * 2.2); margin-top:calc(var(--u) * 1); }
+  #closedPanel .icon-ring { width:calc(var(--u) * 14); height:calc(var(--u) * 14); }
+  #closedPanel .icon-circle { width:calc(var(--u) * 10); height:calc(var(--u) * 10); }
+  #closedPanel .icon-circle svg { width:46%; height:46%; }
+  #closedPanel .closed-schedule { max-width:calc(var(--u) * 54); gap:calc(var(--u) * .9); }
+  #closedPanel .cs-row { padding:calc(var(--u) * 1.4) calc(var(--u) * 2.2); border-radius:calc(var(--u) * 1.5); }
+  #closedPanel .cs-day, #closedPanel .cs-hours { font-size:calc(var(--u) * 2); }
+  #closedPanel .cs-day .cs-tag { font-size:calc(var(--u) * 1.2); }
+
+  /* ── too many tries ── */
+  #lockoutPanel .icon-ring { width:calc(var(--u) * 18); height:calc(var(--u) * 18); margin-bottom:calc(var(--u) * 3); }
+  #lockoutPanel .icon-circle { width:calc(var(--u) * 13); height:calc(var(--u) * 13); }
+  #lockoutPanel .icon-circle svg { width:46%; height:46%; }
+  #lockoutPanel h2.danger-text { font-size:calc(var(--u) * 5); max-width:calc(var(--u) * 70); line-height:1.15; }
+  #lockoutPanel .lockout-sub { font-size:calc(var(--u) * 2.6); color:var(--text-primary); margin:calc(var(--u) * 1.6) 0 calc(var(--u) * 4); }
+  #lockoutPanel .ghost-btn { height:auto; font-size:calc(var(--u) * 2.1); padding:calc(var(--u) * 1.9) calc(var(--u) * 4); border-radius:calc(var(--u) * 1.7); }
+}
+/* Pop-up cards and staff screens: same layout, just bigger on a full-size kiosk. */
+@media (orientation:portrait) and (min-width:1000px) and (min-height:1600px) {
+  #varsityPanel .v-panel, .nmx-ov .nmx-card, .bq-ov .bq-wrap, #adminPanel > *, #adminGatePanel > * { zoom:1.25; }
+}
+/* The hidden error banner still took up space, leaving a gap above the Back button. */
+#formPanel .banner:not(.show) { margin-bottom:0; padding-top:0; padding-bottom:0; border-width:0; }
+/* A blinking cursor, so students can see where they're typing. */
+.field input[type="text"] { caret-color:var(--gold-bright); }
+</style>

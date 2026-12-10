@@ -2212,7 +2212,7 @@ def api_arena_kiosk_book():
     from .arena_kiosk import _arena_kiosk_cfg, _clean_str, load_arena_config
     from .bookings import _booking_kiosk_overlay, _booking_upcoming_today
     from .arena_public import (_arena_name_check, _arena_name_mismatch_response, _signin_guard, _blocked_reason,
-                               _af_mask, _kiosk_email, _kiosk_pick_used, _pick_expired_response)
+                               _af_mask, _kiosk_email, _kiosk_pick_used, _kiosk_visit, _pick_expired_response)
     cfg = load_arena_config()
     data = request.get_json(silent=True) or {}
     kid = _clean_str(data.get("kioskId") or data.get("kiosk_id") or "kiosk-1", 40)
@@ -2301,6 +2301,7 @@ def api_arena_kiosk_book():
         "success": True,
         "record": record,
         "returning": returning,
+        "visit": _kiosk_visit(email),
         "machine_name": machine_name,
         "hold_minutes": max(1, min(120, int(load_arena_config().get("pc_hold_minutes", KIOSK_HOLD_MINUTES)))),
     })
@@ -3105,6 +3106,7 @@ def api_arena_varsity_checkin():
     to unlock — JV can pick any Island station but not Stage (Stage stays
     Varsity-only, enforced below)."""
     from .arena_kiosk import _arena_kiosk_cfg, _clean_str, load_arena_config
+    from .arena_public import _kiosk_visit
     cfg = load_arena_config()
     if not cfg.get("varsity_checkin", False):
         return jsonify({"success": False, "error": "Team Check-In is not available right now."}), 403
@@ -3190,6 +3192,7 @@ def api_arena_varsity_checkin():
         "success": True,
         "record": record,
         "returning": returning,
+        "visit": _kiosk_visit(email),
         "name": name,
         "first_name": first,
         "tier": tier,

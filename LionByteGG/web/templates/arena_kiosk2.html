@@ -1372,7 +1372,7 @@
     set('.agreetext', (LANG === 'en' && SRV_RULES) ? SRV_RULES : T('agree'));
     const bl = document.getElementById('btnLabel');
     if (bl){ const svg = bl.querySelector('svg'); bl.textContent = T('sign_in'); if (svg) bl.appendChild(svg); }
-    set('#successPanel .welcome-label', T('welcome'));
+    if (!document.querySelector('#successPanel.show')) set('#successPanel .welcome-label', T('welcome'));   // the 5 s refresh mustn't undo "Welcome back"
     set('#successPanel .arena-line', T('arena_line'));
     const _en = document.getElementById('successEnter'); if (_en) _en.textContent = T('enter');
     document.querySelectorAll('.lang-opt').forEach(o => o.classList.toggle('active', o.dataset.lang === LANG));
@@ -1864,6 +1864,7 @@
   // Reset the kiosk back to the start (auto-timer + tap-to-dismiss).
   let _resetTimer = null;
   function _doKioskReset(){
+    try { form.querySelectorAll('.err').forEach(e => e.classList.remove('err')); form.querySelectorAll('.errmsg').forEach(e => { e.textContent = ''; }); } catch(e){}   // no leftover red boxes for the next student
     if (_resetTimer){ clearTimeout(_resetTimer); _resetTimer = null; }
     try { setAttempts(0); } catch(e){}
     try { form.reset(); } catch(e){}
@@ -2044,7 +2045,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     }).then(r => r.json())
-      .then(d => ({ ok: !!d.success, error: d.error, reason: d.reason, returning: !!d.returning }))
+      .then(d => ({ ok: !!d.success, error: d.error, reason: d.reason, returning: !!d.returning, visit: d.visit || null }))
       .catch(() => ({ ok: false, error: 'network' }));
   }
 
@@ -2111,14 +2112,15 @@
     }
 
     successName.textContent = payload.firstName;
-    const _wl = document.querySelector('#successPanel .welcome-label'); if (_wl) _wl.textContent = T('welcome');
     const _sEnter = document.getElementById('successEnter'); if (_sEnter) _sEnter.textContent = T('enter');
     const _sMach = document.getElementById('successMachine'); if (_sMach) _sMach.style.display = 'none';
     const _hv = document.getElementById('unlockHeroVisit');
     // Don't start the auto-reset countdown (or play the unlock animation/sound) until
     // any disclaimer has actually been dismissed — otherwise the kiosk could reset
     // itself while the student is still reading it, cutting the success screen short.
-    await _arenaRunDisclaimers(payload.email, KIOSK_CONFIG.id, () => {
+    await _arenaRunDisclaimers(payload.email, KIOSK_CONFIG.id, async () => {
+      await _visitMilestone(res.visit, payload.firstName);
+      const _wl = document.querySelector('#successPanel .welcome-label'); if (_wl) _wl.textContent = T(res.visit && res.visit.n > 1 ? 'welcome_back' : 'welcome');
       if (_hv){ _hv.classList.remove('go'); void _hv.offsetWidth; _hv.classList.add('go'); }
       setPanelVisibility('success');
       if (_resetTimer) clearTimeout(_resetTimer);
@@ -2126,6 +2128,11 @@
       playWelcomeSound();
     });
   });
+
+  // Visit number + rank for the success screen; on a milestone, the celebration plays first.
+  async function _visitMilestone(visit, firstName){
+    try { if (window.KioskMilestone) await KioskMilestone.show(visit, firstName); } catch (e) {}
+  }
 
   // ── Sign-in disclaimers: fetched right after a successful check-in, shown one
   // at a time before the success screen. Required ones must be accepted; optional
@@ -2222,7 +2229,8 @@
     btn.disabled = false; btn.innerHTML = _btnHtml;
     closeVarsity();
     // Show the success screen with a team-check-in flavour (tier-aware label).
-    await _arenaRunDisclaimers(email, KIOSK_CONFIG.id, () => {
+    await _arenaRunDisclaimers(email, KIOSK_CONFIG.id, async () => {
+      await _visitMilestone(d.visit, d.first_name || first);
       successName.textContent = d.first_name || first;
       const _wl = document.querySelector('#successPanel .welcome-label'); if (_wl) _wl.textContent = d.tier === 'jv' ? 'JV' : 'Varsity';
       const _sEnter = document.getElementById('successEnter'); if (_sEnter) _sEnter.textContent = 'After-hours access granted';
@@ -2250,6 +2258,8 @@
 {% include '_arena_kiosk_booking_qr.html' %}
 {% include '_arena_kiosk_idle.html' %}
 {% include '_arena_kiosk_attract.html' %}
+{% include '_arena_kiosk_milestone.html' %}
+{% include '_arena_kiosk_look.html' %}
 <script>
   // 30 s of no touches on any screen past the start screen -> back to the start.
   KioskIdle.register({

@@ -11,7 +11,7 @@ import uuid
 
 import arena_db
 
-from .core import api_perm_required, app, DATA_DIR, has_perm, _is_full_access_user, log_activity
+from .core import api_perm_required, app, DATA_DIR, has_perm, _is_full_access_user, log_activity, logger
 from .ggleap import (
     _arena_pc_holds, _arena_push_system_event, _fetch_ggleap_status, _ggleap_set_screen_lock,
     _pc_human_unlocked, _pc_kiosk_unlocked, _pc_session_ended, _pc_we_locked,
@@ -552,6 +552,17 @@ def api_arena_kiosk_help_dismiss(kid):
     return jsonify({"success": True})
 
 
+def _kiosk_visit(email):
+    """Visit number for the kiosk's milestone screen: {"n": 25, "first_today": True}, or None.
+    Call right after the sign-in is saved. Never allowed to get in the way of a check-in."""
+    try:
+        v = arena_db.visit_stats(email) if email else None
+        return {"n": v["n"], "first_today": v["today"] <= 1} if v and v["n"] else None
+    except Exception as e:
+        logger.warning(f"[KIOSK] visit count failed: {e}")
+        return None
+
+
 @app.route('/api/arena/signin', methods=['POST'])
 def api_arena_signin():
     """Public: log a visitor entering the arena from a kiosk."""
@@ -611,7 +622,7 @@ def api_arena_signin():
     record["returning"] = returning
     if picked:      # the kiosk never gets the real address back
         record["email"] = _af_mask(email)
-    return jsonify({"success": True, "record": record, "returning": returning})
+    return jsonify({"success": True, "record": record, "returning": returning, "visit": _kiosk_visit(email)})
 
 
 @app.route('/api/arena/manual-signin', methods=['POST'])

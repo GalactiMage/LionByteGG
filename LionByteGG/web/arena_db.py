@@ -572,6 +572,20 @@ def get_visits(email, limit=50):
     return [_row_to_dict(r) for r in rows]
 
 
+def visit_stats(email):
+    """Visit count for the kiosk milestones: {"n": days visited, "today": sign-ins today}.
+    Several sign-ins on one day are one visit. Uses the email hash only (nothing decrypted)."""
+    h = _email_hash(email)
+    if not h:
+        return None
+    with get_db() as conn:
+        r = conn.execute(
+            "SELECT COUNT(DISTINCT day) AS n, SUM(CASE WHEN day=? THEN 1 ELSE 0 END) AS today FROM signins WHERE email_hash=?",
+            (datetime.now().strftime("%Y-%m-%d"), h),
+        ).fetchone()
+    return {"n": r["n"] or 0, "today": r["today"] or 0}
+
+
 def add_note(email, name, note, note_type="general", author=""):
     """Attach a note to a student (keyed by email)."""
     nid = uuid.uuid4().hex

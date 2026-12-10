@@ -1862,7 +1862,7 @@
     if (bl){ const svg = bl.querySelector('svg'); bl.childNodes[0] && (bl.childNodes[0].nodeValue = ''); bl.textContent = T('sign_in'); if (svg) bl.appendChild(svg); }
     set('#formBackBtn', T('back'));
     set('#formStartOverBtn', T('start_over'));
-    set('#successPanel .welcome-label', T('welcome'));
+    if (!document.querySelector('#successPanel.show')) set('#successPanel .welcome-label', T('welcome'));   // the 5 s refresh mustn't undo "Welcome back"
     set('#successPanel .arena-line', T('arena_line'));
     // Language toggle active state
     document.querySelectorAll('.lang-opt').forEach(o => o.classList.toggle('active', o.dataset.lang === LANG));
@@ -2572,7 +2572,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     }).then(r => r.json())
-      .then(d => ({ ok: !!d.success, error: d.error, reason: d.reason, returning: !!d.returning }))
+      .then(d => ({ ok: !!d.success, error: d.error, reason: d.reason, returning: !!d.returning, visit: d.visit || null }))
       .catch(() => ({ ok: false, error: 'network' }));
   }
 
@@ -2653,11 +2653,17 @@
   // sign-in disclaimers first, then the "you're all set" screen + sound. Guarantees
   // the success animation always runs no matter which entry path was used.
   async function _finishCheckin(payload, res, isPc, machineUuid){
-    await _arenaRunDisclaimers(payload.email, KIOSK_CONFIG.id, () => {
+    await _arenaRunDisclaimers(payload.email, KIOSK_CONFIG.id, async () => {
       if (isPc && machineUuid) _arenaUnlockStation(machineUuid);
+      await _visitMilestone(res.visit, payload.firstName);
       try { _showBookingSuccess(payload, res, isPc); } catch (e) {}
+      try { if (res.onShown) res.onShown(); } catch (e) {}
       try { playWelcomeSound(); } catch (e) {}
     });
+  }
+  // Visit number + rank for the success screen; on a milestone, the celebration plays first.
+  async function _visitMilestone(visit, firstName){
+    try { if (window.KioskMilestone) await KioskMilestone.show(visit, firstName); } catch (e) {}
   }
 
   // Physically unlocks the reserved station — deliberately only ever called after
@@ -2739,7 +2745,7 @@
       } catch(e){ setPanelVisibility('pcSuccess'); }
     } else {
       successName.textContent = payload.firstName;
-      const _wl = document.querySelector('#successPanel .welcome-label'); if (_wl) _wl.textContent = T('welcome');
+      const _wl = document.querySelector('#successPanel .welcome-label'); if (_wl) _wl.textContent = T(res.visit && res.visit.n > 1 ? 'welcome_back' : 'welcome');
       const _sEnter = document.getElementById('successEnter'); if (_sEnter) _sEnter.textContent = T('enter');
       const _sMach = document.getElementById('successMachine'); if (_sMach) _sMach.style.display = 'none';
       const _hv = document.getElementById('unlockHeroVisit'); if (_hv){ _hv.classList.remove('go'); void _hv.offsetWidth; _hv.classList.add('go'); }
@@ -2895,6 +2901,7 @@
   // Reset the kiosk back to the start (used by the auto-timer and tap-to-dismiss).
   let _pcResetTimer = null;
   function _doKioskReset(){
+    try { form.querySelectorAll('.err').forEach(e => e.classList.remove('err')); form.querySelectorAll('.errmsg').forEach(e => { e.textContent = ''; }); } catch(e){}   // no leftover red boxes for the next student
     if (_pcResetTimer){ clearTimeout(_pcResetTimer); _pcResetTimer = null; }
     try { setAttempts(0); } catch(e){}
     try { form.reset(); } catch(e){}
@@ -3002,7 +3009,7 @@
       })
     }).then(r => r.json())
       .then(d => ({ ok: !!d.success, error: d.error, reason: d.reason, booking_at: d.booking_at, restart_at: d.restart_at, restart_minutes: d.restart_minutes,
-                    machine_name: d.machine_name, hold_minutes: d.hold_minutes, code: d.code, returning: !!d.returning }))
+                    machine_name: d.machine_name, hold_minutes: d.hold_minutes, code: d.code, returning: !!d.returning, visit: d.visit || null }))
       .catch(() => ({ ok:false, error:'network' }));
   }
 
@@ -3296,8 +3303,9 @@
     cont.disabled = false; cont.textContent = 'Continue →';
     if (!d.success){ showPickBanner(d.error || 'Could not reserve that station. Please pick another.'); _selectedMachine = null; loadPcs(); return; }
     _varsityActive = false;
-    await _arenaRunDisclaimers(_varsityIdentity.email, KIOSK_CONFIG.id, () => {
+    await _arenaRunDisclaimers(_varsityIdentity.email, KIOSK_CONFIG.id, async () => {
       _arenaUnlockStation(_machineUuid);
+      await _visitMilestone(d.visit, d.first_name);
       try { showVarsityPcSuccess(d); } catch (e) {}
     }, _varsityIdentity.tier);
   }
@@ -3406,15 +3414,17 @@
     _intent = 'pc';
     _selectedMachine = { uuid: d.machine_uuid, name: d.machine_name };
     const payload = { firstName: d.name, lastName: '', email: d.email || '' };
-    const res = { ok: true, machine_name: d.machine_name, hold_minutes: null };
+    const res = { ok: true, machine_name: d.machine_name, hold_minutes: null, visit: d.visit || null };
+    // Booking-specific wording, set once the "You're all set" screen is actually up.
+    res.onShown = () => {
+      const _h = document.getElementById('pcsHint');
+      if (_h) _h.textContent = d.occupied
+        ? 'Someone is still on your station — the front desk has been alerted and will help you.'
+        : 'Booked until ' + d.until + ' — follow the gold path and log in.';
+      const _lbl = document.getElementById('unlockLabel');
+      if (_lbl) setTimeout(() => { _lbl.textContent = 'Booking Confirmed'; }, 950);
+    };
     await _finishCheckin(payload, res, true, d.machine_uuid);
-    // Booking-specific wording on the "You're all set" screen.
-    const _h = document.getElementById('pcsHint');
-    if (_h) _h.textContent = d.occupied
-      ? 'Someone is still on your station — the front desk has been alerted and will help you.'
-      : 'Booked until ' + d.until + ' — follow the gold path and log in.';
-    const _lbl = document.getElementById('unlockLabel');
-    if (_lbl) setTimeout(() => { _lbl.textContent = 'Booking Confirmed'; }, 950);
   }
   document.getElementById('chooseBooking') && document.getElementById('chooseBooking').addEventListener('click', (e) => { e.stopPropagation(); _bkOpen(); });
   document.getElementById('bkBack').addEventListener('click', (e) => { e.stopPropagation(); setPanelVisibility('choose'); });
@@ -3462,6 +3472,8 @@
 {% include '_arena_kiosk_booking_qr.html' %}
 {% include '_arena_kiosk_idle.html' %}
 {% include '_arena_kiosk_attract.html' %}
+{% include '_arena_kiosk_milestone.html' %}
+{% include '_arena_kiosk_look.html' %}
 <script>
   // 30 s of no touches on any screen past the start screen -> back to the start.
   KioskIdle.register({

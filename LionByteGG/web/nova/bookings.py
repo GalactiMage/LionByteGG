@@ -711,7 +711,7 @@ def _booking_upcoming_today(now_ts=None):
 def api_booking_redeem():
     """Kiosk 'I have a booking': check a code, check the guest in and hold their station.
     The kiosk then runs disclaimers and calls /unlock-station like a normal PC check-in."""
-    from .arena_public import _arena_add_flag
+    from .arena_public import _arena_add_flag, _kiosk_visit
     cfg = load_arena_config()
     b = _booking_cfg(cfg)
     data = request.get_json(silent=True) or {}
@@ -793,7 +793,7 @@ def api_booking_redeem():
     log_activity("arena_booking_checkin", "arena", f"{bk['name']} checked in for their booking on {bk['machine_name']}")
     return jsonify({"success": True, "name": first, "full_name": bk["name"], "email": bk["email"],
                     "machine_name": bk["machine_name"], "machine_uuid": bk["machine_uuid"],
-                    "until": _bk_time_label(bk["end_ts"]), "occupied": occupied})
+                    "until": _bk_time_label(bk["end_ts"]), "occupied": occupied, "visit": _kiosk_visit(bk["email"])})
 
 
 # ---------- Auto-release (runs in the arena state loop) ----------
