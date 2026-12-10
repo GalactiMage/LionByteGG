@@ -4,6 +4,7 @@ Part of Nova (see app.py). Moved here verbatim from the old single app.py."""
 
 from datetime import datetime, timedelta, timezone
 from flask import jsonify, redirect, render_template, request, session
+import os
 import re
 import secrets
 import threading
@@ -14,7 +15,7 @@ import auth_db
 import shift_track_db
 
 from .core import (
-    api_auth_required, api_perm_required, app, has_perm, _is_full_access_user, load_json_file,
+    DATA_DIR, api_auth_required, api_perm_required, app, has_perm, _is_full_access_user, load_json_file,
     log_activity, logger, login_required, page_permission_required, safe_queue_append, save_json_file,
 )
 from .lionshift import (
@@ -502,6 +503,38 @@ def _link_history(name, old, new):
         pass
 
 
+# When Nova first saw each worker in the bot's list (a fallback for the bot's own role_since).
+LS_WORKER_SEEN_FILE = os.path.join(DATA_DIR, "lionshift_worker_seen.json")
+
+
+def _ls_role_since(workers):
+    """{discord_id: ISO time they got the Student Worker role, or None if unknown}.
+    Uses the bot's role_since, else the first time Nova saw them. The first time this runs,
+    everyone already there is marked unknown, so only people added later count as new."""
+    first = not os.path.exists(LS_WORKER_SEEN_FILE)   # (the loader returns {} for a missing file)
+    seen = {} if first else load_json_file(LS_WORKER_SEEN_FILE, {})
+    if not isinstance(seen, dict):
+        seen = {}
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ids = [str(w.get("id") or w.get("discord_id")) for w in workers]
+    new = [i for i in ids if i not in seen]
+    for i in new:
+        seen[i] = None if first else now
+    if first or new:
+        try:
+            save_json_file(LS_WORKER_SEEN_FILE, seen)
+        except Exception:
+            pass
+    return {i: (w.get("role_since") or seen.get(i)) for i, w in zip(ids, workers)}
+
+
+def _ls_cache_updated():
+    try:
+        return datetime.fromtimestamp(os.path.getmtime(LIONSHIFT_WORKERS), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except OSError:
+        return None
+
+
 @app.route('/api/shift/links')
 @api_auth_required
 def api_shift_links():
@@ -514,6 +547,7 @@ def api_shift_links():
     by_did = {l["discord_id"]: l for l in links.values()}
     uname = {u["id"]: u for u in users}
     free_accounts = [u for u in users if u["id"] not in links and not u.get("is_admin")]
+    since = _ls_role_since(workers)
     rows = []
     for w in sorted(workers, key=lambda x: (x.get("name") or "").lower()):
         did = str(w.get("id") or w.get("discord_id"))
@@ -521,6 +555,7 @@ def api_shift_links():
         st = _ls_shift_status(did)
         sug = None if l else _link_suggest(w, free_accounts)
         rows.append({"discord_id": did, "name": w.get("name"), "username": w.get("username"), "avatar_url": w.get("avatar_url"),
+                     "role_since": since.get(did), "joined_at": w.get("joined_at"),
                      "linked_user": ({"id": l["user_id"], "username": (uname.get(l["user_id"]) or {}).get("username"), "display_name": (uname.get(l["user_id"]) or {}).get("display_name"),
                                       "linked_by": l["linked_by"], "linked_at": l["linked_at"]} if l else None),
                      "suggestion": ({"id": sug["id"], "username": sug["username"], "display_name": sug["display_name"]} if sug else None),
@@ -537,7 +572,8 @@ def api_shift_links():
     accounts = [{"id": u["id"], "username": u["username"], "display_name": u["display_name"], "group_name": u.get("group_name"),
                  "is_admin": u.get("is_admin"), "linked_discord": (links.get(u["id"]) or {}).get("discord_id")} for u in users]
     resp = jsonify({"success": True, "workers": rows, "accounts": accounts, "orphans": orphans, "unlinked_student_accounts": sw_unlinked,
-                    "settings": {k: _ls_settings().get(k) for k in ("clockin_enforce_schedule", "clockin_require_link")}, "today": _ls_today()})
+                    "settings": {k: _ls_settings().get(k) for k in ("clockin_enforce_schedule", "clockin_require_link")}, "today": _ls_today(),
+                    "cache_updated": _ls_cache_updated(), "now": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
     resp.headers["Cache-Control"] = "no-store"
     return resp
 

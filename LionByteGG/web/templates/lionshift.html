@@ -1384,6 +1384,90 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
   .aa-row { grid-template-columns:1fr; } .aa-row > i { display:none; }
   .sb-probs { position:fixed; left:16px; right:16px; top:auto; width:auto; }
 }
+/* ═══ v3: shift-type colours, required shift type, add a worker, publish preview ═══ */
+.sx-shift { background-color:color-mix(in srgb, var(--c) 14%, var(--surface)); background-image:linear-gradient(180deg, color-mix(in srgb, var(--c) 10%, transparent), transparent 85%); border-color:color-mix(in srgb, var(--c) 34%, transparent); border-left-width:4px; border-radius:8px; }
+.wk-block.opener { background:rgba(47,182,124,.16); border-color:rgba(47,182,124,.42); color:color-mix(in srgb, #2fb67c 75%, var(--text-primary)); }
+.wk-block.mid { background:rgba(76,141,246,.16); border-color:rgba(76,141,246,.42); color:color-mix(in srgb, #4c8df6 75%, var(--text-primary)); }
+.wk-block.closer { background:rgba(167,139,250,.16); border-color:rgba(167,139,250,.42); color:color-mix(in srgb, #a78bfa 75%, var(--text-primary)); }
+.sx-shift span.ty { color:color-mix(in srgb, var(--c) 60%, var(--text-primary)); font-weight:600; }
+.sx-shift span.ty i { font-size:9.5px; width:12px; margin-right:3px; text-align:center; color:var(--c); }
+.sx-shift.notype { --c:#8b8b96; background:repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 6px, transparent 6px 12px), var(--surface); border-style:dashed; border-left-style:solid; }
+.sx-shift.notype span.ty, .sx-shift.notype span.ty i { color:#f0c06a; }
+.sx-shift.spot-off { opacity:.2; filter:saturate(.3); }
+.sx-shift.spot-off:hover { opacity:.7; }
+.wk-block.notype { background:rgba(139,139,150,.12); border:1.5px dashed rgba(240,192,106,.55); color:#f0c06a; }
+.wk-block.spot-off { opacity:.2; }
+.sb-legend { gap:6px; align-items:center; }
+.sb-lg { height:30px; padding:0 10px 0 9px; border-radius:9px; border:1px solid var(--border); background:var(--surface); cursor:pointer; font:600 12px/1 'Inter', sans-serif; color:var(--text-secondary); transition:border-color .15s, background .15s, opacity .15s; }
+.sb-lg i { width:10px; height:10px; border-radius:3px; }
+.sb-lg em { font-style:normal; font-size:11px; font-weight:700; color:var(--text-muted); font-variant-numeric:tabular-nums; }
+.sb-lg:hover { border-color:color-mix(in srgb, var(--c, #6b6b76) 60%, var(--border)); color:var(--text-primary); }
+.sb-lg.on { border-color:var(--c); background:color-mix(in srgb, var(--c) 15%, var(--surface)); color:var(--text-primary); }
+.sb-lg.on em { color:var(--text-primary); }
+.sb-lg.off { opacity:.55; }
+.sb-lg.need { --c:#e0a13a; cursor:pointer; color:#f0c06a; border-style:dashed; }
+.sb-cby { display:inline-flex; align-items:center; gap:7px; margin-left:4px; font-size:11.5px; font-weight:600; color:var(--text-muted); white-space:nowrap; }
+.sb-cby .seg { display:inline-flex; padding:2px; border:1px solid var(--border); border-radius:9px; background:var(--background-secondary); }
+.sb-cby button { height:24px; padding:0 9px; border:0; border-radius:6px; background:none; color:var(--text-secondary); font:600 11.5px/1 'Inter', sans-serif; cursor:pointer; }
+.sb-cby button.on { background:var(--surface-light, #1d1d23); color:var(--text-primary); box-shadow:0 1px 2px rgba(0,0,0,.35); }
+/* shift type picker in the side panel */
+.wk-edit-panel-head { box-shadow:inset 0 3px 0 var(--tc, transparent); transition:box-shadow .2s; }
+#editTypeBtns { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+#editTypeBtns .wk-type-btn-lg { --tc:#4c8df6; padding:12px 7px 11px; border-radius:12px; border:1.5px solid var(--border); background:var(--background-secondary); color:var(--text-secondary); gap:2px; box-shadow:none; min-width:0; }
+#editTypeBtns .wk-type-btn-lg.opener { --tc:#2fb67c; } #editTypeBtns .wk-type-btn-lg.mid { --tc:#4c8df6; } #editTypeBtns .wk-type-btn-lg.closer { --tc:#a78bfa; }
+#editTypeBtns .type-ico { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color:var(--tc); background:color-mix(in srgb, var(--tc) 15%, transparent); font-size:14px; margin-bottom:6px; transition:all .15s; }
+#editTypeBtns .type-label { color:var(--text-primary); font-size:12.5px; font-weight:700; text-transform:none; letter-spacing:0; }
+#editTypeBtns .type-desc { font-size:10.5px; font-weight:500; color:var(--text-muted); line-height:1.3; }
+#editTypeBtns .wk-type-btn-lg:hover { border-color:color-mix(in srgb, var(--tc) 55%, var(--border)); }
+#editTypeBtns .wk-type-btn-lg.active { border-color:var(--tc); background:color-mix(in srgb, var(--tc) 13%, var(--background-secondary)); box-shadow:0 0 0 3px color-mix(in srgb, var(--tc) 18%, transparent); }
+#editTypeBtns .wk-type-btn-lg.active .type-ico { background:var(--tc); color:#fff; }
+#editTypeBtns.need .wk-type-btn-lg { border-style:dashed; }
+#editTypeBtns.shake { animation:tyShake .42s; }
+@keyframes tyShake { 0%, 100% { transform:none } 20% { transform:translateX(-6px) } 40% { transform:translateX(6px) } 60% { transform:translateX(-4px) } 80% { transform:translateX(3px) } }
+.wk-type-req { margin-left:auto; display:inline-flex; align-items:center; gap:5px; font-size:10px; font-weight:800; letter-spacing:.04em; padding:3px 8px; border-radius:99px; color:#f0c06a; background:rgba(224,161,58,.13); text-transform:none; }
+.wk-type-req i { color:inherit !important; font-size:9px !important; }
+.wk-type-req.ok { color:#5fd39f; background:rgba(47,182,124,.12); }
+.wk-type-err { display:flex; gap:9px; align-items:flex-start; margin-top:10px; padding:10px 12px; border-radius:11px; background:rgba(229,83,75,.1); border:1px solid rgba(229,83,75,.38); color:color-mix(in srgb, #e5534b 70%, var(--text-primary)); font-size:12.5px; line-height:1.45; animation:awFadeIn .2s ease; }
+.wk-type-err[hidden] { display:none; }
+.wk-type-err i { margin-top:2px; }
+@keyframes awFadeIn { from { opacity:0; transform:translateY(-3px) } to { opacity:1; transform:none } }
+/* add a worker */
+.sx-addp { grid-column:1 / -1; padding:8px 12px; background:var(--background-secondary); }
+.sx-addp > div { position:sticky; left:12px; display:inline-flex; align-items:center; gap:12px; max-width:calc(100vw - 120px); }
+.sx-addp button, .wk-wl-add { display:inline-flex; align-items:center; gap:8px; cursor:pointer; font:600 12.5px/1 'Inter', sans-serif; }
+.sx-addp button { height:32px; padding:0 13px; border-radius:9px; border:1px dashed color-mix(in srgb, #e0a13a 55%, var(--border)); background:rgba(224,161,58,.07); color:#f0c06a; white-space:nowrap; }
+.sx-addp button:hover { background:rgba(224,161,58,.14); border-style:solid; }
+.sx-addp small { font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wk-wl-add { width:100%; margin-top:8px; padding:10px 12px; border-radius:11px; border:1px dashed var(--border-light, #2f2f38); background:none; color:var(--text-secondary); }
+.wk-wl-add b { color:#f0c06a; }
+.wk-wl-add:hover { border-color:#e0a13a; background:rgba(224,161,58,.06); }
+/* publish: review everything */
+.pub-tabs { display:flex; gap:4px; padding:3px; border-radius:10px; border:1px solid var(--border); background:var(--background-secondary); margin-bottom:10px; }
+.pub-tabs button { flex:1; height:30px; border:0; border-radius:7px; background:none; color:var(--text-secondary); font:600 12px/1 'Inter', sans-serif; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; }
+.pub-tabs button.on { background:var(--surface-light, #1d1d23); color:var(--text-primary); box-shadow:0 1px 2px rgba(0,0,0,.4); }
+.pub-pv { max-height:440px; overflow:auto; border-radius:10px; border:1px solid var(--border); background:var(--background-secondary); }
+.pub-pv[hidden], #pvDiscord[hidden] { display:none; }
+.pv-g { padding:11px 12px 9px; border-bottom:1px solid var(--border); }
+.pv-g:last-child { border-bottom:0; }
+.pv-gh { display:flex; align-items:center; gap:9px; margin-bottom:6px; min-width:0; }
+.pv-gh .sx-av { width:26px; height:26px; font-size:11px; }
+.pv-gh b { font-size:13px; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pv-gh small { margin-left:auto; font-size:11.5px; color:var(--text-muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pv-gh .pv-day { width:26px; height:26px; border-radius:8px; display:grid; place-items:center; flex-shrink:0; font-size:11px; font-weight:800; color:#f0c06a; background:rgba(224,161,58,.12); }
+.pv-g.open .pv-gh b { color:#f0c06a; }
+.pv-r { display:grid; grid-template-columns:90px 86px minmax(0,1fr); gap:8px; align-items:center; padding:5px 0 5px 9px; margin:3px 0 3px 4px; border-left:3px solid var(--c); font-size:12px; color:var(--text-secondary); }
+.pv-r.day { grid-template-columns:86px minmax(0,1fr) auto; }
+.pv-r b { color:var(--text-primary); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pv-r .who { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-primary); }
+.pv-r .who.none { color:#f0c06a; }
+.pv-x { display:flex; align-items:center; gap:7px; min-width:0; }
+.pv-ty { --c:#8b8b96; display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; color:color-mix(in srgb, var(--c) 65%, var(--text-primary)); background:color-mix(in srgb, var(--c) 16%, transparent); white-space:nowrap; }
+.pv-ty i { font-size:9.5px; }
+.pv-x .rm { font-size:11.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pv-empty { padding:40px 20px; text-align:center; color:var(--text-muted); font-size:13px; }
+.pv-empty i { display:block; font-size:24px; margin-bottom:8px; opacity:.6; }
+@media (max-width:640px) { .pv-r { grid-template-columns:76px 74px minmax(0,1fr); } .pv-x .rm { display:none; } .sb-cby { margin-left:0; } }
+@media (prefers-reduced-motion: reduce) { #editTypeBtns.shake, .wk-type-err { animation:none; } }
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
 {% endblock %}
@@ -1435,6 +1519,7 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
         <div class="sx-weeknav"><button type="button" onclick="calNav(-1)" aria-label="Previous"><i class="fas fa-chevron-left"></i></button><span id="calMonthLabel"></span><button type="button" onclick="calNav(1)" aria-label="Next"><i class="fas fa-chevron-right"></i></button></div>
         <button type="button" class="sx-btn" onclick="goToday()" title="Today (T)">Today</button>
         <select class="sx-sel" id="calSchedFilter" onchange="onSchedFilterChange()" aria-label="Which schedules to show"><option value="-1">All schedules</option></select>
+        <div class="sb-legend" id="wvLegend"></div>
         <span class="sx-sp"></span>
         <button type="button" class="sx-btn" onclick="printSchedule('week')" title="Print this week" aria-label="Print this week"><i class="fas fa-print"></i></button>
         <button type="button" class="sx-btn" onclick="openKeysModal()" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
@@ -1521,6 +1606,7 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
                 <div class="sb-menu" id="sbMenu">
                     <button type="button" onclick="openCopyModal()"><i class="fas fa-copy"></i><span><b>Copy shifts from another schedule</b><small>Same weekdays, same people</small></span></button>
                     <button type="button" onclick="toggleSbMenu(null,false);openShiftModalFromEditor()"><i class="fas fa-plus"></i><span><b>Add a shift with all the details</b><small>Pick the date, time, room and worker</small></span></button>
+                    <button type="button" class="ls-needs-team" onclick="toggleSbMenu(null,false);lsAddWorker()"><i class="fas fa-user-plus"></i><span><b>Add a worker</b><small>Discord role and Nova account, step by step</small></span></button>
                     <button type="button" onclick="openAutoAssign()"><i class="fas fa-user-check"></i><span><b>Fill open shifts</b><small>Suggests who's free, booked least, and under their hour limit</small></span></button>
                     <button type="button" onclick="fillCoverageGaps()"><i class="fas fa-fill-drip"></i><span><b>Cover gaps in arena hours</b><small>Adds open shifts wherever nobody is scheduled</small></span></button>
                     <button type="button" onclick="printSchedule('builder')"><i class="fas fa-print"></i><span><b>Print</b><small>A clean landscape copy for the wall</small></span></button>
@@ -1549,20 +1635,21 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
             <span class="conflict-text" id="panelConflictText"></span>
             <button class="conflict-dismiss" onclick="document.getElementById('panelConflictBanner').style.display='none'">&times;</button>
         </div>
-        <!-- Shift Type -->
+        <!-- Shift Type (starts blank: you always pick it) -->
         <div class="wk-edit-section">
-            <div class="wk-edit-section-title"><i class="fas fa-layer-group"></i> Shift Type</div>
-            <div class="wk-type-btns-lg" id="editTypeBtns">
-                <button class="wk-type-btn-lg opener active" data-type="opener" onclick="setPanelType('opener')">
-                    <span class="type-emoji">🌅</span><span class="type-label">Opener</span>
+            <div class="wk-edit-section-title"><i class="fas fa-layer-group"></i> Shift Type <span class="wk-type-req" id="panelTypeReq">Pick one</span></div>
+            <div class="wk-type-btns-lg" id="editTypeBtns" role="radiogroup" aria-label="Shift type">
+                <button type="button" class="wk-type-btn-lg opener" data-type="opener" onclick="setPanelType('opener')" role="radio" aria-checked="false">
+                    <span class="type-ico"><i class="fas fa-mug-hot"></i></span><span class="type-label">Opener</span><span class="type-desc">Opens up and gets things ready</span>
                 </button>
-                <button class="wk-type-btn-lg mid" data-type="mid" onclick="setPanelType('mid')">
-                    <span class="type-emoji">☀️</span><span class="type-label">Mid-Shift</span>
+                <button type="button" class="wk-type-btn-lg mid" data-type="mid" onclick="setPanelType('mid')" role="radio" aria-checked="false">
+                    <span class="type-ico"><i class="fas fa-sun"></i></span><span class="type-label">Mid-Shift</span><span class="type-desc">Keeps things running midday</span>
                 </button>
-                <button class="wk-type-btn-lg closer" data-type="closer" onclick="setPanelType('closer')">
-                    <span class="type-emoji">🌙</span><span class="type-label">Closer</span>
+                <button type="button" class="wk-type-btn-lg closer" data-type="closer" onclick="setPanelType('closer')" role="radio" aria-checked="false">
+                    <span class="type-ico"><i class="fas fa-moon"></i></span><span class="type-label">Closer</span><span class="type-desc">Closes up at the end of the day</span>
                 </button>
             </div>
+            <div class="wk-type-err" id="panelTypeErr" role="alert" hidden><i class="fas fa-circle-exclamation"></i><span id="panelTypeErrText"></span></div>
         </div>
         <!-- Room -->
         <div class="wk-edit-section">
@@ -1589,6 +1676,7 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
                 </div>
                 <div id="panelWorkerItems"></div>
             </div>
+            <button type="button" class="wk-wl-add ls-needs-team" onclick="lsAddWorker()"><i class="fas fa-user-plus"></i> Not on the list? <b>Add a worker</b></button>
         </div>
         <!-- Notes -->
         <div class="wk-edit-section">
@@ -2110,6 +2198,7 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
             <div class="ls-fg">
                 <label class="ls-label"><i class="fas fa-layer-group"></i> Shift Type</label>
                 <select class="ls-select" id="shiftType">
+                    <option value="" disabled selected>Choose a shift type…</option>
                     <option value="opener">🌅 Opener</option>
                     <option value="mid">☀️ Mid-Shift</option>
                     <option value="closer">🌙 Closer</option>
@@ -2164,8 +2253,12 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
                 </div>
             </div>
             <div class="pub-right">
-                <div class="pub-prev-lbl"><i class="fab fa-discord"></i> What the Discord announcement looks like</div>
-                <canvas id="dcCanvas" width="800" height="420" style="width:100%;border-radius:10px;background:#0f111a;"></canvas>
+                <div class="pub-tabs" id="pubTabs" role="tablist"><button type="button" data-pv="discord" class="on" onclick="setPubView('discord')"><i class="fab fa-discord"></i> Discord post</button><button type="button" data-pv="people" onclick="setPubView('people')"><i class="fas fa-users"></i> By person</button><button type="button" data-pv="days" onclick="setPubView('days')"><i class="fas fa-calendar-day"></i> By day</button></div>
+                <div id="pvDiscord">
+                    <div class="pub-prev-lbl"><i class="fab fa-discord"></i> What the Discord announcement looks like</div>
+                    <canvas id="dcCanvas" width="800" height="420" style="width:100%;border-radius:10px;background:#0f111a;"></canvas>
+                </div>
+                <div class="pub-pv" id="pvList" hidden></div>
             </div>
         </div>
         <div class="ls-modal-foot">
@@ -2380,6 +2473,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     document.addEventListener('keydown', _lsKeys);
+    if (!window.lsTeam) document.querySelectorAll('.ls-needs-team').forEach(el => el.remove());   // no Workers access: no "Add a worker"
+    window.addEventListener('ls:worker-added', async () => {
+        await loadWorkers();
+        if (_edOpen()) { renderWeekBlocks(); if (document.getElementById('wkEditPanel').classList.contains('open')) filterPanelWorkers(); }
+        else if (document.getElementById('panel-calendar').classList.contains('active')) renderCalendar();
+    });
     document.addEventListener('click', e => { if (!e.target.closest('.sb-prob-wrap')) toggleProblems(null, false); });
 
     // Load data
@@ -2751,7 +2850,7 @@ function calNav(dir) {
     if (calView === 'week') { wvStart = new Date(wvStart.getFullYear(), wvStart.getMonth(), wvStart.getDate() + 7 * dir); renderCalendar(); }
     else navMonth(dir);
 }
-function renderCalendar() { _applyCalView(); if (calView === 'week') renderWeekView(); else _renderMonth(); }
+function renderCalendar() { _applyCalView(); if (calView === 'week') renderWeekView(); else { const lg = document.getElementById('wvLegend'); if (lg) lg.innerHTML = ''; _renderMonth(); } }
 function renderWeekView() {
     const box = document.getElementById('wvGrid'); if (!box) return;
     _wvBind();
@@ -2790,6 +2889,7 @@ function renderWeekView() {
     const tot = all.reduce((a, s) => a + _shiftHrs(s), 0);
     box.innerHTML = _sxGrid(days, rows, cell, stat, tot);
     box.classList.toggle('sx-clk', !!CAN_MANAGE);
+    { const lg = document.getElementById('wvLegend'); if (lg) lg.innerHTML = all.length ? _typeLegend(all, false) : ''; }
 }
 function _wvBind() {
     const box = document.getElementById('wvGrid'); if (!box || box._sxBound) return; box._sxBound = true;
@@ -3216,7 +3316,7 @@ let _wkRoomFilter = '';
 function setWkRoomFilter(id) { _wkRoomFilter = id || ''; renderWeekBlocks(); }
 function _renderRoomFilter() {
     const lg = document.getElementById('sbLegend');
-    if (lg) lg.innerHTML = (_lsRooms.length > 1 && sbView === 'team') ? '' : ['opener', 'mid', 'closer'].map(t => `<span class="sb-lg"><i style="background:${_TYPE_C[t]}"></i>${_TYPE[t]}</span>`).join('');
+    if (lg) lg.innerHTML = _typeLegend(_sbRange().flatMap(d => (editorShifts[d] || []).filter(x => !x._new)), true);
     const box = document.getElementById('wkRoomFilter'); if (!box) return;
     if (_lsRooms.length < 2) { box.innerHTML = ''; return; }
     const all = Object.values(editorShifts).flat();
@@ -3238,8 +3338,8 @@ function _renderTimeBlocks() {
             const ln = lanes[i] || { lane: 0, n: 1 };
             const room = _roomById(s.room) || _lsRooms[0] || null;
             const block = document.createElement('div');
-            block.className = `wk-block ${s.type || 'mid'}${ln.n > 1 ? ' lane' : ''}${ln.n > 2 ? ' narrow' : ''}`
-                + (_wkRoomFilter && (s.room || (_lsRooms[0] && _lsRooms[0].id)) !== _wkRoomFilter ? ' filtered' : '');
+            block.className = `wk-block ${_TYPE[s.type] ? s.type : 'notype'}${ln.n > 1 ? ' lane' : ''}${ln.n > 2 ? ' narrow' : ''}`
+                + (_wkRoomFilter && (s.room || (_lsRooms[0] && _lsRooms[0].id)) !== _wkRoomFilter ? ' filtered' : '') + (_spotOff(s) ? ' spot-off' : '');
             block.style.top = top + 'px';
             block.style.height = height + 'px';
             block.style.left = `calc(${(ln.lane * 100 / ln.n).toFixed(3)}% + 2px)`;
@@ -3249,7 +3349,7 @@ function _renderTimeBlocks() {
             block.dataset.day = dk;
             block.dataset.idx = i;
             block.title = `${s.worker_name || 'Unassigned'} · ${fmtTimeShort(s.start)} – ${fmtTimeShort(s.end)}${room ? ' · ' + room.name : ''}`;
-            let inner = `<div class="wk-block-type">${(room?.emoji || '')} ${s.type || 'shift'}</div>`;
+            let inner = `<div class="wk-block-type">${(room?.emoji || '')} ${esc(_TYPE[s.type] || s.type || 'Needs a type')}</div>`;
             if (height >= 40) inner += `<div class="wk-block-time">${fmtTimeShort(s.start)} – ${fmtTimeShort(s.end)}</div>`;
             if (height >= 55) inner += `<div class="wk-block-who${s.worker_name ? '' : ' none'}">${esc(s.worker_name || 'Unassigned')}</div>`;
             if (height >= 75 && room && _lsRooms.length > 1) inner += `<div class="wk-block-room"><i style="background:${esc(room.color || '#3b82f6')}"></i>${esc(room.name)}</div>`;
@@ -3319,7 +3419,7 @@ function onGridMouseUp(e) {
     if (!col) return;
     const dk = col.dataset.day;
     if (!editorShifts[dk]) editorShifts[dk] = [];
-    editorShifts[dk].push({ type: autoType(minSlot), start: slotToTime(minSlot), end: slotToTime(maxSlot), room: _wkRoomFilter || (_lsRooms[0] && _lsRooms[0].id) || null, worker_id: null, worker_name: null, notes: null, _new: true });
+    editorShifts[dk].push({ type: '', start: slotToTime(minSlot), end: slotToTime(maxSlot), room: _wkRoomFilter || (_lsRooms[0] && _lsRooms[0].id) || null, worker_id: null, worker_name: null, notes: null, _new: true });
     renderWeekBlocks();
     const idx = editorShifts[dk].length - 1;
     setTimeout(() => openEditPanel(dk, idx), 50);
@@ -3431,8 +3531,9 @@ function openEditPanel(dayKey, idx) {
     const d = new Date(dayKey + 'T12:00:00');
     document.getElementById('editPanelTitle').textContent = (shift._new ? 'New shift · ' : '') + d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
-    // Type buttons
-    document.querySelectorAll('.wk-type-btn-lg').forEach(b => b.classList.toggle('active', b.dataset.type === shift.type));
+    // Type buttons (a new shift starts with none picked)
+    _panelTypeUI(_TYPE[shift.type] ? shift.type : '');
+    { const te = document.getElementById('panelTypeErr'); if (te) te.hidden = true; }
 
     // Times
     document.getElementById('panelStart').value = shift.start || '09:00';
@@ -3471,8 +3572,28 @@ function closeEditPanel() {
     editPanelIdx = null;
 }
 
-function setPanelType(type) {
-    document.querySelectorAll('.wk-type-btn-lg').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+function setPanelType(type) { _panelTypeUI(type); }
+function _panelTypeUI(type) {
+    document.querySelectorAll('#editTypeBtns .wk-type-btn-lg').forEach(b => { const on = b.dataset.type === type; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)); });
+    const box = document.getElementById('editTypeBtns'); if (box) box.classList.toggle('need', !type);
+    const req = document.getElementById('panelTypeReq');
+    if (req) { req.classList.toggle('ok', !!type); req.innerHTML = type ? '<i class="fas fa-check"></i> ' + esc(_TYPE[type] || type) : 'Pick one'; }
+    const p = document.getElementById('wkEditPanel'); if (p) p.style.setProperty('--tc', _TYPE_C[type] || 'transparent');
+    if (type) { const e = document.getElementById('panelTypeErr'); if (e) e.hidden = true; }
+}
+// "Pick a shift type for Jordan's shift": shown in the panel when you save without one.
+function _panelTypeErr(msg) {
+    const e = document.getElementById('panelTypeErr'), t = document.getElementById('panelTypeErrText'), box = document.getElementById('editTypeBtns');
+    if (!e || !t || !box) { _toast(msg, 'warning'); return; }
+    t.textContent = msg; e.hidden = false;
+    box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    const body = document.querySelector('#wkEditPanel .wk-edit-panel-body'); if (body) body.scrollTo({ top: 0, behavior: 'smooth' });
+    const first = box.querySelector('.wk-type-btn-lg'); if (first) first.focus({ preventScroll: true });
+}
+function _typeNeedMsg(ids) {
+    const names = ids.filter(Boolean).map(id => String(((workers.find(x => String(x.id || x.discord_id) === String(id)) || {}).name) || _nameFor(id) || 'Worker').split(' ')[0]);
+    const forWho = !names.length ? 'this open shift' : names.length === 1 ? names[0] + "'s shift" : names.length === 2 ? `${names[0]} and ${names[1]}'s shifts` : `${names[0]} and ${names.length - 1} others' shifts`;
+    return `Pick a shift type for ${forWho}: Opener, Mid-Shift or Closer.`;
 }
 
 function filterPanelWorkers() {
@@ -3555,7 +3676,7 @@ function _updateMultiNote() {
 // "Add another person at this time": copy this shift (same day, time and type) into the next free room and open it.
 function addPersonSameTime() {
     if (!editPanelDay || editPanelIdx === null) return;
-    savePanelShift(true);
+    if (savePanelShift(true) !== true) return;
     const day = editPanelDayLast, base = editorShifts[day] && editorShifts[day][editPanelIdxLast];
     if (!base) return;
     const room = _nextRoomFor(day, base);
@@ -3626,6 +3747,9 @@ function onPanelTimeChange() {
 function savePanelShift(keepOpen) {
     if (!editPanelDay || editPanelIdx === null || !editorShifts[editPanelDay]?.[editPanelIdx]) return;
     const shift = editorShifts[editPanelDay][editPanelIdx];
+    // The shift type is never picked for you, so ask for it before anything else.
+    const activeType = document.querySelector('#editTypeBtns .wk-type-btn-lg.active');
+    if (!activeType) { _panelTypeErr(_typeNeedMsg([panelSelectedWorker, ...panelExtraWorkers])); return false; }
     editPanelDayLast = editPanelDay; editPanelIdxLast = editPanelIdx;
     // Anyone picked who's already working an overlapping shift that day?
     {
@@ -3637,9 +3761,7 @@ function savePanelShift(keepOpen) {
         }).filter(Boolean);
         if (clash.length && !confirm(clash.join('\n') + '\n\nSchedule anyway?')) return;
     }
-    // Get type
-    const activeType = document.querySelector('.wk-type-btn-lg.active');
-    shift.type = activeType ? activeType.dataset.type : 'mid';
+    shift.type = activeType.dataset.type;
     shift.room = document.getElementById('panelRoom')?.value || shift.room || (_lsRooms[0] && _lsRooms[0].id) || null;
     // Get times
     shift.start = document.getElementById('panelStart').value || shift.start;
@@ -3677,10 +3799,11 @@ function savePanelShift(keepOpen) {
                                           worker_id: id, worker_name: w ? (w.name || w.username) : null, notes: shift.notes });
     });
     panelExtraWorkers = [];
-    if (keepOpen === true) { renderWeekBlocks(); return; }
+    if (keepOpen === true) { renderWeekBlocks(); return true; }
     closeEditPanel();
     renderWeekBlocks();
     if (typeof showToast === 'function') showToast(extras.length ? `Saved ${extras.length + 1} shifts at the same time` : 'Shift updated', 'success');
+    return true;
 }
 
 function deletePanelShift() {
@@ -3702,6 +3825,18 @@ async function saveSched(status) {
     const startDate = document.getElementById('edStart').value;
     const endDate = document.getElementById('edEnd').value;
     if (!name || !startDate || !endDate) { if (typeof showToast==='function') showToast('Name, start, and end date required','warning'); return; }
+    // Every shift needs a type (Opener, Mid-Shift or Closer) before the schedule can be saved.
+    const untyped = [];
+    Object.entries(editorShifts).forEach(([day, list]) => (list || []).forEach((sh, i) => { if (!sh._new && !sh.type) untyped.push({ day, i, sh }); }));
+    if (untyped.length) {
+        untyped.sort((a, b) => (a.day + (a.sh.start || '')).localeCompare(b.day + (b.sh.start || '')));
+        const u = untyped[0], msg = _typeNeedMsg([u.sh.worker_id]);
+        _toast(untyped.length === 1 ? 'One shift still needs a shift type. Pick Opener, Mid-Shift or Closer, then save again.' : `${untyped.length} shifts still need a shift type. Pick Opener, Mid-Shift or Closer for each one, then save again.`, 'warning');
+        closePublishModal();
+        openEditPanel(u.day, u.i);
+        _panelTypeErr(msg);
+        return false;
+    }
 
     const shifts = [];
     for (const [day, dayShifts] of Object.entries(editorShifts)) {
@@ -3764,16 +3899,34 @@ function _avatar(p) {
     const id = String(p.id || p.name || '?'), c = _AVC[[...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % _AVC.length];
     return `<span class="sx-av" style="--c:${c}">${esc(String(p.name || '?').charAt(0).toUpperCase())}</span>`;
 }
+// Shifts are colour-coded by type (Opener green, Mid-Shift blue, Closer purple), or by room if you switch it.
+const _TYPE_IC = { opener: 'fa-mug-hot', mid: 'fa-sun', closer: 'fa-moon' };
+let _colorBy = _ls('ls_color_by', 'type') === 'room' ? 'room' : 'type', _typeSpot = '';
 function _shiftColor(s) {
-    const r = _lsRooms.length > 1 ? (_roomById(s.room) || _lsRooms[0]) : null;
-    return (r && /^#[0-9a-fA-F]{6}$/.test(r.color || '') ? r.color : null) || _TYPE_C[s.type] || '#4c8df6';
+    if (_colorBy === 'room' && _lsRooms.length > 1) { const r = _roomById(s.room) || _lsRooms[0]; if (r && /^#[0-9a-fA-F]{6}$/.test(r.color || '')) return r.color; }
+    return _TYPE_C[s.type] || '#8b8b96';
+}
+function _spotOff(s) { return !!_typeSpot && (s.type || '') !== _typeSpot; }
+function setColorBy(v) { _colorBy = v === 'room' ? 'room' : 'type'; _lsSet('ls_color_by', _colorBy); _rerenderTypes(); }
+function setTypeSpot(t) { _typeSpot = _typeSpot === t ? '' : t; _rerenderTypes(); }
+function _rerenderTypes() {
+    if (_edOpen()) renderWeekBlocks();
+    if (calView === 'week' && document.getElementById('panel-calendar').classList.contains('active')) renderWeekView();
+}
+// The colour key: one chip per shift type with a count (click one to highlight just those), plus "Color by" when there are rooms.
+function _typeLegend(list, needFix) {
+    const n = t => list.filter(s => s.type === t).length, nt = list.filter(s => !s.type).length;
+    return ['opener', 'mid', 'closer'].map(t => `<button type="button" class="sb-lg${_typeSpot === t ? ' on' : _typeSpot ? ' off' : ''}" style="--c:${_TYPE_C[t]}" onclick="setTypeSpot('${t}')" title="${_typeSpot === t ? 'Show every shift again' : 'Highlight just the ' + _TYPE[t] + ' shifts'}" aria-pressed="${_typeSpot === t}"><i style="background:${_TYPE_C[t]}"></i>${_TYPE[t]}<em>${n(t)}</em></button>`).join('')
+        + (nt && needFix ? `<button type="button" class="sb-lg need" onclick="toggleProblems(event,true)" title="See which shifts need a type"><i class="fas fa-layer-group" style="width:auto;height:auto;background:none"></i>${nt} need${nt === 1 ? 's' : ''} a type</button>` : '')
+        + (_lsRooms.length > 1 ? `<span class="sb-cby">Color by<span class="seg"><button type="button" class="${_colorBy === 'type' ? 'on' : ''}" onclick="setColorBy('type')">Shift type</button><button type="button" class="${_colorBy === 'room' ? 'on' : ''}" onclick="setColorBy('room')">Room</button></span></span>` : '');
 }
 function _sxTile(s, attrs, cls, extra) {
     const room = _lsRooms.length > 1 ? (_roomById(s.room) || _lsRooms[0]) : null;
-    const typ = _TYPE[s.type] || s.type || 'Shift';
-    const sub = room ? (room.emoji ? `${room.emoji} ${typ}` : `${room.name} · ${typ}`) : typ;
+    const typ = _TYPE[s.type] || s.type || 'Needs a shift type';
+    const sub = `<i class="fas ${_TYPE_IC[s.type] || (s.type ? 'fa-circle' : 'fa-circle-question')}"></i>${esc(typ)}${room ? ' · ' + esc(room.emoji || room.name) : ''}`;
     const tip = `${s.worker_name || 'Open shift'} · ${fmtTime(s.start)} – ${fmtTime(s.end)} · ${room ? room.name + ' · ' : ''}${typ}${s.notes ? ' · ' + s.notes : ''}`;
-    return `<div class="sx-shift ${cls || ''}" style="--c:${_shiftColor(s)}" ${attrs} title="${escAttr(tip)}"><b>${esc(fmtTimeShort(s.start))} – ${esc(fmtTimeShort(s.end))}</b><span>${esc(sub)}</span>${s.notes ? `<span class="nt">${esc(s.notes)}</span>` : ''}${extra || ''}</div>`;
+    const k = [cls || '', s.type ? '' : 'notype', _spotOff(s) ? 'spot-off' : ''].join(' ').trim();
+    return `<div class="sx-shift ${k}" style="--c:${_shiftColor(s)}" ${attrs} title="${escAttr(tip)}"><b>${esc(fmtTimeShort(s.start))} – ${esc(fmtTimeShort(s.end))}</b><span class="ty">${sub}</span>${s.notes ? `<span class="nt">${esc(s.notes)}</span>` : ''}${extra || ''}</div>`;
 }
 // Everyone on the team, plus anyone a shift points at who isn't (left the team). People with shifts first.
 function _sxPeople(list) {
@@ -3787,7 +3940,7 @@ function _sxPeople(list) {
     });
     return [...map.values()].sort((a, b) => (b.n > 0) - (a.n > 0) || a.name.localeCompare(b.name));
 }
-function _sxGrid(days, rows, cellFn, statFn, totalH) {
+function _sxGrid(days, rows, cellFn, statFn, totalH, extraRow) {
     const minCol = days.length > 7 ? 112 : 124;
     const cols = `grid-template-columns:minmax(190px,230px) repeat(${days.length}, minmax(${minCol}px, 1fr));min-width:${190 + days.length * minCol}px`;
     const nP = rows.filter(r => !r.open).length;
@@ -3800,6 +3953,7 @@ function _sxGrid(days, rows, cellFn, statFn, totalH) {
         h += `<div class="sx-c sx-p${p.open ? ' open' : ''}" data-wid="${escAttr(p.id || '')}">${_avatar(p)}<div class="nm"><b title="${escAttr(p.name || '')}">${esc(p.name || '')}</b><small${p.over ? ' class="over"' : ''}>${esc(p.sub || '')}</small>${p.meter || ''}</div></div>`;
         days.forEach(dk => { h += cellFn(p, dk); });
     });
+    if (extraRow) h += extraRow;
     h += `<div class="sx-c sx-f sx-fl"><small>Total</small><b>${_fh(totalH)}</b></div>`;
     days.forEach(dk => { const st = statFn(dk); h += `<div class="sx-c sx-f${dk === todayStr ? ' today' : ''}"><b>${_fh(st.h)}</b><small>${st.people} ${st.people === 1 ? 'person' : 'people'}</small></div>`; });
     return `<div class="sx-card"><div class="sx-scroll"><div class="sx-grid" style="${cols}">${h}</div></div></div>`;
@@ -3915,7 +4069,8 @@ function renderTeamGrid() {
             const wd = new Date(dk + 'T12:00:00').getDay();
             return `<div class="sx-c sx-cell${p.open ? ' open' : ''}${(wd === 0 || wd === 6) ? ' wknd' : ''}${av && av.off ? ' unavail' : ''}${to ? ' timeoff' : ''}" data-wid="${escAttr(p.id)}" data-day="${dk}">${inner}</div>`;
         };
-        box.innerHTML = _sxGrid(days, rows, cell, stat, all.reduce((a, s) => a + _shiftHrs(s), 0));
+        const addRow = window.lsTeam ? '<div class="sx-c sx-addp"><div><button type="button" onclick="lsAddWorker()"><i class="fas fa-user-plus"></i> Add a worker</button><small>New student worker? This walks you through their Discord role and Nova account.</small></div></div>' : '';
+        box.innerHTML = _sxGrid(days, rows, cell, stat, all.reduce((a, s) => a + _shiftHrs(s), 0), addRow);
         box.classList.add('sx-edit');
     }
     _renderRoomFilter();
@@ -4001,7 +4156,7 @@ function addShiftAt(wid, dk) {
     const top = _sbPresets(true)[0];
     const base = _sbLast || (top ? { start: top.start, end: top.end, type: top.type } : { start: '10:00', end: '14:00', type: 'opener' });
     const room = _wkRoomFilter || base.room || (_lsRooms[0] && _lsRooms[0].id) || null;
-    const s = { type: base.type || autoType(timeToSlot(base.start)), start: base.start, end: base.end, room,
+    const s = { type: '', start: base.start, end: base.end, room,
                 worker_id: wid ? _idFor(wid) : null, worker_name: wid ? _nameFor(wid) : null, notes: null, _new: true };
     (editorShifts[dk] = editorShifts[dk] || []).push(s);
     renderWeekBlocks();
@@ -4016,23 +4171,24 @@ function _renderPanelPresets() {
 function applyPanelPreset(st, en) {
     document.getElementById('panelStart').value = st;
     document.getElementById('panelEnd').value = en;
-    setPanelType(autoType(timeToSlot(st)));
     onPanelTimeChange();
 }
 function openPublishModal() {
     if (!document.getElementById('edName').value.trim() || !_sbRange().length) { _toast('Give the schedule a name and dates first', 'warning'); return; }
     const st = _sbStats();
     const pub = document.getElementById('edStatus').value === 'published' && editorIndex !== null;
-    document.getElementById('pubTitle').textContent = pub ? 'Announce this schedule again' : 'Publish schedule';
+    document.getElementById('pubTitle').textContent = pub ? 'Review and announce again' : 'Review and publish';
     document.getElementById('pubSummary').innerHTML = `<div class="pub-k"><b>${st.n}</b><small>Shifts</small></div><div class="pub-k"><b>${_fh(st.h)}</b><small>Hours</small></div><div class="pub-k"><b>${st.people}</b><small>People</small></div>`
         + (!st.n ? '<div class="pub-warn"><i class="fas fa-triangle-exclamation"></i><span>This schedule has no shifts yet.</span></div>' : '')
         + (st.open ? `<div class="pub-warn"><i class="fas fa-triangle-exclamation"></i><span>${st.open} shift${st.open === 1 ? ' has' : 's have'} nobody assigned. ${st.open === 1 ? 'It shows' : 'They show'} as open.</span></div>` : '')
-        + (() => { const pr = _sbProblems().filter(p => p.k !== 'open'), bad = pr.filter(p => p.sev === 'bad').length;
+        + (() => { const nt = _sbRange().reduce((a, d) => a + (editorShifts[d] || []).filter(x => !x._new && !x.type).length, 0);
+                   return nt ? `<div class="pub-warn"><i class="fas fa-layer-group"></i><span>${nt} shift${nt === 1 ? ' needs' : 's need'} a shift type before you can publish. Pick Opener, Mid-Shift or Closer.</span></div>` : ''; })()
+        + (() => { const pr = _sbProblems().filter(p => p.k !== 'open' && p.k !== 'type'), bad = pr.filter(p => p.sev === 'bad').length;
                    return pr.length ? `<div class="pub-warn"><i class="fas fa-list-check"></i><span>${pr.length} thing${pr.length === 1 ? '' : 's'} to check${bad ? `, ${bad} serious (like double-bookings or time off)` : ''}. <a onclick="event.stopPropagation();closePublishModal();toggleProblems(null,true)">Review</a></span></div>` : ''; })()
         + (pub ? '<div class="pub-info"><i class="fas fa-circle-info"></i><span>This schedule is already published. This saves your changes and posts the announcement again.</span></div>' : '');
     document.getElementById('pubGo').innerHTML = pub ? '<i class="fas fa-bullhorn"></i> Save &amp; announce again' : '<i class="fas fa-paper-plane"></i> Publish &amp; announce';
     document.getElementById('pubModal').classList.add('open');
-    updateDcPreview();
+    setPubView(_pubView);
 }
 function closePublishModal() { const m = document.getElementById('pubModal'); if (m) m.classList.remove('open'); }
 async function publishFromBuilder() {
@@ -4085,6 +4241,60 @@ function clearAllSbShifts() {
     if (!confirm(`Remove all ${n} shifts from this schedule? Nothing changes for workers until you save.`)) return;
     _sbRange().forEach(d => { editorShifts[d] = []; });
     renderWeekBlocks();
+}
+
+/* ═══ v3: add a worker from anywhere, and the publish preview ═══ */
+function lsAddWorker() {
+    if (window.lsTeam && window.lsTeam.addWorker) window.lsTeam.addWorker();
+    else _toast('Open Workers, then Team, to add a worker', 'warning');
+}
+// After "Add a worker" finishes: reload the team so they show up everywhere, then do the next step they picked.
+async function lsAfterWorker(action, did) {
+    await loadWorkers();
+    const row = sel => document.querySelector(`${sel} .sx-p[data-wid="${CSS.escape(String(did))}"]`);
+    if (action === 'avail') { switchTab('workers'); switchWkSub('availability'); openAvailModal(did); return; }
+    if (action === 'sched') {
+        if (_edOpen()) { renderWeekBlocks(); setTimeout(() => _flash(row('#edShifts')), 80); return; }
+        switchTab('calendar');
+        if (calView !== 'week') setCalView('week'); else renderCalendar();
+        setTimeout(() => _flash(row('#wvGrid')), 150);
+    }
+}
+let _pubView = 'discord';
+function setPubView(v) {
+    _pubView = v === 'people' || v === 'days' ? v : 'discord';
+    document.querySelectorAll('#pubTabs [data-pv]').forEach(b => { b.classList.toggle('on', b.dataset.pv === _pubView); b.setAttribute('aria-selected', String(b.dataset.pv === _pubView)); });
+    const dc = document.getElementById('pvDiscord'), box = document.getElementById('pvList');
+    if (dc) dc.hidden = _pubView !== 'discord';
+    if (box) { box.hidden = _pubView === 'discord'; if (_pubView !== 'discord') box.innerHTML = _pubListHTML(_pubView); }
+    if (_pubView === 'discord') updateDcPreview();
+}
+// Every shift in the schedule, grouped by person or by day, colour-coded by type: a last look before publishing.
+function _pubListHTML(view) {
+    const days = _sbRange(), rows = [];
+    days.forEach(dk => (editorShifts[dk] || []).forEach(s => { if (!s._new) rows.push({ dk, s }); }));
+    if (!rows.length) return '<div class="pv-empty"><i class="fas fa-calendar-xmark"></i>No shifts yet. Add some in the builder first.</div>';
+    rows.sort((a, b) => (a.dk + (a.s.start || '')).localeCompare(b.dk + (b.s.start || '')));
+    const room = s => { if (_lsRooms.length < 2) return ''; const r = _roomById(s.room) || _lsRooms[0]; return r ? ((r.emoji ? r.emoji + ' ' : '') + r.name) : ''; };
+    const chip = s => `<span class="pv-ty" style="--c:${_TYPE_C[s.type] || '#e0a13a'}"><i class="fas ${_TYPE_IC[s.type] || 'fa-circle-question'}"></i>${esc(_TYPE[s.type] || s.type || 'Needs a type')}</span>`;
+    const tm = s => `${fmtTimeShort(s.start)}–${fmtTimeShort(s.end)}`;
+    const hrs = l => _fh(l.reduce((a, r) => a + _shiftHrs(r.s), 0));
+    if (view === 'people') {
+        const g = new Map();
+        rows.forEach(r => { const k = r.s.worker_id ? String(r.s.worker_id) : ''; if (!g.has(k)) g.set(k, []); g.get(k).push(r); });
+        const nm = k => k ? (_nameFor(k) || g.get(k)[0].s.worker_name || 'Worker') : 'Open shifts';
+        return [...g.keys()].sort((a, b) => (a !== '') - (b !== '') || nm(a).localeCompare(nm(b))).map(k => {
+            const l = g.get(k), w = _workerById(k);
+            const p = k ? { id: k, name: nm(k), av: (w && w.avatar_url) || '' } : { open: true };
+            return `<div class="pv-g${k ? '' : ' open'}"><div class="pv-gh">${_avatar(p)}<b>${esc(nm(k))}</b><small>${l.length} shift${l.length === 1 ? '' : 's'} · ${hrs(l)}</small></div>`
+                + l.map(r => `<div class="pv-r" style="--c:${_shiftColor(r.s)}"><span>${esc(_fmtD(r.dk))}</span><b>${tm(r.s)}</b><span class="pv-x">${chip(r.s)}<span class="rm">${esc(room(r.s))}</span></span></div>`).join('') + '</div>';
+        }).join('');
+    }
+    return days.filter(dk => rows.some(r => r.dk === dk)).map(dk => {
+        const l = rows.filter(r => r.dk === dk), d = new Date(dk + 'T12:00:00');
+        return `<div class="pv-g"><div class="pv-gh"><span class="pv-day">${d.getDate()}</span><b>${esc(_fmtD(dk, { weekday: 'long', month: 'short', day: 'numeric' }))}</b><small>${l.length} shift${l.length === 1 ? '' : 's'} · ${hrs(l)}</small></div>`
+            + l.map(r => `<div class="pv-r day" style="--c:${_shiftColor(r.s)}"><b>${tm(r.s)}</b><span class="who${r.s.worker_id ? '' : ' none'}">${esc(r.s.worker_id ? (_nameFor(r.s.worker_id) || r.s.worker_name || 'Worker') : 'Open shift')}</span><span class="pv-x">${chip(r.s)}<span class="rm">${esc(room(r.s))}</span></span></div>`).join('') + '</div>';
+    }).join('');
 }
 
 /* ═══ v2 helpers: arena hours, coverage, hour limits ═══ */
@@ -4190,6 +4400,7 @@ function _sbProblems() {
         const list = (editorShifts[dk] || []).map((s, i) => ({ s, i })).filter(x => !x.s._new);
         list.forEach(({ s, i }, n) => {
             const t = `${fmtTimeShort(s.start)}–${fmtTimeShort(s.end)}`;
+            if (!s.type) out.push({ sev: 'bad', ic: 'fa-layer-group', k: 'type', text: `${s.worker_id ? (s.worker_name || _nameFor(s.worker_id) || 'Someone') + "'s" : 'An open'} shift ${_fmtD(dk)}, ${t} has no shift type`, sub: 'Pick Opener, Mid-Shift or Closer', dk, i });
             if (!s.worker_id) { out.push({ sev: 'warn', ic: 'fa-inbox', k: 'open', text: `Open shift ${_fmtD(dk)}, ${t}`, sub: 'Nobody is assigned yet', dk, i }); return; }
             const wid = String(s.worker_id), who = s.worker_name || _nameFor(wid) || 'Someone';
             list.slice(n + 1).forEach(({ s: o }) => {
@@ -4328,7 +4539,8 @@ header{display:flex;align-items:baseline;gap:14px;margin:0 0 10px}h1{font-size:1
 .sx-p.open,.sx-cell.open{background:#fff8e6}.sx-cell{display:flex;flex-direction:column;gap:3px;min-height:34px}
 .sx-shift{border:1px solid #ccc;border-left:3px solid var(--c);border-radius:4px;padding:3px 5px;background:#fff}
 .sx-shift b{display:block;font-size:11px}.sx-shift span{display:block;font-size:9.5px;color:#555}.sx-shift em{font-style:normal;font-size:9px;color:#444}
-.sx-shift.draft{border-style:dashed;border-left-style:solid}.sx-tag{font-size:9px;color:#777}.sx-f b{font-size:11px}`;
+.sx-shift.draft{border-style:dashed;border-left-style:solid}.sx-tag{font-size:9px;color:#777}.sx-f b{font-size:11px}
+.sx-addp,.sx-add{display:none!important}.sx-shift.spot-off{opacity:1!important;filter:none!important}.sx-shift .ty i{display:none}`;
 function printSchedule(which) {
     toggleSbMenu(null, false);
     const src = document.querySelector(which === 'builder' ? '#edShifts .sx-grid' : '#wvGrid .sx-grid');
@@ -4425,7 +4637,7 @@ function updateDcPreview() {
     // Gather shifts by day
     const allShifts = [];
     for (const [day, dayShifts] of Object.entries(editorShifts)) {
-        dayShifts.forEach(s => allShifts.push({ ...s, date: day }));
+        dayShifts.forEach(s => { if (!s._new) allShifts.push({ ...s, date: day }); });
     }
     const byDay = {};
     allShifts.forEach(s => { if (!byDay[s.date]) byDay[s.date] = []; byDay[s.date].push(s); });
@@ -4602,7 +4814,7 @@ function updateDcPreview() {
             // Type label
             ctx.fillStyle = clr;
             ctx.font = 'bold 10px ' + F;
-            ctx.fillText(s.type.toUpperCase(), blkX + 10, sy + 16);
+            ctx.fillText(String(s.type || 'shift').toUpperCase(), blkX + 10, sy + 16);
 
             // Time
             ctx.fillStyle = WHITE;
@@ -4689,7 +4901,7 @@ function openShiftModalFromEditor() {
 }
 
 function resetShiftModalFields() {
-    document.getElementById('shiftType').value = 'opener';
+    document.getElementById('shiftType').value = '';
     document.getElementById('shiftStart').value = '09:00';
     document.getElementById('shiftEnd').value = '13:00';
     document.getElementById('shiftWorkerSearch').value = '';
@@ -4734,6 +4946,7 @@ async function saveNewShift() {
     const workerId = document.getElementById('shiftWorkerId').value;
     const workerName = document.getElementById('shiftWorkerSearch').value;
     const notes = document.getElementById('shiftNotes').value.trim();
+    if (!type) { _toast(_typeNeedMsg([workerId]), 'warning'); document.getElementById('shiftType').focus(); return; }
     if (!start || !end) { if (typeof showToast==='function') showToast('Start and end time required','warning'); return; }
 
     // Check availability conflict
@@ -6049,7 +6262,8 @@ Object.assign(window, {
     ovOpenDay, openTeamWorker, switchTaskSub, assignTask, removeAssigned,
     copyLastWeekForView, setSlFilter, sbUndo, sbRedo, toggleProblems, gotoProblem, fillCoverageGaps,
     openAutoAssign, closeAutoAssign, applyAutoAssign, onAutoPick, printSchedule, openKeysModal, closeKeysModal,
-    renderInbox, setTsView, tsNav, tsPick, exportTimesheetCsv
+    renderInbox, setTsView, tsNav, tsPick, exportTimesheetCsv,
+    setColorBy, setTypeSpot, setPubView, lsAddWorker, lsAfterWorker
 });
 })();
 </script>

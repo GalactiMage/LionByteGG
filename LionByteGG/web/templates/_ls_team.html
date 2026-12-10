@@ -150,6 +150,194 @@
 .sw-mbox .acts { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; }
 .sw-pw { font:700 20px/1.2 'Space Grotesk', monospace; letter-spacing:.04em; padding:14px; border-radius:12px; text-align:center; background:rgba(34,197,94,.08); border:1px solid rgba(34,197,94,.35); color:#86efac; user-select:all; margin:8px 0; }
 
+/* ---------- Add-a-worker wizard ---------- */
+body.aw-open .toast-notification, body.aw-open .toast-container { z-index:10075; }
+.aw-ov { position:fixed; inset:0; z-index:10060; background:rgba(4,6,10,.72); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; padding:16px; }
+.aw-ov.show { display:flex; animation:awFade .18s ease; }
+@keyframes awFade { from { opacity:0 } to { opacity:1 } }
+.aw { width:100%; max-width:800px; max-height:min(780px, calc(100vh - 32px)); display:flex; flex-direction:column; background:var(--surface, #131317); border:1px solid var(--border-light, #2f2f38); border-radius:20px; box-shadow:0 40px 100px -30px rgba(0,0,0,.9); overflow:hidden; animation:awPop .24s cubic-bezier(.2,.8,.2,1); }
+@keyframes awPop { from { transform:translateY(12px) scale(.985); opacity:0 } to { transform:none; opacity:1 } }
+.aw-h { display:flex; align-items:center; gap:14px; padding:18px 20px 14px; background:radial-gradient(120% 170% at 0% 0%, rgba(224,161,58,.15), transparent 60%); }
+.aw-h .ic { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; color:#f0c06a; background:rgba(224,161,58,.15); font-size:17px; flex-shrink:0; }
+.aw-h h3 { margin:0; font-size:17.5px; letter-spacing:-.01em; }
+.aw-h p { margin:2px 0 0; font-size:12.5px; color:var(--text-secondary, #a0a0ab); }
+.aw-steps { list-style:none; display:flex; gap:8px; margin:0; padding:0 20px 14px; border-bottom:1px solid var(--border, #24242b); }
+.aw-steps li { flex:1; min-width:0; }
+.aw-steps li i { display:block; height:4px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; position:relative; }
+.aw-steps li i::after { content:''; position:absolute; inset:0 auto 0 0; width:0; border-radius:inherit; background:linear-gradient(90deg,#e0a13a,#f6c66a); transition:width .35s ease; }
+.aw-steps li.cur i::after { width:50%; }
+.aw-steps li.done i::after { width:100%; }
+.aw-steps li span { display:block; margin-top:7px; font-size:11.5px; font-weight:700; color:var(--text-muted, #6b6b76); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aw-steps li.cur span { color:var(--text-primary, #ededf0); }
+.aw-steps li.done span { color:var(--text-secondary, #a0a0ab); }
+.aw-steps li.done span::before { content:'\2713  '; color:#5fd39f; }
+.aw-b { flex:1; overflow:auto; padding:20px; min-height:200px; }
+.aw-f { display:flex; align-items:center; gap:10px; padding:14px 20px; border-top:1px solid var(--border, #24242b); background:var(--background-secondary, #111115); }
+.aw-f .sp { flex:1; }
+.aw-f small { font-size:12px; color:var(--text-muted, #6b6b76); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aw-f .sw-btn:disabled { cursor:not-allowed; opacity:.45; }
+.aw h4 { margin:0 0 6px; font-size:16.5px; letter-spacing:-.01em; }
+.aw-lead { margin:0 0 14px; font-size:13px; line-height:1.55; color:var(--text-secondary, #a0a0ab); }
+.aw-link { border:0; background:none; padding:0; color:#f0c06a; font:600 12.5px/1.2 'Inter', system-ui, sans-serif; cursor:pointer; white-space:nowrap; }
+.aw-link:hover { text-decoration:underline; }
+.aw-link:disabled { opacity:.5; cursor:wait; text-decoration:none; }
+
+/* step 1 */
+.aw-s1 { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:22px; align-items:start; }
+.aw-list { list-style:none; counter-reset:aw; margin:14px 0 14px; padding:0; }
+.aw-list li { counter-increment:aw; position:relative; padding:0 0 13px 38px; font-size:13px; line-height:1.55; color:var(--text-secondary, #a0a0ab); }
+.aw-list li::before { content:counter(aw); position:absolute; left:0; top:-2px; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; color:#1a1205; background:linear-gradient(135deg,#f6c66a,#e0a13a); }
+.aw-list li b { color:var(--text-primary, #ededf0); }
+.aw-note { display:flex; gap:9px; align-items:flex-start; padding:10px 12px; border-radius:11px; background:rgba(124,108,242,.1); border:1px solid rgba(124,108,242,.25); font-size:12.3px; line-height:1.5; color:#c9c2fb; }
+.aw-note i { margin-top:2px; }
+.aw-note.warn { background:rgba(224,161,58,.09); border-color:rgba(224,161,58,.3); color:#f3c06b; }
+
+/* the "GIF": a looping walkthrough of adding the role in Discord */
+.aw-demo { --t:9s; max-width:400px; margin:0 auto; }
+.aw-demo:hover * { animation-play-state:paused !important; }
+.aw-gif { display:block; width:100%; border-radius:12px; border:1px solid var(--border-light, #2f2f38); }
+.aw-win { position:relative; aspect-ratio:360/236; border-radius:12px; overflow:hidden; background:#313338; border:1px solid rgba(255,255,255,.09); box-shadow:0 18px 40px -18px rgba(0,0,0,.9); font:600 9px/1.2 'Inter', system-ui, sans-serif; color:#dbdee1; user-select:none; }
+.aw-win .d-rail { position:absolute; left:0; top:0; bottom:0; width:11%; background:#1e1f22; display:flex; flex-direction:column; align-items:center; gap:6%; padding-top:6%; }
+.aw-win .d-rail i { width:62%; aspect-ratio:1; border-radius:50%; background:#3a3c43; }
+.aw-win .d-rail i.on { border-radius:30%; background:linear-gradient(135deg,#f6c66a,#e0a13a); }
+.aw-win .d-chan { position:absolute; left:11%; top:0; bottom:0; width:22%; background:#2b2d31; padding:7% 6%; display:flex; flex-direction:column; gap:7%; }
+.aw-win .d-chan b { color:#f2f3f5; font-size:9px; white-space:nowrap; }
+.aw-win u { display:block; height:5px; border-radius:3px; background:#3f4147; text-decoration:none; }
+.aw-win u.s { width:60%; }
+.aw-win .d-chat { position:absolute; left:33%; top:0; bottom:0; width:42%; padding:8% 5%; display:flex; flex-direction:column; gap:12%; }
+.aw-win .d-chat p { margin:0; display:grid; grid-template-columns:16px 1fr; gap:3px 6px; }
+.aw-win .d-chat p i { grid-row:span 2; width:16px; height:16px; border-radius:50%; background:#4e5058; }
+.aw-win .d-mem { position:absolute; right:0; top:0; bottom:0; width:25%; background:#2b2d31; padding:5% 0 0; }
+.aw-win .d-mem small { display:block; padding:0 9%; margin-bottom:5%; font-size:7.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#949ba4; white-space:nowrap; }
+.aw-win .d-m { display:flex; align-items:center; gap:6px; height:10%; margin:0 4%; padding:0 5%; border-radius:4px; white-space:nowrap; }
+.aw-win .d-m i { width:13px; height:13px; border-radius:50%; flex-shrink:0; background:var(--c); }
+.aw-win .d-m span { overflow:hidden; text-overflow:ellipsis; color:#b5bac1; }
+.aw-win .d-m.t { animation:awRow var(--t) infinite; }
+.aw-win .d-m.t span { animation:awName var(--t) infinite; }
+.aw-win .d-menu, .aw-win .d-sub { position:absolute; width:28%; height:30%; display:flex; flex-direction:column; padding:1.4% 1.4%; border-radius:6px; background:#111214; box-shadow:0 8px 22px rgba(0,0,0,.6); opacity:0; }
+.aw-win .d-menu { left:47%; top:33%; animation:awMenu var(--t) infinite; transform-origin:100% 0; }
+.aw-win .d-sub { left:19%; top:51%; animation:awSub var(--t) infinite; }
+.aw-win .d-menu span, .aw-win .d-sub span { flex:1; display:flex; align-items:center; justify-content:space-between; gap:4px; padding:0 7%; border-radius:3px; white-space:nowrap; }
+.aw-win .d-menu .r { animation:awHi1 var(--t) infinite; }
+.aw-win .d-sub .sw { animation:awHi2 var(--t) infinite; }
+.aw-win .d-sub b { width:10px; height:10px; border-radius:3px; border:1.5px solid #80848e; display:grid; place-items:center; font-size:6.5px; color:transparent; flex-shrink:0; }
+.aw-win .d-sub .sw b { animation:awTick var(--t) infinite; }
+.aw-win .d-toast { position:absolute; left:14%; bottom:5%; width:58%; display:flex; align-items:center; gap:5px; padding:2.6% 3%; border-radius:6px; background:#1e1f22; border:1px solid rgba(61,220,132,.4); color:#86efac; white-space:nowrap; overflow:hidden; opacity:0; animation:awToast var(--t) infinite; }
+.aw-win .d-cur { position:absolute; left:56%; top:92%; width:13px; z-index:3; pointer-events:none; filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.7)); animation:awCur var(--t) infinite; }
+.aw-win .d-cur svg { display:block; }
+.aw-win .d-cur::after { content:''; position:absolute; left:-7px; top:-7px; width:14px; height:14px; border-radius:50%; background:rgba(255,255,255,.75); opacity:0; animation:awClick var(--t) infinite; }
+.aw-caps { display:flex; gap:6px; margin-top:10px; justify-content:center; flex-wrap:wrap; }
+.aw-caps span { font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:99px; background:rgba(255,255,255,.05); color:var(--text-muted, #6b6b76); animation:var(--t) infinite; }
+.aw-caps .c1 { animation-name:awC1; } .aw-caps .c2 { animation-name:awC2; } .aw-caps .c3 { animation-name:awC3; }
+@keyframes awCur { 0% { left:56%; top:92%; opacity:0 } 4% { opacity:1 } 14%, 22% { left:86%; top:31% } 34%, 38% { left:63%; top:57% } 48%, 56% { left:33%; top:65% } 70% { left:46%; top:93%; opacity:1 } 88%, 100% { left:46%; top:93%; opacity:0 } }
+@keyframes awClick { 0%, 15% { transform:scale(.2); opacity:0 } 16% { transform:scale(.4); opacity:.9 } 21% { transform:scale(1.7); opacity:0 } 50% { transform:scale(.2); opacity:0 } 51% { transform:scale(.4); opacity:.9 } 56%, 100% { transform:scale(1.7); opacity:0 } }
+@keyframes awRow { 0%, 13% { background:transparent } 15%, 58% { background:rgba(255,255,255,.09) } 62%, 100% { background:transparent } }
+@keyframes awName { 0%, 51% { color:#b5bac1 } 54%, 94% { color:#3ddc84 } 100% { color:#b5bac1 } }
+@keyframes awMenu { 0%, 17% { opacity:0; transform:scale(.95) } 19%, 58% { opacity:1; transform:none } 61%, 100% { opacity:0; transform:scale(.98) } }
+@keyframes awSub { 0%, 35% { opacity:0; transform:translateX(5px) } 37%, 58% { opacity:1; transform:none } 61%, 100% { opacity:0 } }
+@keyframes awHi1 { 0%, 32% { background:transparent; color:#dbdee1 } 34%, 58% { background:#4f5bd5; color:#fff } 61%, 100% { background:transparent } }
+@keyframes awHi2 { 0%, 46% { background:transparent; color:#dbdee1 } 48%, 58% { background:#4f5bd5; color:#fff } 61%, 100% { background:transparent } }
+@keyframes awTick { 0%, 50% { background:transparent; border-color:#80848e; color:transparent } 52%, 100% { background:#23a55a; border-color:#23a55a; color:#fff } }
+@keyframes awToast { 0%, 62% { opacity:0; transform:translateY(6px) } 66%, 92% { opacity:1; transform:none } 96%, 100% { opacity:0 } }
+@keyframes awC1 { 0%, 30% { background:rgba(224,161,58,.17); color:#f3c06b } 32%, 100% { background:rgba(255,255,255,.05); color:var(--text-muted, #6b6b76) } }
+@keyframes awC2 { 0%, 31% { background:rgba(255,255,255,.05); color:var(--text-muted, #6b6b76) } 33%, 46% { background:rgba(224,161,58,.17); color:#f3c06b } 48%, 100% { background:rgba(255,255,255,.05); color:var(--text-muted, #6b6b76) } }
+@keyframes awC3 { 0%, 46% { background:rgba(255,255,255,.05); color:var(--text-muted, #6b6b76) } 48%, 96% { background:rgba(224,161,58,.17); color:#f3c06b } 100% { background:rgba(255,255,255,.05); color:var(--text-muted, #6b6b76) } }
+
+/* step 2 + account lists */
+.aw-live { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; color:var(--text-muted, #6b6b76); margin:-4px 0 12px; }
+.aw-live .dot { width:8px; height:8px; border-radius:50%; background:#2fb67c; animation:awPulse 1.8s infinite; flex-shrink:0; }
+.aw-live.paused .dot { background:#6b6b76; animation:none; }
+@keyframes awPulse { 0% { box-shadow:0 0 0 0 rgba(47,182,124,.55) } 70% { box-shadow:0 0 0 7px rgba(47,182,124,0) } 100% { box-shadow:0 0 0 0 rgba(47,182,124,0) } }
+.aw-q { max-width:none; margin-bottom:10px; }
+.aw-pick { display:flex; flex-direction:column; gap:8px; }
+.aw-p { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:10px 13px; border-radius:13px; border:1.5px solid var(--border, #24242b); background:var(--background-secondary, #111115); color:inherit; cursor:pointer; font:inherit; transition:border-color .15s, background .15s; }
+.aw-p:hover { border-color:var(--border-light, #2f2f38); background:rgba(255,255,255,.02); }
+.aw-p.on { border-color:#e0a13a; background:rgba(224,161,58,.07); }
+.aw-p .tx { flex:1; min-width:0; }
+.aw-p .tx b { display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aw-p .tx small { display:block; font-size:12px; color:var(--text-muted, #6b6b76); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aw-p.arrive { animation:awArrive .6s ease; }
+@keyframes awArrive { from { opacity:0; transform:translateY(-8px); box-shadow:0 0 0 3px rgba(224,161,58,.4) } to { opacity:1; transform:none; box-shadow:none } }
+.aw-badge { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800; padding:4px 9px; border-radius:99px; white-space:nowrap; flex-shrink:0; }
+.aw-badge.new { color:#1a1205; background:linear-gradient(135deg,#f6c66a,#e0a13a); }
+.aw-badge.sug { color:#86efac; background:rgba(34,197,94,.12); }
+.aw-radio { width:20px; height:20px; border-radius:50%; border:2px solid var(--border-light, #2f2f38); flex-shrink:0; transition:all .15s; }
+.aw-p.on .aw-radio { border-color:#e0a13a; background:#e0a13a; box-shadow:inset 0 0 0 3px var(--background-secondary, #111115); }
+.aw-wait { text-align:center; padding:30px 18px; border:1.5px dashed var(--border-light, #2f2f38); border-radius:14px; }
+.aw-wait b { display:block; font-size:14.5px; margin-bottom:6px; }
+.aw-wait p { margin:0 auto 8px; max-width:420px; font-size:13px; line-height:1.55; color:var(--text-secondary, #a0a0ab); }
+.aw-wait small { font-size:12px; color:var(--text-muted, #6b6b76); }
+.aw-spin { width:36px; height:36px; margin:0 auto 14px; border-radius:50%; border:3px solid rgba(224,161,58,.18); border-top-color:#e0a13a; animation:awSpin 1s linear infinite; }
+@keyframes awSpin { to { transform:rotate(360deg) } }
+
+/* step 3 */
+.aw-me { display:flex; align-items:center; gap:11px; padding:10px 13px; border-radius:13px; background:var(--background-secondary, #111115); border:1px solid var(--border, #24242b); margin-bottom:18px; }
+.aw-me > div { flex:1; min-width:0; }
+.aw-me b { display:block; font-size:13.5px; }
+.aw-me small { display:block; font-size:12px; color:var(--text-muted, #6b6b76); margin-top:1px; }
+.aw-choice { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+.aw-c { display:flex; flex-direction:column; align-items:flex-start; gap:3px; text-align:left; padding:14px 15px; border-radius:14px; border:1.5px solid var(--border, #24242b); background:var(--background-secondary, #111115); color:inherit; cursor:pointer; font:inherit; transition:border-color .15s, background .15s; }
+.aw-c:hover:not(:disabled) { border-color:var(--border-light, #2f2f38); }
+.aw-c:disabled { opacity:.5; cursor:not-allowed; }
+.aw-c > i { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color:#f0c06a; background:rgba(224,161,58,.13); margin-bottom:7px; font-size:14px; }
+.aw-c b { font-size:14px; }
+.aw-c small { font-size:12px; color:var(--text-muted, #6b6b76); line-height:1.45; }
+.aw-c.on { border-color:#e0a13a; background:rgba(224,161,58,.07); }
+.aw-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.aw-fld label { display:block; font-size:12px; font-weight:700; color:var(--text-muted, #6b6b76); margin:0 0 6px; }
+.aw-fld input { width:100%; height:42px; border-radius:11px; border:1px solid var(--border-light, #2f2f38); background:var(--background-secondary, #111115); color:var(--text-primary, #ededf0); padding:0 12px; font:13.5px 'Inter', system-ui, sans-serif; }
+.aw-fld input:focus { outline:none; border-color:#e0a13a; box-shadow:0 0 0 3px rgba(224,161,58,.15); }
+.aw-hint { font-size:12px; margin-top:6px; color:var(--text-muted, #6b6b76); min-height:15px; }
+.aw-hint.ok { color:#5fd39f; } .aw-hint.warn { color:#f3c06b; }
+
+/* step 4 */
+.aw-pair { display:grid; grid-template-columns:1fr auto 1fr; gap:10px; align-items:stretch; margin:16px 0; }
+.aw-card { position:relative; padding:15px; border-radius:15px; background:var(--background-secondary, #111115); border:1px solid var(--border, #24242b); min-width:0; }
+.aw-card > small { display:flex; align-items:center; gap:6px; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted, #6b6b76); margin-bottom:12px; }
+.aw-card .aw-link { position:absolute; top:14px; right:15px; }
+.aw-card .who { display:flex; align-items:center; gap:11px; min-width:0; }
+.aw-card .who > div { min-width:0; }
+.aw-card .who b { display:block; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aw-card .who span:not(.sw-av) { display:block; font-size:12.5px; color:var(--text-muted, #6b6b76); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aw-ok { display:inline-flex; align-items:center; gap:6px; margin-top:12px; font-size:12px; font-weight:700; padding:4px 10px; border-radius:99px; color:#5fd39f; background:rgba(47,182,124,.12); }
+.aw-ok.new { color:#f3c06b; background:rgba(224,161,58,.13); }
+.aw-join { display:grid; place-items:center; }
+.aw-join i { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:#f0c06a; background:rgba(224,161,58,.13); border:1px solid rgba(224,161,58,.3); }
+.aw-what { padding:14px 16px; border-radius:14px; border:1px solid var(--border, #24242b); }
+.aw-what > b { display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:8px; }
+.aw-what > b i { color:var(--text-muted, #6b6b76); }
+.aw-what ol { margin:0; padding-left:20px; font-size:13px; line-height:1.7; color:var(--text-secondary, #a0a0ab); }
+.aw-what ol b { color:var(--text-primary, #ededf0); }
+
+/* step 5 */
+.aw-done { text-align:center; padding:4px 0 0; }
+.aw-check { width:66px; height:66px; margin:0 auto 14px; border-radius:50%; display:grid; place-items:center; font-size:27px; color:#fff; background:linear-gradient(135deg,#34d399,#16a34a); box-shadow:0 16px 36px -12px rgba(34,197,94,.8); animation:awPopIn .5s cubic-bezier(.2,1.5,.4,1); }
+@keyframes awPopIn { from { transform:scale(.4); opacity:0 } to { transform:none; opacity:1 } }
+.aw-done h4 { font-size:19px; }
+.aw-cred { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:480px; margin:16px auto 10px; text-align:left; }
+.aw-cred label { display:block; font-size:12px; font-weight:700; color:var(--text-muted, #6b6b76); }
+.aw-warn { max-width:480px; margin:12px auto 0; font-size:12.5px; line-height:1.55; color:#f3c06b; }
+.aw-acts { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin-top:22px; text-align:left; }
+.aw-acts button { display:flex; flex-direction:column; gap:3px; padding:13px 14px; border-radius:13px; border:1px solid var(--border, #24242b); background:var(--background-secondary, #111115); color:inherit; font:inherit; cursor:pointer; text-align:left; transition:border-color .15s, transform .15s; }
+.aw-acts button:hover { border-color:#e0a13a; transform:translateY(-1px); }
+.aw-acts i { color:#f0c06a; margin-bottom:6px; font-size:15px; }
+.aw-acts b { font-size:13px; }
+.aw-acts small { font-size:11.5px; color:var(--text-muted, #6b6b76); line-height:1.4; }
+
+@media (max-width:720px) {
+  .aw-s1, .aw-choice, .aw-grid2, .aw-cred, .aw-acts { grid-template-columns:1fr; }
+  .aw-pair { grid-template-columns:1fr; } .aw-join i { transform:rotate(90deg); }
+  .aw-steps li span { font-size:0; } .aw-steps li.cur span { font-size:11.5px; }
+  .aw-b { padding:16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aw-demo *, .aw-live .dot, .aw-spin, .aw-check, .aw-ov.show, .aw { animation:none !important; }
+  .aw-win .d-menu, .aw-win .d-sub { opacity:1; }
+  .aw-win .d-menu .r, .aw-win .d-sub .sw { background:#4f5bd5; color:#fff; }
+  .aw-win .d-sub .sw b { background:#23a55a; border-color:#23a55a; color:#fff; }
+  .aw-win .d-cur { display:none; }
+}
+
 @media (max-width:1150px) { .sw-grid { grid-template-columns:1fr; } .sw-kpis { grid-template-columns:repeat(3, minmax(0,1fr)); } }
 @media (max-width:820px) {
   .sw-steps { grid-template-columns:1fr; } .sw-step + .sw-step { border-left:0; border-top:1px solid var(--border, #24242b); }
@@ -182,6 +370,12 @@
 <div class="sw-ov" id="sw-ov"></div>
 <aside class="sw-dr" id="sw-dr" aria-label="Worker details"></aside>
 <div class="sw-modal" id="sw-modal"><div class="sw-mbox" id="sw-mbox"></div></div>
+<div class="aw-ov" id="aw-ov"><div class="aw" role="dialog" aria-modal="true" aria-labelledby="aw-title">
+  <div class="aw-h"><span class="ic"><i class="fas fa-user-plus"></i></span><div><h3 id="aw-title">Add a student worker</h3><p>Takes about two minutes. Nothing is saved until the last step.</p></div><button type="button" class="sw-x" data-awclose aria-label="Close"><i class="fas fa-xmark"></i></button></div>
+  <ol class="aw-steps" id="aw-steps"></ol>
+  <div class="aw-b" id="aw-b"></div>
+  <div class="aw-f" id="aw-f"></div>
+</div></div>
 <script>
 (function () {
   'use strict';
@@ -241,7 +435,7 @@
       <div class="sw-steps">
         <div class="sw-step ${step1 ? 'done' : 'cur'}"><span class="n">${step1 ? '<i class="fas fa-check"></i>' : 1}</span><h4>Give them the Student Worker role in Discord</h4>
           <p>LionShift finds workers by their Discord role.</p>
-          <ol><li>In Discord, right-click the student's name.</li><li>Choose <b>Roles</b>, then tick <b>Student Worker</b>.</li><li>Wait about a minute and press <b>Refresh</b> here. They'll show up in the list below.</li></ol>
+          <ol><li>In Discord, right-click the student's name.</li><li>Choose <b>Roles</b>, then tick <b>Student Worker</b>.</li><li>They show up here within a few seconds. Or press <b>Add a worker</b> for a step-by-step walkthrough.</li></ol>
           <span class="st"><i class="fas fa-users"></i> ${total} ${total === 1 ? 'person has' : 'people have'} the role</span></div>
         <div class="sw-step ${step2 ? 'done' : step1 ? 'cur' : ''}"><span class="n">${step2 ? '<i class="fas fa-check"></i>' : 2}</span><h4>Link a Nova account</h4>
           <p>Each worker needs their own Nova login, linked to their Discord profile.</p>
@@ -380,13 +574,359 @@
     });
   }
 
+  /* ---------- Add a worker: a guided popup (Discord role -> find them -> Nova account -> review) ---------- */
+  const AW_STEPS = ['Discord role', 'Find the student', 'Nova account', 'Review'];
+  const AW_GIF = {{ ls_role_gif_url()|tojson }};
+  let AW = null, AW_POLL = null;
+  const awOv = () => $('aw-ov');
+  const firstName = n => String(n || '').trim().split(/\s+/)[0] || 'them';
+  const handle = u => u ? '@' + String(u).split('#')[0] : '';
+  const cleanUname = v => String(v || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 32);
+  const isSW = a => String((a && a.group_name) || '').toLowerCase() === 'student workers';
+  const when = d => { if (!d) return ''; const s = (Date.now() - d) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : 'on ' + day(d); };
+  function awRel(iso) {   // a time from the server, moved onto this computer's clock
+    const d = parse(iso); if (!d) return null;
+    const sn = AW && AW.L && parse(AW.L.now);
+    return sn && AW.at ? new Date(d.getTime() + (AW.at - sn.getTime())) : d;
+  }
+  async function awFetch(initial) {
+    const S = AW; if (!S) return false;
+    if (initial || S.admin) {
+      try { const L = await api('/api/shift/links'); S.L = L; S.at = Date.now(); S.admin = true; return true; }
+      catch (e) { if (!initial) return false; S.admin = false; }
+    }
+    try { D = await api('/api/student-workers'); S.at = Date.now(); return true; } catch (e) { return false; }
+  }
+  function awAll() { return AW.admin ? ((AW.L && AW.L.workers) || []) : ((D && D.workers) || []); }
+  function awPending() { return awAll().filter(w => AW.admin ? !w.linked_user : !w.account); }
+  function awSorted() {
+    return awPending().slice().sort((a, b) => String(b.role_since || '').localeCompare(String(a.role_since || ''))
+      || String(b.joined_at || '').localeCompare(String(a.joined_at || '')) || String(a.name || '').localeCompare(String(b.name || '')));
+  }
+  function awWorker() { return AW && AW.did ? awAll().find(w => w.discord_id === AW.did) || null : null; }
+  function awFree() {
+    const w = awWorker(), sug = w && w.suggestion;
+    return ((AW.L && AW.L.accounts) || []).filter(a => !a.is_admin && !a.linked_discord)
+      .sort((a, b) => (sug ? (b.id === sug.id) - (a.id === sug.id) : 0) || isSW(b) - isSW(a)
+        || String(a.display_name || a.username).localeCompare(String(b.display_name || b.username)));
+  }
+  function awFinalUname() {   // what Nova will actually call it (it adds a number when the name is taken)
+    const u = cleanUname(AW.uname), taken = new Set(((AW.L && AW.L.accounts) || []).map(a => String(a.username || '').toLowerCase()));
+    if (!taken.has(u)) return u;
+    let n = 2; while (taken.has((u + n).slice(0, 32))) n++;
+    return (u + n).slice(0, 32);
+  }
+
+  async function openWizard(opts) {
+    opts = opts || {};
+    awStopPoll();
+    AW = { step: opts.did ? 3 : 1, did: opts.did ? String(opts.did) : null, from: opts.did ? 'row' : 'team', mode: null, uid: null,
+           uname: '', dname: '', prep: null, q: '', aq: '', touched: !!opts.did, copied: false, done: null, busy: false, admin: null, L: null, at: 0 };
+    const S = AW;
+    // the popup lives in the Workers panel; move it to <body> so it also shows over the schedule builder
+    const ov = $('aw-ov'); if (ov && ov.parentNode !== document.body) document.body.appendChild(ov);
+    document.body.classList.add('aw-open');
+    awOv().classList.add('show');
+    $('aw-b').innerHTML = '<div class="sw-empty" style="padding:70px 0"><i class="fas fa-circle-notch fa-spin"></i>Loading…</div>';
+    $('aw-f').innerHTML = '';
+    awSteps();
+    await awFetch(true);
+    if (AW === S) awRender();
+  }
+  function awConfirmClose() { return !(AW && AW.step === 5 && AW.done && AW.done.created && !AW.copied) || confirm("Have you saved the temporary password? It won't be shown again."); }
+  function awClose(force) {
+    if (!AW || AW.busy) return;
+    if (!force && !awConfirmClose()) return;
+    awStopPoll(); AW = null;
+    awOv().classList.remove('show'); document.body.classList.remove('aw-open');
+  }
+  function awSteps() {
+    const n = AW ? AW.step : 1;
+    $('aw-steps').innerHTML = AW_STEPS.map((t, i) => `<li class="${n > i + 1 ? 'done' : n === i + 1 ? 'cur' : ''}"><i></i><span>${t}</span></li>`).join('');
+  }
+  function awRender() {
+    if (!AW) return;
+    awStopPoll(); awSteps();
+    ({ 1: awStep1, 2: awStep2, 3: awStep3, 4: awStep4, 5: awStep5 })[AW.step]();
+    $('aw-b').scrollTop = 0;
+  }
+
+  function awDemo() {
+    if (AW_GIF) return `<div class="aw-demo"><img class="aw-gif" src="${esc(AW_GIF)}" alt="Adding the Student Worker role to someone in Discord"></div>`;
+    const cur = '<svg viewBox="0 0 16 22" width="13" height="18"><path d="M1 1v17l4.6-4.3 3.1 7 2.9-1.3-3.1-6.8H15z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+    return `<div class="aw-demo" aria-hidden="true" title="Hover to pause"><div class="aw-win">
+        <div class="d-rail"><i></i><i class="on"></i><i></i><i></i></div>
+        <div class="d-chan"><b># general</b><u></u><u class="s"></u><u></u><u class="s"></u></div>
+        <div class="d-chat"><p><i></i><u></u><u class="s"></u></p><p><i></i><u class="s"></u><u></u></p><p><i></i><u></u><u class="s"></u></p></div>
+        <div class="d-mem"><small>Members · 4</small>
+          <div class="d-m"><i style="--c:#e0a13a"></i><span>Jordan</span></div>
+          <div class="d-m t"><i style="--c:#4c8df6"></i><span>Alex Rivera</span></div>
+          <div class="d-m"><i style="--c:#2fb67c"></i><span>Maya</span></div>
+          <div class="d-m"><i style="--c:#a78bfa"></i><span>Sam</span></div></div>
+        <div class="d-menu"><span>Profile</span><span>Message</span><span class="r">Roles<em>›</em></span></div>
+        <div class="d-sub"><span>Director<b></b></span><span class="sw">Student Worker<b>✓</b></span><span>Member<b></b></span></div>
+        <div class="d-toast"><span>✓</span> LionShift: Alex is a Student Worker</div>
+        <div class="d-cur">${cur}</div>
+      </div><div class="aw-caps"><span class="c1">1 · Right-click their name</span><span class="c2">2 · Roles</span><span class="c3">3 · Tick Student Worker</span></div></div>`;
+  }
+  function awStep1() {
+    $('aw-b').innerHTML = `<div class="aw-s1">${awDemo()}<div>
+        <h4>First, give them the Student Worker role in Discord</h4>
+        <p class="aw-lead" style="margin:0">LionShift finds student workers by this role. Without it they can't be scheduled or clock in.</p>
+        <ol class="aw-list">
+          <li>Open the <b>Student Worker Discord server</b> and find the student in the member list.</li>
+          <li><b>Right-click their name</b>, then hover over <b>Roles</b>.</li>
+          <li>Tick <b>Student Worker</b>. The LionShift bot picks it up within a few seconds.</li>
+        </ol>
+        <div class="aw-note"><i class="fas fa-shield-halved"></i><span>You need permission to manage roles in that server. Usually a director does this part.</span></div>
+      </div></div>`;
+    $('aw-f').innerHTML = '<button type="button" class="sw-btn ghost" data-awclose>Cancel</button><span class="sp"></span><button type="button" class="sw-btn pri" data-awgo="2">They have the role <i class="fas fa-arrow-right"></i></button>';
+  }
+
+  function awStep2() {
+    $('aw-b').innerHTML = `<h4>Who are you adding?</h4>
+      <p class="aw-lead">Everyone with the Student Worker role who isn't set up in Nova yet. Whoever got the role most recently is at the top.</p>
+      <div class="aw-live" id="aw-live"></div>
+      ${awPending().length > 6 ? `<div class="sw-search aw-q"><i class="fas fa-magnifying-glass"></i><input id="aw-q" type="text" placeholder="Search by name…" autocomplete="off" value="${esc(AW.q)}"></div>` : ''}
+      <div class="aw-pick" id="aw-pick" role="radiogroup" aria-label="Student worker"></div>`;
+    awList2();
+    awStartPoll();
+  }
+  function awLive() {
+    const el = $('aw-live'); if (!el) return;
+    const upd = AW.L && awRel(AW.L.cache_updated);
+    el.className = 'aw-live' + (AW.paused ? ' paused' : '');
+    el.innerHTML = `<span class="dot"></span><span>${AW.paused ? 'Stopped watching for now' : 'Watching for new people with the role'}${upd ? ` · the bot last updated the list ${esc(when(upd))}` : ''}</span><button type="button" class="aw-link" data-awrefresh><i class="fas fa-rotate"></i> Check now</button>`;
+  }
+  function awList2(fresh) {
+    const box = $('aw-pick'); if (!box) return;
+    const all = awSorted(), q = AW.q.trim().toLowerCase(), newest = all.find(w => w.role_since);
+    if (AW.did && !all.some(w => w.discord_id === AW.did)) AW.did = null;
+    if (!AW.touched) AW.did = newest ? newest.discord_id : all.length === 1 ? all[0].discord_id : AW.did;
+    awLive();
+    const list = q ? all.filter(w => [w.name, w.username].some(x => String(x || '').toLowerCase().includes(q))) : all;
+    box.innerHTML = !all.length
+      ? `<div class="aw-wait"><div class="aw-spin"></div><b>Waiting for someone to get the role…</b><p>As soon as you tick <b>Student Worker</b> on their name in Discord, they pop up here. It usually takes a few seconds.</p><small>Nothing after a minute? Check that the LionShift bot is online, then press Check now.</small></div>`
+      : list.map(w => {
+          const on = AW.did === w.discord_id, isNew = newest && newest.discord_id === w.discord_id;
+          const got = w.role_since ? 'got the role ' + when(awRel(w.role_since)) : w.joined_at ? 'joined the server ' + when(parse(w.joined_at)) : '';
+          const meta = [handle(w.username), got].filter(Boolean).join(' · ');
+          return `<button type="button" class="aw-p${on ? ' on' : ''}${fresh && fresh.has(w.discord_id) ? ' arrive' : ''}" data-awpick="${esc(w.discord_id)}" role="radio" aria-checked="${on}">${av(w)}<span class="tx"><b>${esc(w.name)}</b>${meta ? `<small>${esc(meta)}</small>` : ''}</span>${isNew ? '<span class="aw-badge new"><i class="fas fa-star"></i> Newest</span>' : ''}<span class="aw-radio"></span></button>`;
+        }).join('') || '<div class="sw-empty" style="padding:20px"><i class="fas fa-filter"></i>No one matches that search.</div>';
+    const w = awWorker();
+    $('aw-f').innerHTML = `<button type="button" class="sw-btn ghost" data-awgo="1"><i class="fas fa-arrow-left"></i> Back</button><span class="sp"></span>${w ? `<small>Adding ${esc(w.name)}</small>` : ''}<button type="button" class="sw-btn pri" data-awgo="3"${w ? '' : ' disabled'}>Next <i class="fas fa-arrow-right"></i></button>`;
+  }
+  function awStartPoll() {
+    awStopPoll(); AW.paused = false; AW.polls = 0;
+    AW_POLL = setInterval(() => {
+      if (!AW || AW.step !== 2 || document.hidden) return;
+      if (++AW.polls > 75) { awStopPoll(); AW.paused = true; awLive(); return; }   // stop after ~5 minutes
+      awRefresh(true);
+    }, 4000);
+  }
+  function awStopPoll() { if (AW_POLL) { clearInterval(AW_POLL); AW_POLL = null; } }
+  async function awRefresh(quiet, btn) {
+    const S = AW; if (!S || S.loading) return;
+    S.loading = true; if (btn) btn.disabled = true;
+    const before = new Set(awPending().map(w => w.discord_id));
+    const ok = await awFetch(false);
+    S.loading = false;
+    if (AW !== S || S.step !== 2) return;
+    if (!ok) { if (btn) btn.disabled = false; if (!quiet) toast("Couldn't check right now. Try again in a moment.", 'error'); return; }
+    const fresh = new Set(awPending().map(w => w.discord_id).filter(id => !before.has(id)));
+    if (!quiet && S.paused) awStartPoll();
+    awList2(fresh);
+    if (fresh.size) { const w = awPending().find(x => fresh.has(x.discord_id)); toast(`${w.name} just got the Student Worker role`, 'success'); }
+  }
+
+  function awPrep() {
+    const w = awWorker(); if (!w || AW.prep === AW.did) return;
+    AW.prep = AW.did; AW.uname = cleanUname(w.username || w.name); AW.dname = w.name || ''; AW.aq = '';
+    const sug = w.suggestion && awFree().find(a => a.id === w.suggestion.id);
+    AW.uid = sug ? sug.id : null;
+    AW.mode = sug ? 'link' : awFree().length ? null : 'create';
+  }
+  function awStep3() {
+    const w = awWorker();
+    if (!w) { AW.step = 2; return awRender(); }
+    awPrep();
+    const fn = esc(firstName(w.name));
+    const me = `<div class="aw-me">${av(w)}<div><b>${esc(w.name)}</b><small>${esc([handle(w.username), 'has the Student Worker role'].filter(Boolean).join(' · '))}</small></div>${AW.from === 'row' ? '' : '<button type="button" class="aw-link" data-awgo="2">Change</button>'}</div>`;
+    if (!AW.admin) {
+      $('aw-b').innerHTML = me + `<h4>An admin needs to finish this part</h4><p class="aw-lead">Only Nova admins can create accounts and link them to Discord. Ask an admin to open <b>LionShift → Workers → Add a worker</b> and pick ${fn}. It takes about a minute.</p>
+        <div class="aw-note"><i class="fas fa-circle-info"></i><span>${fn} already shows up in the schedule builder, so you can start scheduling them now. They just can't clock in through Nova until they're linked.</span></div>`;
+      $('aw-f').innerHTML = `${AW.from === 'row' ? '' : '<button type="button" class="sw-btn ghost" data-awgo="2"><i class="fas fa-arrow-left"></i> Back</button>'}<span class="sp"></span><button type="button" class="sw-btn pri" data-awclose>Done</button>`;
+      return;
+    }
+    const free = awFree();
+    $('aw-b').innerHTML = me + `<h4>Have you made a Nova account for ${fn} yet?</h4>
+      <p class="aw-lead">Each student worker logs in to Nova with their own account to clock in and check off their tasks.</p>
+      <div class="aw-choice" role="radiogroup" aria-label="Nova account">
+        <button type="button" class="aw-c${AW.mode === 'create' ? ' on' : ''}" data-awmode="create" role="radio" aria-checked="${AW.mode === 'create'}"><i class="fas fa-user-plus"></i><b>Not yet. Create one now</b><small>Nova makes a Student Workers login for ${fn} and shows you a temporary password once.</small></button>
+        <button type="button" class="aw-c${AW.mode === 'link' ? ' on' : ''}" data-awmode="link" role="radio" aria-checked="${AW.mode === 'link'}"${free.length ? '' : ' disabled'}><i class="fas fa-link"></i><b>Yes. Pick their account</b><small>${free.length ? `Choose from the ${free.length} Nova account${free.length === 1 ? " that isn't" : "s that aren't"} linked to anyone yet.` : 'Every Nova account is already linked to someone, so create a new one.'}</small></button>
+      </div><div id="aw-mode"></div>`;
+    awMode();
+  }
+  function awMode() {
+    const box = $('aw-mode'); if (!box) return;
+    if (AW.mode === 'create') {
+      box.innerHTML = `<div class="aw-grid2"><div class="aw-fld"><label for="aw-un">Username</label><input id="aw-un" maxlength="32" autocomplete="off" spellcheck="false" value="${esc(AW.uname)}"><div class="aw-hint" id="aw-unh"></div></div>
+        <div class="aw-fld"><label for="aw-dn">Display name</label><input id="aw-dn" maxlength="60" autocomplete="off" value="${esc(AW.dname)}"><div class="aw-hint">The name people see in Nova</div></div></div>`;
+      awUnHint();
+    } else if (AW.mode === 'link') {
+      const free = awFree(), w = awWorker();
+      box.innerHTML = (w.suggestion && free.some(a => a.id === w.suggestion.id) ? `<div class="aw-note" style="margin-bottom:12px"><i class="fas fa-wand-magic-sparkles"></i><span>One account looks like it's ${esc(firstName(w.name))}'s, so it's picked for you. Choose a different one if that's wrong.</span></div>` : '')
+        + (free.length > 6 ? `<div class="sw-search aw-q"><i class="fas fa-magnifying-glass"></i><input id="aw-aq" type="text" placeholder="Search Nova accounts…" autocomplete="off" value="${esc(AW.aq)}"></div>` : '')
+        + `<div class="aw-pick" id="aw-accts" role="radiogroup" aria-label="Nova accounts that aren't linked yet"></div>`;
+      awAccts();
+    } else box.innerHTML = '';
+    awFoot3();
+  }
+  function awAccts() {
+    const box = $('aw-accts'); if (!box) return;
+    const w = awWorker(), sug = w && w.suggestion, q = AW.aq.trim().toLowerCase();
+    const list = awFree().filter(a => !q || [a.display_name, a.username].some(x => String(x || '').toLowerCase().includes(q)));
+    box.innerHTML = list.map(a => {
+      const on = AW.uid === a.id;
+      return `<button type="button" class="aw-p${on ? ' on' : ''}" data-awacct="${a.id}" role="radio" aria-checked="${on}"><span class="sw-av"><i class="fas fa-user" style="font-size:14px"></i></span><span class="tx"><b>${esc(a.display_name || a.username)}</b><small>${esc(a.username)} · ${esc(a.group_name || 'No group')}</small></span>${sug && sug.id === a.id ? '<span class="aw-badge sug"><i class="fas fa-wand-magic-sparkles"></i> Looks like them</span>' : ''}<span class="aw-radio"></span></button>`;
+    }).join('') || '<div class="sw-empty" style="padding:20px"><i class="fas fa-filter"></i>No accounts match that search.</div>';
+  }
+  function awUnHint() {
+    const el = $('aw-unh'); if (!el) return;
+    const u = cleanUname(AW.uname);
+    if (u.length < 3) { el.className = 'aw-hint warn'; el.textContent = 'Use at least 3 letters or numbers'; return; }
+    const f = awFinalUname();
+    if (f !== u) { el.className = 'aw-hint warn'; el.innerHTML = `<b>${esc(u)}</b> is taken, so Nova will use <b>${esc(f)}</b>`; }
+    else { el.className = 'aw-hint ok'; el.innerHTML = `<i class="fas fa-check"></i> ${u !== AW.uname.trim() ? `It'll be <b>${esc(u)}</b>` : 'Available'}`; }
+  }
+  function awValid3() {
+    if (AW.mode === 'create') return cleanUname(AW.uname).length >= 3 && !!AW.dname.trim();
+    if (AW.mode === 'link') return awFree().some(a => a.id === AW.uid);
+    return false;
+  }
+  function awFoot3() {
+    const why = !AW.mode ? 'Choose one to continue' : AW.mode === 'link' && !awValid3() ? 'Pick their account' : AW.mode === 'create' && !AW.dname.trim() ? 'Add a display name' : '';
+    $('aw-f').innerHTML = (AW.from === 'row' ? '<button type="button" class="sw-btn ghost" data-awclose>Cancel</button>' : '<button type="button" class="sw-btn ghost" data-awgo="2"><i class="fas fa-arrow-left"></i> Back</button>')
+      + `<span class="sp"></span>${why ? `<small>${why}</small>` : ''}<button type="button" class="sw-btn pri" data-awgo="4"${awValid3() ? '' : ' disabled'}>Review <i class="fas fa-arrow-right"></i></button>`;
+  }
+
+  function awStep4() {
+    const w = awWorker(); if (!w || !awValid3()) { AW.step = 3; return awRender(); }
+    const cr = AW.mode === 'create', fn = esc(firstName(w.name)), go = cr ? 'Create account &amp; link' : 'Link account';
+    const a = cr ? { display_name: AW.dname.trim(), username: awFinalUname(), group_name: 'Student Workers' } : awFree().find(x => x.id === AW.uid);
+    $('aw-b').innerHTML = `<h4>Check everything before you finish</h4><p class="aw-lead">Nothing is saved yet. Press <b>${go}</b> when it all looks right.</p>
+      <div class="aw-pair">
+        <div class="aw-card"><small><i class="fab fa-discord"></i> Discord</small>${AW.from === 'row' ? '' : '<button type="button" class="aw-link" data-awgo="2">Change</button>'}
+          <div class="who">${av(w)}<div><b>${esc(w.name)}</b><span>${esc(handle(w.username) || 'Discord member')}</span></div></div>
+          <span class="aw-ok"><i class="fas fa-circle-check"></i> Has the Student Worker role</span></div>
+        <div class="aw-join" aria-hidden="true"><i class="fas fa-link"></i></div>
+        <div class="aw-card"><small><i class="fas fa-id-badge"></i> Nova account</small><button type="button" class="aw-link" data-awgo="3">Change</button>
+          <div class="who"><span class="sw-av"><i class="fas fa-user" style="font-size:15px"></i></span><div><b>${esc(a.display_name || a.username)}</b><span>${esc(a.username)}</span></div></div>
+          <span class="aw-ok${cr ? ' new' : ''}"><i class="fas fa-${cr ? 'star' : 'circle-check'}"></i> ${cr ? 'New account · Student Workers' : 'Existing account · ' + esc(a.group_name || 'No group')}</span></div>
+      </div>
+      ${!cr && !isSW(a) ? `<div class="aw-note warn" style="margin-bottom:12px"><i class="fas fa-triangle-exclamation"></i><span>This account isn't in the <b>Student Workers</b> group, so it might not have the student worker pages, like My Shift. You can change its group in Admin.</span></div>` : ''}
+      <div class="aw-what"><b><i class="fas fa-list-check"></i> What happens next</b><ol>
+        ${cr ? `<li>Nova creates the login <b>${esc(a.username)}</b> in the Student Workers group and shows you a temporary password, once.</li>` : ''}
+        <li>${cr ? 'It' : `<b>${esc(a.username)}</b>`} gets linked to ${fn}'s Discord, so clock-ins, shifts and tasks all line up.</li>
+        <li>${fn} logs in, opens <b>Arena Staff → My Shift</b>, and can clock in for their shifts.</li>
+        <li>${fn} shows up in the schedule builder, ready for shifts.</li></ol></div>`;
+    $('aw-f').innerHTML = `<button type="button" class="sw-btn ghost" data-awgo="3"><i class="fas fa-arrow-left"></i> Back</button><span class="sp"></span><button type="button" class="sw-btn pri" data-awfinish><i class="fas fa-check"></i> ${go}</button>`;
+  }
+  async function awFinish(btn) {
+    const S = AW; if (!S || S.busy || !awValid3()) return;
+    const w = awWorker(), label = btn.innerHTML;
+    S.busy = true; btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Setting up…';
+    try {
+      if (S.mode === 'create') {
+        const d = await api('/api/shift/links/create-account', { method: 'POST', body: { discord_id: S.did, username: cleanUname(S.uname), display_name: S.dname.trim() } });
+        S.done = { name: w.name, did: S.did, user: d.user, password: d.password, created: true };
+      } else {
+        const a = awFree().find(x => x.id === S.uid) || {};
+        await api('/api/shift/links', { method: 'POST', body: { user_id: +S.uid, discord_id: S.did } });
+        S.done = { name: w.name, did: S.did, user: { id: a.id, username: a.username, display_name: a.display_name }, created: false };
+      }
+    } catch (e) { S.busy = false; if (AW === S) { btn.disabled = false; btn.innerHTML = label; } toast(e.message, 'error'); return; }
+    S.busy = false;
+    if (started) load();
+    try { window.dispatchEvent(new CustomEvent('ls:worker-added', { detail: { discord_id: S.did, name: w.name } })); } catch (e) {}
+    if (AW === S) { S.step = 5; awRender(); }
+  }
+  function awStep5() {
+    const r = AW.done, fn = esc(firstName(r.name));
+    $('aw-b').innerHTML = `<div class="aw-done"><div class="aw-check"><i class="fas fa-check"></i></div><h4>${esc(r.name)} is all set</h4>
+      <p class="aw-lead" style="margin:0 auto;max-width:470px">Their Discord is linked to the Nova account <b>${esc(r.user.username)}</b>.${r.created ? '' : ' They can log in and clock in right away.'}</p>
+      ${r.created ? `<div class="aw-cred"><div><label>Username</label><div class="sw-pw">${esc(r.user.username)}</div></div><div><label>Temporary password</label><div class="sw-pw">${esc(r.password)}</div></div></div>
+        <button type="button" class="sw-btn" data-awcopy><i class="fas fa-copy"></i> Copy both</button>
+        <p class="aw-warn"><i class="fas fa-eye-slash"></i> Give these to ${fn} in person. The password is only shown this once, and they should change it after they log in.</p>` : ''}
+      <div class="aw-acts">
+        <button type="button" data-awafter="avail"><i class="fas fa-calendar-check"></i><b>Add their availability</b><small>So the builder knows when they're free</small></button>
+        <button type="button" data-awafter="sched"><i class="fas fa-calendar-plus"></i><b>Put them on the schedule</b><small>Jumps to their row so you can add shifts</small></button>
+        <button type="button" data-awafter="again"><i class="fas fa-user-plus"></i><b>Add another worker</b><small>Start again from the top</small></button>
+      </div></div>`;
+    $('aw-f').innerHTML = '<span class="sp"></span><button type="button" class="sw-btn pri" data-awclose>Done</button>';
+  }
+  function awCopy(btn) {
+    const r = AW && AW.done; if (!r) return;
+    const txt = `Nova login for ${r.name}\nUsername: ${r.user.username}\nTemporary password: ${r.password}`;
+    const ok = () => { if (AW) AW.copied = true; btn.innerHTML = '<i class="fas fa-check"></i> Copied'; toast('Login details copied', 'success'); };
+    const fallback = () => {
+      const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0';
+      document.body.appendChild(ta); ta.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) {} ta.remove();
+      done ? ok() : toast("Couldn't copy. Select the text and copy it instead.", 'error');
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(ok, fallback); else fallback();
+  }
+  function awAfter(what) {
+    const r = AW && AW.done; if (!r || !awConfirmClose()) return;
+    if (what === 'again') { if (AW) AW.copied = true; openWizard(); return; }
+    awClose(true);
+    if (typeof window.lsAfterWorker === 'function') window.lsAfterWorker(what, r.did);
+  }
+  function awClick(e) {
+    const t = e.target;
+    if (t === awOv()) { if (AW.step === 1 || AW.step === 5) awClose(); return true; }
+    if (!t.closest('#aw-ov')) return false;
+    if (t.closest('[data-awclose]')) { awClose(); return true; }
+    const g = t.closest('[data-awgo]'); if (g) { if (!g.disabled) { AW.step = +g.dataset.awgo; awRender(); } return true; }
+    const pk = t.closest('[data-awpick]'); if (pk) { AW.did = pk.dataset.awpick; AW.touched = true; awList2(); return true; }
+    const md = t.closest('[data-awmode]');
+    if (md) {
+      if (md.disabled) return true;
+      AW.mode = md.dataset.awmode;
+      document.querySelectorAll('#aw-b [data-awmode]').forEach(b => { b.classList.toggle('on', b === md); b.setAttribute('aria-checked', String(b === md)); });
+      awMode(); if (AW.mode === 'create' && $('aw-un')) $('aw-un').focus();
+      return true;
+    }
+    const ac = t.closest('[data-awacct]'); if (ac) { AW.uid = +ac.dataset.awacct; awAccts(); awFoot3(); return true; }
+    const rf = t.closest('[data-awrefresh]'); if (rf) { awRefresh(false, rf); return true; }
+    const fi = t.closest('[data-awfinish]'); if (fi) { awFinish(fi); return true; }
+    const cp = t.closest('[data-awcopy]'); if (cp) { awCopy(cp); return true; }
+    const af = t.closest('[data-awafter]'); if (af) { awAfter(af.dataset.awafter); return true; }
+    return true;
+  }
+  document.addEventListener('input', e => {
+    if (!AW) return;
+    const id = e.target.id;
+    if (id === 'aw-q') { AW.q = e.target.value; awList2(); }
+    else if (id === 'aw-aq') { AW.aq = e.target.value; awAccts(); }
+    else if (id === 'aw-un') { AW.uname = e.target.value; awUnHint(); awFoot3(); }
+    else if (id === 'aw-dn') { AW.dname = e.target.value; awFoot3(); }
+  });
+  window.addEventListener('keydown', e => {
+    if (!AW) return;
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); awClose(); }
+    else if (e.key === 'Enter' && AW.step === 3 && e.target.closest && e.target.closest('#aw-mode input') && awValid3()) { e.preventDefault(); AW.step = 4; awRender(); }
+  }, true);
+
   /* ---------- Events ---------- */
   document.addEventListener('click', async e => {
     const t = e.target;
+    if (AW && awClick(e)) return;
     if (t.closest('[data-mclose]') || t === $('sw-modal')) { closeModal(); return; }
     if (t.closest('[data-close]') || t === $('sw-ov')) { closeDrawer(); return; }
     const f = t.closest('[data-f]'); if (f) { FILTER = f.dataset.f; render(); return; }
-    const l = t.closest('[data-link]'); if (l) { e.stopPropagation(); linkModal(l.dataset.link); return; }
+    const l = t.closest('[data-link]');
+    if (l) { e.stopPropagation(); const lw = D && D.workers.find(x => x.discord_id === l.dataset.link); if (lw && lw.account) linkModal(l.dataset.link); else openWizard({ did: l.dataset.link }); return; }
     const as = t.closest('[data-assign]'); if (as) { e.stopPropagation(); CUR_TAB = 'tasks'; openWorker(as.dataset.assign); return; }
     const un = t.closest('[data-unassign]');
     if (un) { try { await api('/api/student-workers/tasks/' + un.dataset.unassign, { method: 'DELETE' }); toast('Task removed', 'success'); load(); } catch (err) { toast(err.message, 'error'); } return; }
@@ -400,7 +940,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeDrawer(); } });
   $('sw-q').addEventListener('input', e => { Q = e.target.value; renderList(); });
   $('sw-refresh').addEventListener('click', load);
-  $('sw-add').addEventListener('click', () => { setupOpen = true; renderSetup(); $('sw-setup').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('sw-add').addEventListener('click', () => openWizard());
   let started = false;
   const visible = () => { const p = document.getElementById('panel-workers'), t = document.getElementById('wksub-list'); return p && p.classList.contains('active') && (!t || t.classList.contains('active')); };
   window.lsTeam = {
@@ -408,7 +948,8 @@
     reload: load,
     data: () => D,
     open: did => { CUR_TAB = 'shifts'; openWorker(did); },
+    addWorker: opts => openWizard(opts),
   };
-  setInterval(() => { if (started && visible() && !document.hidden && !$('sw-modal').classList.contains('show') && !$('sw-dr').classList.contains('show')) load(); }, 45000);
+  setInterval(() => { if (started && visible() && !document.hidden && !AW && !$('sw-modal').classList.contains('show') && !$('sw-dr').classList.contains('show')) load(); }, 45000);
 })();
 </script>

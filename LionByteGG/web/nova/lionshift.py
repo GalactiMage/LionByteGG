@@ -26,6 +26,19 @@ LIONSHIFT_SETTINGS = os.path.join(LIONSHIFT_DATA_DIR, "settings.json")
 LIONSHIFT_AVAILABILITY = os.path.join(LIONSHIFT_DATA_DIR, "worker_availability.json")
 LIONSHIFT_SHIFT_DUTIES = os.path.join(LIONSHIFT_DATA_DIR, "shift_duties.json")
 
+def _ls_role_gif_url():
+    """A screen recording of adding the Student Worker role in Discord, if one was saved at
+    static/img/lionshift/add-role.gif. "Add a worker" shows it instead of the built-in animation."""
+    p = os.path.join(app.static_folder or "", "img", "lionshift", "add-role.gif")
+    try:
+        return url_for("static", filename="img/lionshift/add-role.gif", v=int(os.path.getmtime(p))) if os.path.isfile(p) else ""
+    except Exception:
+        return ""
+
+
+app.jinja_env.globals["ls_role_gif_url"] = _ls_role_gif_url
+
+
 def load_shift_schedules():
     return load_json_file(LIONSHIFT_SCHEDULES, [])
 

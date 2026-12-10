@@ -156,6 +156,10 @@ async def update_workers_cache():
                 for w in json.load(f):
                     existing[w.get("id") or w.get("discord_id")] = w
 
+        # role_since = when the bot first saw them with the Student Worker role, so Nova's
+        # "Add a worker" can show who just got it. Unknown (None) for people who already had it.
+        first_run = not existing
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         workers = []
         for guild in bot.guilds:
             role = guild.get_role(STUDENT_WORKER_ROLE_ID)
@@ -163,7 +167,10 @@ async def update_workers_cache():
                 for member in role.members:
                     mid = str(member.id)
                     prev = existing.get(mid, {})
+                    joined = getattr(member, "joined_at", None)
                     workers.append({
+                        "role_since": prev.get("role_since") if prev else (None if first_run else now_iso),
+                        "joined_at": joined.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if joined else None,
                         "id": mid,
                         "discord_id": mid,
                         "name": member.display_name,
