@@ -792,6 +792,17 @@ def _pc_area(name):
     return "Other"
 
 
+def _arena_pcs_full(pcs, stale=False):
+    """True when a walk-in can't get a PC because they're all taken (in use, held or
+    booked). PCs that are simply off don't count as taken, so a room that hasn't been
+    switched on yet isn't called full, and neither is out-of-date GGLeap data."""
+    if stale or not pcs:
+        return False
+    status = [p.get("status") for p in pcs]
+    taken = sum(1 for s in status if s in ("in-use", "reserved", "booked"))
+    return "available" not in status and taken > len(status) - taken
+
+
 @app.route('/api/arena/pcs')
 def api_arena_pcs_public():
     """Public: live PC availability for the kiosk attract screen + picker.
@@ -846,6 +857,7 @@ def api_arena_pcs_public():
         "offline": offline,
         "booked": booked,
         "total": len(pcs),
+        "full": _arena_pcs_full(pcs, data.get("stale")),
         "pcs": pcs,
         "stage": stage,
         "error": data.get("error"),

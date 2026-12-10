@@ -59,6 +59,21 @@
   #attractPanel .attract-avail.low .n { color:#fbbf24 !important; text-shadow:0 0 40px rgba(251,191,36,.35) !important; }
   #attractPanel .attract-avail.low .ak-meter i { background:linear-gradient(90deg,#fbbf24,#f97316); }
 
+  /* Kiosk 1: every PC taken -> a big red notice replaces the PC count */
+  .ak-full { display:none; width:calc(100% + 8vw); max-width:92vw; box-sizing:border-box; padding:clamp(22px,3vh,34px) clamp(20px,4vw,40px); border-radius:26px; text-align:center;
+    background:linear-gradient(160deg, rgba(232,90,80,.24), rgba(120,20,20,.18)); border:2px solid rgba(255,120,106,.6);
+    box-shadow:0 28px 70px -26px rgba(232,90,80,.75), inset 0 1px 0 rgba(255,255,255,.08); animation:akFullIn .45s cubic-bezier(.2,.9,.3,1.1), akFullGlow 3s ease-in-out .5s infinite; }
+  .ak-full-h { font-size:clamp(42px,9.2vw,104px); font-weight:900; line-height:1; letter-spacing:-.01em; text-wrap:balance; color:#fff; text-shadow:0 0 44px rgba(255,110,95,.65); }
+  .ak-full-p { margin-top:14px; font-size:clamp(16px,2.3vw,23px); line-height:1.4; font-weight:600; text-wrap:balance; color:#FBD5CF; }
+  .ak-full-n { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:16px; }
+  .ak-full-n span { padding:6px 14px; border-radius:999px; font-size:clamp(13px,1.6vw,16px); font-weight:700; color:#FBD5CF; background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.12); }
+  #attractPanel.pcs-full .ak-full { display:block; }
+  #attractPanel.pcs-full .attract-avail { display:none; }
+  #attractPanel.pcs-full .attract-title { font-size:clamp(34px,5.6vw,72px) !important; }
+  .attract-fx.full .o1, .attract-fx.full .o3 { background:radial-gradient(closest-side, rgba(232,80,70,.26), rgba(232,80,70,0)); }
+  @keyframes akFullIn { from { opacity:0; transform:scale(.96); } }
+  @keyframes akFullGlow { 50% { border-color:rgba(255,150,138,.95); } }
+
   /* Kiosk 2: room name as a chip */
   #attractPanel .attract-room { display:inline-flex; align-items:center; gap:12px; padding:10px 22px; border-radius:999px; font-size:clamp(15px,2.2vw,24px) !important; letter-spacing:.16em !important;
     color:var(--text-primary) !important; background:rgba(56,104,220,.12); border:1px solid rgba(120,150,255,.25); }
@@ -85,7 +100,7 @@
 
   @media (max-width:640px) { .ak-steps { flex-direction:column; align-items:center; } .ak-step { width:min(86vw,340px); } }
   @media (prefers-reduced-motion: reduce) {
-    .attract-fx *, .ak-emblem::before, #attractPanel .attract-signin::after, #attractPanel .attract-signin svg, .ak-chip .dot { animation:none !important; }
+    .ak-full, .attract-fx *, .ak-emblem::before, #attractPanel .attract-signin::after, #attractPanel .attract-signin svg, .ak-chip .dot { animation:none !important; }
   }
 </style>
 <script>
@@ -97,9 +112,13 @@
   const LOGO = {{ url_for('static', filename='images/pnw-logo.png')|tojson }};
   const TXT = {
     en: { tap: 'Click to check in', open: 'Open now', closing: 'Closing soon', today: 'Today',
-          s1: ['Click anywhere', 'to get started'], s2: ['Enter your info', 'name &amp; Purdue email'], s3: ['Head in &amp; play', 'have fun!'] },
+          s1: ['Click anywhere', 'to get started'], s2: ['Enter your info', 'name &amp; Purdue email'], s3: ['Head in &amp; play', 'have fun!'],
+          full: 'ALL PCs<br>ARE FULL', fullP: 'Every PC is taken right now.<br>This screen updates by itself when one opens up.', inUse: 'in use', held: 'on hold', booked: 'booked', off: 'off',
+          f1: ['🎟️', 'Just visiting?', 'You can still sign in'], f2: ['📅', 'Have a booking?', 'Check in with your code'], f3: ['📲', 'Want a PC later?', 'Book one on your phone'] },
     es: { tap: 'Haz clic para registrarte', open: 'Abierto ahora', closing: 'Cierra pronto', today: 'Hoy',
-          s1: ['Haz clic en cualquier lugar', 'para empezar'], s2: ['Ingresa tus datos', 'nombre y correo Purdue'], s3: ['Entra y juega', '¡diviértete!'] }
+          s1: ['Haz clic en cualquier lugar', 'para empezar'], s2: ['Ingresa tus datos', 'nombre y correo Purdue'], s3: ['Entra y juega', '¡diviértete!'],
+          full: 'NO HAY<br>PC LIBRES', fullP: 'Todas las PC están ocupadas en este momento.<br>Esta pantalla se actualiza sola cuando se libera una.', inUse: 'en uso', held: 'apartadas', booked: 'reservadas', off: 'apagadas',
+          f1: ['🎟️', '¿Solo de visita?', 'Aún puedes registrarte'], f2: ['📅', '¿Tienes reserva?', 'Entra con tu código'], f3: ['📲', '¿Quieres una PC luego?', 'Resérvala en tu teléfono'] }
   };
   const lang = () => { try { return localStorage.getItem('arena_lang') === 'es' ? 'es' : 'en'; } catch (e) { return 'en'; } };
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -135,6 +154,25 @@
   const avail = wrap.querySelector('.attract-avail');
   let meter = null;
   if (avail) { meter = document.createElement('div'); meter.className = 'ak-meter'; meter.innerHTML = '<i></i>'; avail.appendChild(meter); }
+  // Kiosk 1: "All PCs are full" notice (the kiosk page calls setFull after every PC update)
+  let full = false, fullPcs = [], fullBox = null;
+  if (avail) { fullBox = document.createElement('div'); fullBox.className = 'ak-full'; fullBox.setAttribute('role', 'status'); wrap.insertBefore(fullBox, avail); }
+  function paintFull() {
+    if (!fullBox) return;
+    const L = TXT[lang()], n = s => fullPcs.filter(p => s.includes(p.status)).length;
+    const parts = [[n(['in-use']), L.inUse], [n(['reserved']), L.held], [n(['booked']), L.booked], [n(['offline']), L.off]].filter(x => x[0]);
+    const html = `<div class="ak-full-h">${L.full}</div><div class="ak-full-p">${L.fullP}</div><div class="ak-full-n">${parts.map(x => `<span>${x[0]} ${x[1]}</span>`).join('')}</div>`;
+    if (fullBox._html !== html) { fullBox._html = html; fullBox.innerHTML = html; }
+  }
+  function setFull(on, pcs) {
+    if (!fullBox) return;
+    on = !!on; fullPcs = Array.isArray(pcs) ? pcs : [];
+    const changed = on !== full;
+    full = on;
+    panel.classList.toggle('pcs-full', full);
+    fx.classList.toggle('full', full);
+    if (changed) render(); else if (full) paintFull();
+  }
   // Kiosk 2: icon in the room chip
   const room = wrap.querySelector('.attract-room');
   if (room) room.insertAdjacentHTML('afterbegin', svg('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/>'));
@@ -149,7 +187,9 @@
   function render() {
     const L = TXT[lang()];
     if (cta) cta.innerHTML = svg('<path d="M5 3l14 7.2-6.1 1.6L10.6 18 5 3z"/><path d="M13 12.2l5 5"/>') + '<span>' + L.tap + '</span>';
-    steps.innerHTML = [L.s1, L.s2, L.s3].map((s, i) => `<div class="ak-step"><span class="k">${i + 1}</span><span class="t"><b>${s[0]}</b>${s[1]}</span></div>`).join('');
+    const items = full ? [L.f1, L.f2, L.f3] : [L.s1, L.s2, L.s3].map((s, i) => [i + 1, s[0], s[1]]);
+    steps.innerHTML = items.map(s => `<div class="ak-step"><span class="k">${s[0]}</span><span class="t"><b>${s[1]}</b>${s[2]}</span></div>`).join('');
+    if (full) paintFull();
     paintStatus();
   }
   function paintStatus() {
@@ -174,6 +214,6 @@
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.lang-opt')) setTimeout(render, 0); }, true);
   // Keep the status fresh (hours arrive with the kiosk config; "closing soon" can flip any time).
   setInterval(paintStatus, 15000);
-  window._kioskAttract = { refresh: render };
+  window._kioskAttract = { refresh: render, setFull };
 })();
 </script>

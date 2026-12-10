@@ -1090,8 +1090,14 @@
       .closing-soon-note{ display:none; margin:-6px 0 20px; padding:10px 22px; border-radius:12px; font-weight:800; font-size:clamp(13px,1.7vw,17px); letter-spacing:.03em;
         color:#f59e0b; background:rgba(245,158,11,.10); border:1px solid rgba(245,158,11,.42); }
       .choose-card.disabled{ opacity:.34; pointer-events:none; filter:grayscale(.6); }
-      .choose-card .cs-tag{ display:none; margin-top:4px; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:#f59e0b; }
+      .choose-card .cs-tag{ display:none; margin-top:4px; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:#f59e0b; background:none; }
       .choose-card.disabled .cs-tag{ display:block; }
+      .choose-card.pcs-full{ opacity:.6; }
+      .choose-card.pcs-full .cs-tag{ margin-top:8px; padding:6px 12px; border-radius:999px; font-size:13px; text-transform:none; letter-spacing:.02em; color:#fff; background:#B3362B; }
+      .choose-card.pcs-full .d{ display:none; }
+      .pcpick-full{ display:none; margin:0 0 14px; padding:13px 18px; border-radius:14px; text-align:center; font-size:16px; line-height:1.4; color:#F6C3BC; background:var(--danger-dim); border:1px solid rgba(232,119,107,.45); }
+      .pcpick-full.show{ display:block; }
+      .pcpick-full b{ color:#fff; }
       /* ===== Scan mode (Demo Kiosk) ===== */
       .scan-prompt{ display:flex; flex-direction:column; align-items:center; gap:15px; margin-top:2px; animation:scanIn .5s ease; }
       @keyframes scanIn{ from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:none; } }
@@ -1284,7 +1290,7 @@
           <div class="choose-ico">🖥️</div>
           <div class="t">Play on a PC</div>
           <div class="d">Pick a station &amp; play</div>
-          <div class="cs-tag">Closed — closing soon</div>
+          <div class="cs-tag" id="playPcTag">Closed — closing soon</div>
         </button>
         <button class="choose-card bk-card" id="chooseBooking" type="button">
           <div class="choose-ico">📅</div>
@@ -1331,6 +1337,7 @@
             <span><i class="lg-mark lg-off"></i>Off</span>
           </div>
         </div>
+        <div class="pcpick-full" id="pcPickFull" role="status"></div>
         <div class="pcpick-grid" id="pcGrid"></div>
         <div class="v-pick-banner" id="pcPickBanner"></div>
         <div class="pcpick-foot">
@@ -2323,7 +2330,7 @@
     choosePanel.classList.toggle('show', state === 'choose');
     pcPickerPanel.classList.toggle('show', state === 'pcPicker');
     document.getElementById('bookingPanel').classList.toggle('show', state === 'booking');
-    if (state === 'attract' || state === 'pcPicker') startPcPolling(); else stopPcPolling();
+    if (state === 'attract' || state === 'choose' || state === 'pcPicker') startPcPolling(); else stopPcPolling();
     if (state === 'pcPicker') renderPcGrid();
     document.body.classList.toggle('admin-open', state === 'admin' || state === 'unlockMap');
   }
@@ -2916,12 +2923,28 @@
     if (ms !== _pcPollMs){ _pcPollMs = ms; if (_pcPollTimer){ clearInterval(_pcPollTimer); _pcPollTimer = setInterval(loadPcs, _pcPollMs); } }
     const a = document.getElementById('attractAvail'); if (a) a.textContent = _pcsData.available != null ? _pcsData.available : 0;
     const t = document.getElementById('attractTotal'); if (t) t.textContent = _pcsData.total != null ? _pcsData.total : 0;
+    applyPcsFull();
     if (currentState === 'pcPicker') renderPcGrid();
+  }
+
+  // "All PCs are full": the server decides (pcsFull), the start screen shows it, and
+  // "Play on a PC" is closed until one frees up. Visiting and bookings still work.
+  function pcsFull(){ return !!(_pcsData && _pcsData.full); }
+  function applyPcsFull(){
+    if (window._kioskAttract && _kioskAttract.setFull) _kioskAttract.setFull(pcsFull(), _pcsData.pcs);
+    applyClosingSoon();
   }
 
   function renderPcGrid(){
     const grid = document.getElementById('pcGrid'); if (!grid) return;
     const pcs = _pcsData.pcs || [];
+    const fullNote = document.getElementById('pcPickFull');
+    if (fullNote){
+      const show = pcsFull() && !_varsityActive;      // team members can still take a Stage PC
+      if (show) fullNote.innerHTML = LANG === 'es' ? '<b>Todas las PC est\u00e1n ocupadas.</b> Esta p\u00e1gina se actualiza sola cuando se libera una.'
+                                                   : '<b>All PCs are full.</b> This page updates by itself when one opens up.';
+      fullNote.classList.toggle('show', show);
+    }
     if (!pcs.length){ grid.innerHTML = '<div class="pcpick-empty">Loading stations\u2026</div>'; return; }
     grid.innerHTML = _arenaMapHtml({ interactive: true, mineName: null });
     grid.querySelectorAll('button.pc-seat:not([disabled])').forEach(btn => btn.addEventListener('click', () => {
@@ -3310,10 +3333,13 @@
     const note = document.getElementById('closingSoonNote');
     const playCard = document.getElementById('choosePlayPc');
     if (note) note.style.display = CLOSING_SOON ? 'inline-block' : 'none';
-    if (playCard) playCard.classList.toggle('disabled', CLOSING_SOON);
+    const full = pcsFull();
+    if (playCard){ playCard.classList.toggle('disabled', CLOSING_SOON || full); playCard.classList.toggle('pcs-full', full && !CLOSING_SOON); }
+    const tag = document.getElementById('playPcTag');
+    if (tag) tag.textContent = CLOSING_SOON ? 'Closed \u2014 closing soon' : (LANG === 'es' ? 'Todas las PC est\u00e1n ocupadas' : 'All PCs are full');
   }
   document.getElementById('chooseVisiting') && document.getElementById('chooseVisiting').addEventListener('click', (e) => { e.stopPropagation(); _intent = 'visiting'; _selectedMachine = null; if (SCAN_MODE && _scanIdentity){ _scanVisiting(); return; } goForm(); });
-  document.getElementById('choosePlayPc') && document.getElementById('choosePlayPc').addEventListener('click', (e) => { e.stopPropagation(); if (CLOSING_SOON) return; _intent = 'pc'; _varsityActive = false; _selectedMachine = null; const _sub = document.querySelector('#pcPickerPanel .pcpick-sub'); if (_sub) _sub.textContent = 'Click an open station to reserve it'; setPanelVisibility('pcPicker'); });
+  document.getElementById('choosePlayPc') && document.getElementById('choosePlayPc').addEventListener('click', (e) => { e.stopPropagation(); if (CLOSING_SOON || pcsFull()) return; _intent = 'pc'; _varsityActive = false; _selectedMachine = null; const _sub = document.querySelector('#pcPickerPanel .pcpick-sub'); if (_sub) _sub.textContent = 'Click an open station to reserve it'; setPanelVisibility('pcPicker'); });
   document.getElementById('chooseBack') && document.getElementById('chooseBack').addEventListener('click', (e) => { e.stopPropagation(); setPanelVisibility('attract'); });
   document.getElementById('chooseBookNew') && document.getElementById('chooseBookNew').addEventListener('click', (e) => {
     e.stopPropagation();
