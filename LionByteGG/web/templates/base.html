@@ -4757,7 +4757,7 @@
                 {% if 'page.shift_workers' in perms %}<a href="/lionshift/workers" class="nav-link {% if request.path in ['/lionshift/workers', '/lionshift/student-workers'] %}active{% endif %}"><i class="fas fa-users"></i> Workers</a>{% endif %}
                 {% if 'page.shift_dashboard' in perms %}<a href="/lionshift/tasks" class="nav-link {% if request.path == '/lionshift/tasks' %}active{% endif %}"><i class="fas fa-list-check"></i> Tasks</a>{% endif %}
                 {% if 'page.shift_offers' in perms %}<a href="/lionshift/activity" class="nav-link {% if request.path in ['/lionshift/activity', '/lionshift/offers', '/lionshift/trades', '/lionshift/timeoff'] %}active{% endif %}"><i class="fas fa-inbox"></i> Requests</a>{% endif %}
-                {% if 'page.shift_logs' in perms %}<a href="/lionshift/logs" class="nav-link {% if request.path == '/lionshift/logs' %}active{% endif %}"><i class="fas fa-clock-rotate-left"></i> Logs</a>{% endif %}
+                {% if 'page.shift_logs' in perms %}<a href="/lionshift/logs" class="nav-link {% if request.path == '/lionshift/logs' %}active{% endif %}"><i class="fas fa-business-time"></i> Timesheets</a>{% endif %}
             </div>
             {% if can_view_settings() %}
             <div class="nav-section">
@@ -7801,7 +7801,7 @@
                 { title: 'Shift Offers', desc: 'Shifts up for grabs', icon: 'fa-hand-paper', url: '/lionshift/activity#offers', bot: 'lionshift' },
                 { title: 'Trade Requests', desc: 'Approve or decline trades', icon: 'fa-exchange-alt', url: '/lionshift/activity#trades', bot: 'lionshift' },
                 { title: 'Time Off', desc: 'Approve or decline time off', icon: 'fa-umbrella-beach', url: '/lionshift/activity#timeoff', bot: 'lionshift' },
-                { title: 'Shift Logs', desc: 'Every clock-in and clock-out', icon: 'fa-scroll', url: '/lionshift/logs', bot: 'lionshift' },
+                { title: 'Timesheets', desc: 'Hours worked, late and missed shifts, CSV export', icon: 'fa-business-time', url: '/lionshift/logs', bot: 'lionshift' },
                 { title: 'Admin Panel', desc: 'Users & permissions', icon: 'fa-shield-alt', url: '/admin', bot: 'admin' }
             ],
 

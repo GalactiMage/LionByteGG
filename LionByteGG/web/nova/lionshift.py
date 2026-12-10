@@ -264,6 +264,168 @@ def api_lionshift_logs():
 
 LIONSHIFT_NOTIFICATION_QUEUE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_APP_FILE)))), "LionByteGG", "data", "lionshift_notification_queue.json")
 
+# -- Timesheets: clock-ins paired into shifts and matched to the schedule ----------
+
+def _ts_tz():
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo("America/Chicago")
+    except Exception:
+        return timezone(timedelta(hours=-6))
+
+
+def _ts_parse(ts):
+    """Stored timestamp (bot: naive UTC, Nova: aware) -> aware UTC datetime, or None."""
+    try:
+        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except Exception:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
+def _ts_mins(hhmm):
+    try:
+        h, m = str(hhmm).split(":")[:2]
+        return int(h) * 60 + int(m)
+    except Exception:
+        return None
+
+
+def build_timesheets(logs, schedules, start_day, end_day, now=None, late_after=10):
+    """Pair each worker's start/end clock events into sessions for local days start_day..end_day (ISO dates),
+    match each to that day's scheduled shift, and list scheduled shifts nobody clocked in for."""
+    tz = _ts_tz()
+    now = now or datetime.now(timezone.utc)
+    ev = []
+    for l in logs or []:
+        dt = _ts_parse(l.get("timestamp"))
+        act = str(l.get("action") or "").lower()
+        if dt and act in ("start", "end") and l.get("user_id") is not None:
+            ev.append((dt, act, l))
+    ev.sort(key=lambda x: x[0])
+    sessions, open_by = [], {}
+
+    def close(sess, out_dt, out_log):
+        sess["out"] = out_dt
+        if out_log is not None:
+            tasks = out_log.get("tasks") if isinstance(out_log.get("tasks"), list) else []
+            sess["tasks"] = len(tasks)
+        sessions.append(sess)
+
+    for dt, act, l in ev:
+        uid = str(l.get("user_id"))
+        if act == "start":
+            if uid in open_by:                       # started again without clocking out
+                prev = open_by.pop(uid); prev["missing_out"] = True; close(prev, None, None)
+            open_by[uid] = {"user_id": uid, "name": l.get("user_name") or "Worker", "type": (l.get("shift_type") or "").lower(),
+                            "room": l.get("room") or "", "source": l.get("source") or "discord", "in": dt, "out": None,
+                            "tasks": 0, "missing_out": False, "missing_in": False}
+        else:
+            sess = open_by.pop(uid, None)
+            if sess is None:                         # clocked out without a clock-in we know of
+                sess = {"user_id": uid, "name": l.get("user_name") or "Worker", "type": (l.get("shift_type") or "").lower(),
+                        "room": l.get("room") or "", "source": l.get("source") or "discord", "in": None, "out": None,
+                        "tasks": 0, "missing_out": False, "missing_in": True}
+            close(sess, dt, l)
+    for uid, sess in open_by.items():                # still open
+        if now - sess["in"] > timedelta(hours=20):
+            sess["missing_out"] = True
+        else:
+            sess["on_now"] = True
+        sessions.append(sess)
+
+    # scheduled shifts per (day, worker); drafts don't count
+    sched = defaultdict(list)
+    for sc in schedules or []:
+        if (sc.get("status") or "published") == "draft":
+            continue
+        for sh in sc.get("shifts") or []:
+            if sh.get("date") and sh.get("worker_id") not in (None, ""):
+                sched[(sh["date"], str(sh["worker_id"]))].append(sh)
+
+    out, used = [], set()
+    for s in sessions:
+        anchor = s["in"] or s["out"]
+        day = anchor.astimezone(tz).date().isoformat()
+        if not (start_day <= day <= end_day):
+            continue
+        lin = s["in"].astimezone(tz) if s["in"] else None
+        lout = s["out"].astimezone(tz) if s["out"] else None
+        mins = None
+        if s["in"] and s["out"]:
+            mins = max(0, int(round((s["out"] - s["in"]).total_seconds() / 60)))
+        elif s.get("on_now"):
+            mins = max(0, int(round((now - s["in"]).total_seconds() / 60)))
+        row = {"user_id": s["user_id"], "name": s["name"], "day": day, "type": s["type"], "room": s["room"], "source": s["source"],
+               "clock_in": lin.strftime("%H:%M") if lin else None, "clock_out": lout.strftime("%H:%M") if lout else None,
+               "clock_in_iso": s["in"].isoformat() if s["in"] else None, "clock_out_iso": s["out"].isoformat() if s["out"] else None,
+               "minutes": mins, "tasks": s["tasks"], "on_now": bool(s.get("on_now")),
+               "missing_in": s["missing_in"], "missing_out": s["missing_out"],
+               "sched_start": None, "sched_end": None, "late_min": None, "early_min": None, "late": False, "left_early": False}
+        cands = [(i, sh) for i, sh in enumerate(sched.get((day, s["user_id"]), [])) if (day, s["user_id"], i) not in used]
+        if cands:
+            ref = (lin.hour * 60 + lin.minute) if lin else ((lout.hour * 60 + lout.minute) if lout else 0)
+            key = "start" if lin else "end"
+            i, sh = min(cands, key=lambda c: abs((_ts_mins(c[1].get(key)) or 0) - ref))
+            used.add((day, s["user_id"], i))
+            row["sched_start"], row["sched_end"] = sh.get("start"), sh.get("end")
+            row["type"] = row["type"] or (sh.get("type") or "")
+            st, en = _ts_mins(sh.get("start")), _ts_mins(sh.get("end"))
+            if lin and st is not None:
+                row["late_min"] = (lin.hour * 60 + lin.minute) - st
+                row["late"] = row["late_min"] > late_after
+            if lout and en is not None:
+                row["early_min"] = en - (lout.hour * 60 + lout.minute)
+                row["left_early"] = row["early_min"] > 10
+        out.append(row)
+
+    # scheduled shifts that already ended with no clock-in at all
+    missed = []
+    nowl = now.astimezone(tz)
+    today, now_min = nowl.date().isoformat(), nowl.hour * 60 + nowl.minute
+    for (day, uid), lst in sched.items():
+        if not (start_day <= day <= end_day) or day > today:
+            continue
+        for i, sh in enumerate(lst):
+            if (day, uid, i) in used:
+                continue
+            en = _ts_mins(sh.get("end"))
+            if day == today and (en is None or en > now_min):
+                continue
+            missed.append({"user_id": uid, "name": sh.get("worker_name") or "Worker", "day": day, "type": sh.get("type") or "",
+                           "room": sh.get("room") or "", "sched_start": sh.get("start"), "sched_end": sh.get("end")})
+    out.sort(key=lambda r: (r["day"], r["clock_in"] or r["clock_out"] or ""), reverse=True)
+    missed.sort(key=lambda r: (r["day"], r["sched_start"] or ""), reverse=True)
+    return out, missed
+
+
+@app.route('/api/lionshift/timesheets')
+@api_auth_required
+def api_lionshift_timesheets():
+    """Timesheets for local days start..end (default: this Sunday-Saturday week, max 62 days)."""
+    tz = _ts_tz()
+    today = datetime.now(tz).date()
+    try:
+        start = datetime.strptime(request.args.get("start", ""), "%Y-%m-%d").date()
+    except ValueError:
+        start = today - timedelta(days=(today.weekday() + 1) % 7)
+    try:
+        end = datetime.strptime(request.args.get("end", ""), "%Y-%m-%d").date()
+    except ValueError:
+        end = start + timedelta(days=6)
+    if end < start:
+        start, end = end, start
+    if (end - start).days > 62:
+        end = start + timedelta(days=62)
+    try:
+        late_after = int(load_shift_settings().get("late_alert_minutes", 10))
+    except (TypeError, ValueError):
+        late_after = 10
+    rows, missed = build_timesheets(load_shift_logs(), load_shift_schedules(), start.isoformat(), end.isoformat(), late_after=late_after)
+    return jsonify({"success": True, "start": start.isoformat(), "end": end.isoformat(), "late_after": late_after,
+                    "rows": rows, "missed": missed})
+
+
 @app.route('/lionshift/schedule-creator')
 @login_required
 @page_permission_required('page.shift_schedules')
@@ -734,6 +896,7 @@ def api_lionshift_bot_settings_get():
         "allow_shift_trading": settings.get("allow_shift_trading", True),
         "clockin_enforce_schedule": settings.get("clockin_enforce_schedule", True),
         "clockin_require_link": settings.get("clockin_require_link", True),
+        "max_weekly_hours": int(settings.get("max_weekly_hours", 20) or 20),
     })
 
 
@@ -763,6 +926,15 @@ def api_lionshift_bot_settings_post():
             return jsonify({"success": False, "message": "late_alert_minutes must be between 1 and 60"}), 400
         settings["late_alert_minutes"] = val
         changed.append("late_alert_minutes")
+    if "max_weekly_hours" in data:
+        try:
+            val = int(data["max_weekly_hours"])
+        except (TypeError, ValueError):
+            return jsonify({"success": False, "message": "max_weekly_hours must be a whole number"}), 400
+        if not (1 <= val <= 60):
+            return jsonify({"success": False, "message": "max_weekly_hours must be between 1 and 60"}), 400
+        settings["max_weekly_hours"] = val
+        changed.append("max_weekly_hours")
     if not changed:
         return jsonify({"success": False, "message": "No valid settings provided"}), 400
     settings["updated_by"] = get_moderator_name()

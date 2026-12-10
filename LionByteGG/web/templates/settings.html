@@ -736,6 +736,7 @@ const PAGES = [
             TOG('dm_late_alerts', 'DM late alerts', 'Alert when a worker hasn\'t clocked in.'),
             NUM('late_alert_minutes', 'Alert after', '', 1, 60, 'min late') ] },
         { title: 'Trading', icon: 'fa-right-left', store: 'lionshift', fields: [ TOG('allow_shift_trading', 'Allow shift trading', 'Workers can request to swap shifts.') ] },
+        { title: 'Schedule builder', icon: 'fa-table-cells', store: 'lionshift', fields: [ NUM('max_weekly_hours', 'Weekly hour limit', 'The schedule builder warns when someone is scheduled for more than this in a week.', 1, 60, 'hours') ] },
         { title: 'Nova clock-in rules', icon: 'fa-user-clock', store: 'lionshift', fields: [
             TOG('clockin_enforce_schedule', 'Only allow clock-in with a shift today', 'Linked workers can only clock in from Nova on days they have a shift, exactly like Discord.'),
             TOG('clockin_require_link', 'Student workers must be linked to clock in', 'Student Worker accounts that aren\'t linked to a LionShift worker can\'t use the Nova clock button.') ] },

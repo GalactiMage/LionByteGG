@@ -1204,15 +1204,195 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
   .ov-shift { grid-template-columns:1fr auto; } .ov-shift .tm { grid-column:1 / -1; }
   .ov-prog { width:80px; }
 }
+
+/* ═══════════════════════════════════════════════════
+   v2: arena status, coverage, hour limits, problems,
+   undo, auto-fill, inbox, timesheets, skeletons
+   ═══════════════════════════════════════════════════ */
+.ls-arena { display:inline-flex; align-items:center; gap:7px; margin-top:9px; padding:3px 11px 3px 9px; border-radius:99px; font-size:12px; font-weight:600; border:1px solid var(--border); background:var(--background-secondary); color:var(--text-secondary); }
+.ls-arena[hidden] { display:none; }
+.ls-arena i { width:8px; height:8px; border-radius:50%; background:#71717a; }
+.ls-arena.open { color:#5fd39f; border-color:rgba(47,182,124,.3); background:rgba(47,182,124,.08); }
+.ls-arena.open i { background:#2fb67c; animation:lsPulse 2s infinite; }
+@keyframes lsPulse { 0% { box-shadow:0 0 0 0 rgba(47,182,124,.55); } 70% { box-shadow:0 0 0 7px rgba(47,182,124,0); } 100% { box-shadow:0 0 0 0 rgba(47,182,124,0); } }
+.sx-seg .cnt { font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:99px; background:rgba(255,255,255,.07); color:var(--text-muted); font-variant-numeric:tabular-nums; }
+.sx-seg .cnt.hot { background:rgba(224,161,58,.18); color:#f0c06a; }
+.sx-seg button:disabled { opacity:.5; cursor:default; }
+
+/* coverage of arena hours under each day */
+.sx-cov { display:flex; height:4px; margin-top:7px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.06); font-style:normal; }
+.sx-cov u { display:block; height:100%; text-decoration:none; }
+.sx-cov u.ok { background:#2fb67c; }
+.sx-cov u.open { background:#e0a13a; }
+.sx-cov u.gap { background:#e5534b; opacity:.8; }
+.sx-cov.closed { background:repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 4px, transparent 4px 8px); }
+.sx-h.flash, .sx-p.flash { animation:sxFlash 1.6s ease; }
+@keyframes sxFlash { 0%, 55% { box-shadow:inset 0 0 0 2px #e0a13a; } 100% { box-shadow:inset 0 0 0 0 transparent; } }
+
+/* weekly hour limit, under each name */
+.sx-meter { display:block; width:120px; max-width:100%; height:3px; margin-top:5px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; }
+.sx-meter u { display:block; height:100%; background:#4c8df6; border-radius:99px; }
+.sx-meter.near u { background:#e0a13a; }
+.sx-meter.over u { background:#e5534b; }
+.sx-p .nm small.over { color:#f2877f; }
+
+/* shifts happening right now, and broken ones */
+.sx-shift.now { box-shadow:0 0 0 1px color-mix(in srgb, var(--c) 65%, transparent), 0 0 18px -6px var(--c); }
+.sx-shift.now::after { content:''; position:absolute; top:8px; right:8px; width:7px; height:7px; border-radius:50%; background:#2fb67c; animation:lsPulse 2s infinite; }
+.sx-shift.bad { border-color:rgba(229,83,75,.6); border-left-color:#e5534b; }
+.sx-shift.bad .ic { color:#f2877f; }
+
+/* skeletons while things load */
+.sk { position:relative; overflow:hidden; background:rgba(255,255,255,.045); border-radius:8px; }
+.sk::after { content:''; position:absolute; inset:0; transform:translateX(-100%); background:linear-gradient(90deg, transparent, rgba(255,255,255,.06), transparent); animation:skMove 1.3s infinite; }
+@keyframes skMove { to { transform:translateX(100%); } }
+.sk-grid { display:grid; grid-template-columns:200px repeat(7, minmax(0,1fr)); gap:6px; padding:10px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.sk-grid .sk { height:54px; }
+.sk-grid .sk.h { height:40px; }
+.sk-rows { display:flex; flex-direction:column; gap:8px; padding:12px; }
+.sk-rows .sk { height:62px; }
+@media (prefers-reduced-motion: reduce) { .sk::after, .ls-arena.open i, .sx-shift.now::after, .chip.live::before { animation:none; } }
+
+/* undo / redo + "things to check" */
+.sb-ur { display:inline-flex; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.sb-ur button { height:34px; width:36px; border:0; background:var(--surface); color:var(--text-secondary); cursor:pointer; }
+.sb-ur button + button { border-left:1px solid var(--border); }
+.sb-ur button:hover:not(:disabled) { background:var(--surface-hover); color:var(--text-primary); }
+.sb-ur button:disabled { opacity:.35; cursor:default; }
+.sb-prob-wrap { position:relative; }
+.sb-prob.good { color:#5fd39f; border-color:rgba(47,182,124,.35); }
+.sb-prob.warn { color:#f0c06a; border-color:rgba(224,161,58,.45); background:rgba(224,161,58,.07); }
+.sb-prob.bad { color:#f2877f; border-color:rgba(229,83,75,.5); background:rgba(229,83,75,.08); }
+.sb-probs { display:none; position:absolute; right:0; top:calc(100% + 6px); z-index:40; width:420px; max-width:calc(100vw - 32px); max-height:460px; overflow:auto; padding:6px; border-radius:12px; border:1px solid var(--border-light); background:var(--surface); box-shadow:0 18px 40px -12px rgba(0,0,0,.65); }
+.sb-probs.open { display:block; }
+.sp-head { display:flex; gap:6px; flex-wrap:wrap; padding:6px 6px 10px; margin-bottom:4px; border-bottom:1px solid var(--border); }
+.sp-head .sx-btn { height:30px; font-size:12px; }
+.sp-item { display:flex; gap:10px; width:100%; text-align:left; padding:8px 10px; border:0; border-radius:8px; background:none; cursor:pointer; color:var(--text-secondary); font:inherit; }
+.sp-item:hover { background:var(--surface-hover); }
+.sp-item > i { width:16px; margin-top:2px; text-align:center; flex-shrink:0; }
+.sp-item.bad > i { color:#f2877f; }
+.sp-item.warn > i { color:#f0c06a; }
+.sp-item.info > i { color:#8fb6fa; }
+.sp-item b { display:block; font-size:12.5px; font-weight:600; color:var(--text-primary); }
+.sp-item small { display:block; font-size:11.5px; color:var(--text-muted); margin-top:1px; }
+.sp-none { padding:24px 12px; text-align:center; color:var(--text-muted); font-size:13px; }
+.sp-none i { display:block; font-size:22px; color:#5fd39f; margin-bottom:8px; }
+.pub-warn a { color:#f0c06a; font-weight:700; cursor:pointer; text-decoration:underline; }
+
+/* fill open shifts */
+.aa-list { display:flex; flex-direction:column; gap:6px; max-height:54vh; overflow:auto; margin-top:12px; }
+.aa-row { display:grid; grid-template-columns:150px 14px 1fr; gap:12px; align-items:center; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--background-secondary); }
+.aa-row b { display:block; font-size:13px; color:var(--text-primary); }
+.aa-row small { display:block; font-size:11.5px; color:var(--text-muted); }
+.aa-row > i { color:var(--text-muted); font-size:11px; }
+.aa-row .ls-select { height:34px; padding-top:0; padding-bottom:0; }
+.aa-why { margin-top:4px; }
+.aa-why.aa-none { color:#f0c06a !important; }
+
+/* keyboard shortcuts */
+.kb-list { display:grid; grid-template-columns:auto 1fr; gap:9px 16px; align-items:center; font-size:13px; color:var(--text-secondary); }
+.kb-list kbd { white-space:nowrap; }
+.kb-sec { grid-column:1 / -1; font-size:10.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted); margin-top:8px; }
+.kb-sec:first-child { margin-top:0; }
+
+/* schedules list */
+.sl-sum { font-size:12.5px; color:var(--text-muted); white-space:nowrap; }
+.sl-list .inb-empty { border:0; }
+
+/* requests inbox */
+.inb-list { display:flex; flex-direction:column; border:1px solid var(--border); border-radius:12px; background:var(--surface); overflow:hidden; }
+.inb-row { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:14px; align-items:flex-start; padding:14px 16px; border-bottom:1px solid var(--border); }
+.inb-row:last-child { border-bottom:0; }
+.inb-row.done { opacity:.62; }
+.inb-ic { --c:#e0a13a; width:38px; height:38px; border-radius:10px; display:grid; place-items:center; color:var(--c); background:color-mix(in srgb, var(--c) 15%, transparent); font-size:15px; }
+.inb-row.k-trades .inb-ic { --c:#4c8df6; }
+.inb-row.k-timeoff .inb-ic { --c:#a78bfa; }
+.inb-top { display:flex; align-items:center; gap:6px 8px; flex-wrap:wrap; font-size:13.5px; color:var(--text-secondary); }
+.inb-top b { color:var(--text-primary); font-weight:700; }
+.inb-what { margin-top:3px; font-size:13px; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.inb-note { margin-top:4px; font-size:12.5px; color:var(--text-muted); }
+.inb-note.q { font-style:italic; }
+.inb-warn { display:flex; gap:8px; align-items:flex-start; margin-top:9px; padding:7px 10px; border-radius:8px; font-size:12.5px; line-height:1.45; color:#f0c06a; background:rgba(224,161,58,.08); border:1px solid rgba(224,161,58,.22); }
+.inb-warn i { margin-top:2px; }
+.inb-warn.ok { color:#5fd39f; background:rgba(47,182,124,.07); border-color:rgba(47,182,124,.22); }
+.inb-warn a { color:inherit; font-weight:700; cursor:pointer; text-decoration:underline; }
+.inb-st { font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:99px; background:rgba(255,255,255,.06); color:var(--text-muted); }
+.inb-st.pending { background:rgba(224,161,58,.16); color:#f0c06a; }
+.inb-st.approved, .inb-st.taken { background:rgba(47,182,124,.15); color:#5fd39f; }
+.inb-st.declined, .inb-st.denied, .inb-st.cancelled, .inb-st.rejected { background:rgba(229,83,75,.13); color:#f2877f; }
+.inb-side { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+.inb-side small { font-size:11.5px; color:var(--text-muted); white-space:nowrap; }
+.inb-act { display:flex; gap:6px; }
+.inb-act .ls-btn-sm, .inb-act .sx-btn { height:32px; }
+.inb-empty { padding:48px 20px; text-align:center; color:var(--text-muted); font-size:13px; }
+.inb-empty i { display:block; font-size:28px; color:#5fd39f; margin-bottom:10px; }
+.inb-empty b { display:block; font-size:15px; color:var(--text-primary); margin-bottom:4px; }
+.inb-done input { accent-color:#e0a13a; }
+
+/* timesheets */
+#panel-logs.raw .ts-only { display:none !important; }
+.ts-kpis { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+.ts-kpi { padding:12px 14px; border:1px solid var(--border); border-radius:12px; background:var(--surface); min-width:0; }
+.ts-kpi small { display:block; font-size:10.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted); }
+.ts-kpi b { display:block; margin-top:4px; font-size:22px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+.ts-kpi span { display:block; margin-top:2px; font-size:11.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ts-kpi.good b { color:#5fd39f; }
+.ts-kpi.warn b { color:#f0c06a; }
+.ts-kpi.bad b { color:#f2877f; }
+.ts-card { border:1px solid var(--border); border-radius:12px; background:var(--surface); overflow:hidden; margin-bottom:12px; }
+.ts-card > div:last-child { overflow-x:auto; }
+.ts-h { display:flex; align-items:center; gap:10px; padding:11px 16px; border-bottom:1px solid var(--border); background:var(--background-secondary); }
+.ts-h h3 { margin:0; font-size:13px; font-weight:700; color:var(--text-primary); display:flex; gap:8px; align-items:center; }
+.ts-h h3 i { color:#e0a13a; }
+.ts-h span { margin-left:auto; font-size:12px; color:var(--text-muted); }
+.ts-tbl { width:100%; border-collapse:collapse; font-size:13px; }
+.ts-tbl th { text-align:left; padding:8px 14px; font-size:10.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--text-muted); border-bottom:1px solid var(--border); white-space:nowrap; }
+.ts-tbl td { padding:9px 14px; border-bottom:1px solid var(--border); color:var(--text-secondary); vertical-align:middle; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ts-tbl tr:last-child td { border-bottom:0; }
+.ts-tbl tbody tr.click { cursor:pointer; }
+.ts-tbl tbody tr.click:hover td { background:var(--surface-hover); }
+.ts-tbl tr.sel td { background:rgba(224,161,58,.07); }
+.ts-tbl .num { text-align:right; }
+.ts-tbl b { color:var(--text-primary); font-weight:600; }
+.ts-tbl tr.ts-day td { background:var(--background-secondary); font-size:10.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--text-muted); padding:6px 14px; }
+.ts-tbl tr.missed td { color:var(--text-muted); }
+.ts-who { display:flex; align-items:center; gap:10px; }
+.ts-who .sx-av { width:28px; height:28px; font-size:11.5px; }
+.ts-bar { width:120px; height:6px; border-radius:99px; background:rgba(255,255,255,.07); overflow:hidden; display:inline-block; vertical-align:middle; }
+.ts-bar u { display:block; height:100%; background:#2fb67c; border-radius:99px; }
+.ts-bar.short u { background:#e0a13a; }
+.chip { display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:99px; margin-left:6px; white-space:nowrap; background:rgba(255,255,255,.06); color:var(--text-muted); vertical-align:middle; }
+.chip:first-child { margin-left:0; }
+.chip.ok { background:rgba(47,182,124,.15); color:#5fd39f; }
+.chip.warn { background:rgba(224,161,58,.16); color:#f0c06a; }
+.chip.bad { background:rgba(229,83,75,.14); color:#f2877f; }
+.chip.info { background:rgba(76,141,246,.14); color:#8fb6fa; }
+.chip.live::before { content:''; width:6px; height:6px; border-radius:50%; background:#2fb67c; animation:lsPulse 2s infinite; }
+.ts-empty { padding:36px 16px; text-align:center; color:var(--text-muted); font-size:13px; }
+.ts-empty i { display:block; font-size:24px; margin-bottom:8px; opacity:.6; }
+
+/* overview: who's working each day */
+.ov-day .ov-stk { display:flex; justify-content:center; overflow:visible; margin-top:2px; }
+.ov-day .ov-stk .sx-av { display:grid; width:22px; height:22px; font-size:10px; margin-left:-6px; border:2px solid var(--background-secondary); overflow:hidden; color:var(--c); }
+.ov-day .ov-stk .sx-av:first-child { margin-left:0; }
+.ov-day .ov-stk .sx-av.more { color:var(--text-secondary); font-size:9px; }
+
+@media (max-width:1100px) { .ts-kpis { grid-template-columns:repeat(3, minmax(0,1fr)); } .ts-hide-md { display:none; } }
+@media (max-width:700px) {
+  .ts-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } .ts-hide-sm { display:none; }
+  .inb-row { grid-template-columns:34px minmax(0,1fr); } .inb-side { grid-column:1 / -1; flex-direction:row; justify-content:space-between; align-items:center; }
+  .aa-row { grid-template-columns:1fr; } .aa-row > i { display:none; }
+  .sb-probs { position:fixed; left:16px; right:16px; top:auto; width:auto; }
+}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
 {% endblock %}
 
 {% block content %}
 <!-- ═══ Header ═══ -->
 <div class="ls-head">
     <span class="ls-head-ico"><i class="fas fa-calendar-check"></i></span>
-    <div class="ls-head-t"><h1>LionShift</h1><p>Schedules, workers, tasks and requests for the arena team.</p></div>
+    <div class="ls-head-t"><h1>LionShift</h1><p>Schedules, workers, tasks and requests for the arena team.</p><span class="ls-arena" id="lsArena" hidden></span></div>
     <div class="ls-head-stats">
         <div class="ls-stat live" onclick="switchTab('overview')"><b id="heroClocked">-</b><small>On shift now</small></div>
         <div class="ls-stat" onclick="switchTab('workers')"><b id="heroWorkers">-</b><small>Workers</small></div>
@@ -1229,7 +1409,7 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
     {% if has_perm('page.shift_workers') %}<button class="ls-tab" data-tab="workers"><i class="fas fa-users"></i> Workers <span class="cnt" id="cntWorkers">0</span></button>{% endif %}
     <button class="ls-tab" data-tab="tasks"><i class="fas fa-list-check"></i> Tasks</button>
     <button class="ls-tab" data-tab="activity"><i class="fas fa-inbox"></i> Requests <span class="cnt" id="cntActivity">0</span></button>
-    <button class="ls-tab" data-tab="logs"><i class="fas fa-clock-rotate-left"></i> Logs <span class="cnt" id="cntLogs">0</span></button>
+    <button class="ls-tab" data-tab="logs"><i class="fas fa-business-time"></i> Timesheets <span class="cnt" id="cntLogs" style="display:none">0</span></button>
     {% if can_view_settings() %}<a class="ls-tab" href="/settings#lionshift" onclick="event.stopImmediatePropagation()" style="margin-left:auto;text-decoration:none"><i class="fas fa-gear"></i> Bot settings <i class="fas fa-arrow-up-right-from-square" style="font-size:10px;opacity:.6"></i></a>{% endif %}
 </div>
 
@@ -1243,23 +1423,24 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
         </div>
         <div class="ov-col">
             <section class="ov-card"><div class="ov-h"><h3><i class="fas fa-bell"></i> Needs attention</h3></div><div class="ov-b" id="ovAttn"></div></section>
-            <section class="ov-card"><div class="ov-h"><h3><i class="fas fa-bolt"></i> Recent activity</h3><span class="r"><a onclick="switchTab('logs')">All logs →</a></span></div><div class="ov-b"><ul class="ov-feed" id="ovFeed"></ul></div></section>
+            <section class="ov-card"><div class="ov-h"><h3><i class="fas fa-bolt"></i> Recent activity</h3><span class="r"><a onclick="switchTab('logs')">Timesheets →</a></span></div><div class="ov-b"><ul class="ov-feed" id="ovFeed"></ul></div></section>
         </div>
     </div>
 </div>
 
 <!-- ═══════════════════ CALENDAR TAB ═══════════════════ -->
 <div class="ls-panel" id="panel-calendar">
-    <div class="ls-subnav"><button data-go="calendar"><i class="fas fa-calendar-alt"></i> Calendar</button><button data-go="schedules"><i class="fas fa-layer-group"></i> All schedules <span class="cnt" id="cntSched2">0</span></button></div>
     <div class="sx-bar">
-        <div class="sx-seg" id="calViewSeg"><button type="button" data-cv="week" onclick="setCalView('week')"><i class="fas fa-table-cells"></i> Week</button><button type="button" data-cv="month" onclick="setCalView('month')"><i class="fas fa-calendar"></i> Month</button></div>
+        <div class="sx-seg" id="calViewSeg"><button type="button" data-cv="week" onclick="setCalView('week')" title="Week (W)"><i class="fas fa-table-cells"></i> Week</button><button type="button" data-cv="month" onclick="setCalView('month')" title="Month (M)"><i class="fas fa-calendar"></i> Month</button><button type="button" data-cv="list" onclick="setCalView('list')"><i class="fas fa-list"></i> List <span class="cnt" id="cntSched2">0</span></button></div>
         <div class="sx-weeknav"><button type="button" onclick="calNav(-1)" aria-label="Previous"><i class="fas fa-chevron-left"></i></button><span id="calMonthLabel"></span><button type="button" onclick="calNav(1)" aria-label="Next"><i class="fas fa-chevron-right"></i></button></div>
-        <button type="button" class="sx-btn" onclick="goToday()">Today</button>
+        <button type="button" class="sx-btn" onclick="goToday()" title="Today (T)">Today</button>
         <select class="sx-sel" id="calSchedFilter" onchange="onSchedFilterChange()" aria-label="Which schedules to show"><option value="-1">All schedules</option></select>
         <span class="sx-sp"></span>
-        {% if has_perm('schedules.manage') %}<button type="button" class="ls-btn ls-btn-primary ls-btn-sm" onclick="newSchedForView()"><i class="fas fa-plus"></i> New schedule</button>{% endif %}
+        <button type="button" class="sx-btn" onclick="printSchedule('week')" title="Print this week" aria-label="Print this week"><i class="fas fa-print"></i></button>
+        <button type="button" class="sx-btn" onclick="openKeysModal()" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
+        {% if has_perm('schedules.manage') %}<button type="button" class="ls-btn ls-btn-primary ls-btn-sm" onclick="newSchedForView()" title="New schedule (N)"><i class="fas fa-plus"></i> New schedule</button>{% endif %}
     </div>
-    <div id="weekView"><div id="wvNote"></div><div id="wvGrid"></div></div>
+    <div id="weekView"><div id="wvNote"></div><div id="wvGrid"><div class="sk-grid"><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div></div>
     <div class="cal-wrapper" id="monthView">
         <div class="cal-main">
             <div class="cal-header">
@@ -1301,15 +1482,13 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
 <div class="ls-panel" id="panel-schedules">
     <!-- List View -->
     <div id="schedListView">
-    <div class="ls-subnav"><button data-go="calendar"><i class="fas fa-calendar-alt"></i> Calendar</button><button data-go="schedules"><i class="fas fa-layer-group"></i> All schedules <span class="cnt" id="cntSched2">0</span></button></div>
-        <div class="sched-toolbar">
-            <div>
-                <div class="sched-toolbar-title"><i class="fas fa-layer-group"></i> Schedules</div>
-                <div class="sched-toolbar-sub">Manage, create, and publish shift schedules</div>
-            </div>
-            <button class="ls-btn ls-btn-primary" onclick="openSchedEditor(null)"><i class="fas fa-plus"></i> New Schedule</button>
+        <div class="sx-bar">
+            <div class="sx-seg"><button type="button" onclick="setCalView('week')"><i class="fas fa-table-cells"></i> Week</button><button type="button" onclick="setCalView('month')"><i class="fas fa-calendar"></i> Month</button><button type="button" class="active"><i class="fas fa-list"></i> List <span class="cnt" id="cntSched2">0</span></button></div>
+            <div class="sx-seg" id="slFilter"><button type="button" data-sf="all" onclick="setSlFilter('all')">All</button><button type="button" data-sf="upcoming" onclick="setSlFilter('upcoming')">Current &amp; upcoming</button><button type="button" data-sf="draft" onclick="setSlFilter('draft')">Drafts</button><button type="button" data-sf="past" onclick="setSlFilter('past')">Past</button></div>
+            <span class="sx-sp"></span>
+            <span class="sl-sum" id="schedStatRow"></span>
+            {% if has_perm('schedules.manage') %}<button type="button" class="ls-btn ls-btn-primary ls-btn-sm" onclick="openSchedEditor(null)"><i class="fas fa-plus"></i> New schedule</button>{% endif %}
         </div>
-        <div class="sched-stat-row" id="schedStatRow"></div>
         <div class="sched-grid" id="schedGrid">
             <div class="ls-loading"><i class="fas fa-spinner fa-spin"></i> Loading schedules...</div>
         </div>
@@ -1333,6 +1512,8 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
             <div class="wk-roomfilter" id="wkRoomFilter"></div>
             <div class="sb-legend" id="sbLegend"></div>
             <span class="sx-sp"></span>
+            <div class="sb-ur"><button type="button" id="sbUndo" onclick="sbUndo()" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><i class="fas fa-rotate-left"></i></button><button type="button" id="sbRedo" onclick="sbRedo()" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><i class="fas fa-rotate-right"></i></button></div>
+            <div class="sb-prob-wrap"><button type="button" class="sx-btn sb-prob good" id="sbProbBtn" onclick="toggleProblems(event)"><i class="fas fa-circle-check"></i> Looks good</button><div class="sb-probs" id="sbProbList"></div></div>
             <button type="button" class="sx-btn" id="sbHideBtn" onclick="toggleSbHideEmpty()"><i class="fas fa-eye-slash"></i> Hide people with no shifts</button>
             <label class="sx-btn sb-trade" title="Workers can offer and trade shifts on this schedule"><input type="checkbox" id="edOffers" checked> Shift trading</label>
             <div class="sb-menu-wrap">
@@ -1340,6 +1521,10 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
                 <div class="sb-menu" id="sbMenu">
                     <button type="button" onclick="openCopyModal()"><i class="fas fa-copy"></i><span><b>Copy shifts from another schedule</b><small>Same weekdays, same people</small></span></button>
                     <button type="button" onclick="toggleSbMenu(null,false);openShiftModalFromEditor()"><i class="fas fa-plus"></i><span><b>Add a shift with all the details</b><small>Pick the date, time, room and worker</small></span></button>
+                    <button type="button" onclick="openAutoAssign()"><i class="fas fa-user-check"></i><span><b>Fill open shifts</b><small>Suggests who's free, booked least, and under their hour limit</small></span></button>
+                    <button type="button" onclick="fillCoverageGaps()"><i class="fas fa-fill-drip"></i><span><b>Cover gaps in arena hours</b><small>Adds open shifts wherever nobody is scheduled</small></span></button>
+                    <button type="button" onclick="printSchedule('builder')"><i class="fas fa-print"></i><span><b>Print</b><small>A clean landscape copy for the wall</small></span></button>
+                    <button type="button" onclick="toggleSbMenu(null,false);openKeysModal()"><i class="fas fa-keyboard"></i><span><b>Keyboard shortcuts</b><small>Undo, redo, save and more</small></span></button>
                     <button type="button" class="danger" onclick="clearAllSbShifts()"><i class="fas fa-trash-can"></i><span><b>Clear all shifts</b><small>Start this schedule over</small></span></button>
                 </div>
             </div>
@@ -1455,24 +1640,35 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
 
 <!-- ═══════════════════ REQUESTS (offers / trades / time off) ═══════════════════ -->
 <div class="ls-panel" id="panel-activity">
-    <div class="act-subtabs">
-        <button class="act-subtab active" data-sub="offers" onclick="switchSub('offers')"><i class="fas fa-hand-paper"></i> Offers <span class="cnt" id="cntOffers">0</span></button>
-        <button class="act-subtab" data-sub="trades" onclick="switchSub('trades')"><i class="fas fa-exchange-alt"></i> Trades <span class="cnt" id="cntTrades">0</span></button>
-        <button class="act-subtab" data-sub="timeoff" onclick="switchSub('timeoff')"><i class="fas fa-umbrella-beach"></i> Time Off <span class="cnt" id="cntTimeoff">0</span></button>
+    <div class="sx-bar">
+        <div class="sx-seg" id="inbSeg">
+            <button type="button" data-sub="all" class="active" onclick="switchSub('all')"><i class="fas fa-inbox"></i> All <span class="cnt" id="cntInbAll">0</span></button>
+            <button type="button" data-sub="offers" onclick="switchSub('offers')"><i class="fas fa-hand"></i> Offers <span class="cnt" id="cntOffers">0</span></button>
+            <button type="button" data-sub="trades" onclick="switchSub('trades')"><i class="fas fa-right-left"></i> Trades <span class="cnt" id="cntTrades">0</span></button>
+            <button type="button" data-sub="timeoff" onclick="switchSub('timeoff')"><i class="fas fa-umbrella-beach"></i> Time off <span class="cnt" id="cntTimeoff">0</span></button>
+        </div>
+        <span class="sx-sp"></span>
+        <label class="sx-btn inb-done"><input type="checkbox" id="inbDone" onchange="renderInbox()"> Show finished</label>
     </div>
-    <div class="act-subpanel active" id="sub-offers">
-        <div class="offer-grid" id="offerGrid"><div class="ls-loading"><i class="fas fa-spinner fa-spin"></i> Loading...</div></div>
-    </div>
-    <div class="act-subpanel" id="sub-trades">
-        <div class="trade-grid" id="tradeGrid"><div class="ls-loading"><i class="fas fa-spinner fa-spin"></i> Loading...</div></div>
-    </div>
-    <div class="act-subpanel" id="sub-timeoff">
-        <div class="timeoff-grid" id="timeoffGrid"><div class="ls-loading"><i class="fas fa-spinner fa-spin"></i> Loading...</div></div>
-    </div>
+    <div class="inb-list" id="inbList"><div class="sk-rows"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div>
 </div>
 
 <!-- ═══════════════════ LOGS TAB ═══════════════════ -->
 <div class="ls-panel" id="panel-logs">
+    <div class="sx-bar">
+        <div class="sx-seg" id="tsViewSeg"><button type="button" data-tv="sheet" class="active" onclick="setTsView('sheet')"><i class="fas fa-business-time"></i> Timesheets</button><button type="button" data-tv="raw" onclick="setTsView('raw')"><i class="fas fa-list"></i> Clock-in log</button></div>
+        <div class="sx-weeknav ts-only"><button type="button" onclick="tsNav(-1)" aria-label="Previous week"><i class="fas fa-chevron-left"></i></button><span id="tsLabel"></span><button type="button" onclick="tsNav(1)" aria-label="Next week"><i class="fas fa-chevron-right"></i></button></div>
+        <button type="button" class="sx-btn ts-only" onclick="tsNav(0)">This week</button>
+        <select class="sx-sel ts-only" id="tsPerson" onchange="tsPick(this.value, true)" aria-label="Whose timesheet"><option value="">Everyone</option></select>
+        <span class="sx-sp"></span>
+        <button type="button" class="sx-btn ts-only" onclick="exportTimesheetCsv()"><i class="fas fa-file-csv"></i> Export CSV</button>
+    </div>
+    <div id="tsSheet">
+        <div class="ts-kpis" id="tsKpis"><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div></div>
+        <section class="ts-card"><div class="ts-h"><h3><i class="fas fa-users"></i> People</h3><span>Click someone to see only their shifts</span></div><div id="tsPeople"></div></section>
+        <section class="ts-card"><div class="ts-h"><h3><i class="fas fa-clock"></i> Shifts</h3><span id="tsSessCount"></span></div><div id="tsSessions"></div></section>
+    </div>
+    <div id="tsRaw" style="display:none">
     <div class="log-toolbar">
         <div class="wk-search" style="max-width:320px"><i class="fas fa-search"></i><input type="text" id="logSearch" placeholder="Search by worker name..." oninput="filterLogs()"></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -1492,9 +1688,10 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
     </div>
     <div class="log-wrapper">
         <table class="log-tbl">
-            <thead><tr><th>Time</th><th>Worker</th><th>Action</th><th>Shift Type</th><th>Schedule</th><th>Tasks</th></tr></thead>
-            <tbody id="logTbody"><tr><td colspan="5"><div class="ls-loading"><i class="fas fa-spinner fa-spin"></i> Loading logs...</div></td></tr></tbody>
+            <thead><tr><th>Time</th><th>Worker</th><th>Action</th><th>Shift Type</th><th>Via</th><th>Tasks</th></tr></thead>
+            <tbody id="logTbody"><tr><td colspan="6"><div class="ls-loading"><i class="fas fa-spinner fa-spin"></i> Loading logs...</div></td></tr></tbody>
         </table>
+    </div>
     </div>
 </div>
 
@@ -1997,6 +2194,51 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
     </div>
 </div>
 
+<!-- Fill open shifts (schedule builder) -->
+<div class="ls-overlay" id="autoModal">
+    <div class="ls-modal" style="width:640px">
+        <div class="ls-modal-head">
+            <h3><span class="m-ico"><i class="fas fa-user-check"></i></span> Fill open shifts</h3>
+            <button class="ls-modal-close" onclick="closeAutoAssign()" aria-label="Close">&times;</button>
+        </div>
+        <div class="ls-modal-body">
+            <p class="cp-lead">For each open shift, here's who fits best: free at that time, not already booked, no time off, and the fewest hours that week. Change any pick before you assign.</p>
+            <div class="aa-list" id="autoList"></div>
+        </div>
+        <div class="ls-modal-foot">
+            <button class="ls-btn ls-btn-secondary" onclick="closeAutoAssign()">Cancel</button>
+            <button class="ls-btn ls-btn-primary" id="autoGo" onclick="applyAutoAssign()"><i class="fas fa-check"></i> Assign</button>
+        </div>
+    </div>
+</div>
+
+<!-- Keyboard shortcuts -->
+<div class="ls-overlay" id="keysModal">
+    <div class="ls-modal" style="width:470px">
+        <div class="ls-modal-head">
+            <h3><span class="m-ico"><i class="fas fa-keyboard"></i></span> Keyboard shortcuts</h3>
+            <button class="ls-modal-close" onclick="closeKeysModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="ls-modal-body"><div class="kb-list">
+            <span class="kb-sec">Schedule</span>
+            <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd></span><span>Previous or next week</span>
+            <span><kbd>T</kbd></span><span>Jump to today</span>
+            <span><kbd>W</kbd> <kbd>M</kbd></span><span>Week or month view</span>
+            <span><kbd>N</kbd></span><span>New schedule for the week you're looking at</span>
+            <span class="kb-sec">Schedule builder</span>
+            <span><kbd>Ctrl</kbd> <kbd>Z</kbd></span><span>Undo</span>
+            <span><kbd>Ctrl</kbd> <kbd>Y</kbd></span><span>Redo</span>
+            <span><kbd>Ctrl</kbd> <kbd>S</kbd></span><span>Save</span>
+            <span><kbd>Ctrl</kbd> + drag</span><span>Copy a shift instead of moving it</span>
+            <span class="kb-sec">Timesheets</span>
+            <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd></span><span>Previous or next week</span>
+            <span class="kb-sec">Anywhere</span>
+            <span><kbd>Esc</kbd></span><span>Close the open panel or dialog</span>
+            <span><kbd>?</kbd></span><span>Show this list</span>
+        </div></div>
+    </div>
+</div>
+
 <!-- DM Workers Modal -->
 <div class="ls-overlay" id="dmModal">
     <div class="ls-modal" style="width:520px">
@@ -2090,6 +2332,10 @@ let _sbLast = null, _sbSnap = '', _panelRef = null, _sxDrag = null, lsTimeoff = 
 let calView = _ls('ls_cal_view', 'week') === 'month' ? 'month' : 'week';
 let wvStart = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; })();
 const CAN_MANAGE = {{ has_perm('schedules.manage')|tojson }};
+const CAN_TRADES = {{ has_perm('page.shift_trades')|tojson }};
+const CAN_TIMEOFF = {{ has_perm('page.shift_timeoff')|tojson }};
+let arenaHours = null, _slFilter = _ls('ls_sl_filter', 'all'), _inbSub = 'all', _takenShifts = [];
+let _hist = [], _histI = -1, _histMute = false, _sbProbCache = [], _autoPlan = [];
 const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
 
 const tabToUrl = { overview:'/lionshift', calendar:'/lionshift/calendar',schedules:'/lionshift/schedules',workers:'/lionshift/workers',activity:'/lionshift/activity',logs:'/lionshift/logs',tasks:'/lionshift/tasks','bot-settings':'/lionshift/bot-settings' };
@@ -2133,8 +2379,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!e.target.closest('.ls-wpicker')) document.getElementById('shiftWorkerDrop').classList.remove('show');
     });
 
+    document.addEventListener('keydown', _lsKeys);
+    document.addEventListener('click', e => { if (!e.target.closest('.sb-prob-wrap')) toggleProblems(null, false); });
+
     // Load data
-    await Promise.all([loadStats(), loadSchedules(), loadWorkers(), loadAvailabilityData(), loadOffersAndTrades(), loadRooms(), loadTimeoffData()]);
+    await Promise.all([loadStats(), loadSchedules(), loadWorkers(), loadAvailabilityData(), loadOffersAndTrades(), loadRooms(), loadTimeoffData(), loadArenaHours(),
+                       api('/api/lionshift/bot-settings').then(d => { if (d && d.success) _botSettings = d; }).catch(() => {})]);
+    renderArenaPill();
+    setInterval(() => {
+        renderArenaPill();
+        if (!document.hidden && calView === 'week' && document.getElementById('panel-calendar').classList.contains('active')) renderWeekView();
+    }, 60000);
     // Rebuild now that both schedules AND offers/trades are guaranteed loaded
     buildShiftsByDate();
 
@@ -2176,6 +2431,7 @@ async function loadOverview(quiet) {
     const jobs = [api('/api/lionshift/logs').then(d => { _ov.logs = d.logs || []; }).catch(() => {}),
                   api('/api/lionshift/timeoff').then(d => { _ov.timeoff = d.requests || []; }).catch(() => {})];
     if (CAN_WORKERS) jobs.push(api('/api/student-workers').then(d => { _ov.team = d; }).catch(() => {}));
+    jobs.push(api('/api/lionshift/timesheets').then(d => { _ov.ts = d && d.success ? d : null; }).catch(() => { _ov.ts = null; }));
     if (quiet) jobs.push(loadWorkers(), loadOffersAndTrades().then(buildShiftsByDate), loadStats());
     await Promise.all(jobs);
     renderOverview();
@@ -2226,8 +2482,10 @@ function renderOverview() {
     for (let i = 0; i < 7; i++) {
         const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), k = dateKey(d);
         const list = (shiftsByDate[k] || []).filter(pub);
-        const names = [...new Set(list.map(x => (x.worker_name || (wById[String(x.worker_id)] || {}).name || '').split(' ')[0]).filter(Boolean))];
-        week += `<div class="ov-day ${i === 0 ? 'today' : ''}" onclick="ovOpenDay('${k}')" title="${escAttr(names.join(', '))}"><small>${i === 0 ? 'Today' : d.toLocaleDateString([], { weekday:'short' })}</small><b>${list.length}</b><span>${list.length ? esc(names.slice(0, 3).join(', ')) : 'No shifts'}</span></div>`;
+        const ids = [...new Set(list.filter(x => x.worker_id).map(x => String(x.worker_id)))];
+        const names = ids.map(id => (wById[id] || {}).name || (list.find(x => String(x.worker_id) === id) || {}).worker_name || 'Worker');
+        const stk = ids.slice(0, 4).map((id, j) => _avatar({ id, name: names[j], av: (wById[id] || {}).avatar_url || '' })).join('') + (ids.length > 4 ? `<span class="sx-av more">+${ids.length - 4}</span>` : '');
+        week += `<div class="ov-day ${i === 0 ? 'today' : ''}" onclick="ovOpenDay('${k}')" title="${escAttr(names.join(', ') || (list.length ? 'Open shifts' : 'No shifts'))}"><small>${i === 0 ? 'Today' : d.toLocaleDateString([], { weekday:'short' })}</small><b>${list.length}</b>${ids.length ? `<span class="ov-stk">${stk}</span>` : `<span>${list.length ? 'Open shifts' : 'No shifts'}</span>`}</div>`;
     }
     document.getElementById('ovWeek').innerHTML = week;
 
@@ -2237,11 +2495,14 @@ function renderOverview() {
     const toff = _ov.timeoff.filter(t => (t.status || 'pending').toLowerCase() === 'pending').length;
     const drafts = schedules.filter(x => x.status === 'draft').length;
     const setup = _ov.team ? (_ov.team.summary.total - _ov.team.summary.linked) : 0;
+    const missedWk = _ov.ts ? (_ov.ts.missed || []).length : 0, noOutWk = _ov.ts ? (_ov.ts.rows || []).filter(r => r.missing_out || r.missing_in).length : 0;
     const items = [
         [late.length, `worker${late.length === 1 ? ' is' : 's are'} late right now`, 'fa-triangle-exclamation', '#e5534b', "switchTab('overview')"],
         [trades, `trade request${trades === 1 ? '' : 's'} waiting`, 'fa-right-left', '#4c8df6', "switchTab('activity');switchSub('trades')"],
         [toff, `time-off request${toff === 1 ? '' : 's'} waiting`, 'fa-umbrella-beach', '#a78bfa', "switchTab('activity');switchSub('timeoff')"],
         [offers, `shift${offers === 1 ? '' : 's'} up for grabs`, 'fa-hand', '#e0a13a', "switchTab('activity');switchSub('offers')"],
+        [missedWk, `missed shift${missedWk === 1 ? '' : 's'} this week`, 'fa-user-xmark', '#e5534b', "switchTab('logs')"],
+        [noOutWk, `forgotten clock-in or clock-out${noOutWk === 1 ? '' : 's'} this week`, 'fa-clock', '#e0a13a', "switchTab('logs')"],
         [setup, `worker${setup === 1 ? ' needs' : 's need'} a Nova account linked`, 'fa-link-slash', '#e0a13a', "switchTab('workers')"],
         [drafts, `draft schedule${drafts === 1 ? '' : 's'} not published`, 'fa-file-pen', '#94a3b8', "switchTab('schedules')"],
     ].filter(x => x[0] > 0);
@@ -2250,7 +2511,7 @@ function renderOverview() {
         : '<div class="ov-allgood"><i class="fas fa-circle-check"></i><div><b>All caught up.</b> No requests or problems waiting.</div></div>';
 
     // Recent activity: clock-ins/outs + tasks being done
-    const ev = _ov.logs.slice(-40).map(l => { const st = (l.action || '') === 'start'; return { t: _utc(l.timestamp), c: st ? '#2fb67c' : '#e0a13a', i: st ? 'fa-right-to-bracket' : 'fa-right-from-bracket',
+    const ev = _ov.logs.slice(0, 40).map(l => { const st = (l.action || '') === 'start'; return { t: _utc(l.timestamp), c: st ? '#2fb67c' : '#e0a13a', i: st ? 'fa-right-to-bracket' : 'fa-right-from-bracket',
         b: `${l.user_name || 'Worker'} clocked ${st ? 'in' : 'out'}`, p: (_TYPE[(l.shift_type || '').toLowerCase()] || '') + (l.source === 'nova_webclock' ? ' · via Nova' : '') }; })
         .concat(((_ov.team && _ov.team.feed) || []).map(f => ({ t: _utc(f.done_at), c: '#5fd39f', i: 'fa-check', b: `${f.worker_name || 'Worker'} finished a task`, p: f.text })))
         .filter(x => x.t).sort((a, b) => b.t - a.t).slice(0, 12);
@@ -2475,6 +2736,7 @@ function _applyCalView() {
     document.querySelectorAll('#calViewSeg [data-cv]').forEach(b => b.classList.toggle('active', b.dataset.cv === calView));
 }
 function setCalView(v) {
+    if (v === 'list') { switchTab('schedules'); return; }
     const nv = v === 'month' ? 'month' : 'week';
     if (nv === 'month' && calView === 'week') { const mid = new Date(wvStart); mid.setDate(mid.getDate() + 3); calYear = mid.getFullYear(); calMonth = mid.getMonth(); }
     if (nv === 'week' && calView === 'month') {
@@ -2482,6 +2744,7 @@ function setCalView(v) {
         wvStart = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - ref.getDay());
     }
     calView = nv; _lsSet('ls_cal_view', nv);
+    if (!document.getElementById('panel-calendar').classList.contains('active')) switchTab('calendar');
     renderCalendar();
 }
 function calNav(dir) {
@@ -2502,11 +2765,11 @@ function renderWeekView() {
     const nDraft = covering.filter(s => s.status === 'draft').length;
     const note = document.getElementById('wvNote');
     if (note) note.innerHTML = !covering.length
-        ? `<div class="wv-note"><i class="fas fa-calendar-plus"></i><div><b>No schedule for this week yet</b><span>${CAN_MANAGE ? 'Build one and it shows up here.' : 'A director will post it here.'}</span></div>${CAN_MANAGE ? `<button class="ls-btn ls-btn-primary ls-btn-sm" onclick="newSchedForView()"><i class="fas fa-plus"></i> Create this week's schedule</button>` : ''}</div>`
+        ? `<div class="wv-note"><i class="fas fa-calendar-plus"></i><div><b>No schedule for this week yet</b><span>${CAN_MANAGE ? 'Build one and it shows up here.' : 'A director will post it here.'}</span></div>${CAN_MANAGE ? `${schedules.some(x => (x.shifts || []).length) ? '<button class="sx-btn" onclick="copyLastWeekForView()"><i class="fas fa-copy"></i> Copy a past week</button>' : ''}<button class="ls-btn ls-btn-primary ls-btn-sm" onclick="newSchedForView()"><i class="fas fa-plus"></i> Create this week's schedule</button>` : ''}</div>`
         : nDraft ? `<div class="wv-note draft"><i class="fas fa-file-pen"></i><div><b>${nDraft === 1 ? 'A draft covers' : nDraft + ' drafts cover'} this week</b><span>Striped shifts are on a draft. Workers can't see them until it's published.</span></div></div>` : '';
-    const stat = dk => { const l = shiftsByDate[dk] || []; return { n: l.length, h: l.reduce((a, s) => a + _shiftHrs(s), 0), people: new Set(l.filter(s => s.worker_id).map(s => String(s.worker_id))).size }; };
+    const stat = dk => { const l = shiftsByDate[dk] || []; return { list: l, n: l.length, h: l.reduce((a, s) => a + _shiftHrs(s), 0), people: new Set(l.filter(s => s.worker_id).map(s => String(s.worker_id))).size }; };
     const rows = [{ id: '', name: 'Open shifts', open: true, sub: openN ? `${openN} need${openN === 1 ? 's' : ''} someone` : 'Up for anyone' }]
-        .concat(people.map(p => ({ ...p, sub: p.n ? `${_fh(p.h)} · ${p.n} shift${p.n === 1 ? '' : 's'}` : (p.gone ? 'Not on the team' : 'Off this week') })));
+        .concat(people.map(p => ({ ...p, over: CAN_MANAGE && p.h > _maxHrs(), meter: CAN_MANAGE && p.n ? _meter(p.h) : '', sub: p.n ? `${_fh(p.h)} · ${p.n} shift${p.n === 1 ? '' : 's'}` : (p.gone ? 'Not on the team' : 'Off this week') })));
     const cell = (p, dk) => {
         const list = (shiftsByDate[dk] || []).map((s, k) => ({ s, k })).filter(x => p.open ? !x.s.worker_id : String(x.s.worker_id) === p.id)
             .sort((a, b) => (a.s.start || '').localeCompare(b.s.start || ''));
@@ -2517,7 +2780,7 @@ function renderWeekView() {
             else if (s._offered) flag = '<em class="warn"><i class="fas fa-hand"></i> Up for grabs</em>';
             else if (s._tradeApproved) flag = '<em class="ok"><i class="fas fa-check-double"></i> Traded</em>';
             else if (s._tradePending) flag = '<em class="info"><i class="fas fa-right-left"></i> Trade asked</em>';
-            return _sxTile(s, `data-day="${dk}" data-k="${k}"`, isDraft(s) ? 'draft' : '', flag);
+            return _sxTile(s, `data-day="${dk}" data-k="${k}"`, isDraft(s) ? 'draft' : (_isNow(dk, s) ? 'now' : ''), flag);
         }).join('');
         if (to) inner += `<span class="sx-tag to"><i class="fas fa-umbrella-beach"></i> ${(to.status || '').toLowerCase() === 'approved' ? 'Time off' : 'Asked for time off'}</span>`;
         if (CAN_MANAGE) inner += '<span class="sx-add"><i class="fas fa-plus"></i></span>';
@@ -2551,6 +2814,7 @@ function addFromWeekView(wid, dk) {
     if (newSchedForView() === false) return;
     addShiftAt(wid, dk);
 }
+function copyLastWeekForView() { if (newSchedForView() === false) return; openCopyModal(); }
 function newSchedForView() {
     if (calView === 'week' && document.getElementById('panel-calendar').classList.contains('active')) {
         const b = new Date(wvStart.getFullYear(), wvStart.getMonth(), wvStart.getDate() + 6);
@@ -2726,12 +2990,8 @@ function renderSchedCards() {
     const drafts = schedules.filter(s => s.status === 'draft').length;
     const published = schedules.filter(s => s.status !== 'draft').length;
     const totalShifts = schedules.reduce((acc,s) => acc + (s.shifts||[]).length, 0);
-    statRow.innerHTML = `
-        <div class="sched-stat-chip"><i class="fas fa-layer-group" style="color:#f59e0b"></i> <span class="stat-n">${schedules.length}</span> Total</div>
-        <div class="sched-stat-chip"><i class="fas fa-check-circle" style="color:#22c55e"></i> <span class="stat-n">${published}</span> Published</div>
-        <div class="sched-stat-chip"><i class="fas fa-pencil-alt" style="color:#f59e0b"></i> <span class="stat-n">${drafts}</span> Drafts</div>
-        <div class="sched-stat-chip"><i class="fas fa-clock" style="color:#3b82f6"></i> <span class="stat-n">${totalShifts}</span> Total Shifts</div>
-    `;
+    statRow.textContent = schedules.length ? `${published} published · ${drafts} draft${drafts === 1 ? '' : 's'} · ${totalShifts} shifts` : '';
+    document.querySelectorAll('#slFilter [data-sf]').forEach(b => b.classList.toggle('active', b.dataset.sf === _slFilter));
     g.classList.add('sl-mode');
     if (!schedules.length) {
         g.innerHTML = `<div class="ls-empty">
@@ -2742,7 +3002,8 @@ function renderSchedCards() {
         </div>`;
         return;
     }
-    const rows = schedules.map((s, i) => ({ s, i })).sort((a, b) => (b.s.start_date || '').localeCompare(a.s.start_date || ''));
+    const rows = schedules.map((s, i) => ({ s, i })).filter(x => _slMatch(x.s)).sort((a, b) => (b.s.start_date || '').localeCompare(a.s.start_date || ''));
+    if (!rows.length) { g.innerHTML = `<div class="sl-list"><div class="inb-empty"><i class="fas fa-filter" style="color:var(--text-muted)"></i><b>No ${_slFilter === 'draft' ? 'drafts' : _slFilter === 'past' ? 'past schedules' : 'current or upcoming schedules'}</b><a style="color:#f0c06a;cursor:pointer" onclick="setSlFilter('all')">Show all schedules</a></div></div>`; return; }
     g.innerHTML = '<div class="sl-list"><div class="sl-row sl-hd"><span>Schedule</span><span>Dates</span><span>Shifts</span><span>Hours</span><span>Team</span><span>Status</span><span></span></div>' + rows.map(({ s, i }) => {
         const st = s.status || 'published', sh = s.shifts || [];
         const hrs = sh.reduce((a, x) => a + _shiftHrs(x), 0);
@@ -2769,6 +3030,9 @@ function renderSchedCards() {
         </div>`;
     }).join('') + '</div>';
 }
+
+function setSlFilter(f) { _slFilter = ['upcoming', 'draft', 'past'].includes(f) ? f : 'all'; _lsSet('ls_sl_filter', _slFilter); renderSchedCards(); }
+function _slMatch(s) { const past = !!s.end_date && s.end_date < todayStr; return _slFilter === 'all' || (_slFilter === 'draft' ? s.status === 'draft' : _slFilter === 'past' ? past : !past); }
 
 function goToSchedEditor(index, dates) { switchTab('schedules'); return openSchedEditor(index, dates); }
 
@@ -2824,7 +3088,7 @@ function openSchedEditor(index, dates) {
     updateDcPreview();
     updateEditorStepper();
     updateEditorShiftCount();
-    _sbSnap = _sbSnapshot(); _sbUpdateDirty();
+    _sbSnap = _sbSnapshot(); _sbUpdateDirty(); _histReset();
     // Scroll to top of editor
     document.getElementById('schedEditorView').scrollIntoView({ behavior:'smooth', block:'start' });
     return true;
@@ -2879,8 +3143,8 @@ function autoType(startSlot) {
     return 'closer';
 }
 
-function buildWeekGrid() { _sbSyncChrome(); if (sbView === 'timeline') { _buildTimeGrid(); _sbUpdateDirty(); } else renderTeamGrid(); }
-function renderWeekBlocks() { if (sbView === 'timeline') { _renderTimeBlocks(); _sbUpdateDirty(); } else renderTeamGrid(); }
+function buildWeekGrid() { _sbSyncChrome(); if (sbView === 'timeline') { _buildTimeGrid(); _sbUpdateDirty(); } else renderTeamGrid(); _sbAfterRender(); }
+function renderWeekBlocks() { if (sbView === 'timeline') { _renderTimeBlocks(); _sbUpdateDirty(); } else renderTeamGrid(); _sbAfterRender(); }
 function _buildTimeGrid() {
     const startStr = document.getElementById('edStart').value;
     const endStr = document.getElementById('edEnd').value;
@@ -3506,8 +3770,9 @@ function _shiftColor(s) {
 }
 function _sxTile(s, attrs, cls, extra) {
     const room = _lsRooms.length > 1 ? (_roomById(s.room) || _lsRooms[0]) : null;
-    const sub = [room ? `${room.emoji ? room.emoji + ' ' : ''}${room.name}` : '', _TYPE[s.type] || s.type || 'Shift'].filter(Boolean).join(' · ');
-    const tip = `${s.worker_name || 'Open shift'} · ${fmtTime(s.start)} – ${fmtTime(s.end)} · ${sub}${s.notes ? ' · ' + s.notes : ''}`;
+    const typ = _TYPE[s.type] || s.type || 'Shift';
+    const sub = room ? (room.emoji ? `${room.emoji} ${typ}` : `${room.name} · ${typ}`) : typ;
+    const tip = `${s.worker_name || 'Open shift'} · ${fmtTime(s.start)} – ${fmtTime(s.end)} · ${room ? room.name + ' · ' : ''}${typ}${s.notes ? ' · ' + s.notes : ''}`;
     return `<div class="sx-shift ${cls || ''}" style="--c:${_shiftColor(s)}" ${attrs} title="${escAttr(tip)}"><b>${esc(fmtTimeShort(s.start))} – ${esc(fmtTimeShort(s.end))}</b><span>${esc(sub)}</span>${s.notes ? `<span class="nt">${esc(s.notes)}</span>` : ''}${extra || ''}</div>`;
 }
 // Everyone on the team, plus anyone a shift points at who isn't (left the team). People with shifts first.
@@ -3529,10 +3794,10 @@ function _sxGrid(days, rows, cellFn, statFn, totalH) {
     let h = `<div class="sx-c sx-h sx-corner"><small>${nP} ${nP === 1 ? 'person' : 'people'}</small></div>`;
     days.forEach(dk => {
         const d = new Date(dk + 'T12:00:00'), st = statFn(dk);
-        h += `<div class="sx-c sx-h${dk === todayStr ? ' today' : ''}"><small>${d.toLocaleDateString('en-US', { weekday: 'short' })}${dk === todayStr ? ' · Today' : ''}</small><b>${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</b><span>${st.n ? `${st.n} shift${st.n === 1 ? '' : 's'} · ${_fh(st.h)}` : 'No shifts'}</span></div>`;
+        h += `<div class="sx-c sx-h${dk === todayStr ? ' today' : ''}" data-day="${dk}"><small>${d.toLocaleDateString('en-US', { weekday: 'short' })}${dk === todayStr ? ' · Today' : ''}</small><b>${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</b><span>${st.n ? `${st.n} shift${st.n === 1 ? '' : 's'} · ${_fh(st.h)}` : 'No shifts'}</span>${_covBar(dk, st.list || [])}</div>`;
     });
     rows.forEach(p => {
-        h += `<div class="sx-c sx-p${p.open ? ' open' : ''}">${_avatar(p)}<div class="nm"><b title="${escAttr(p.name || '')}">${esc(p.name || '')}</b><small>${esc(p.sub || '')}</small></div></div>`;
+        h += `<div class="sx-c sx-p${p.open ? ' open' : ''}" data-wid="${escAttr(p.id || '')}">${_avatar(p)}<div class="nm"><b title="${escAttr(p.name || '')}">${esc(p.name || '')}</b><small${p.over ? ' class="over"' : ''}>${esc(p.sub || '')}</small>${p.meter || ''}</div></div>`;
         days.forEach(dk => { h += cellFn(p, dk); });
     });
     h += `<div class="sx-c sx-f sx-fl"><small>Total</small><b>${_fh(totalH)}</b></div>`;
@@ -3630,8 +3895,9 @@ function renderTeamGrid() {
         const people = _sxPeople(all).filter(p => !_sbHideEmpty || p.n > 0);
         const openN = all.filter(s => !s.worker_id).length;
         const rows = [{ id: '', name: 'Open shifts', open: true, sub: openN ? `${openN} not assigned yet` : 'Shifts nobody has yet' }]
-            .concat(people.map(p => ({ ...p, sub: p.n ? `${_fh(p.h)} · ${p.n} shift${p.n === 1 ? '' : 's'}` : (p.gone ? 'Not on the team' : 'No shifts') })));
-        const stat = dk => { const l = editorShifts[dk] || []; return { n: l.length, h: l.reduce((a, s) => a + _shiftHrs(s), 0), people: new Set(l.filter(s => s.worker_id).map(s => String(s.worker_id))).size }; };
+            .concat(people.map(p => { const mh = _maxWeekHrs(p.id, days), lim = _maxHrs();
+                return { ...p, over: mh > lim, meter: p.n ? _meter(mh) : '', sub: p.n ? `${_fh(p.h)} · ${p.n} shift${p.n === 1 ? '' : 's'}${mh > lim ? ' · over ' + lim + 'h' : ''}` : (p.gone ? 'Not on the team' : 'No shifts') }; }));
+        const stat = dk => { const l = editorShifts[dk] || []; return { list: l, n: l.length, h: l.reduce((a, s) => a + _shiftHrs(s), 0), people: new Set(l.filter(s => s.worker_id).map(s => String(s.worker_id))).size }; };
         const cell = (p, dk) => {
             const list = (editorShifts[dk] || []).map((s, i) => ({ s, i })).filter(x => p.open ? !x.s.worker_id : String(x.s.worker_id) === p.id)
                 .sort((a, b) => (a.s.start || '').localeCompare(b.s.start || ''));
@@ -3639,8 +3905,9 @@ function renderTeamGrid() {
             const to = p.open ? null : _timeoffFor(p.id, dk);
             let inner = list.map(({ s, i }) => {
                 const chk = av ? checkWorkerAvailability(p.id, dk, s.start, s.end) : null;
-                const why = to ? 'Has time off this day' : (chk && chk.available === false ? 'Outside their availability (' + av.text + ')' : '');
-                return _sxTile(s, `draggable="true" data-day="${dk}" data-idx="${i}"`, (dim(s) ? 'dim' : ''), why ? `<i class="ic fas fa-triangle-exclamation" title="${escAttr(why)}"></i>` : '');
+                const dbl = !p.open && !s._new && list.some(o => o.i !== i && !o.s._new && _mins(o.s.start) < _end(s) && _mins(s.start) < _end(o.s));
+                const why = dbl ? 'Double-booked: this overlaps another of their shifts' : to ? 'Has time off this day' : (chk && chk.available === false ? 'Outside their availability (' + av.text + ')' : '');
+                return _sxTile(s, `draggable="true" data-day="${dk}" data-idx="${i}"`, [dim(s) ? 'dim' : '', dbl ? 'bad' : ''].join(' ').trim(), why ? `<i class="ic fas fa-triangle-exclamation" title="${escAttr(why)}"></i>` : '');
             }).join('');
             if (to) inner += `<span class="sx-tag to"><i class="fas fa-umbrella-beach"></i> ${(to.status || '').toLowerCase() === 'approved' ? 'Time off' : 'Asked for time off'}</span>`;
             else if (av && !list.length) inner += `<span class="sx-tag${av.off ? ' off' : ''}">${esc(av.text)}</span>`;
@@ -3711,7 +3978,8 @@ function moveShift(fromDay, fromIdx, wid, toDay, copy) {
         if (busy) warn.push(`${nm} already works ${busy} that day.`);
         const chk = checkWorkerAvailability(wid, toDay, moved.start, moved.end);
         if (chk.available === false) warn.push(`That's outside ${nm}'s availability.`);
-        if (_timeoffFor(wid, toDay)) warn.push(`${nm} has time off that day.`);
+        const to = _timeoffFor(wid, toDay);
+        if (to) warn.push((to.status || '').toLowerCase() === 'approved' ? `${nm} has time off that day.` : `${nm} asked for that day off.`);
     }
     if (!copy) editorShifts[fromDay].splice(fromIdx, 1);
     (editorShifts[toDay] = editorShifts[toDay] || []).push(moved);
@@ -3759,10 +4027,12 @@ function openPublishModal() {
     document.getElementById('pubSummary').innerHTML = `<div class="pub-k"><b>${st.n}</b><small>Shifts</small></div><div class="pub-k"><b>${_fh(st.h)}</b><small>Hours</small></div><div class="pub-k"><b>${st.people}</b><small>People</small></div>`
         + (!st.n ? '<div class="pub-warn"><i class="fas fa-triangle-exclamation"></i><span>This schedule has no shifts yet.</span></div>' : '')
         + (st.open ? `<div class="pub-warn"><i class="fas fa-triangle-exclamation"></i><span>${st.open} shift${st.open === 1 ? ' has' : 's have'} nobody assigned. ${st.open === 1 ? 'It shows' : 'They show'} as open.</span></div>` : '')
+        + (() => { const pr = _sbProblems().filter(p => p.k !== 'open'), bad = pr.filter(p => p.sev === 'bad').length;
+                   return pr.length ? `<div class="pub-warn"><i class="fas fa-list-check"></i><span>${pr.length} thing${pr.length === 1 ? '' : 's'} to check${bad ? `, ${bad} serious (like double-bookings or time off)` : ''}. <a onclick="event.stopPropagation();closePublishModal();toggleProblems(null,true)">Review</a></span></div>` : ''; })()
         + (pub ? '<div class="pub-info"><i class="fas fa-circle-info"></i><span>This schedule is already published. This saves your changes and posts the announcement again.</span></div>' : '');
     document.getElementById('pubGo').innerHTML = pub ? '<i class="fas fa-bullhorn"></i> Save &amp; announce again' : '<i class="fas fa-paper-plane"></i> Publish &amp; announce';
-    updateDcPreview();
     document.getElementById('pubModal').classList.add('open');
+    updateDcPreview();
 }
 function closePublishModal() { const m = document.getElementById('pubModal'); if (m) m.classList.remove('open'); }
 async function publishFromBuilder() {
@@ -3817,6 +4087,298 @@ function clearAllSbShifts() {
     renderWeekBlocks();
 }
 
+/* ═══ v2 helpers: arena hours, coverage, hour limits ═══ */
+const _WDN = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+function _end(s) { const a = _mins(s.start); let b = _mins(s.end); if (b <= a) b += 1440; return b; }
+function _mm(m) { m = Math.round(m); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+function _weekOf(dk) { const d = new Date(dk + 'T12:00:00'); d.setDate(d.getDate() - d.getDay()); return dateKey(d); }
+function _fmtD(dk, opt) { const d = new Date(String(dk) + 'T12:00:00'); return isNaN(d) ? String(dk || '') : d.toLocaleDateString('en-US', opt || { weekday: 'short', month: 'short', day: 'numeric' }); }
+function _isNow(dk, s) { const n = new Date(); if (dk !== dateKey(n)) return false; const m = n.getHours() * 60 + n.getMinutes(); return _mins(s.start) <= m && m < _end(s); }
+function _maxHrs() { const v = parseInt(_botSettings && _botSettings.max_weekly_hours, 10); return v >= 1 && v <= 60 ? v : 20; }
+function _meter(h) { const lim = _maxHrs(); return `<span class="sx-meter${h > lim ? ' over' : h >= lim * .85 ? ' near' : ''}" title="${_fh(h)} of the ${lim}h weekly limit"><u style="width:${Math.min(100, h / lim * 100).toFixed(0)}%"></u></span>`; }
+// The most hours someone has in any one Sunday-Saturday week of the days shown
+function _maxWeekHrs(wid, days) {
+    const wk = {};
+    days.forEach(dk => (editorShifts[dk] || []).forEach(s => { if (!s._new && String(s.worker_id || '') === String(wid)) { const k = _weekOf(dk); wk[k] = (wk[k] || 0) + _shiftHrs(s); } }));
+    return Math.max(0, ...Object.values(wk));
+}
+async function loadArenaHours() { try { const d = await api('/api/arena-hours'); arenaHours = d && typeof d === 'object' && d.monday ? d : null; } catch (e) { arenaHours = null; } }
+function _openHrs(dk) {
+    if (!arenaHours) return null;
+    const h = arenaHours[_WDN[new Date(dk + 'T12:00:00').getDay()]]; if (!h) return null;
+    if (h.closed) return { closed: true };
+    const a = _mins(h.open), b = _mins(h.close);
+    return b > a ? { a, b } : null;
+}
+// How well the arena's open hours are covered: someone assigned (ok), only an open shift (open), or nobody (gap)
+function _coverage(dk, list) {
+    const oh = _openHrs(dk); if (!oh) return null;
+    const live = (list || []).filter(s => !s._new);
+    if (oh.closed) return { closed: true, n: live.length };
+    const segs = []; let ok = 0, tot = 0;
+    for (let t = oh.a; t < oh.b; t += 15) {
+        const m = t + 7.5, inS = s => _mins(s.start) <= m && m < _end(s);
+        const k = live.some(s => s.worker_id && inS(s)) ? 'ok' : live.some(s => !s.worker_id && inS(s)) ? 'open' : 'gap';
+        tot++; if (k === 'ok') ok++;
+        const b = Math.min(t + 15, oh.b), last = segs[segs.length - 1];
+        if (last && last.k === k) last.b = b; else segs.push({ a: t, b, k });
+    }
+    return { a: oh.a, b: oh.b, segs, pct: tot ? Math.round(ok / tot * 100) : 100, gaps: segs.filter(x => x.k === 'gap') };
+}
+function _covBar(dk, list) {
+    const c = _coverage(dk, list); if (!c) return '';
+    if (c.closed) return `<i class="sx-cov closed" title="${escAttr('The arena is closed this day' + (c.n ? ', but there are shifts' : ''))}"></i>`;
+    const span = c.b - c.a, lbl = { ok: 'covered', open: 'open shift, nobody yet', gap: 'nobody scheduled' };
+    const tip = `Arena open ${fmtTimeShort(_mm(c.a))}–${fmtTimeShort(_mm(c.b))} · ${c.pct}% covered\n` + c.segs.map(x => `${fmtTimeShort(_mm(x.a))}–${fmtTimeShort(_mm(x.b))}: ${lbl[x.k]}`).join('\n');
+    return `<i class="sx-cov" title="${escAttr(tip)}">${c.segs.map(x => `<u class="${x.k}" style="width:${((x.b - x.a) / span * 100).toFixed(2)}%"></u>`).join('')}</i>`;
+}
+function renderArenaPill() {
+    const el = document.getElementById('lsArena'); if (!el) return;
+    if (!arenaHours) { el.hidden = true; return; }
+    const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), oh = _openHrs(dateKey(now));
+    let txt = '', open = false;
+    if (oh && !oh.closed && m >= oh.a && m < oh.b) { open = true; txt = `Arena open · closes ${fmtTimeShort(_mm(oh.b))}`; }
+    else {
+        for (let i = 0; i < 8 && !txt; i++) {
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), o = _openHrs(dateKey(d));
+            if (o && !o.closed && (i > 0 || m < o.a)) txt = `Arena closed · opens ${i === 0 ? 'today' : i === 1 ? 'tomorrow' : d.toLocaleDateString('en-US', { weekday: 'long' })} at ${fmtTimeShort(_mm(o.a))}`;
+        }
+        txt = txt || 'Arena closed';
+    }
+    el.className = 'ls-arena ' + (open ? 'open' : 'closed');
+    el.innerHTML = `<i></i>${esc(txt)}`;
+    el.hidden = false;
+}
+
+/* ═══ v2: undo / redo in the builder ═══ */
+function _histKey() {
+    const o = {};
+    Object.keys(editorShifts).sort().forEach(d => {
+        const l = (editorShifts[d] || []).filter(x => !x._new).map(x => { const c = {}; Object.keys(x).forEach(k => { if (k[0] !== '_') c[k] = x[k]; }); return c; });
+        if (l.length) o[d] = l;
+    });
+    return JSON.stringify(o);
+}
+function _histRecord() {
+    if (_histMute) return;
+    const k = _histKey();
+    if (_hist[_histI] !== k) { _hist = _hist.slice(0, _histI + 1); _hist.push(k); if (_hist.length > 100) _hist.shift(); _histI = _hist.length - 1; }
+    _histBtns();
+}
+function _histReset() { _hist = []; _histI = -1; _histRecord(); }
+function _histBtns() {
+    const u = document.getElementById('sbUndo'), r = document.getElementById('sbRedo');
+    if (u) u.disabled = _histI <= 0;
+    if (r) r.disabled = _histI >= _hist.length - 1;
+}
+function _histApply() {
+    closeEditPanel();
+    const o = JSON.parse(_hist[_histI]);
+    editorShifts = {}; Object.keys(o).forEach(d => { editorShifts[d] = o[d]; });
+    _histMute = true;
+    try { renderWeekBlocks(); } finally { _histMute = false; }
+    _histBtns();
+}
+function sbUndo() { if (_histI > 0) { _histI--; _histApply(); } }
+function sbRedo() { if (_histI < _hist.length - 1) { _histI++; _histApply(); } }
+function _sbAfterRender() { _histRecord(); _renderProblems(); }
+
+/* ═══ v2: things to check before publishing ═══ */
+function _sbProblems() {
+    const out = [], days = _sbRange(), lim = _maxHrs(), wk = {};
+    days.forEach(dk => {
+        const list = (editorShifts[dk] || []).map((s, i) => ({ s, i })).filter(x => !x.s._new);
+        list.forEach(({ s, i }, n) => {
+            const t = `${fmtTimeShort(s.start)}–${fmtTimeShort(s.end)}`;
+            if (!s.worker_id) { out.push({ sev: 'warn', ic: 'fa-inbox', k: 'open', text: `Open shift ${_fmtD(dk)}, ${t}`, sub: 'Nobody is assigned yet', dk, i }); return; }
+            const wid = String(s.worker_id), who = s.worker_name || _nameFor(wid) || 'Someone';
+            list.slice(n + 1).forEach(({ s: o }) => {
+                if (String(o.worker_id || '') === wid && _mins(o.start) < _end(s) && _mins(s.start) < _end(o))
+                    out.push({ sev: 'bad', ic: 'fa-clone', k: 'double', text: `${who} is double-booked ${_fmtD(dk)}`, sub: `${t} overlaps ${fmtTimeShort(o.start)}–${fmtTimeShort(o.end)}`, dk, i });
+            });
+            const to = _timeoffFor(wid, dk);
+            if (to) { const ok = (to.status || '').toLowerCase() === 'approved'; out.push({ sev: ok ? 'bad' : 'warn', ic: 'fa-umbrella-beach', k: 'timeoff', text: `${who} ${ok ? 'has time off' : 'asked for time off'} ${_fmtD(dk)}`, sub: `But they're scheduled ${t}`, dk, i }); }
+            else {
+                const chk = checkWorkerAvailability(wid, dk, s.start, s.end);
+                if (chk.available === false) out.push({ sev: 'warn', ic: 'fa-user-clock', k: 'avail', text: `${who} isn't available ${_fmtD(dk)}, ${t}`, sub: chk.slots.length ? 'They said they can do ' + fmtAvailSlots(chk.slots) : 'They marked the whole day unavailable', dk, i });
+            }
+            const oh = _openHrs(dk);
+            if (oh && oh.closed) out.push({ sev: 'info', ic: 'fa-door-closed', k: 'closed', text: `Shift ${_fmtD(dk)} while the arena is closed`, sub: `${who}, ${t}`, dk, i });
+            const key = wid + '|' + _weekOf(dk);
+            (wk[key] = wk[key] || { h: 0, name: who, wid, wk: _weekOf(dk) }).h += _shiftHrs(s);
+        });
+        const c = _coverage(dk, editorShifts[dk] || []);
+        if (c && !c.closed) c.gaps.forEach(g => out.push({ sev: 'warn', ic: 'fa-clock', k: 'gap', text: `Nobody scheduled ${_fmtD(dk)}, ${fmtTimeShort(_mm(g.a))}–${fmtTimeShort(_mm(g.b))}`, sub: 'The arena is open then', dk }));
+    });
+    Object.values(wk).forEach(x => { if (x.h > lim) out.push({ sev: 'bad', ic: 'fa-scale-unbalanced', k: 'hours', text: `${x.name} has ${_fh(x.h)} the week of ${_fmtD(x.wk, { month: 'short', day: 'numeric' })}`, sub: `That's over the ${lim}h weekly limit`, wid: x.wid }); });
+    const rank = { bad: 0, warn: 1, info: 2 };
+    return out.sort((a, b) => rank[a.sev] - rank[b.sev]);
+}
+function _renderProblems() {
+    const btn = document.getElementById('sbProbBtn'), box = document.getElementById('sbProbList'); if (!btn || !box) return;
+    const list = _sbProbCache = _sbRange().length ? _sbProblems() : [];
+    const bad = list.filter(p => p.sev === 'bad').length, warn = list.filter(p => p.sev === 'warn').length;
+    btn.className = 'sx-btn sb-prob ' + (bad ? 'bad' : warn ? 'warn' : 'good');
+    btn.innerHTML = list.length ? `<i class="fas fa-${bad ? 'circle-exclamation' : 'triangle-exclamation'}"></i> ${list.length} to check` : '<i class="fas fa-circle-check"></i> Looks good';
+    btn.title = list.length ? 'Double-bookings, time off, gaps and open shifts' : 'No conflicts, gaps or open shifts';
+    const nOpen = list.filter(p => p.k === 'open').length, nGap = list.filter(p => p.k === 'gap').length;
+    const head = nOpen || nGap ? `<div class="sp-head">${nOpen ? `<button type="button" class="sx-btn" onclick="openAutoAssign()"><i class="fas fa-user-check"></i> Fill ${nOpen} open shift${nOpen === 1 ? '' : 's'}</button>` : ''}${nGap ? `<button type="button" class="sx-btn" onclick="fillCoverageGaps()"><i class="fas fa-fill-drip"></i> Cover ${nGap} gap${nGap === 1 ? '' : 's'}</button>` : ''}</div>` : '';
+    box.innerHTML = list.length ? head + list.map((p, n) => `<button type="button" class="sp-item ${p.sev}" onclick="gotoProblem(${n})"><i class="fas ${p.ic}"></i><span><b>${esc(p.text)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span></button>`).join('')
+        : '<div class="sp-none"><i class="fas fa-circle-check"></i>No double-bookings, time-off clashes, gaps or open shifts.</div>';
+}
+function toggleProblems(e, force) {
+    if (e) e.stopPropagation();
+    const m = document.getElementById('sbProbList'); if (!m) return;
+    const open = force === undefined ? !m.classList.contains('open') : !!force;
+    if (open) { toggleSbMenu(null, false); _renderProblems(); }
+    m.classList.toggle('open', open);
+}
+function _flash(el) { if (!el) return; el.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1700); }
+function gotoProblem(n) {
+    const p = _sbProbCache[n]; if (!p) return;
+    toggleProblems(null, false);
+    if (p.dk && p.i != null && editorShifts[p.dk] && editorShifts[p.dk][p.i]) { openEditPanel(p.dk, p.i); return; }
+    if (p.wid) { _flash(document.querySelector(`#edShifts .sx-p[data-wid="${CSS.escape(String(p.wid))}"]`)); return; }
+    if (p.dk) _flash(document.querySelector(`#edShifts .sx-h[data-day="${p.dk}"]`));
+}
+
+/* ═══ v2: cover gaps + fill open shifts ═══ */
+function fillCoverageGaps() {
+    toggleSbMenu(null, false); toggleProblems(null, false);
+    if (!arenaHours) { _toast("Couldn't load the arena hours, so there's nothing to compare against", 'warning'); return; }
+    const room = _wkRoomFilter || (_lsRooms[0] && _lsRooms[0].id) || null;
+    let n = 0;
+    _sbRange().forEach(dk => {
+        const c = _coverage(dk, editorShifts[dk] || []); if (!c || c.closed) return;
+        c.gaps.forEach(g => {
+            if (g.b - g.a < 30) return;
+            const parts = Math.max(1, Math.ceil((g.b - g.a) / 300)), step = Math.round((g.b - g.a) / parts / 30) * 30 || (g.b - g.a);
+            for (let k = 0, a = g.a; k < parts; k++) {
+                const b = k === parts - 1 ? g.b : a + step;
+                (editorShifts[dk] = editorShifts[dk] || []).push({ type: autoType(timeToSlot(_mm(a))), start: _mm(a), end: _mm(b), room, worker_id: null, worker_name: null, notes: null });
+                n++; a = b;
+            }
+        });
+    });
+    renderWeekBlocks();
+    _toast(n ? `Added ${n} open shift${n === 1 ? '' : 's'} where nobody was scheduled. Assign people, or use Fill open shifts.` : 'No gaps. Every open hour already has someone.', n ? 'success' : 'warning');
+}
+function openAutoAssign() {
+    toggleSbMenu(null, false); toggleProblems(null, false);
+    const days = _sbRange(), open = [];
+    days.forEach(dk => (editorShifts[dk] || []).forEach((s, i) => { if (!s.worker_id && !s._new) open.push({ dk, i, s }); }));
+    if (!open.length) { _toast('There are no open shifts to fill', 'warning'); return; }
+    open.sort((a, b) => (a.dk + a.s.start).localeCompare(b.dk + b.s.start));
+    const hrs = {}, lim = _maxHrs(), taken = [];
+    days.forEach(dk => (editorShifts[dk] || []).forEach(s => { if (s.worker_id && !s._new) { const k = String(s.worker_id) + '|' + _weekOf(dk); hrs[k] = (hrs[k] || 0) + _shiftHrs(s); } }));
+    _autoPlan = open.map(o => {
+        const cands = workers.map(w => {
+            const wid = _wkey(w); if (!wid) return null;
+            if (_workerBusy(wid, o.dk, o.s.start, o.s.end, o.i)) return null;
+            if (taken.some(t => t.wid === wid && t.dk === o.dk && _mins(t.s.start) < _end(o.s) && _mins(o.s.start) < _end(t.s))) return null;
+            const to = _timeoffFor(wid, o.dk);
+            if (to && (to.status || '').toLowerCase() === 'approved') return null;
+            const chk = checkWorkerAvailability(wid, o.dk, o.s.start, o.s.end);
+            if (chk.available === false) return null;
+            const h = hrs[wid + '|' + _weekOf(o.dk)] || 0, over = h + _shiftHrs(o.s) > lim;
+            const score = (over ? 1000 : 0) + (to ? 60 : 0) + (chk.available === true ? 0 : 25) + h;
+            return { wid, name: w.name || w.username || 'Worker', h, over, asked: !!to, score,
+                     why: [chk.available === true ? 'Said they\'re free then' : 'No availability on file', `${_fh(h)} that week so far`, to ? 'asked for time off that day' : '', over ? `would go over ${lim}h` : ''].filter(Boolean).join(' · ') };
+        }).filter(Boolean).sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
+        const best = cands.find(c => !c.over && !c.asked) || null;
+        if (best) { taken.push({ wid: best.wid, dk: o.dk, s: o.s }); const k = best.wid + '|' + _weekOf(o.dk); hrs[k] = (hrs[k] || 0) + _shiftHrs(o.s); }
+        return { ...o, cands, pick: best ? best.wid : '' };
+    });
+    document.getElementById('autoList').innerHTML = _autoPlan.map((o, n) => {
+        const pick = o.cands.find(c => c.wid === o.pick);
+        const opts = o.cands.slice(0, 15).map(c => `<option value="${escAttr(c.wid)}"${c.wid === o.pick ? ' selected' : ''}>${esc(c.name)} (${_fh(c.h)} that week${c.over ? ', over the limit' : ''}${c.asked ? ', asked for time off' : ''})</option>`).join('');
+        return `<div class="aa-row"><div><b>${esc(_fmtD(o.dk))}</b><small>${esc(fmtTimeShort(o.s.start) + '–' + fmtTimeShort(o.s.end))} · ${esc(_TYPE[o.s.type] || 'Shift')}</small></div><i class="fas fa-arrow-right"></i>
+            <div><select class="ls-select" onchange="onAutoPick(${n}, this.value)" aria-label="Who works this shift"><option value="">Leave open</option>${opts}</select>
+            <small class="aa-why${pick ? '' : ' aa-none'}" id="aaWhy${n}">${pick ? esc(pick.why) : (o.cands.length ? 'Everyone free is over their hour limit or asked for time off' : 'Nobody is free then')}</small></div></div>`;
+    }).join('');
+    _aaCount();
+    document.getElementById('autoModal').classList.add('open');
+}
+function _aaCount() { const k = _autoPlan.filter(o => o.pick).length, go = document.getElementById('autoGo'); go.innerHTML = `<i class="fas fa-check"></i> Assign ${k} shift${k === 1 ? '' : 's'}`; go.disabled = !k; }
+function onAutoPick(n, v) {
+    const o = _autoPlan[n]; if (!o) return;
+    o.pick = v;
+    const c = o.cands.find(x => x.wid === v), el = document.getElementById('aaWhy' + n);
+    if (el) { el.textContent = c ? c.why : 'Stays open'; el.classList.toggle('aa-none', !c); }
+    _aaCount();
+}
+function closeAutoAssign() { document.getElementById('autoModal').classList.remove('open'); }
+function applyAutoAssign() {
+    let n = 0;
+    _autoPlan.forEach(o => { if (!o.pick || !(editorShifts[o.dk] || []).includes(o.s)) return; o.s.worker_id = _idFor(o.pick); o.s.worker_name = _nameFor(o.pick); n++; });
+    _autoPlan = [];
+    closeAutoAssign();
+    renderWeekBlocks();
+    _toast(n ? `Assigned ${n} shift${n === 1 ? '' : 's'}. Press Save to keep them (Ctrl+Z undoes it).` : 'Nothing was assigned', n ? 'success' : 'warning');
+}
+
+/* ═══ v2: print a clean copy ═══ */
+const _PRINT_CSS = `@page{size:landscape;margin:9mm}*{box-sizing:border-box}body{margin:0;font:12px/1.3 Inter,'Segoe UI',Arial,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+header{display:flex;align-items:baseline;gap:14px;margin:0 0 10px}h1{font-size:18px;margin:0}header p{margin:0;color:#555}
+.sx-grid{display:grid;min-width:0!important;width:100%;border-top:1px solid #bbb;border-left:1px solid #bbb}
+.sx-c{border-right:1px solid #bbb;border-bottom:1px solid #bbb;padding:5px;min-width:0;break-inside:avoid}
+.sx-h,.sx-f{background:#f1f1f1}.sx-h small,.sx-f small{display:block;font-size:9px;color:#666;text-transform:uppercase;letter-spacing:.05em}
+.sx-h b{display:block;font-size:12px}.sx-h span{display:block;font-size:9.5px;color:#666}
+.sx-p{display:flex;align-items:center}.sx-p b{display:block;font-size:11.5px}.sx-p small{display:block;font-size:9.5px;color:#666}
+.sx-p.open,.sx-cell.open{background:#fff8e6}.sx-cell{display:flex;flex-direction:column;gap:3px;min-height:34px}
+.sx-shift{border:1px solid #ccc;border-left:3px solid var(--c);border-radius:4px;padding:3px 5px;background:#fff}
+.sx-shift b{display:block;font-size:11px}.sx-shift span{display:block;font-size:9.5px;color:#555}.sx-shift em{font-style:normal;font-size:9px;color:#444}
+.sx-shift.draft{border-style:dashed;border-left-style:solid}.sx-tag{font-size:9px;color:#777}.sx-f b{font-size:11px}`;
+function printSchedule(which) {
+    toggleSbMenu(null, false);
+    const src = document.querySelector(which === 'builder' ? '#edShifts .sx-grid' : '#wvGrid .sx-grid');
+    if (!src) { _toast('There is nothing to print yet', 'warning'); return; }
+    const title = which === 'builder' ? (document.getElementById('edName').value.trim() || 'Schedule') : 'Arena schedule';
+    const range = which === 'builder' ? _rangeLabel(document.getElementById('edStart').value, document.getElementById('edEnd').value) : (document.getElementById('calMonthLabel').textContent || '');
+    const grid = src.cloneNode(true);
+    grid.querySelectorAll('.sx-add, .sx-cov, .sx-meter, .ic, .sx-av').forEach(x => x.remove());
+    const w = window.open('', '_blank', 'width=1200,height=820');
+    if (!w) { _toast('Allow pop-ups for Nova to print', 'warning'); return; }
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)} · ${esc(range)}</title><style>${_PRINT_CSS}</style></head><body><header><h1>${esc(title)}</h1><p>${esc(range)} · LionShift · printed ${esc(new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</p></header>${grid.outerHTML}</body></html>`);
+    w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 300);
+}
+
+/* ═══ v2: keyboard ═══ */
+function openKeysModal() { document.getElementById('keysModal').classList.add('open'); }
+function closeKeysModal() { document.getElementById('keysModal').classList.remove('open'); }
+function _edOpen() { return document.getElementById('panel-schedules').classList.contains('active') && document.getElementById('schedEditorView').style.display !== 'none'; }
+function _closeTop() {
+    const ov = [...document.querySelectorAll('.ls-overlay.open')];
+    if (ov.length) { ov[ov.length - 1].classList.remove('open'); return true; }
+    const pr = document.getElementById('sbProbList'); if (pr && pr.classList.contains('open')) { pr.classList.remove('open'); return true; }
+    const mn = document.getElementById('sbMenu'); if (mn && mn.classList.contains('open')) { mn.classList.remove('open'); return true; }
+    if (document.getElementById('wkEditPanel').classList.contains('open')) { closeEditPanel(); return true; }
+    if (document.getElementById('dayPanel').classList.contains('open')) { closeDayPanel(); return true; }
+    return false;
+}
+function _lsKeys(e) {
+    if (e.defaultPrevented || e.isComposing) return;
+    const k = e.key, mod = e.ctrlKey || e.metaKey, t = e.target, tag = (t && t.tagName || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable);
+    if (k === 'Escape') { if (_closeTop()) e.preventDefault(); return; }
+    const ed = _edOpen(), modal = !!document.querySelector('.ls-overlay.open');
+    if (ed && mod && !e.shiftKey && (k === 's' || k === 'S')) { e.preventDefault(); if (!modal) saveSchedKeep(); return; }
+    if (typing || modal) return;
+    if (ed && mod && !e.shiftKey && (k === 'z' || k === 'Z')) { e.preventDefault(); sbUndo(); return; }
+    if (ed && mod && (k === 'y' || k === 'Y' || (e.shiftKey && (k === 'z' || k === 'Z')))) { e.preventDefault(); sbRedo(); return; }
+    if (mod || e.altKey) return;
+    if (k === '?') { e.preventDefault(); openKeysModal(); return; }
+    const on = id => document.getElementById(id).classList.contains('active');
+    if (on('panel-calendar')) {
+        if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); calNav(k === 'ArrowLeft' ? -1 : 1); }
+        else if (k === 't' || k === 'T') goToday();
+        else if (k === 'w' || k === 'W') setCalView('week');
+        else if (k === 'm' || k === 'M') setCalView('month');
+        else if ((k === 'n' || k === 'N') && CAN_MANAGE) newSchedForView();
+    } else if (on('panel-logs') && _ts.view === 'sheet' && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); tsNav(k === 'ArrowLeft' ? -1 : 1); }
+}
+
 async function publishSched(i) {
     try {
         const dmDefault = _botSettings.dm_new_schedule !== false;
@@ -3851,7 +4413,7 @@ _dcLogo.onload = () => { updateDcPreview(); };
 
 function updateDcPreview() {
     const canvas = document.getElementById('dcCanvas');
-    if (!canvas) return;
+    if (!canvas || !document.getElementById('pubModal').classList.contains('open')) return;   // only drawn while you can see it
     const ctx = canvas.getContext('2d');
     const F = 'Inter, Segoe UI, Arial, sans-serif';
 
@@ -4563,97 +5125,101 @@ async function loadActTab() {
     await Promise.all([loadOffers(), loadTrades(), loadTimeoff()]);
     // Rebuild calendar annotations now that offer/trade data is fresh
     buildShiftsByDate();
-    if (document.getElementById('calGrid')) renderCalendar();
+    if (loadedTabs.has('calendar')) renderCalendar();
 }
 function switchSub(sub) {
-    document.querySelectorAll('.act-subtab').forEach(t => t.classList.toggle('active',t.dataset.sub===sub));
-    document.querySelectorAll('.act-subpanel').forEach(p => p.classList.toggle('active',p.id==='sub-'+sub));
+    _inbSub = ['offers', 'trades', 'timeoff'].includes(sub) ? sub : 'all';
+    renderInbox();
 }
-
 async function loadOffers() {
-    try {
-        const d = await api('/api/lionshift/offers');
-        allOffers = d.offers||[];
-        const takenShifts = d.taken_shifts||[];
-        setText('cntOffers',allOffers.length);
-        const g = document.getElementById('offerGrid');
-        const allItems = [...allOffers.map(o => ({...o, _type:'active'})), ...takenShifts.slice(0,20).map(o => ({...o, _type:'taken'}))];
-        if (!allItems.length) { g.innerHTML = '<div class="ls-empty"><div class="ls-empty-ico"><i class="fas fa-hand-paper"></i></div><h3>No Shift Offers</h3><p>No shifts currently offered.</p></div>'; return; }
-        g.innerHTML = allItems.map(o => {
-            const taken = o._type==='taken' || !!o.taken_by;
-            const status = (o.status||'open').toLowerCase();
-            return `<div class="offer-card${taken?' taken':''}">
-                <div class="offer-card-head"><span class="offer-id">#${esc(o.id||'—')}</span><span class="offer-status ${taken?'taken':'avail'}"><i class="fas fa-${taken?'check':'circle'}"></i> ${taken?'Taken':'Available'}</span></div>
-                <div class="offer-card-body">
-                    <div class="offer-row"><div class="offer-ico"><i class="fas fa-user"></i></div><div><div class="offer-lbl">Offered By</div><div class="offer-val">${esc(o.worker_name||o.offered_by_name||o.offered_by||o.name||'Unknown')}</div></div></div>
-                    <div class="offer-row"><div class="offer-ico"><i class="fas fa-calendar-day"></i></div><div><div class="offer-lbl">Date</div><div class="offer-val">${esc(o.date||'N/A')}</div></div></div>
-                    <div class="offer-row"><div class="offer-ico"><i class="fas fa-tag"></i></div><div><div class="offer-lbl">Shift Type</div><div class="offer-val">${esc((o.shift_type||o.type||'N/A').charAt(0).toUpperCase()+(o.shift_type||o.type||'').slice(1))}</div></div></div>
-                    <div class="offer-row"><div class="offer-ico"><i class="fas fa-clock"></i></div><div><div class="offer-lbl">Time</div><div class="offer-val">${esc(o.start&&o.end ? o.start+'–'+o.end : o.time||o.shift_time||'N/A')}</div></div></div>
-                    ${o.reason ? `<div class="offer-row"><div class="offer-ico"><i class="fas fa-comment"></i></div><div><div class="offer-lbl">Reason</div><div class="offer-val">${esc(o.reason)}</div></div></div>` : ''}
-                </div>
-                ${taken && (o.taken_by_name||o.taken_by) ? `<div class="offer-taken-by"><i class="fas fa-user-check"></i> Taken by ${esc(o.taken_by_name||o.taken_by)}${o.taken_at ? ' &middot; '+esc(o.taken_at) : ''}</div>` : ''}
-            </div>`;
-        }).join('');
-    } catch(e) { document.getElementById('offerGrid').innerHTML = '<div class="ls-empty"><div class="ls-empty-ico"><i class="fas fa-exclamation-triangle"></i></div><h3>Error</h3><p>Failed to load offers.</p></div>'; }
+    try { const d = await api('/api/lionshift/offers'); allOffers = d.offers || []; _takenShifts = d.taken_shifts || []; }
+    catch (e) { console.error('Offers:', e); }
+    renderInbox();
 }
-
 async function loadTrades() {
-    try {
-        const d = await api('/api/lionshift/trades');
-        allTrades = d.trades||[];
-        setText('cntTrades',allTrades.length);
-        const g = document.getElementById('tradeGrid');
-        if (!allTrades.length) { g.innerHTML = '<div class="ls-empty"><div class="ls-empty-ico"><i class="fas fa-exchange-alt"></i></div><h3>No Trade Requests</h3><p>No shift trades requested.</p></div>'; return; }
-        g.innerHTML = allTrades.map(t => {
-            const st = (t.status||'pending').toLowerCase();
-            const isPending = st === 'pending' || st === 'awaiting_director';
-            return `<div class="trade-card">
-                <div class="trade-card-head">
-                    <div class="trade-users"><span>${esc(t.requester_name||t.user_name||t.requester||'?')}</span><i class="fas fa-arrows-alt-h trade-arrow"></i><span>${esc(t.target_name||t.target||'?')}</span></div>
-                    <span class="trade-badge ${st}">${st.charAt(0).toUpperCase()+st.slice(1).replace(/_/g,' ')}</span>
-                </div>
-                <div class="trade-card-body">
-                    <div class="trade-detail"><div class="trade-detail-lbl">Shift Being Traded</div><div class="trade-detail-val">${esc(t.shift_type ? (t.shift_type.charAt(0).toUpperCase()+t.shift_type.slice(1))+' on '+t.date+(t.start&&t.end?' ('+t.start+'–'+t.end+')':'') : t.requester_shift||t.your_shift||'N/A')}</div></div>
-                    ${(t.wanted_shift||t.target_shift) ? `<div class="trade-detail"><div class="trade-detail-lbl">Requested Shift</div><div class="trade-detail-val">${esc(t.wanted_shift||t.target_shift)}</div></div>` : ''}
-                    <div class="trade-detail"><div class="trade-detail-lbl">Covering Worker</div><div class="trade-detail-val">${esc(t.target_name||t.target||'N/A')}</div></div>
-                    ${t.reason ? `<div class="trade-detail" style="border-left:3px solid #3b82f6"><div class="trade-detail-lbl">Reason</div><div class="trade-detail-val">${esc(t.reason)}</div></div>` : ''}
-                    ${t.decline_reason ? `<div class="trade-detail" style="border-left:3px solid #ef4444"><div class="trade-detail-lbl">Decline Reason</div><div class="trade-detail-val">${esc(t.decline_reason)}</div></div>` : ''}
-                    ${t.updated_by ? `<div style="font-size:11px;color:var(--text-muted,#71717a);margin-top:8px"><i class="fas fa-user-shield" style="margin-right:4px"></i>Updated by ${esc(t.updated_by)}</div>` : ''}
-                </div>
-                ${isPending ? `<div class="card-actions">
-                    <button class="ls-btn ls-btn-success ls-btn-sm" onclick="approveTrade('${escAttr(t.id)}')"><i class="fas fa-check"></i> Approve</button>
-                    <button class="ls-btn ls-btn-danger ls-btn-sm" onclick="openDecline('trade','${escAttr(t.id)}')"><i class="fas fa-times"></i> Decline</button>
-                </div>` : ''}
-            </div>`;
-        }).join('');
-    } catch(e) { document.getElementById('tradeGrid').innerHTML = '<div class="ls-empty"><div class="ls-empty-ico"><i class="fas fa-exclamation-triangle"></i></div><h3>Error</h3><p>Failed to load trades.</p></div>'; }
+    try { const d = await api('/api/lionshift/trades'); allTrades = d.trades || []; }
+    catch (e) { console.error('Trades:', e); }
+    renderInbox();
 }
-
 async function loadTimeoff() {
-    try {
-        const d = await api('/api/lionshift/timeoff');
-        allTimeoff = d.requests||[];
-        setText('cntTimeoff',allTimeoff.length);
-        const g = document.getElementById('timeoffGrid');
-        if (!allTimeoff.length) { g.innerHTML = '<div class="ls-empty"><div class="ls-empty-ico"><i class="fas fa-umbrella-beach"></i></div><h3>No Time Off Requests</h3><p>No requests submitted.</p></div>'; return; }
-        g.innerHTML = allTimeoff.map(t => {
-            const st = (t.status||'pending').toLowerCase();
-            const isPending = st === 'pending';
-            return `<div class="timeoff-card">
-                <div class="timeoff-card-head"><span style="font-weight:700;color:var(--text-primary)">${esc(t.requester_name||t.user_name||t.requester||'?')}</span><span class="trade-badge ${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></div>
-                <div class="timeoff-card-body">
-                    <div class="offer-row"><div class="offer-ico" style="color:#a855f7"><i class="fas fa-calendar"></i></div><div><div class="offer-lbl">Dates</div><div class="offer-val">${esc(t.start_date||t.from_date||'')} → ${esc(t.end_date||t.to_date||'')}</div></div></div>
-                    ${t.reason ? `<div class="offer-row"><div class="offer-ico" style="color:#a855f7"><i class="fas fa-comment"></i></div><div><div class="offer-lbl">Reason</div><div class="offer-val">${esc(t.reason)}</div></div></div>` : ''}
-                    ${t.decline_reason ? `<div class="offer-row"><div class="offer-ico" style="color:#ef4444"><i class="fas fa-ban"></i></div><div><div class="offer-lbl">Decline Reason</div><div class="offer-val">${esc(t.decline_reason)}</div></div></div>` : ''}
-                    ${t.approved_by||t.declined_by ? `<div style="font-size:11px;color:var(--text-muted,#71717a);margin-top:6px"><i class="fas fa-user-shield" style="margin-right:4px"></i>${st==='approved'?'Approved':'Declined'} by ${esc(t.approved_by||t.declined_by||'')}</div>` : ''}
-                </div>
-                ${isPending ? `<div class="card-actions">
-                    <button class="ls-btn ls-btn-success ls-btn-sm" onclick="approveTimeoff('${escAttr(t.id)}')"><i class="fas fa-check"></i> Approve</button>
-                    <button class="ls-btn ls-btn-danger ls-btn-sm" onclick="openDecline('timeoff','${escAttr(t.id)}')"><i class="fas fa-times"></i> Decline</button>
-                </div>` : ''}
-            </div>`;
-        }).join('');
-    } catch(e) { document.getElementById('timeoffGrid').innerHTML = '<div class="ls-empty"><div class="ls-empty-ico"><i class="fas fa-exclamation-triangle"></i></div><h3>Error</h3><p>Failed to load time-off.</p></div>'; }
+    try { const d = await api('/api/lionshift/timeoff'); allTimeoff = d.requests || []; lsTimeoff = allTimeoff; }
+    catch (e) { console.error('Time off:', e); }
+    renderInbox();
+}
+const _lc = v => String(v || 'pending').toLowerCase();
+function _inbItems() {
+    const items = [], seen = new Set();
+    allOffers.forEach(o => {
+        const taken = !!o.taken_by;
+        seen.add([o.worker_id, o.date, o.start].join('|'));
+        items.push({ kind: 'offers', pending: !taken, x: o, t: _utc(taken ? (o.taken_at || o.created_at) : o.created_at), when: o.date });
+    });
+    _takenShifts.forEach(o => { if (!seen.has([o.worker_id, o.date, o.start].join('|'))) items.push({ kind: 'offers', pending: false, x: { ...o, taken_by: o.taken_by || 'someone' }, t: _utc(o.taken_at || o.created_at), when: o.date }); });
+    allTrades.forEach(t => items.push({ kind: 'trades', pending: ['pending', 'awaiting', 'awaiting_director'].includes(_lc(t.status)), x: t, t: _utc(t.created_at || t.requested_at || t.timestamp), when: t.date }));
+    allTimeoff.forEach(t => items.push({ kind: 'timeoff', pending: _lc(t.status) === 'pending', x: t, t: _utc(t.created_at || t.submitted_at || t.requested_at || t.timestamp), when: _normDate(t.from_date || t.start_date) }));
+    return items;
+}
+// Shifts someone is scheduled for during a time-off request
+function _toShifts(t) {
+    const a = _normDate(t.from_date || t.start_date), b = _normDate(t.to_date || t.end_date) || a; if (!a) return [];
+    const wid = String(t.user_id || t.requester_id || t.worker_id || '');
+    const out = [];
+    if (wid) schedules.forEach(sc => (sc.shifts || []).forEach(x => { if (String(x.worker_id || '') === wid && x.date >= a && x.date <= b) out.push({ ...x, draft: sc.status === 'draft' }); }));
+    return out.sort((p, q) => (p.date + p.start).localeCompare(q.date + q.start));
+}
+function _inbRow(it) {
+    const x = it.x, k = it.kind, st = _lc(x.status);
+    const tm = x.start && x.end ? `${fmtTimeShort(x.start)}–${fmtTimeShort(x.end)}` : '';
+    const ty = _TYPE[_lc(x.shift_type || x.type)] || '';
+    let ic, top, what = '', warn = '', acts = '', stTxt, stCls;
+    let note = x.reason ? `<div class="inb-note q">“${esc(x.reason)}”</div>` : '';
+    if (k === 'offers') {
+        ic = 'fa-hand';
+        top = `<b>${esc(x.worker_name || x.offered_by_name || 'A worker')}</b> offered up a shift`;
+        what = [x.date ? _fmtD(x.date) : '', tm, ty].filter(Boolean).join(' · ');
+        stTxt = it.pending ? 'Up for grabs' : `Taken by ${x.taken_by_name || 'someone'}`; stCls = it.pending ? 'pending' : 'taken';
+        if (x.date) acts = `<button type="button" class="sx-btn" onclick="ovOpenDay('${escAttr(x.date)}')"><i class="fas fa-calendar-day"></i> See the week</button>`;
+    } else if (k === 'trades') {
+        ic = 'fa-right-left';
+        top = `<b>${esc(x.requester_name || x.user_name || x.requester || 'A worker')}</b> wants to trade with <b>${esc(x.target_name || x.target || 'someone')}</b>`;
+        what = (x.date || x.shift_type) ? [x.date ? _fmtD(x.date) : '', tm, ty].filter(Boolean).join(' · ') : (x.requester_shift || x.your_shift || '');
+        if (x.wanted_shift || x.target_shift) what += ` ⇄ ${x.wanted_shift || x.target_shift}`;
+        stTxt = it.pending ? 'Waiting' : st.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()); stCls = it.pending ? 'pending' : st;
+        if (it.pending && CAN_TRADES) acts = `<button type="button" class="ls-btn ls-btn-success ls-btn-sm" onclick="approveTrade('${escAttr(x.id)}')"><i class="fas fa-check"></i> Approve</button><button type="button" class="sx-btn danger" onclick="openDecline('trade','${escAttr(x.id)}')"><i class="fas fa-xmark"></i> Decline</button>`;
+    } else {
+        ic = 'fa-umbrella-beach';
+        top = `<b>${esc(x.requester_name || x.user_name || x.requester || 'A worker')}</b> asked for time off`;
+        const a = _normDate(x.from_date || x.start_date), b = _normDate(x.to_date || x.end_date) || a;
+        what = a ? (a === b ? _fmtD(a, { weekday: 'long', month: 'short', day: 'numeric' }) : `${_fmtD(a)} → ${_fmtD(b)}`) : `${x.from_date || x.start_date || ''} → ${x.to_date || x.end_date || ''}`;
+        stTxt = it.pending ? 'Waiting' : st.replace(/^./, c => c.toUpperCase()); stCls = it.pending ? 'pending' : st;
+        if (it.pending) {
+            const sh = _toShifts(x).filter(z => z.date >= todayStr);
+            warn = sh.length
+                ? `<div class="inb-warn"><i class="fas fa-triangle-exclamation"></i><span>They're on ${sh.length} shift${sh.length === 1 ? '' : 's'} then: ${sh.slice(0, 4).map(z => esc(_fmtD(z.date, { weekday: 'short' }) + ' ' + fmtTimeShort(z.start) + '–' + fmtTimeShort(z.end))).join(', ')}${sh.length > 4 ? ', …' : ''}. If you approve, someone will need to cover. <a onclick="ovOpenDay('${escAttr(sh[0].date)}')">See the week</a></span></div>`
+                : '<div class="inb-warn ok"><i class="fas fa-circle-check"></i><span>They have no shifts then, so nothing needs covering.</span></div>';
+            if (CAN_TIMEOFF) acts = `<button type="button" class="ls-btn ls-btn-success ls-btn-sm" onclick="approveTimeoff('${escAttr(x.id)}')"><i class="fas fa-check"></i> Approve</button><button type="button" class="sx-btn danger" onclick="openDecline('timeoff','${escAttr(x.id)}')"><i class="fas fa-xmark"></i> Decline</button>`;
+        }
+    }
+    if (x.decline_reason) note += `<div class="inb-note">Declined: ${esc(x.decline_reason)}</div>`;
+    const by = x.approved_by || x.declined_by || x.updated_by;
+    if (!it.pending && by) note += `<div class="inb-note"><i class="fas fa-user-shield"></i> ${esc(by)}</div>`;
+    return `<div class="inb-row k-${k}${it.pending ? ' pending' : ' done'}"><span class="inb-ic"><i class="fas ${ic}"></i></span>
+        <div style="min-width:0"><div class="inb-top">${top}<span class="inb-st ${escAttr(stCls)}">${esc(stTxt)}</span></div>${what ? `<div class="inb-what">${esc(what)}</div>` : ''}${note}${warn}</div>
+        <div class="inb-side"><small>${esc(it.t ? _ago(it.t) : '')}</small>${acts ? `<div class="inb-act">${acts}</div>` : ''}</div></div>`;
+}
+function renderInbox() {
+    const box = document.getElementById('inbList'); if (!box) return;
+    const items = _inbItems(), done = !!(document.getElementById('inbDone') || {}).checked;
+    [['cntInbAll', 'all'], ['cntOffers', 'offers'], ['cntTrades', 'trades'], ['cntTimeoff', 'timeoff']].forEach(([id, kd]) => {
+        const el = document.getElementById(id); if (!el) return;
+        const n = items.filter(i => i.pending && (kd === 'all' || i.kind === kd)).length;
+        el.textContent = n; el.classList.toggle('hot', n > 0);
+    });
+    document.querySelectorAll('#inbSeg [data-sub]').forEach(b => b.classList.toggle('active', b.dataset.sub === _inbSub));
+    const list = items.filter(i => (_inbSub === 'all' || i.kind === _inbSub) && (done || i.pending))
+        .sort((a, b) => (b.pending - a.pending) || (a.pending ? String(a.when || '9').localeCompare(String(b.when || '9')) : ((b.t || 0) - (a.t || 0))));
+    box.innerHTML = list.length ? list.slice(0, 150).map(_inbRow).join('')
+        : `<div class="inb-empty"><i class="fas fa-circle-check"></i><b>${done ? 'Nothing here yet' : 'All caught up'}</b>${done ? 'Requests show up here when workers send them from Discord.' : 'Nothing is waiting on you. Tick “Show finished” to see older requests.'}</div>`;
 }
 
 /* ═══════════════════════════════════════════════
@@ -4673,7 +5239,7 @@ function fmtElapsed(clockInTime) {
 function fmtLogTime(ts) {
     if (!ts) return '';
     try {
-        const d = new Date(ts);
+        const d = _utc(ts) || new Date(ts);   // the bot stores UTC without a zone
         const date = d.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
         const time = d.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit', hour12:true });
         return `${date} • ${time}`;
@@ -4689,7 +5255,7 @@ function renderLogRows(logs) {
         const action = (l.action || '').toLowerCase();
         const stype = (l.shift_type || '').toLowerCase();
         const workerName = l.user_name || l.worker || l.user || 'Unknown';
-        const schedDates = l.schedule ? `${l.schedule.start_date||''} → ${l.schedule.end_date||''}` : '—';
+        const via = (l.source === 'nova_webclock' ? 'Nova' : 'Discord') + (l.room ? ' · ' + ((_roomById(l.room) || {}).name || l.room) : '');
         const tasks = Array.isArray(l.tasks) ? l.tasks : [];
         const dropId = `log-tasks-${i}`;
         const taskBtnLabel = tasks.length ? `<span style="color:#10b981;font-weight:600">${tasks.length} ✓</span>` : '<span style="color:var(--text-muted,#71717a)">—</span>';
@@ -4703,7 +5269,7 @@ function renderLogRows(logs) {
             <td style="font-weight:600;font-size:14px">${esc(workerName)}</td>
             <td><span class="log-action ${action}">${esc(actionLabels[action] || action)}</span></td>
             <td>${stype ? `<span class="log-shift-badge ${stype}">${esc(shiftLabels[stype]||stype)}</span>` : '—'}</td>
-            <td style="color:var(--text-secondary);font-size:12px">${esc(schedDates)}</td>
+            <td style="color:var(--text-secondary);font-size:12px">${esc(via)}</td>
             <td style="position:relative">${tasksCell}</td>
         </tr>`;
     }).join('');
@@ -4730,12 +5296,138 @@ window.filterLogs = function() {
     if (sf) filtered = filtered.filter(l => (l.shift_type||'').toLowerCase() === sf);
     renderLogRows(filtered);
 };
+let _ts = { start: null, data: null, view: _ls('ls_ts_view', 'sheet') === 'raw' ? 'raw' : 'sheet', person: '' }, _rawLoaded = false;
+function _tsWeekStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - x.getDay()); return x; }
 async function loadLogTab() {
+    if (!_ts.start) _ts.start = _tsWeekStart(new Date());
+    setTsView(_ts.view);
+    await loadTimesheets();
+}
+async function loadRawLogs() {
+    _rawLoaded = true;
+    try { const d = await api('/api/lionshift/logs'); allLogs = d.logs || []; filterLogs(); }
+    catch (e) { document.getElementById('logTbody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-muted,#71717a)">Failed to load logs.</td></tr>'; }
+}
+function setTsView(v) {
+    _ts.view = v === 'raw' ? 'raw' : 'sheet'; _lsSet('ls_ts_view', _ts.view);
+    document.getElementById('panel-logs').classList.toggle('raw', _ts.view === 'raw');
+    document.getElementById('tsSheet').style.display = _ts.view === 'raw' ? 'none' : '';
+    document.getElementById('tsRaw').style.display = _ts.view === 'raw' ? '' : 'none';
+    document.querySelectorAll('#tsViewSeg [data-tv]').forEach(b => b.classList.toggle('active', b.dataset.tv === _ts.view));
+    if (_ts.view === 'raw' && !_rawLoaded) loadRawLogs();
+}
+function tsNav(dir) {
+    const a = _ts.start || _tsWeekStart(new Date());
+    _ts.start = dir === 0 ? _tsWeekStart(new Date()) : new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7 * dir);
+    loadTimesheets();
+}
+function tsPick(id, fromSelect) { id = String(id || ''); _ts.person = fromSelect ? id : (_ts.person === id ? '' : id); renderTimesheets(); }
+async function loadTimesheets() {
+    const a = _ts.start, b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6), ka = dateKey(a), kb = dateKey(b);
+    setText('tsLabel', _rangeLabel(ka, kb));
+    if (!_ts.data || _ts.data.start !== ka) {
+        document.getElementById('tsKpis').innerHTML = '<div class="sk" style="height:84px"></div>'.repeat(6);
+        document.getElementById('tsPeople').innerHTML = '<div class="sk-rows"><div class="sk"></div><div class="sk"></div></div>';
+        document.getElementById('tsSessions').innerHTML = '<div class="sk-rows"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
+        setText('tsSessCount', '');
+    }
     try {
-        const d = await api('/api/lionshift/logs');
-        allLogs = d.logs||[];
-        renderLogRows(allLogs);
-    } catch(e) { document.getElementById('logTbody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text-muted,#71717a)">Failed to load logs.</td></tr>'; }
+        const d = await api(`/api/lionshift/timesheets?start=${ka}&end=${kb}`);
+        if (dateKey(_ts.start) !== ka) return;   // you moved on to another week while this loaded
+        _ts.data = d;
+    } catch (e) {
+        if (dateKey(_ts.start) !== ka) return;
+        _ts.data = null;
+        document.getElementById('tsKpis').innerHTML = '';
+        document.getElementById('tsPeople').innerHTML = '<div class="ts-empty"><i class="fas fa-triangle-exclamation"></i>Couldn\'t load timesheets. If Nova was just updated, it needs a restart.</div>';
+        document.getElementById('tsSessions').innerHTML = '';
+        return;
+    }
+    renderTimesheets();
+}
+function _tsName(id, fallback) { const w = _workerById(id); return (w && (w.name || w.username)) || fallback || 'Worker'; }
+function renderTimesheets() {
+    const d = _ts.data; if (!d) return;
+    const rows = d.rows || [], missed = d.missed || [], sched = {};
+    const nowD = new Date(), nowK = dateKey(nowD), nowM = nowD.getHours() * 60 + nowD.getMinutes();
+    const started = x => x.date < nowK || (x.date === nowK && _mins(x.start) <= nowM);
+    const partial = d.end >= nowK;   // this week (or a future one): only count shifts that have started
+    schedules.forEach(sc => { if ((sc.status || 'published') === 'draft') return; (sc.shifts || []).forEach(x => {
+        if (!x.worker_id || x.date < d.start || x.date > d.end) return;
+        const p = sched[String(x.worker_id)] = sched[String(x.worker_id)] || { h: 0, all: 0, name: x.worker_name };
+        p.all += _shiftHrs(x); if (started(x)) p.h += _shiftHrs(x); }); });
+    const ppl = {}, P = (id, name) => (ppl[id] = ppl[id] || { id, name: _tsName(id, name), av: (_workerById(id) || {}).avatar_url || '', min: 0, n: 0, late: 0, noOut: 0, on: false, missed: 0, sh: 0 });
+    rows.forEach(r => { const p = P(r.user_id, r.name); p.min += r.minutes || 0; p.n++; if (r.late) p.late++; if (r.missing_out || r.missing_in) p.noOut++; if (r.on_now) p.on = true; });
+    missed.forEach(m => { P(m.user_id, m.name).missed++; });
+    Object.entries(sched).forEach(([id, x]) => { const p = P(id, x.name); p.sh = x.h; p.shAll = x.all; });
+    const list = Object.values(ppl).sort((a, b) => b.min - a.min || a.name.localeCompare(b.name));
+    const sel = document.getElementById('tsPerson');
+    if (sel) {
+        sel.innerHTML = '<option value="">Everyone</option>' + [...list].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${escAttr(p.id)}">${esc(p.name)}</option>`).join('');
+        sel.value = _ts.person; if (sel.value !== _ts.person) { _ts.person = ''; sel.value = ''; }
+    }
+    const me = _ts.person, fr = me ? rows.filter(r => r.user_id === me) : rows, fm = me ? missed.filter(m => m.user_id === me) : missed;
+    const workedH = fr.reduce((a, r) => a + (r.minutes || 0), 0) / 60;
+    const schedH = me ? ((sched[me] || {}).h || 0) : Object.values(sched).reduce((a, x) => a + x.h, 0);
+    const schedAll = me ? ((sched[me] || {}).all || 0) : Object.values(sched).reduce((a, x) => a + x.all, 0);
+    const matched = fr.filter(r => r.late_min != null), onTime = matched.filter(r => !r.late).length, rate = matched.length ? onTime / matched.length : null;
+    const late = fr.filter(r => r.late).length, noOut = fr.filter(r => r.missing_out || r.missing_in).length, onNow = fr.filter(r => r.on_now).length;
+    const K = (lbl, val, sub, cls) => `<div class="ts-kpi ${cls || ''}"><small>${lbl}</small><b>${val}</b><span title="${escAttr(sub)}">${esc(sub)}</span></div>`;
+    document.getElementById('tsKpis').innerHTML =
+        K('Hours worked', _fh(workedH), schedH ? `of ${_fh(schedH)} scheduled${partial ? ' so far' : ''}` : (schedAll ? `${_fh(schedAll)} scheduled later this week` : 'Nothing was scheduled')) +
+        K('Shifts worked', fr.length, onNow ? `${onNow} on shift right now` : (fm.length ? `${fm.length} missed` : 'None missed')) +
+        K('On time', rate == null ? '–' : Math.round(rate * 100) + '%', matched.length ? `${onTime} of ${matched.length} scheduled clock-ins` : 'No scheduled shifts worked yet', rate == null ? '' : rate >= .9 ? 'good' : rate >= .7 ? 'warn' : 'bad') +
+        K('Late', late, `More than ${d.late_after} min after the start`, late ? 'warn' : 'good') +
+        K('Missed shifts', fm.length, 'Scheduled, but never clocked in', fm.length ? 'bad' : 'good') +
+        K('No clock-out', noOut, 'Forgot to clock in or out', noOut ? 'warn' : 'good');
+    document.getElementById('tsPeople').innerHTML = list.length ? `<table class="ts-tbl"><thead><tr><th>Person</th><th class="num">Worked</th><th class="num ts-hide-sm">${partial ? 'Scheduled so far' : 'Scheduled'}</th><th class="ts-hide-md"></th><th class="num">Shifts</th><th class="num ts-hide-sm">Late</th><th class="num ts-hide-sm">Missed</th><th class="num ts-hide-md">No clock-out</th></tr></thead><tbody>${list.map(p => {
+        const h = p.min / 60, pct = p.sh ? Math.min(100, h / p.sh * 100) : (h ? 100 : 0);
+        return `<tr class="click${me === p.id ? ' sel' : ''}" onclick="tsPick('${escAttr(p.id)}')"><td><span class="ts-who">${_avatar(p)}<b>${esc(p.name)}</b>${p.on ? '<span class="chip live">On now</span>' : ''}</span></td>
+            <td class="num"><b>${_fh(h)}</b></td><td class="num ts-hide-sm" title="${escAttr(p.shAll ? _fh(p.shAll) + ' for the whole week' : '')}">${p.sh ? _fh(p.sh) : (p.shAll ? '0h' : '–')}</td>
+            <td class="ts-hide-md"><span class="ts-bar${p.sh && h < p.sh * .9 ? ' short' : ''}" title="${escAttr(p.sh ? Math.round(h / p.sh * 100) + '% of their scheduled hours' : 'Not on the schedule this week')}"><u style="width:${pct.toFixed(0)}%"></u></span></td>
+            <td class="num">${p.n}</td><td class="num ts-hide-sm">${p.late ? `<span class="chip warn">${p.late}</span>` : '0'}</td><td class="num ts-hide-sm">${p.missed ? `<span class="chip bad">${p.missed}</span>` : '0'}</td><td class="num ts-hide-md">${p.noOut ? `<span class="chip warn">${p.noOut}</span>` : '0'}</td></tr>`;
+    }).join('')}</tbody></table>` : '<div class="ts-empty"><i class="fas fa-mug-hot"></i>Nobody clocked in this week, and nobody was scheduled.</div>';
+    const items = fr.map(r => ({ ...r, kind: 's' })).concat(fm.map(m => ({ ...m, kind: 'm' })))
+        .sort((a, b) => b.day.localeCompare(a.day) || String(a.clock_in || a.sched_start || a.clock_out || '').localeCompare(String(b.clock_in || b.sched_start || b.clock_out || '')));
+    setText('tsSessCount', `${fr.length} worked${fm.length ? ` · ${fm.length} missed` : ''}`);
+    let html = '', last = '';
+    items.forEach(r => {
+        if (r.day !== last) {
+            last = r.day;
+            const dh = items.filter(x => x.day === r.day && x.kind === 's').reduce((a, x) => a + (x.minutes || 0), 0) / 60;
+            html += `<tr class="ts-day"><td colspan="7">${esc(_fmtD(r.day, { weekday: 'long', month: 'short', day: 'numeric' }))}${dh ? ' · ' + _fh(dh) : ''}</td></tr>`;
+        }
+        const name = _tsName(r.user_id, r.name), av = _avatar({ id: r.user_id, name, av: (_workerById(r.user_id) || {}).avatar_url || '' });
+        const sch = r.sched_start ? esc(`${fmtTimeShort(r.sched_start)}–${fmtTimeShort(r.sched_end)}`) : '<span class="chip">Not scheduled</span>';
+        const what = esc([_TYPE[r.type] || '', r.room ? ((_roomById(r.room) || {}).name || r.room) : ''].filter(Boolean).join(' · '));
+        if (r.kind === 'm') { html += `<tr class="missed"><td><span class="ts-who">${av}<b>${esc(name)}</b></span></td><td>${sch}</td><td colspan="3"><span class="chip bad"><i class="fas fa-xmark"></i> Missed. Never clocked in</span></td><td class="ts-hide-sm">${what}</td><td class="ts-hide-md"></td></tr>`; return; }
+        const cin = r.clock_in ? esc(fmtTimeShort(r.clock_in)) + (r.late ? ` <span class="chip warn">${r.late_min}m late</span>` : (r.late_min != null && r.late_min <= -15 ? ` <span class="chip info">${-r.late_min}m early</span>` : '')) : '<span class="chip warn">No clock-in</span>';
+        const cout = r.on_now ? '<span class="chip live">On shift now</span>' : r.clock_out ? esc(fmtTimeShort(r.clock_out)) + (r.left_early ? ` <span class="chip warn">left ${r.early_min}m early</span>` : '') : '<span class="chip bad">No clock-out</span>';
+        html += `<tr><td><span class="ts-who">${av}<b>${esc(name)}</b></span></td><td>${sch}</td><td>${cin}</td><td>${cout}</td><td class="num"><b>${r.minutes != null ? _fh(r.minutes / 60) : '–'}</b></td><td class="ts-hide-sm">${what}${r.tasks ? ` <span class="chip ok"><i class="fas fa-check"></i> ${r.tasks} task${r.tasks === 1 ? '' : 's'}</span>` : ''}</td><td class="ts-hide-md">${r.source === 'nova_webclock' ? 'Nova' : 'Discord'}</td></tr>`;
+    });
+    document.getElementById('tsSessions').innerHTML = items.length
+        ? `<table class="ts-tbl"><thead><tr><th>Person</th><th>Scheduled</th><th>Clock in</th><th>Clock out</th><th class="num">Hours</th><th class="ts-hide-sm">Shift</th><th class="ts-hide-md">Via</th></tr></thead><tbody>${html}</tbody></table>`
+        : '<div class="ts-empty"><i class="fas fa-clock"></i>No clock-ins this week yet.</div>';
+}
+function exportTimesheetCsv() {
+    const d = _ts.data; if (!d) { _toast('Nothing to export yet', 'warning'); return; }
+    const me = _ts.person;
+    const cell = v => { let x = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    const head = ['Date', 'Worker', 'Shift', 'Room', 'Scheduled start', 'Scheduled end', 'Clock in', 'Clock out', 'Hours', 'Minutes late', 'Minutes left early', 'Status', 'Tasks done', 'Via'];
+    const out = [];
+    (d.rows || []).filter(r => !me || r.user_id === me).forEach(r => out.push([r.day, _tsName(r.user_id, r.name), _TYPE[r.type] || r.type || '', r.room ? ((_roomById(r.room) || {}).name || r.room) : '', r.sched_start || '', r.sched_end || '',
+        r.clock_in || '', r.clock_out || '', r.minutes != null ? (r.minutes / 60).toFixed(2) : '', r.late_min != null ? Math.max(0, r.late_min) : '', r.early_min != null ? Math.max(0, r.early_min) : '',
+        [r.on_now ? 'On shift' : '', r.late ? 'Late' : '', r.left_early ? 'Left early' : '', r.missing_in ? 'No clock-in' : '', r.missing_out ? 'No clock-out' : '', r.sched_start ? '' : 'Not scheduled'].filter(Boolean).join('; ') || 'OK',
+        r.tasks || 0, r.source === 'nova_webclock' ? 'Nova' : 'Discord']));
+    (d.missed || []).filter(m => !me || m.user_id === me).forEach(m => out.push([m.day, _tsName(m.user_id, m.name), _TYPE[m.type] || m.type || '', m.room ? ((_roomById(m.room) || {}).name || m.room) : '', m.sched_start || '', m.sched_end || '', '', '', '0.00', '', '', 'Missed', 0, '']));
+    out.sort((a, b) => String(a[0] + (a[6] || a[4])).localeCompare(String(b[0] + (b[6] || b[4]))));
+    const csv = '\ufeff' + [head].concat(out).map(r => r.map(cell).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `lionshift-timesheet-${d.start}${me ? '-' + _tsName(me).replace(/[^\w-]+/g, '_') : ''}.csv`;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    _toast(`Downloaded ${out.length} row${out.length === 1 ? '' : 's'}`);
 }
 
 /* ═══════════════════════════════════════════════
@@ -4779,6 +5471,7 @@ async function approveTrade(id) {
         const res = await apiPost('/api/lionshift/trades/'+id+'/approve', {});
         if (typeof showToast==='function') showToast(res.message, res.success?'success':'error');
         if (res.success) {
+            loadStats();
             await loadTrades();
             // Refresh calendar badges now that trade status changed
             buildShiftsByDate();
@@ -4792,7 +5485,7 @@ async function approveTimeoff(id) {
     try {
         const res = await apiPost('/api/lionshift/timeoff/'+id+'/approve', {});
         if (typeof showToast==='function') showToast(res.message, res.success?'success':'error');
-        if (res.success) loadTimeoff();
+        if (res.success) { loadStats(); loadTimeoff(); }
     } catch(e) { if (typeof showToast==='function') showToast('Failed to approve','error'); }
 }
 function openDecline(type, id) {
@@ -4813,6 +5506,7 @@ async function submitDecline() {
         if (typeof showToast==='function') showToast(res.message, res.success?'success':'error');
         if (res.success) {
             closeDeclineModal();
+            loadStats();
             if (type === 'trade') loadTrades(); else loadTimeoff();
         }
     } catch(e) { if (typeof showToast==='function') showToast('Failed to decline','error'); }
@@ -5351,7 +6045,11 @@ Object.assign(window, {
     switchRoom, openRoomsManager, closeRoomsManager, rmAddRow, rmDelRow, saveRooms, loadRooms,
     setCalView, calNav, newSchedForView, setSbView, toggleSbHideEmpty, toggleSbMenu, saveSchedKeep,
     openPublishModal, closePublishModal, publishFromBuilder, openCopyModal, closeCopyModal, doCopyShifts, clearAllSbShifts,
-    applyPanelPreset, addShiftAt, moveShift
+    applyPanelPreset, addShiftAt, moveShift,
+    ovOpenDay, openTeamWorker, switchTaskSub, assignTask, removeAssigned,
+    copyLastWeekForView, setSlFilter, sbUndo, sbRedo, toggleProblems, gotoProblem, fillCoverageGaps,
+    openAutoAssign, closeAutoAssign, applyAutoAssign, onAutoPick, printSchedule, openKeysModal, closeKeysModal,
+    renderInbox, setTsView, tsNav, tsPick, exportTimesheetCsv
 });
 })();
 </script>

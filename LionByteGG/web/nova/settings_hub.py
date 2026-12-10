@@ -38,7 +38,7 @@ _SH_IGNORE_KEYS = {"updated_at", "updated_by", "added_at", "_seen_count", "watch
 
 LIONSHIFT_SETTINGS_DEFAULTS = {"dm_shift_reminders": True, "dm_late_alerts": True, "reminder_minutes_before": 60,
                                "late_alert_minutes": 10, "dm_new_schedule": True, "allow_shift_trading": True,
-                               "clockin_enforce_schedule": True, "clockin_require_link": True}
+                               "clockin_enforce_schedule": True, "clockin_require_link": True, "max_weekly_hours": 20}
 MUSIC_SETTINGS_DEFAULTS = {"activityText": "LionBeatsGG \U0001F3B5", "activityType": "listening", "defaultVolume": 100,
                            "maxVolume": 150, "autoDisconnectMinutes": 20, "djRoleId": None}
 WATCHLIST_SETTINGS_DEFAULTS = {"alert_on_join": True, "alert_on_message": True, "alert_on_voice_join": True,
