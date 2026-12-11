@@ -155,6 +155,8 @@ def api_arena_kiosk_launcher(kid):
     pc = _clean_str(request.args.get("pc"), 60)
     server = pc.split(".")[0].lower() == platform.node().split(".")[0].lower()
     state = request.args.get("state")
+    if state == "setup":                     # the set-up window, asking if it can install: not a running kiosk yet
+        return jsonify({"success": True, "server": server, "label": kcfg.get("label") or kid})
     state = state if state in _STATES else "idle"
     try:
         left = max(0.0, min(600.0, float(request.args.get("left", 0))))

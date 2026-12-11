@@ -7,16 +7,12 @@ REM  3) Opens the kiosk in Chrome --kiosk (true locked fullscreen)
 REM  4) Stays open as a WATCHDOG: re-kills Explorer, relaunches the browser
 REM     and keeps the Windows-key blocker alive for the whole session.
 REM  5) Turns this PC off at the time set in Nova (Settings - Arena - Kiosks).
-REM  Put this file in the Startup folder (Win+R, shell:startup). Nothing else goes in there.
+REM  Run the file you downloaded and click Yes: it puts itself in the Startup folder (shell:startup)
+REM  and restarts the PC. From then on the kiosk starts every time the PC turns on.
 REM  Reboot the PC to get the normal desktop back.
 REM ==========================================================================
 
-REM ---- Open in a window of our own that can go full screen (Windows Terminal can't be told to) ----
-if defined KIOSK_WINDOW goto in_window
-set "KIOSK_WINDOW=1"
-start "" /max "%SystemRoot%\System32\conhost.exe" "%ComSpec%" /c call "%~f0" %* && exit /b 0
-:in_window
-
+set "KIOSK_INSTALL="
 if "%KIOSK_SERVER%"=="" set "KIOSK_SERVER=127.0.0.1:5000"
 set "KIOSK_PATH=%~1"
 if "%KIOSK_PATH%"=="" set "KIOSK_PATH=1"
@@ -28,12 +24,27 @@ set "KIOSK_URL=http://%KIOSK_SERVER%/arena/kiosk/%KIOSK_PATH%?k=%KIOSK_KEY%"
 set "KIOSK_DISPLAY=http://%KIOSK_SERVER%/arena/kiosk/%KIOSK_PATH%"
 set "PROFILE=%LOCALAPPDATA%\LionByteGG\kiosk-%KIOSK_PATH%"
 
+REM ---- Just downloaded, so not in the Startup folder yet? Then ask first, and set this PC up. ----
+set "KIOSK_SETUP="
+set "KIOSK_SIZE=/max"
+set "KIOSK_HERE=%~dp0"
+if defined KIOSK_INSTALL if /i "!KIOSK_HERE:\Startup\=!"=="!KIOSK_HERE!" set "KIOSK_SETUP=1"
+if defined KIOSK_SETUP set "KIOSK_SIZE=/min"
+
+REM ---- Open in a window of our own that can go full screen (Windows Terminal can't be told to) ----
+if defined KIOSK_WINDOW goto in_window
+set "KIOSK_WINDOW=1"
+start "" %KIOSK_SIZE% "%SystemRoot%\System32\conhost.exe" "%ComSpec%" /c call "%~f0" %* && exit /b 0
+:in_window
+if defined KIOSK_SETUP goto after_folders
+
 REM ---- Chrome's folder lives in AppData. It used to be made next to this file, and Windows opens
 REM      everything in the Startup folder, so File Explorer popped up every time the PC started. ----
 if not exist "%LOCALAPPDATA%\LionByteGG\" mkdir "%LOCALAPPDATA%\LionByteGG" >nul 2>&1
 if exist "%~dp0.kiosk-profile\" if not exist "%PROFILE%\" move "%~dp0.kiosk-profile" "%PROFILE%" >nul 2>&1
 if exist "%~dp0.kiosk-profile\" if exist "%PROFILE%\Local State" rd /s /q "%~dp0.kiosk-profile" >nul 2>&1
 if exist "%~dp0.kiosk-profile-power-*.json" del /q "%~dp0.kiosk-profile-power-*.json" >nul 2>&1
+:after_folders
 
 set "KIOSK_SELF=%~f0"
 set "KIOSK_RESTARTED="
@@ -56,6 +67,7 @@ if not defined BROWSER (
     "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"
   ) do if not defined BROWSER if exist %%~P set "BROWSER=%%~P"
 )
+if defined KIOSK_SETUP goto set_up
 if not defined BROWSER (
   color 0C
   echo.
@@ -113,6 +125,12 @@ if !WD_TICK! geq 10 (
 )
 goto watchdog
 
+REM ---------------------------------------------------------------- the set-up window (then we're done: it never locks this PC by itself)
+:set_up
+set "BROWSER_EXE=chrome.exe"
+powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "$m='#KIOSK'+'-WATCHDOG#'; $t=[IO.File]::ReadAllText($env:KIOSK_SELF); & ([scriptblock]::Create($t.Substring($t.IndexOf($m))))"
+exit /b 0
+
 REM ---------------------------------------------------------------- subroutines
 :start_winkey
 start "" /min powershell -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand %WINKEY_PS%
@@ -168,7 +186,8 @@ REM ---------------------------------------------------------------- the watchdo
 #  - keeps the kiosk locked: no Windows key, no desktop, kiosk screen always open
 #  - turns the PC off at the time set in Nova (Settings > Arena > Kiosks), even if Nova is down
 #  - restarts or turns off the PC when staff press the buttons in Nova's Settings
-#  - plays the start-up show (kiosk_show.cs, also added by Nova) the first time it runs
+#  - shows the start-up screen (kiosk_show.cs, also added by Nova) the first time it runs
+#  - or, in a launcher someone just downloaded, asks before turning the PC into a kiosk (kiosk_setup.ps1)
 # Keep it plain ASCII (symbols come from character codes), and never start a line with a colon.
 $ErrorActionPreference = 'Continue'
 $E = [string][char]27
@@ -435,6 +454,7 @@ function Get-BootRows([int]$lit) {
   Row ('   ' + (Paint Gold ($Full * $fill)) + (Paint Line ($Shade * ($width - $fill)))); Row
   Paint Line ($Box.BL + $Box.H * ($W - 2) + $Box.BR)
 }
+function Get-LogoRows([int]$lit) { Get-Logo $lit; ''; Middle (Paint Text 'S   E   R   V   I   C   E   S') $W }
 function Get-ByeRows([string]$big = 'G O O D   N I G H T', [string]$small = 'This PC is turning off.') {
   ''; ''; ''; ''; ''; Get-Logo; ''; ''; ''; Middle ("$E[1m" + (Paint Bright $big)) $W; ''; Middle (Paint Dim $small) $W
 }
@@ -492,10 +512,10 @@ function Set-FullScreen($out) {
 # ------------------------------------------------------------------ start up, then watch forever
 $ShowCode = ''
 $ShowCode = @'
-// LionByteGG Nova - the kiosk start-up show. Nova puts this file inside every kiosk launcher (.bat).
-//   1) BOOT      full-screen "LIONBYTEGG SERVICES" terminal, showing the real start-up steps
-//   2) TAKEOVER  the real Windows desktop gets overrun by LionByteGG windows
-//   3) EMBLEM    the LionByteGG logo, then "PC ROOM KIOSK 1 / ONLINE" while Chrome opens underneath
+// LionByteGG Nova - the kiosk start-up screen. Nova puts this file inside every kiosk launcher (.bat).
+//   1) the gold LIONBYTEGG SERVICES logo
+//   2) the real start-up steps, each ticked off when it has really happened
+//   3) "Starting Kiosk Verification Protocol", then a fade into the kiosk page (which runs that check)
 // It only draws. The watchdog (kiosk_watchdog.ps1) does the real work and carries on without it if
 // anything here fails. Keep it plain ASCII and C# 5 (Windows PowerShell's compiler), and never start
 // a line with a colon or a quote.
@@ -517,40 +537,49 @@ public class Show : FrameworkElement {
   // ------------------------------------------------------------------ what the watchdog uses
   class Step { public string Name; public string Text = ""; public int Mood; public double At = -1; }
   static List<Step> Steps = new List<Step>();
-  static string Label = "KIOSK", Host = "nova", Pc = "PC";
-  static double Asked = -1;                        // when the watchdog asked for the takeover
+  static string Label = "KIOSK";
+  static double Asked = -1;                        // when the watchdog asked for the verification screen
   static volatile bool Reveal;
-  public static volatile bool Ready, Grabbed, Closed, Broken;
+  public static volatile bool Ready, Closed, Broken;
   public static string Problem = "";
   static Stopwatch Clock = new Stopwatch();
   static Show Me;
-  const double LIMIT = 75;                         // the show always ends by itself after this long
+  const double LIMIT = 75;                         // it always ends by itself after this long
 
-  // Start the show. Comes back once it is on the screen (or after 6 seconds without it).
-  public static bool Open(string label, string host, string pc, string[] names) {
-    Setup(label, host, pc, names);
+  // Start it. Comes back once it is on the screen (or after 6 seconds without it).
+  public static bool Open(string label, string[] names) {
+    Setup(label, names);
     Thread th = new Thread(Run);
     th.SetApartmentState(ApartmentState.STA); th.IsBackground = true; th.Start();
     Wait(delegate { return Ready; }, 6000);
     return Ready && !Broken;
   }
-  public static void Setup(string label, string host, string pc, string[] names) {
-    Label = label; Host = host; Pc = pc; Steps = new List<Step>();
+  public static void Setup(string label, string[] names) {
+    Label = label; Steps = new List<Step>();
     foreach (string n in names) Steps.Add(new Step { Name = n });
     Clock.Restart();
   }
   // mood: 0 = good, 1 = heads-up
   public static void Done(int i, string text, int mood) { if (i < Steps.Count) { Steps[i].Text = text; Steps[i].Mood = mood; Steps[i].At = Clock.Elapsed.TotalSeconds; } }
-  public static bool Takeover(int ms) { Asked = Clock.Elapsed.TotalSeconds; Wait(delegate { return Grabbed; }, ms); return Grabbed; }
+  public static void Verify() { Asked = Clock.Elapsed.TotalSeconds; }
   public static void Finish(int ms) { Reveal = true; Wait(delegate { return false; }, ms); if (!Closed) Kill(); }
   public static void Kill() { Show m = Me; if (m != null) try { m.Dispatcher.BeginInvoke(new Action(m.Shut)); } catch { } }
   public static void Front(IntPtr h) { try { SetForegroundWindow(h); } catch { } }
   static void Wait(Func<bool> ok, int ms) { for (int i = 0; i < ms / 20 && !ok() && !Closed && !Broken; i++) Thread.Sleep(20); }
 
+  // ------------------------------------------------------------------ the timing (in seconds)
+  const double FIRST = 1.15, EACH = 0.5, VERIFY = 2.3, FADE = 0.75;
+  static double RowStart(int i) { return i == 0 ? FIRST : RowEnd(i - 1); }
+  static double RowEnd(int i) {
+    double e = FIRST;
+    for (int k = 0; k <= i; k++) { if (Steps[k].At < 0) return 1e9; e = Math.Max(e + EACH, Steps[k].At); }
+    return e;
+  }
+  static double VerifyAt() { if (Asked < 0) return 1e9; return Steps.Count == 0 ? Asked : Math.Max(RowEnd(Steps.Count - 1) + 0.55, Asked); }
+
   // ------------------------------------------------------------------ the window
   public static bool Quiet;  public static int Frames;      // tests only: play it off the screen and count the frames
-  Window win; DispatcherTimer grab; int stage; double stageAt; bool ending;
-  BitmapSource bootPic, deskPic;
+  Window win; double fadeAt = -1; bool ending;
 
   static void Run() {
     IntPtr con = IntPtr.Zero;
@@ -564,7 +593,7 @@ public class Show : FrameworkElement {
       s.win = w;
       w.Title = "LionByteGG Services"; w.WindowStyle = WindowStyle.None; w.ResizeMode = ResizeMode.NoResize;
       w.WindowState = WindowState.Maximized; w.Topmost = true; w.ShowInTaskbar = false; w.Cursor = Cursors.None;
-      w.Background = B(Bg, 1); w.Content = s; w.UseLayoutRounding = true;
+      w.Background = Brushes.Black; w.Content = s; w.UseLayoutRounding = true;
       w.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { if (!s.ending) e.Cancel = true; };
       w.PreviewKeyDown += delegate(object o, KeyEventArgs e) { e.Handled = true; };
       w.ContentRendered += delegate { if (con != IntPtr.Zero && !Quiet) ShowWindow(con, 0); Ready = true; };
@@ -588,62 +617,33 @@ public class Show : FrameworkElement {
   void Tick(object o, EventArgs a) {
     double t = Clock.Elapsed.TotalSeconds;
     if (t > LIMIT) { Shut(); return; }
-    if (stage == 0 && t >= HackTime()) { bootPic = Snap(this, ActualWidth, ActualHeight); stage = 1; stageAt = t; }
-    else if (stage == 1 && t - stageAt > 0.34) { stage = 2; Grab(); }
-    else if (stage == 3 && Reveal && t - stageAt > 6.6) { stage = 4; stageAt = t; }
-    else if (stage == 4) { if (t - stageAt > 0.6) { Shut(); return; } Blinds((t - stageAt) / 0.6); }
+    if (fadeAt < 0 && Reveal && t > VerifyAt() + VERIFY) fadeAt = t;
+    if (fadeAt >= 0) { if (t - fadeAt > FADE) { Shut(); return; } See(1 - Ease((t - fadeAt) / FADE)); }
     InvalidateVisual(); Frames++;
   }
-
-  // Step out of the way for a blink, and take a picture of the desktop for the takeover to mess up.
-  void Grab() {
-    try { win.Hide(); } catch { }
-    grab = new DispatcherTimer(); grab.Interval = TimeSpan.FromMilliseconds(220);
-    grab.Tick += delegate {
-      grab.Stop();
-      try {
-        int w = GetSystemMetrics(0), h = GetSystemMetrics(1);
-        if (!Quiet) using (System.Drawing.Bitmap b = new System.Drawing.Bitmap(w, h)) {
-          using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(0, 0, 0, 0, b.Size);
-          IntPtr hb = b.GetHbitmap();
-          try { deskPic = Imaging.CreateBitmapSourceFromHBitmap(hb, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); deskPic.Freeze(); } finally { DeleteObject(hb); }
-        }
-      } catch { }
-      stage = 3; stageAt = Clock.Elapsed.TotalSeconds; bootPic = null;
-      InvalidateVisual();
-      try { win.Show(); if (!Quiet) win.Activate(); } catch { }
-      Grabbed = true;
-    };
-    grab.Start();
+  // The end: the whole window fades away, and the kiosk is underneath. WPF won't let a window like this be
+  // see-through (it takes the setting straight back off), so we listen in after it and put it on again.
+  static Proc mine; static IntPtr old;
+  static IntPtr Listen(IntPtr h, uint m, IntPtr w, IntPtr l) {
+    IntPtr r = CallWindowProc(old, h, m, w, l);
+    if (m == 0x7C && (int)w.ToInt64() == -20) Marshal.WriteInt32(l, 4, Marshal.ReadInt32(l, 4) | 0x80000);
+    return r;
   }
-  // The end: the picture breaks into strips that slide off, and the kiosk is underneath.
-  void Blinds(double p) {
+  void See(double much) {
     try {
-      IntPtr h = new WindowInteropHelper(win).Handle; RECT r; GetWindowRect(h, out r);
-      int w = r.R - r.L, ht = r.B - r.T, n = 14;
-      IntPtr all = CreateRectRgn(0, 0, 0, 0);
-      for (int i = 0; i < n; i++) {
-        double q = In((p - R(i, 5) * 0.45) / 0.55);
-        int keep = (int)(w * (1 - q)); if (keep <= 0) continue;
-        int x = i % 2 == 0 ? 0 : w - keep;
-        IntPtr one = CreateRectRgn(x, ht * i / n, x + keep, ht * (i + 1) / n);
-        CombineRgn(all, all, one, 2); DeleteObject(one);
-      }
-      SetWindowRgn(h, all, true);
+      IntPtr h = new WindowInteropHelper(win).Handle;
+      if (mine == null) { mine = Listen; old = SetWindowProc(h, -4, Marshal.GetFunctionPointerForDelegate(mine)); SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80000); }
+      SetLayeredWindowAttributes(h, 0, (byte)(255 * Cl(much)), 2);
     } catch { }
-  }
-  static BitmapSource Snap(Visual v, double w, double h) {
-    try { RenderTargetBitmap b = new RenderTargetBitmap((int)w, (int)h, 96, 96, PixelFormats.Pbgra32); b.Render(v); b.Freeze(); return b; } catch { return null; }
   }
 
   // ------------------------------------------------------------------ for testing: one frame to a picture file
-  public static void Picture(string file, int w, int h, int stage, double t, string desk) {
-    Show s = new Show(); s.stage = stage; s.sizeW = w; s.sizeH = h; s.testT = t;
-    if (desk != null) { BitmapImage d = new BitmapImage(); d.BeginInit(); d.CacheOption = BitmapCacheOption.OnLoad; d.UriSource = new Uri(desk); d.EndInit(); s.deskPic = d; }
-    if (stage == 1) { Show b = new Show(); b.sizeW = w; b.sizeH = h; b.testT = 6.4; DrawingVisual bv = new DrawingVisual(); using (DrawingContext c = bv.RenderOpen()) b.Paint(c); s.bootPic = Snap(bv, w, h); }
+  public static void Picture(string file, int w, int h, double t) {
+    Show s = new Show(); s.sizeW = w; s.sizeH = h; s.testT = t;
     DrawingVisual v = new DrawingVisual();
     using (DrawingContext c = v.RenderOpen()) s.Paint(c);
-    PngBitmapEncoder e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(Snap(v, w, h)));
+    RenderTargetBitmap b = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); b.Render(v);
+    PngBitmapEncoder e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b));
     using (System.IO.FileStream f = System.IO.File.Create(file)) e.Save(f);
   }
   public static void TestAsk(double at) { Asked = at; }
@@ -652,11 +652,12 @@ public class Show : FrameworkElement {
 
   // ------------------------------------------------------------------ little helpers
   static Color C(string h) { return (Color)ColorConverter.ConvertFromString(h); }
-  static readonly Color Bg = C("#07080d"), Panel = C("#0e0f16"), Edge = C("#2a2a36"), Ink = C("#ececf1"), Dim = C("#9a9aa6"), Mute = C("#5f5f6b"),
-    Gold = C("#e8c26a"), GoldHi = C("#fbe3a1"), GoldLo = C("#b8862f"), Green = C("#4ade80"), Amber = C("#fbbf24"), Cyan = C("#19e3ff"), Pink = C("#ff2e63"), White = C("#ffffff");
+  // The dark blues, gold and green are the kiosk page's own colors, so the fade between the two can't be seen.
+  static readonly Color Navy2 = C("#131D3D"), Navy = C("#0E1730"), Void2 = C("#0B0E17"), Void = C("#05060A"), Ink = C("#F3F1EA"), Dim = C("#8f95ab"),
+    Gold = C("#CFB991"), GoldHi = C("#E8D5A8"), LogoLo = C("#a9772a"), LogoMid = C("#e8c26a"), LogoHi = C("#fbe3a1"), Green = C("#34D399"), Amber = C("#fbbf24"), White = C("#ffffff");
   static Dictionary<uint, SolidColorBrush> brushes = new Dictionary<uint, SolidColorBrush>();
   static Brush B(Color c, double a) {
-    byte al = (byte)(255 * Math.Max(0, Math.Min(1, a)));
+    byte al = (byte)(255 * Cl(a));
     uint k = ((uint)al << 24) | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B;
     lock (brushes) {
       SolidColorBrush b;
@@ -665,17 +666,13 @@ public class Show : FrameworkElement {
     }
   }
   static Color Mix(Color a, Color b, double t) {
-    t = Math.Round(Math.Max(0, Math.Min(1, t)) * 24) / 24;
+    t = Math.Round(Cl(t) * 24) / 24;
     return Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
   }
   static double Cl(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   static double Out(double x) { x = Cl(x); return 1 - Math.Pow(1 - x, 3); }
-  static double In(double x) { x = Cl(x); return x * x * x; }
-  static double Pop1(double x) { x = Cl(x); double k = x - 1; return 1 + 2.4 * k * k * k + 1.4 * k * k; }      // overshoots a little, then settles
-  static double R(int a, int b) {
-    unchecked { uint h = (uint)(a * 374761393 + b * 668265263 + 1274126177); h = (h ^ (h >> 13)) * 1274126177; h ^= h >> 16; h *= 2246822519; h ^= h >> 13; return (h & 0xFFFFFF) / 16777216.0; }
-  }
-  static Pen P(Color c, double a, double w) { Pen p = new Pen(B(c, a), w); p.Freeze(); return p; }
+  static double Ease(double x) { x = Cl(x); return x * x * (3 - 2 * x); }
+  static Pen P(Color c, double a, double w) { Pen p = new Pen(B(c, a), w); p.StartLineCap = p.EndLineCap = PenLineCap.Round; p.LineJoin = PenLineJoin.Round; p.Freeze(); return p; }
 
   static GlyphTypeface Face(string fam, FontWeight w) {
     foreach (string f in new string[] { fam, "Consolas", "Segoe UI", "Arial" }) {
@@ -683,7 +680,7 @@ public class Show : FrameworkElement {
     }
     return null;
   }
-  static readonly GlyphTypeface Mono = Face("Consolas", FontWeights.Normal), MonoB = Face("Consolas", FontWeights.Bold), Ui = Face("Segoe UI", FontWeights.Normal), UiB = Face("Segoe UI", FontWeights.SemiBold), Big = Face("Segoe UI", FontWeights.Black);
+  static readonly GlyphTypeface MonoB = Face("Consolas", FontWeights.Bold), Ui = Face("Segoe UI", FontWeights.Normal), UiM = Face("Segoe UI", FontWeights.SemiBold), UiB = Face("Segoe UI", FontWeights.Bold);
   static double Wide(string s, double size, GlyphTypeface f, double gap) {
     double w = 0; foreach (char ch in s) { ushort g; if (!f.CharacterToGlyphMap.TryGetValue(ch, out g)) g = f.CharacterToGlyphMap[' ']; w += f.AdvanceWidths[g] * size + gap; }
     return s.Length > 0 ? w - gap : 0;
@@ -701,33 +698,53 @@ public class Show : FrameworkElement {
     dc.DrawGlyphRun(b, new GlyphRun(f, 0, false, size, ids, new Point(x, y + f.Baseline * size), adv, null, null, null, null, null, null));
     return w;
   }
-  const string NOISE = "#%&*+=<>/\\|01XZ";
-  // Letters that scramble, then lock in one by one. p: 0..1
-  static string Decode(string s, double p, double t) {
-    char[] r = new char[s.Length]; int k = (int)(t * 24);
-    for (int i = 0; i < s.Length; i++) {
-      double at = 0.1 + 0.75 * i / Math.Max(1, s.Length) + 0.15 * R(i, 3);
-      r[i] = s[i] == ' ' || p >= at ? s[i] : p >= at - 0.4 ? NOISE[(int)(R(i, k) * NOISE.Length)] : ' ';
-    }
-    return new string(r);
+  static void Glow(DrawingContext dc, double cx, double cy, double rx, double ry, Color c, double a) {
+    RadialGradientBrush g = new RadialGradientBrush(Color.FromArgb((byte)(255 * Cl(a)), c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B)); g.Freeze();
+    dc.DrawEllipse(g, null, new Point(cx, cy), rx, ry);
+  }
+  static Brush Fade(Color c, double a, bool left, bool right) {      // a line that fades out at the ends
+    LinearGradientBrush g = new LinearGradientBrush(); g.StartPoint = new Point(0, 0); g.EndPoint = new Point(1, 0); Color on = Color.FromArgb((byte)(255 * Cl(a)), c.R, c.G, c.B), off = Color.FromArgb(0, c.R, c.G, c.B);
+    g.GradientStops.Add(new GradientStop(left ? off : on, 0)); g.GradientStops.Add(new GradientStop(on, 0.5)); g.GradientStops.Add(new GradientStop(right ? off : on, 1)); g.Freeze(); return g;
+  }
+  static void Arc(DrawingContext dc, double cx, double cy, double r, double from, double sweep, Pen p) {
+    double a = from * Math.PI / 180, b = (from + sweep) * Math.PI / 180; StreamGeometry g = new StreamGeometry();
+    using (StreamGeometryContext s = g.Open()) { s.BeginFigure(new Point(cx + r * Math.Cos(a), cy + r * Math.Sin(a)), false, false); s.ArcTo(new Point(cx + r * Math.Cos(b), cy + r * Math.Sin(b)), new Size(r, r), 0, sweep > 180, SweepDirection.Clockwise, true, false); }
+    g.Freeze(); dc.DrawGeometry(null, p, g);
+  }
+  // A check mark that draws itself. p: 0..1
+  static void Tick2(DrawingContext dc, double cx, double cy, double size, double p, Pen pen) {
+    Point a = new Point(cx - size * 0.48, cy + size * 0.02), b = new Point(cx - size * 0.14, cy + size * 0.36), c = new Point(cx + size * 0.50, cy - size * 0.34);
+    double one = Cl(p / 0.35), two = Cl((p - 0.35) / 0.65);
+    if (one > 0) dc.DrawLine(pen, a, a + (b - a) * one);
+    if (two > 0) dc.DrawLine(pen, b, b + (c - b) * two);
   }
 
+  // ------------------------------------------------------------------ the picture
   double W, H, S, now;
+  static Brush back1, back2; static Size backFor;
   protected override void OnRender(DrawingContext dc) { if (ActualWidth > 10) Paint(dc); }
   void Paint(DrawingContext dc) {
     W = testT >= 0 ? sizeW : ActualWidth; H = testT >= 0 ? sizeH : ActualHeight; S = Math.Min(W, H) / 1080.0;
     now = testT >= 0 ? testT : Clock.Elapsed.TotalSeconds;
-    double q = testT >= 0 ? testT : now - stageAt;
-    if (stage == 4 && testT < 0) q += 6.6;
-    dc.PushClip(new RectangleGeometry(new Rect(0, 0, W, H)));
-    if (stage == 0) Boot(dc, now);
-    else if (stage == 1) Tear(dc, q);
-    else if (stage == 2) dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, W, H));
-    else Hack(dc, q);
+    Rect all = new Rect(0, 0, W, H);
+    dc.PushClip(new RectangleGeometry(all));
+    Back(dc, all); Start(dc, now);
+    double dark = 1 - Ease(now / 0.5); if (dark > 0) dc.DrawRectangle(B(Colors.Black, dark), null, all);
     dc.Pop();
   }
+  void Back(DrawingContext dc, Rect all) {              // the same background as the kiosk page's verification screen
+    if (back1 == null || backFor != all.Size) {
+      double dx = Math.Sin(160 * Math.PI / 180), dy = -Math.Cos(160 * Math.PI / 180), len = Math.Abs(W * dx) + Math.Abs(H * dy);
+      LinearGradientBrush g = new LinearGradientBrush(); g.MappingMode = BrushMappingMode.Absolute;
+      g.StartPoint = new Point(W / 2 - dx * len / 2, H / 2 - dy * len / 2); g.EndPoint = new Point(W / 2 + dx * len / 2, H / 2 + dy * len / 2);
+      g.GradientStops.Add(new GradientStop(Navy, 0)); g.GradientStops.Add(new GradientStop(Void2, 0.45)); g.GradientStops.Add(new GradientStop(Void, 1)); g.Freeze();
+      RadialGradientBrush r = new RadialGradientBrush(); r.MappingMode = BrushMappingMode.Absolute; r.Center = r.GradientOrigin = new Point(W / 2, -H * 0.1); r.RadiusX = W * 1.2; r.RadiusY = H * 0.8;
+      r.GradientStops.Add(new GradientStop(Navy2, 0)); r.GradientStops.Add(new GradientStop(Color.FromArgb(0, Navy2.R, Navy2.G, Navy2.B), 0.55)); r.Freeze();
+      back1 = g; back2 = r; backFor = all.Size;
+    }
+    dc.DrawRectangle(back1, null, all); dc.DrawRectangle(back2, null, all);
+  }
 
-  // ------------------------------------------------------------------ 1) BOOT
   static readonly string[] Art = {
     "##7     ##7 ######7 ###7   ##7######7 ##7   ##7########7#######7 ######7  ######7 ",
     "##|     ##|##r---##7####7  ##|##r--##7L##7 ##rJL--##r--J##r----J##r----J ##r----J ",
@@ -735,404 +752,126 @@ public class Show : FrameworkElement {
     "##|     ##|##|   ##|##|L##7##|##r--##7  L##rJ     ##|   ##r--J  ##|   ##|##|   ##|",
     "#######7##|L######rJ##| L####|######rJ   ##|      ##|   #######7L######rJL######rJ",
     "L------JL-J L-----J L-J  L---JL-----J    L-J      L-J   L------J L-----J  L-----J " };
-  double Row0(int i) { return i == 0 ? 2.0 : RowEnd(i - 1); }                          // when step i starts on screen
-  double RowEnd(int i) {
-    double e = 2.0;
-    for (int k = 0; k <= i; k++) { if (Steps[k].At < 0) return 1e9; e = Math.Max(e + 0.42, Steps[k].At); }
-    return e;
-  }
-  double TypeTime() { if (Asked < 0 || Steps.Count == 0) return 1e9; return Math.Max(RowEnd(Steps.Count - 1) + 0.4, Asked); }
-  double HackTime() { return TypeTime() + 1.25; }
-  const string CMD = "takeover --everything";
-
-  void Rain(DrawingContext dc, double t, double alpha, Color head, Color body) {
-    double sz = 20 * S, dx = sz * 0.95, dy = sz * 1.15; int cols = (int)(W / dx) + 1, rows = (int)(H / dy) + 1;
-    List<ushort>[] ids = new List<ushort>[5]; List<Point>[] pts = new List<Point>[5];
-    for (int i = 0; i < 5; i++) { ids[i] = new List<ushort>(); pts[i] = new List<Point>(); }
-    const string L = "LIONBYTEGG0123456789<>/=+*#";
-    for (int c = 0; c < cols; c++) {
-      int trail = 8 + (int)(R(c, 1) * 16); double v = 7 + R(c, 2) * 17; double span = rows + trail + 14 * R(c, 4);
-      double hd = (t * v + R(c, 3) * span * 2) % span;
-      for (int k = 0; k < trail; k++) {
-        int r = (int)hd - k; if (r < 0 || r >= rows) continue;
-        ushort g; char ch = L[(int)(R(c * 131 + r, (int)(t * 5 + R(c, r) * 9)) * L.Length)];
-        if (!Mono.CharacterToGlyphMap.TryGetValue(ch, out g)) continue;
-        int b = k == 0 ? 0 : 1 + Math.Min(3, k * 4 / trail);
-        ids[b].Add(g); pts[b].Add(new Point(c * dx, -(r * dy + sz)));
-      }
-    }
-    double[] al = { 0.9, 0.5, 0.32, 0.18, 0.08 };
-    for (int b = 0; b < 5; b++) {
-      if (ids[b].Count == 0) continue;
-      dc.DrawGlyphRun(B(b == 0 ? head : body, al[b] * alpha), new GlyphRun(Mono, 0, false, sz, ids[b], new Point(0, 0), new double[ids[b].Count], pts[b], null, null, null, null, null));
-    }
-  }
-  static Brush scan;
-  void Screen(DrawingContext dc, double vig) {      // scan lines + darker corners, like an old monitor
-    if (scan == null) {
-      DrawingBrush d = new DrawingBrush(new GeometryDrawing(B(Colors.Black, 0.13), null, new RectangleGeometry(new Rect(0, 0, 4, 1.4))));
-      d.TileMode = TileMode.Tile; d.Viewport = new Rect(0, 0, 4, 4); d.ViewportUnits = BrushMappingMode.Absolute; d.Viewbox = new Rect(0, 0, 4, 4); d.ViewboxUnits = BrushMappingMode.Absolute; d.Freeze(); scan = d;
-    }
-    dc.DrawRectangle(scan, null, new Rect(0, 0, W, H));
-    RadialGradientBrush g = new RadialGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb((byte)(255 * vig), 0, 0, 0)); g.RadiusX = 0.85; g.RadiusY = 0.85; g.Freeze();
-    dc.DrawRectangle(g, null, new Rect(0, 0, W, H));
-  }
-  void Shade(DrawingContext dc, double cx, double cy, double rx, double ry, Color c, double a) {
-    RadialGradientBrush g = new RadialGradientBrush(); g.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(255 * Cl(a)), c.R, c.G, c.B), 0)); g.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1)); g.Freeze();
-    dc.DrawEllipse(g, null, new Point(cx, cy), rx, ry);
-  }
-
+  // The gold logo: fades in from left to right, then a band of light crosses it now and then.
   void Logo(DrawingContext dc, double x, double y, double cw, double t) {
     double ch = cw * 2; int n = Art[0].Length;
-    double beam = t > 1.75 ? -14 + ((t - 1.75) % 3.2) * (n + 28) : -99;
+    double beam = t > 0.75 ? -16 + ((t - 0.75) % 2.6) * 78 : -99;
     for (int r = 0; r < 6; r++) for (int c = 0; c < n; c++) {
       char k = Art[r][c]; if (k == ' ') continue;
-      double lk = 0.55 + (double)c / n * 0.9 + R(c, r) * 0.2;
+      double a = Ease((t - 0.15 - 0.45 * c / n) / 0.4); if (a <= 0) continue; a = Math.Round(a * 20) / 20;
       double px = x + c * cw, py = y + r * ch;
-      if (t < lk - 0.35) continue;
-      if (t < lk) { T(dc, NOISE[(int)(R(c * 7 + r, (int)(t * 30)) * NOISE.Length)].ToString(), px, py, cw * 1.8, B(Mix(GoldLo, Gold, R(c, r)), 0.55), Mono, 0); continue; }
-      Color col = Mix(Mix(GoldLo, Gold, 0.5 + 0.5 * Math.Sin((double)c / n * 5 - 0.6)), GoldHi, Math.Max(0, 0.55 - r * 0.12));
-      double since = t - lk; if (since < 0.18) col = Mix(White, col, since / 0.18);
-      double d = Math.Abs(c + r * 1.6 - beam); if (d < 8) col = Mix(col, White, (1 - d / 8) * 0.85);
-      if (k == '#') { dc.DrawRectangle(B(col, 1), null, new Rect(px, py, cw + 0.6, ch + 0.6)); continue; }
-      Pen pn = P(Mix(col, Bg, 0.55), 1, Math.Max(1, cw * 0.14)); double a = 0.3 * cw, bb = 0.7 * cw, ya = py + ch * 0.36, yb = py + ch * 0.62, xe = px + cw, ye = py + ch;
+      Color col = Mix(r < 2 ? Mix(LogoMid, LogoHi, 1 - r * 0.45) : LogoMid, LogoLo, (r - 1.5) / 5.0);
+      double d = Math.Abs(c + r * 1.6 - beam); if (d < 12) col = Mix(col, White, (1 - d / 12) * 0.9);
+      if (k == '#') { double l = Math.Round(px), u = Math.Round(py); dc.DrawRectangle(B(col, a), null, new Rect(l, u, Math.Round(px + cw) - l, Math.Round(py + ch) - u)); continue; }
+      Pen pn = P(Mix(col, Void2, 0.62), a, Math.Max(1, cw * 0.12)); double e = 0.3 * cw, bb = 0.7 * cw, ya = py + ch * 0.36, yb = py + ch * 0.62, xe = px + cw, ye = py + ch;
       if (k == '-') { dc.DrawLine(pn, new Point(px, ya), new Point(xe, ya)); dc.DrawLine(pn, new Point(px, yb), new Point(xe, yb)); }
-      else if (k == '|') { dc.DrawLine(pn, new Point(px + a, py), new Point(px + a, ye)); dc.DrawLine(pn, new Point(px + bb, py), new Point(px + bb, ye)); }
+      else if (k == '|') { dc.DrawLine(pn, new Point(px + e, py), new Point(px + e, ye)); dc.DrawLine(pn, new Point(px + bb, py), new Point(px + bb, ye)); }
       else {
         bool lf = k == '7' || k == 'J', dn = k == '7' || k == 'r';          // which way the corner opens
-        double ox = lf ? px : xe, oy = dn ? ye : py, outX = lf ? px + bb : px + a, inX = lf ? px + a : px + bb, outY = dn ? ya : yb, inY = dn ? yb : ya;
+        double ox = lf ? px : xe, oy = dn ? ye : py, outX = lf ? px + bb : px + e, inX = lf ? px + e : px + bb, outY = dn ? ya : yb, inY = dn ? yb : ya;
         dc.DrawLine(pn, new Point(ox, outY), new Point(outX, outY)); dc.DrawLine(pn, new Point(outX, outY), new Point(outX, oy));
         dc.DrawLine(pn, new Point(ox, inY), new Point(inX, inY)); dc.DrawLine(pn, new Point(inX, inY), new Point(inX, oy));
       }
     }
   }
-  static Brush Fade(Color c, double a, bool left, bool right) {      // a bright band that fades out at the ends
-    LinearGradientBrush g = new LinearGradientBrush(); g.StartPoint = new Point(0, 0); g.EndPoint = new Point(1, 0); Color on = Color.FromArgb((byte)(255 * Cl(a)), c.R, c.G, c.B), off = Color.FromArgb(0, c.R, c.G, c.B);
-    g.GradientStops.Add(new GradientStop(left ? off : on, 0)); g.GradientStops.Add(new GradientStop(on, 0.5)); g.GradientStops.Add(new GradientStop(right ? off : on, 1)); g.Freeze(); return g;
-  }
-  void Card(DrawingContext dc, Rect r, string title, string right, Color dot, double a, double t) {
-    double rad = 14 * S;
-    dc.DrawRoundedRectangle(B(Colors.Black, 0.35 * a), null, new Rect(r.X + 6 * S, r.Y + 10 * S, r.Width, r.Height), rad, rad);
-    dc.DrawRoundedRectangle(B(Panel, 0.94 * a), P(Edge, a, 1.4 * S), r, rad, rad);
-    double my = r.Y + 25 * S;
-    Color[] dots = { C("#ff5f57"), C("#febc2e"), C("#28c840") };
-    for (int i = 0; i < 3; i++) dc.DrawEllipse(B(dots[i], a), null, new Point(r.X + (26 + i * 22) * S, my), 6.5 * S, 6.5 * S);
-    T(dc, title, r.X + 100 * S, my - 10 * S, 17 * S, B(Dim, a), Mono, 0);
-    if (right != null) {
-      double w = T(dc, right, r.Right - 22 * S, my - 9 * S, 16 * S, B(dot, a), MonoB, 2);
-      dc.DrawEllipse(B(dot, a * (0.6 + 0.4 * Math.Sin(t * 5))), null, new Point(r.Right - 22 * S - w - 15 * S, my + 1 * S), 5 * S, 5 * S);
-    }
-    dc.DrawLine(P(Edge, a, 1.2 * S), new Point(r.X, r.Y + 50 * S), new Point(r.Right, r.Y + 50 * S));
-    double lx = r.X + ((t * 0.28) % 1.3 - 0.15) * r.Width, lw = r.Width * 0.22;      // a light that runs along the top edge
-    dc.PushClip(new RectangleGeometry(r, rad, rad)); dc.DrawRectangle(Fade(GoldHi, 0.85 * a, true, true), null, new Rect(lx - lw / 2, r.Y, lw, 2.4 * S)); dc.Pop();
-  }
 
-  void Boot(DrawingContext dc, double t) {
-    dc.DrawRectangle(B(Bg, 1), null, new Rect(0, 0, W, H));
-    if (t < 0.4) {                                    // the screen switches on
-      double lh = Math.Max(2, H * In(t / 0.4)), open = Out(t / 0.4); dc.PushClip(new RectangleGeometry(new Rect(W / 2 - W / 2 * open, H / 2 - lh / 2, W * open, lh)));
-      dc.DrawRectangle(B(White, 0.85 * (1 - t / 0.4)), null, new Rect(0, 0, W, H));
-    } else dc.PushClip(new RectangleGeometry(new Rect(0, 0, W, H)));
-    bool wide = W > H * 1.2;
-    double full = wide ? Math.Min(W * 0.9, 1640 * S) : W * 0.89, gap = 26 * S, x0 = (W - full) / 2;
-    double cw = Math.Min(full / Art[0].Length, 15.5 * S), lw = cw * Art[0].Length, lh2 = cw * 12;
-    double head = lh2 + 148 * S, cardH = 50 * S + Steps.Count * 58 * S + 158 * S, logH = wide ? cardH : Math.Max(0, Math.Min(H * 0.27, H - head - cardH - gap - 190 * S));
-    double total = head + cardH + (wide ? 0 : gap + logH), y = Math.Max(30 * S, (H - total) / 2 - (wide ? 0 : 14 * S));
-    Rain(dc, t + 20, 0.95 * Cl(t / 0.8), GoldHi, Mix(Gold, C("#4a5aa8"), 0.35));
-    Shade(dc, W / 2, y + lh2 * 0.6, lw * 0.95, lh2 * 2.6, Bg, 0.97);
-    Shade(dc, W / 2, y + lh2 * 0.5, lw * 0.7, lh2 * 1.5, GoldLo, 0.24 * Cl(t - 0.7));
-    Logo(dc, W / 2 - lw / 2 + cw / 2, y, cw, t);
-    // ---- SERVICES ----
-    double sy = y + lh2 + 22 * S, p = Cl((t - 1.3) / 0.6);
+  void Start(DrawingContext dc, double t) {
+    bool tall = H > W;
+    double lw = tall ? W * 0.88 : Math.Min(W * 0.62, 1080 * S), cw = lw / Art[0].Length, lh = cw * 12, cx = W / 2;
+    double rowH = (tall ? 92 : 76) * S, gap = (tall ? 16 : 12) * S, colW = Math.Min(W * 0.84, (tall ? 860 : 820) * S), list = Steps.Count * (rowH + gap) - gap;
+    double head = lh + (tall ? 170 : 150) * S, toList = (tall ? 74 : 44) * S, total = head + toList + list + (tall ? 120 : 96) * S, y = Math.Max(24 * S, (H - total) / 2 - (tall ? 20 * S : 0));
+    // ---- the logo ----
+    Glow(dc, cx, y + lh * 0.55, lw * 0.75, lh * 2.1, LogoLo, 0.26 * Ease((t - 0.4) / 0.9));
+    Logo(dc, cx - lw / 2 + cw / 2, y, cw, t);
+    double p = Ease((t - 0.65) / 0.5), sz = (tall ? 44 : 40) * S, sp = 22 * S, sw = Wide("SERVICES", sz, MonoB, sp), sy = y + lh + 24 * S;
     if (p > 0) {
-      string sv = Decode("SERVICES", p * 1.2, t); double sz = 46 * S, g2 = 22 * S, sw = Wide("SERVICES", sz, MonoB, g2);
-      T(dc, sv, W / 2 - sw / 2, sy, sz, B(Ink, p), MonoB, 0, g2);
-      double e = Out((t - 1.5) / 0.7) * (lw / 2 - sw / 2 - 26 * S);
-      if (e > 2) for (int d = -1; d <= 1; d += 2) { double a = W / 2 + d * (sw / 2 + 26 * S); dc.DrawRectangle(Fade(Gold, 1, d < 0, d > 0), null, new Rect(d < 0 ? a - e : a, sy + 26 * S, e, 2.2 * S)); }
-      string tag = "PNW ESPORTS   /   " + Label.ToUpper(); int n = (int)(tag.Length * Cl((t - 1.6) / 0.6));
-      double tw = Wide(tag, 20 * S, Mono, 3 * S); T(dc, tag.Substring(0, n), W / 2 - tw / 2, sy + 66 * S, 20 * S, B(Dim, 1), Mono, 0, 3 * S);
+      T(dc, "SERVICES", cx - sw / 2, sy, sz, B(Ink, p), MonoB, 0, sp);
+      double ln = Out((t - 0.75) / 0.7) * (lw / 2 - sw / 2 - 28 * S);
+      if (ln > 2) for (int d = -1; d <= 1; d += 2) { double a = cx + d * (sw / 2 + 28 * S); dc.DrawRectangle(Fade(LogoMid, 0.9, d < 0, d > 0), null, new Rect(d < 0 ? a - ln : a, sy + sz * 0.56, ln, 2 * S)); }
     }
-    // ---- the service list ----
-    double ca = Cl((t - 1.55) / 0.35), slide = (1 - Out((t - 1.55) / 0.45)) * 40 * S, cy = y + head;
-    double cardW = wide ? full * 0.6 : full; Rect card = new Rect(x0, cy + slide, cardW, cardH);
-    int done = 0; for (int i = 0; i < Steps.Count; i++) if (t >= RowEnd(i)) done++;
-    bool all = done == Steps.Count;
-    if (ca > 0) {
-      Card(dc, card, "lionbytegg-services", all ? "ONLINE" : "STARTING", all ? Green : Amber, ca, t);
-      Color[] tones = { C("#a78bfa"), C("#60a5fa"), C("#e8c26a"), C("#22d3ee"), C("#4ade80"), C("#fb923c") };
-      for (int i = 0; i < Steps.Count; i++) {
-        Step st = Steps[i]; double ry = card.Y + 64 * S + i * 58 * S, mid = ry + 27 * S, lx = card.X + 34 * S, rx = card.Right - 30 * S;
-        bool ok = t >= RowEnd(i), run = !ok && t >= Row0(i); Color tone = tones[i % tones.Length], okc = st.Mood == 0 ? Green : Amber;
-        double flash = ok ? Math.Max(0, 1 - (t - RowEnd(i)) / 0.5) : 0;
-        if (flash > 0) dc.DrawRoundedRectangle(B(okc, 0.16 * flash), null, new Rect(card.X + 12 * S, ry + 2 * S, card.Width - 24 * S, 50 * S), 8 * S, 8 * S);
-        double glow = run ? 0.45 + 0.55 * Math.Abs(Math.Sin(t * 5)) : ok ? 1 : 0.25;
-        if (ok || run) dc.DrawEllipse(B(tone, 0.22 * glow), null, new Point(lx, mid), 13 * S, 13 * S);
-        dc.DrawEllipse(B(ok || run ? tone : Mute, ca * glow), null, new Point(lx, mid), 6.5 * S, 6.5 * S);
-        double nw = T(dc, st.Name, lx + 28 * S, mid - 14 * S, 24 * S, B(ok || run ? Ink : Mute, ca), MonoB, 0), right = rx;
-        if (ok) {
-          right -= T(dc, st.Mood == 0 ? "[ OK ]" : "[ !! ]", rx, mid - 13 * S, 22 * S, B(okc, 1), MonoB, 2) + 20 * S;
-          string txt = st.Text.ToUpper(); txt = txt.Substring(0, (int)Math.Min(txt.Length, (t - RowEnd(i)) * 60));
-          right -= T(dc, txt, right, mid - 12 * S, 20 * S, B(Dim, 1), Mono, 2) + 18 * S;
-        } else if (run) {
-          double bw = 8 * S; int cells = 14;
-          for (int k = 0; k < cells; k++) { double wave = Math.Max(0, 1 - Math.Abs((t * 22 + i * 3) % (cells + 6) - 3 - k) / 4); dc.DrawRectangle(B(Mix(C("#23232d"), tone, wave), ca), null, new Rect(rx - (cells - k) * (bw + 3 * S), mid - 8 * S, bw, 16 * S)); }
-          right -= cells * (bw + 3 * S) + 18 * S;
-        }
-        if (ok || run) { Pen dotted = new Pen(B(Edge, 1), 2 * S); dotted.DashStyle = new DashStyle(new double[] { 1, 4 }, 0); double a0 = lx + 28 * S + nw + 16 * S; if (right > a0) dc.DrawLine(dotted, new Point(a0, mid + 4 * S), new Point(right, mid + 4 * S)); }
-      }
-      // ---- progress + prompt ----
-      double by = card.Y + 64 * S + Steps.Count * 58 * S + 18 * S, bx = card.X + 28 * S, bw2 = card.Width - 150 * S, frac = 0;
-      for (int i = 0; i < Steps.Count; i++) { double s0 = Row0(i), e0 = RowEnd(i); frac += t >= e0 ? 1 : t > s0 ? 0.85 * (1 - Math.Exp(-(t - s0) * 2)) : 0; }
-      frac /= Math.Max(1, Steps.Count); int nb = 48; double bwid = bw2 / nb;
-      for (int k = 0; k < nb; k++) {
-        bool on = k < frac * nb - 0.001; Color bc = all ? Mix(Green, GoldHi, 0.5 + 0.5 * Math.Sin(t * 5 - k * 0.25)) : Mix(Gold, Green, (double)k / nb);
-        dc.DrawRectangle(B(on ? bc : C("#1b1b24"), ca), null, new Rect(bx + k * bwid, by, bwid - 2.5 * S, 20 * S));
-      }
-      T(dc, ((int)Math.Round(frac * 100)) + "%", card.Right - 30 * S, by - 4 * S, 24 * S, B(all ? Green : Gold, ca), MonoB, 2);
-      double py = by + 50 * S; dc.DrawLine(P(Edge, ca, 1.2 * S), new Point(card.X, py - 10 * S), new Point(card.Right, py - 10 * S));
-      double px = card.X + 28 * S; px += T(dc, "admin", px, py + 8 * S, 22 * S, B(Gold, ca), MonoB, 0); px += T(dc, "@lionbytegg", px, py + 8 * S, 22 * S, B(Dim, ca), Mono, 0);
-      px += T(dc, " ~ ", px, py + 8 * S, 22 * S, B(C("#60a5fa"), ca), Mono, 0); px += T(dc, "> ", px, py + 8 * S, 22 * S, B(Green, ca), MonoB, 0);
-      double tt = TypeTime(); int tn = (int)(CMD.Length * Cl((t - tt) / 0.8)); if (t > tt) px += T(dc, CMD.Substring(0, tn), px, py + 8 * S, 22 * S, B(t > tt + 0.9 ? Pink : Ink, 1), MonoB, 0);
-      if (t > tt && t < tt + 0.85 || (int)(t * 2.4) % 2 == 0) dc.DrawRectangle(B(Gold, ca), null, new Rect(px + 2 * S, py + 9 * S, 12 * S, 24 * S));
-    }
-    // ---- the live log ----
-    if (logH > 140 * S && t > 1.8) {
-      double a = Cl((t - 1.8) / 0.4); Rect lr = wide ? new Rect(x0 + cardW + gap, cy + slide, full - cardW - gap, cardH) : new Rect(x0, cy + cardH + gap + slide, full, logH);
-      Card(dc, lr, "live log", Pc, Dim, a, t + 1.3);
-      double lh3 = 26 * S, sz = 16.5 * S; int fit = (int)((lr.Height - 70 * S) / lh3), n = (int)((t - 1.9) * 11); if (n < 0) n = 0;
-      dc.PushClip(new RectangleGeometry(new Rect(lr.X, lr.Y + 52 * S, lr.Width - 14 * S, lr.Height - 60 * S)));
-      for (int k = 0; k < fit; k++) {
-        int id = n - fit + k; if (n < fit) id = k; if (id >= n || id < 0) continue;
-        double ly = lr.Y + 64 * S + k * lh3; bool isNew = id == n - 1; string[] ln = LogLine(id);
-        double lx = lr.X + 26 * S; lx += T(dc, ln[0], lx, ly, sz, B(Mute, a), Mono, 0); T(dc, ln[1], lx, ly, sz, B(isNew ? Ink : ln[2] == "g" ? Gold : ln[2] == "c" ? C("#7dd3fc") : Dim, a * (isNew ? 1 : 0.85)), Mono, 0);
-      }
-      dc.Pop();
-    }
-    Corners(dc, Gold, 0.5 * Cl((t - 1) / 0.5));
-    Screen(dc, 0.32);
-    dc.Pop();
-  }
-  static readonly string[] Talk = { "lionbytegg services starting", "loading gold #CFB991", "dialing {H}", "{H} says hi", "reading kiosk settings", "hooking keyboard", "mounting /dev/lion", "warming up the arena map", "checking the shutdown clock", "polishing the trophies", "watchdog is awake", "counting gaming PCs", "handing the screen to {L}", "asking Windows nicely", "Windows said no", "asking again, louder" };
-  string[] LogLine(int id) {
-    string at = "[" + (0.31 + id * 0.087).ToString("00.000") + "]  ";
-    if (id % 3 == 0) return new string[] { at, Talk[(id / 3) % Talk.Length].Replace("{H}", Host).Replace("{L}", Label), id % 2 == 0 ? "g" : "c" };
-    const string hx = "LIONBYTEGG SERVICES "; string h = "0x" + (0x7F00 + id * 8).ToString("X4") + "  ", tx = "";
-    for (int i = 0; i < 8; i++) { char ch = hx[(id * 8 + i) % hx.Length]; h += ((int)ch).ToString("X2") + " "; tx += ch; }
-    return new string[] { at, h + "  " + tx, "d" };
-  }
-  void Corners(DrawingContext dc, Color c, double a) {
-    Pen p = P(c, a, 3 * S); double m = 22 * S, l = 46 * S;
-    for (int i = 0; i < 4; i++) { double x = i % 2 == 0 ? m : W - m, y = i < 2 ? m : H - m, sx = i % 2 == 0 ? 1 : -1, sy = i < 2 ? 1 : -1; dc.DrawLine(p, new Point(x, y), new Point(x + l * sx, y)); dc.DrawLine(p, new Point(x, y), new Point(x, y + l * sy)); }
-  }
+    double q = Ease((t - 0.85) / 0.5), v = t - VerifyAt();
+    string name = Label.ToUpper(); double ns = 23 * S, ng = 5 * S, room = colW / Math.Max(1, Wide(name, ns, MonoB, ng)); if (room < 1) { ns *= room; ng *= room; }
+    T(dc, name, cx, sy + (tall ? 78 : 66) * S, ns, B(Gold, q), MonoB, 1, ng);
 
-  // ------------------------------------------------------------------ 2) TAKEOVER
-  void Slices(DrawingContext dc, ImageSource pic, double t, double amt, int n) {     // the picture, cut up and pushed sideways
-    Rect all = new Rect(0, 0, W, H);
-    if (pic != null) dc.DrawImage(pic, all); else dc.DrawRectangle(B(Bg, 1), null, all);
-    int k = (int)(t * 18);
-    for (int i = 0; i < n; i++) {
-      double y = R(i, k) * H, h = (8 + R(i, k + 1) * 90) * S, dx = (R(i, k + 2) - 0.5) * 2 * amt * W; Rect r = new Rect(0, y, W, h);
-      dc.PushClip(new RectangleGeometry(r));
-      dc.DrawRectangle(B(i % 2 == 0 ? Pink : Cyan, 0.9), null, r);
-      if (pic != null) dc.DrawImage(pic, new Rect(dx, 0, W, H));
-      dc.DrawRectangle(B(i % 2 == 0 ? Pink : Cyan, 0.16 + 0.2 * R(i, k + 3)), null, r);
+    double x = cx - colW / 2, ly = y + head + toList;
+    if (v < 0.4) {                                   // the checklist
+      double away = 1 - Ease(v / 0.35);
+      dc.PushOpacity(away);
+      for (int i = 0; i < Steps.Count; i++) Line(dc, i, t, new Rect(x, ly + i * (rowH + gap), colW, rowH));
+      // ---- progress ----
+      double frac = 0; for (int i = 0; i < Steps.Count; i++) { double s0 = RowStart(i), e0 = RowEnd(i); frac += t >= e0 ? 1 : t > s0 ? 0.8 * (1 - Math.Exp(-(t - s0) * 1.6)) : 0; }
+      frac /= Math.Max(1, Steps.Count);
+      double by = ly + list + (tall ? 52 : 34) * S, bh = 6 * S, in2 = Ease((t - 1.1) / 0.4);
+      dc.DrawRoundedRectangle(B(White, 0.07 * in2), null, new Rect(x, by, colW, bh), bh / 2, bh / 2);
+      if (frac > 0.004) {
+        LinearGradientBrush g = new LinearGradientBrush(LogoLo, LogoHi, 0); g.Freeze();
+        dc.DrawRoundedRectangle(g, null, new Rect(x, by, Math.Max(bh, colW * frac), bh), bh / 2, bh / 2); Glow(dc, x + colW * frac, by + bh / 2, 34 * S, 16 * S, LogoHi, frac < 1 ? 0.5 : 0);
+      }
+      string say = frac >= 1 ? "This PC is locked down" : "Locking this PC down"; T(dc, say, cx, by + 26 * S, 24 * S, B(frac >= 1 ? Green : Dim, in2), Ui, 1);
       dc.Pop();
     }
+    if (v > 0.2) Check(dc, v - 0.2, cx, ly + list * 0.5, colW, tall);
   }
-  void Tear(DrawingContext dc, double q) {
-    Slices(dc, bootPic, q + 3, 0.05 + 0.3 * q / 0.34, 8 + (int)(q * 60));
-    if (q > 0.22) dc.DrawRectangle(B(Pink, 0.35 * R((int)(q * 60), 1)), null, new Rect(0, 0, W, H));
-    Screen(dc, 0.4);
-  }
-  class Win { public double At; public Rect Box; public int Kind, Seed; }
-  List<Win> wins;
-  void MakeWins() {
-    wins = new List<Win>(); List<Point> used = new List<Point>(); int N = 40; double f = W < H ? 1.12 : 1.0;
-    Rect first = new Rect(W / 2 - 330 * S, H / 2 - 190 * S, 660 * S, 360 * S);
-    wins.Add(new Win { At = 0.35, Box = first, Kind = 9, Seed = 1 }); used.Add(new Point(W / 2, H / 2));
-    for (int i = 0; i < N; i++) {
-      int kind = new int[] { 0, 1, 2, 0, 3, 1, 4, 0, 2, 1 }[i % 10];
-      double w = (kind == 2 ? 250 : kind == 4 ? 420 : 400 + R(i, 11) * 120) * S * f, h = (kind == 2 ? 270 : kind == 1 ? 190 : kind == 3 ? 165 : kind == 4 ? 150 : 230 + R(i, 12) * 90) * S * f;
-      Point best = new Point(); double far = -1;
-      for (int c = 0; c < 9; c++) {
-        Point q = new Point(w * 0.35 + R(i * 17 + c, 13) * (W - w * 0.7), h * 0.35 + R(i * 17 + c, 14) * (H - h * 0.7)); double d = 1e9;
-        foreach (Point u in used) d = Math.Min(d, (u - q).Length);
-        if (d > far) { far = d; best = q; }
-      }
-      used.Add(best);
-      wins.Add(new Win { At = 0.95 + 2.3 * Math.Pow((i + 1.0) / N, 0.62), Box = new Rect(best.X - w / 2, best.Y - h / 2, w, h), Kind = kind, Seed = i + 2 });
-    }
-    for (int c = 0; c < 3; c++) {       // a dragged error box leaves a trail
-      double w = 400 * S * f, h = 180 * S * f, sx = new double[] { 0.04, 0.50, 0.18 }[c] * W, sy = new double[] { 0.10, 0.52, 0.66 }[c] * H, dx = (c == 1 ? -1 : 1) * 24 * S, t0 = 1.5 + c * 0.45;
-      if (c == 1) sx += 0.12 * W;
-      for (int i = 0; i < 10; i++) wins.Add(new Win { At = t0 + i * 0.042, Box = new Rect(sx + i * dx, sy + i * 24 * S, w, h), Kind = 1, Seed = 200 + c });
-    }
-    wins.Sort(delegate(Win a, Win b) { return a.At.CompareTo(b.At); });
-  }
-  const double BANG = 3.5;
-  void Hack(DrawingContext dc, double t) {
-    if (t >= BANG + 0.22) Emblem(dc, t - BANG - 0.22);
-    else {
-      if (wins == null) MakeWins();
-      double heat = Cl((t - 0.4) / 2.6), burst = R((int)(t * 9), 7) < 0.25 + heat * 0.6 ? 1 : 0, shake = heat * heat * 9 * S;
-      dc.PushTransform(new TranslateTransform((R((int)(t * 40), 1) - 0.5) * shake, (R((int)(t * 40), 2) - 0.5) * shake));
-      Slices(dc, deskPic, t, (0.012 + 0.07 * heat) * burst, t < 0.12 ? 10 : (int)(burst * (3 + heat * 9)));
-      dc.DrawRectangle(B(C("#14040c"), 0.62 * heat), null, new Rect(-20, -20, W + 40, H + 40));
-      dc.DrawRectangle(B(Pink, 0.10 * heat * R((int)(t * 12), 5)), null, new Rect(-20, -20, W + 40, H + 40));
-      if (heat > 0.3) Rain(dc, t * 1.6, 0.4 * heat, White, Pink);
-      double sink = In((t - BANG + 0.22) / 0.4);
-      foreach (Win w in wins) {
-        double age = t - w.At; if (age < 0) continue;
-        double z = age < 0.16 ? 0.55 + 0.45 * Pop1(age / 0.16) : 1, jx = 0;
-        if (R(w.Seed, (int)(t * 14)) < 0.10 * heat) jx = (R(w.Seed, (int)(t * 50)) - 0.5) * 34 * S;
-        Point c = new Point(w.Box.X + w.Box.Width / 2, w.Box.Y + w.Box.Height / 2); z *= 1 - sink * 0.96;
-        dc.PushTransform(new TranslateTransform(jx + (W / 2 - c.X) * sink, (H / 2 - c.Y) * sink)); dc.PushTransform(new ScaleTransform(z, z, c.X, c.Y)); if (age < 0.1) dc.PushOpacity(0.35 + age * 6.5);
-        DrawWin(dc, w, age, t);
-        if (age < 0.1) dc.Pop();
-        dc.Pop(); dc.Pop();
-      }
-      dc.Pop();
-      Screen(dc, 0.2 + 0.2 * heat);
-    }
-    double fl = 1 - Math.Abs(t - BANG - 0.2) / 0.22; if (fl > 0) dc.DrawRectangle(B(White, Math.Pow(fl, 0.7)), null, new Rect(0, 0, W, H));
-  }
-  static readonly string[] Code = { "swap explorer.exe -> lionbytegg", "bypass taskbar ............ done", "override start_menu ....... done", "delete /windows/boredom", "unlock /arena/pcs", "disable alt+f4 ............ done", "new admin: LIONBYTEGG", "upload kiosk.core ......... done", "wallpaper.jpg = lion.gold", "trace route: BLOCKED", "firewall: what firewall", "decode 4C 49 4F 4E 42 59 54 45", "more windows more windows", "goodbye taskbar", "screen.owner = LIONBYTEGG", "gg = true; wp = true;" };
-  static readonly string[][] Oops = { new string[] { "explorer.exe", "explorer.exe has been replaced", "by LionByteGG." }, new string[] { "Start menu", "Start menu not found.", "LionByteGG has it now." }, new string[] { "Windows", "Windows is no longer in charge", "of this PC." }, new string[] { "Taskbar", "Your taskbar belongs to", "LionByteGG now." }, new string[] { "Security", "Access granted to: EVERYTHING", "Signed in as LIONBYTEGG." }, new string[] { "LionByteGG", "You can't close this one.", "Nice try though." } };
-  void DrawWin(DrawingContext dc, Win w, double age, double t) {
-    Rect r = w.Box; double bar = 34 * S; int sd = w.Seed; bool lite = w.Kind == 1;
-    dc.DrawRectangle(B(Colors.Black, 0.45), null, new Rect(r.X + 7 * S, r.Y + 9 * S, r.Width, r.Height));
-    Color edge = lite ? C("#b9b9c2") : w.Kind == 4 ? White : sd % 3 == 0 ? Cyan : sd % 3 == 1 ? Pink : Gold;
-    dc.DrawRectangle(B(lite ? C("#f4f4f7") : w.Kind == 4 ? Pink : C("#0a0a10"), 1), P(edge, lite ? 1 : 0.85, 1.6 * S), r);
-    if (w.Kind == 4) { Alert(dc, r, t, sd); return; }
-    dc.DrawRectangle(B(lite ? White : C("#17171f"), 1), null, new Rect(r.X + 1, r.Y + 1, r.Width - 2, bar));
-    string[] om = Oops[sd % Oops.Length];
-    string ti = lite ? om[0] : w.Kind == 2 ? "lion.exe" : w.Kind == 3 ? "Installing" : w.Kind == 9 ? "LIONBYTEGG SERVICES" : "C:\\LIONBYTEGG\\takeover.exe";
-    Tri(dc, r.X + 19 * S, r.Y + 17 * S, 20 * S, lite ? C("#222226") : edge, 1);
-    T(dc, ti, r.X + 36 * S, r.Y + 8 * S, 14.5 * S, B(lite ? C("#222226") : Ink, 1), lite ? Ui : Mono, 0);
-    Pen bp = P(lite ? C("#444450") : Dim, 1, 1.3 * S); double bx = r.Right - 20 * S, by = r.Y + 17 * S, u = 5 * S;
-    dc.DrawLine(bp, new Point(bx - u, by - u), new Point(bx + u, by + u)); dc.DrawLine(bp, new Point(bx - u, by + u), new Point(bx + u, by - u));
-    if (r.Width > 280 * S) { dc.DrawRectangle(null, bp, new Rect(bx - 34 * S - u, by - u, 2 * u, 2 * u)); dc.DrawLine(bp, new Point(bx - 68 * S - u, by), new Point(bx - 68 * S + u, by)); }
-    dc.PushClip(new RectangleGeometry(new Rect(r.X, r.Y + bar, r.Width, r.Height - bar)));
-    double x = r.X + 18 * S, y = r.Y + bar + 14 * S;
-    if (w.Kind == 0) {
-      double ls = 21 * S; int fit = (int)((r.Height - bar - 18 * S) / ls), n = 2 + (int)(age * 22);
-      for (int k = 0; k < fit; k++) { int id = n < fit ? k : n - fit + k; if (id >= n) break; string s = Code[(id * 5 + sd * 3) % Code.Length]; T(dc, "> " + s, x, y + k * ls, 15 * S, B(id == n - 1 ? White : id % 4 == 0 ? Gold : edge == Gold ? Green : edge, 0.95), Mono, 0); }
-    } else if (w.Kind == 1) {
-      double cx = r.X + 48 * S, cy2 = r.Y + bar + 48 * S; dc.DrawEllipse(B(C("#d92d3f"), 1), null, new Point(cx, cy2), 22 * S, 22 * S); Pen wp = P(White, 1, 4 * S); double v = 8 * S;
-      dc.DrawLine(wp, new Point(cx - v, cy2 - v), new Point(cx + v, cy2 + v)); dc.DrawLine(wp, new Point(cx - v, cy2 + v), new Point(cx + v, cy2 - v));
-      T(dc, om[1], r.X + 88 * S, cy2 - 22 * S, 17 * S, B(C("#1c1c22"), 1), UiB, 0); T(dc, om[2], r.X + 88 * S, cy2 + 3 * S, 16 * S, B(C("#55555f"), 1), Ui, 0);
-      Rect ok = new Rect(r.Right - 112 * S, r.Bottom - 46 * S, 94 * S, 32 * S); dc.DrawRectangle(B(C("#e7e7ec"), 1), null, new Rect(r.X, r.Bottom - 60 * S, r.Width, 60 * S)); dc.DrawRoundedRectangle(B(C("#0f6cbd"), 1), null, ok, 4 * S, 4 * S); T(dc, "OK", ok.X + ok.Width / 2, ok.Y + 6 * S, 15 * S, B(White, 1), UiB, 1);
-    } else if (w.Kind == 2) {
-      double cx = r.X + r.Width / 2, cy2 = r.Y + bar + (r.Height - bar) * 0.46, z = r.Width * 0.56 * (1 + 0.06 * Math.Abs(Math.Sin(t * 9 + sd))), g = (3 + 7 * R(sd, (int)(t * 16))) * S;
-      Tri(dc, cx - g, cy2, z, Cyan, 0.8); Tri(dc, cx + g, cy2, z, Pink, 0.8); Tri(dc, cx, cy2, z, White, 1);
-      T(dc, "LIONBYTEGG", cx, r.Bottom - 32 * S, 16 * S, B(White, 1), MonoB, 1, 3 * S);
-    } else if (w.Kind == 3) {
-      double pc = Cl(age / (1.1 + R(sd, 4))); T(dc, pc >= 1 ? "Done. This PC is ours." : "Installing " + Label + "...", x, y, 17 * S, B(Ink, 1), Mono, 0);
-      Rect b = new Rect(x, y + 38 * S, r.Width - 36 * S, 22 * S); dc.DrawRectangle(B(C("#22222c"), 1), null, b); dc.DrawRectangle(B(pc >= 1 ? Green : Gold, 1), null, new Rect(b.X, b.Y, b.Width * pc, b.Height));
-      T(dc, (int)(pc * 100) + "%", b.Right, b.Bottom + 10 * S, 16 * S, B(Dim, 1), MonoB, 2); T(dc, "C:\\WINDOWS  ->  LIONBYTEGG", x, b.Bottom + 10 * S, 15 * S, B(Mute, 1), Mono, 0);
-    } else if (w.Kind == 9) {
-      string[] ls = { "> connecting to C:\\WINDOWS", "> password: ************", "> ACCESS GRANTED", "> releasing the lions..." }; double q = age * 42;
-      for (int k = 0; k < ls.Length; k++) { int n = (int)Math.Min(ls[k].Length, q); q -= ls[k].Length; if (n <= 0) break; T(dc, ls[k].Substring(0, n), x + 8 * S, y + 10 * S + k * 44 * S, 25 * S, B(k == 2 ? Green : k == 3 ? Pink : Ink, 1), MonoB, 0); }
-    }
+  // One line of the checklist, in the same style as the kiosk page's own.
+  void Line(DrawingContext dc, int i, double t, Rect r) {
+    Step st = Steps[i]; double come = Ease((t - 0.75 - i * 0.08) / 0.45); if (come <= 0) return;
+    bool ok = t >= RowEnd(i), run = !ok && t >= RowStart(i); Color tone = st.Mood == 0 ? Green : Amber; double since = t - RowEnd(i), bright = ok ? 1 : run ? 0.42 + 0.58 * Ease((t - RowStart(i)) / 0.2) : 0.42;
+    r.Offset(0, (1 - come) * 18 * S);
+    dc.PushOpacity(come * bright);
+    double rad = 16 * S, mid = r.Y + r.Height / 2, ix = r.X + r.Height * 0.52, ir = r.Height * 0.25, big = r.Height * 0.31;
+    Color edge = ok ? tone : run ? Gold : White;
+    dc.DrawRoundedRectangle(B(ok ? tone : run ? Gold : White, ok ? 0.045 + 0.14 * Math.Max(0, 1 - since / 0.5) : run ? 0.05 : 0.018), P(edge, ok ? 0.34 : run ? 0.34 : 0.10, 1.4 * S), r, rad, rad);
+    dc.DrawEllipse(B(ok ? tone : White, ok ? 0.16 : 0.04), P(ok ? tone : White, ok ? 0.5 : 0.14, 1.4 * S), new Point(ix, mid), ir, ir);
+    if (ok && st.Mood == 0) Tick2(dc, ix, mid, ir * 1.0, since / 0.25, P(tone, 1, 3.2 * S));
+    else if (ok) T(dc, "!", ix, mid - ir * 0.98, ir * 1.45, B(tone, 1), UiB, 1);
+    else if (run) Arc(dc, ix, mid, ir * 0.56, t * 420, 250, P(GoldHi, 1, 2.6 * S));
+    double size = big * 0.98; T(dc, st.Name, ix + ir + 22 * S, mid - size * 0.68, size, B(Ink, 1), UiM, 0);
+    if (ok) T(dc, st.Text.ToUpper(), r.Right - 28 * S, mid - 12 * S, 20 * S, B(tone, Cl(since / 0.2)), MonoB, 2, 2 * S);
     dc.Pop();
   }
-  void Alert(DrawingContext dc, Rect r, double t, int sd) {
-    bool on = (int)(t * 8 + sd) % 2 == 0; dc.PushClip(new RectangleGeometry(r));
-    double o = (t * 60) % 40 * S, b = 22 * S; Brush st = B(Colors.Black, 0.9);
-    for (double x = r.X - 60 * S + o; x < r.Right + 40 * S; x += 40 * S) for (int i = 0; i < 2; i++) {
-      double y = i == 0 ? r.Y : r.Bottom - b;
-      StreamGeometry g = new StreamGeometry(); using (StreamGeometryContext c = g.Open()) { c.BeginFigure(new Point(x, y + b), true, true); c.LineTo(new Point(x + b, y), false, false); c.LineTo(new Point(x + b + 20 * S, y), false, false); c.LineTo(new Point(x + 20 * S, y + b), false, false); } g.Freeze(); dc.DrawGeometry(st, null, g);
-    }
-    double sz = r.Height * 0.3; T(dc, "TAKEN OVER", r.X + r.Width / 2, r.Y + r.Height / 2 - sz * 0.68, sz, B(on ? White : Colors.Black, 1), Big, 1); dc.Pop();
-  }
-  // The LionByteGG logo: two outlined triangles and a solid one.
-  void Tri(DrawingContext dc, double cx, double cy, double size, Color c, double a) {
-    double k = size / 640.0; Brush b = B(c, a); Pen p = new Pen(b, Math.Max(1, 10 * k)); p.LineJoin = PenLineJoin.Round; p.Freeze();
-    dc.PushTransform(new TranslateTransform(cx, cy));
-    for (int i = 0; i < 2; i++) { double ya = (-318 + i * 125) * k, yb = (67 + i * 125) * k; dc.DrawGeometry(null, p, G(0, ya, -275 * k, yb, 275 * k, yb)); }
-    dc.DrawGeometry(b, null, G(0, -71 * k, -280 * k, 318 * k, 280 * k, 318 * k)); dc.Pop();
-  }
-  static Geometry G(double x1, double y1, double x2, double y2, double x3, double y3) {
-    StreamGeometry g = new StreamGeometry(); using (StreamGeometryContext c = g.Open()) { c.BeginFigure(new Point(x1, y1), true, true); c.LineTo(new Point(x2, y2), true, true); c.LineTo(new Point(x3, y3), true, true); } g.Freeze(); return g;
-  }
-
-  // ------------------------------------------------------------------ 3) EMBLEM
-  const double TURN = 1.75;        // when it turns from "taken over" (pink/blue) to "kiosk online" (gold)
-  void Emblem(DrawingContext dc, double e) {
-    DrawingGroup pic = new DrawingGroup(); using (DrawingContext d = pic.Open()) EmblemPic(d, e);
-    dc.DrawDrawing(pic);
-    double near = Math.Abs(e - TURN), wild = e < 0.5 ? 1 : near < 0.16 ? 1 : e < TURN && R((int)(e * 7), 9) < 0.35 ? 0.6 : 0; int k = (int)(e * 20);
-    for (int i = 0; i < (int)(wild * 7); i++) {
-      double y = H * 0.2 + R(i, k) * H * 0.6, h = (10 + R(i, k + 1) * 60) * S, dx = (R(i, k + 2) - 0.5) * 130 * S * wild; Rect r = new Rect(0, y, W, h);
-      dc.PushClip(new RectangleGeometry(r)); dc.PushTransform(new TranslateTransform(dx, 0)); dc.DrawDrawing(pic); dc.Pop(); dc.DrawRectangle(B(i % 2 == 0 ? Cyan : Pink, e < TURN ? 0.14 : 0.04), null, r); dc.Pop();
-    }
-    Screen(dc, 0.34);
-    double fl = e > TURN ? 1 - (e - TURN) / 0.3 : 0; if (fl > 0) dc.DrawRectangle(B(GoldHi, 0.8 * fl), null, new Rect(0, 0, W, H));
-  }
-  void EmblemPic(DrawingContext dc, double e) {
-    bool gold = e >= TURN; Color dark = gold ? Bg : C("#12040c"); double g = e - TURN, cx = W / 2, cy = H * (W > H ? 0.39 : 0.40), z = Math.Min(W, H) * (W > H ? 0.42 : 0.50);
-    dc.DrawRectangle(B(dark, 1), null, new Rect(-W, -H, W * 3, H * 3));
-    // rows of LIONBYTEGG sliding past
-    dc.PushTransform(new RotateTransform(-9, cx, H / 2)); double rh = 104 * S, sz = 92 * S; string word = "LIONBYTEGG  ";
-    double ww = Wide(word, sz, Big, 0); int rows = (int)(H * 1.5 / rh);
-    for (int i = 0; i < rows; i++) {
-      double off = (e * (60 + 50 * R(i, 1)) * S + R(i, 2) * ww) % ww, x0 = i % 2 == 0 ? -W * 0.3 - off : -W * 0.3 - ww + off; Color c = gold ? Gold : i % 3 == 0 ? Cyan : Pink; double a = (gold ? 0.07 : 0.17) * (i % 2 == 0 ? 1 : 0.6);
-      for (double x = x0; x < W * 1.3; x += ww) T(dc, word, x, -H * 0.25 + i * rh, sz, B(c, a), Big, 0);
-    }
+  static Geometry shield;
+  static Geometry Shield() { if (shield == null) { shield = Geometry.Parse("M12,22 C12,22 20,18 20,12 L20,5 L12,2 L4,5 L4,12 C4,18 12,22 12,22 Z"); shield.Freeze(); } return shield; }
+  // "Starting Kiosk Verification Protocol": the kiosk page takes over from here.
+  void Check(DrawingContext dc, double v, double cx, double cy, double colW, bool tall) {
+    double come = Ease(v / 0.45), tile = (tall ? 168 : 140) * S, rise = (1 - Out(v / 0.6)) * 26 * S, ty = cy - tile * 0.5 - (tall ? 96 : 70) * S + rise;
+    dc.PushOpacity(come);
+    for (int i = 0; i < 2; i++) { double w = (v * 0.55 + i * 0.5) % 1; double grow = tile + w * 84 * S; dc.DrawRoundedRectangle(null, P(Gold, 0.34 * (1 - w) * Ease(w / 0.15), 2 * S), new Rect(cx - grow / 2, ty + tile / 2 - grow / 2, grow, grow), grow * 0.26, grow * 0.26); }
+    Glow(dc, cx, ty + tile / 2, tile * 1.5, tile * 1.5, Gold, 0.20);
+    Rect box = new Rect(cx - tile / 2, ty, tile, tile); double rad = tile * 0.26;
+    dc.DrawRoundedRectangle(B(Void2, 0.85), P(Gold, 0.4, 1.6 * S), box, rad, rad); dc.DrawRoundedRectangle(B(Gold, 0.07), null, box, rad, rad);
+    double k = tile * 0.47 / 24; Pen line = new Pen(B(GoldHi, 1), 1.7); line.LineJoin = PenLineJoin.Round; line.Freeze();
+    dc.PushTransform(new TranslateTransform(cx - 12 * k, ty + tile / 2 - 12 * k)); dc.PushTransform(new ScaleTransform(k, k));
+    dc.DrawGeometry(null, line, Shield()); Tick2(dc, 12, 12, 7, (v - 0.25) / 0.4, P(GoldHi, 1, 1.7));
+    dc.Pop(); dc.Pop();
+    double wy = ty + tile + (tall ? 54 : 40) * S, size = 42 * S; string one = "Starting Kiosk Verification Protocol", two = "The kiosk is checking that this PC is locked down."; double room = colW / Wide(one, size, UiB, 0); if (room < 1) size *= room;
+    T(dc, one, cx, wy, size, B(Ink, 1), UiB, 1); T(dc, two, cx, wy + size * 1.6, 25 * S, B(Dim, 1), Ui, 1);
+    double bw = colW * 0.5, bh = 6 * S, bx = cx - bw / 2, by = wy + size * 1.6 + 78 * S, hp = (v * 0.8) % 1.5 - 0.5, l = Math.Max(0, hp), rgt = Math.Min(1, hp + 0.5);
+    dc.DrawRoundedRectangle(B(White, 0.08), null, new Rect(bx, by, bw, bh), bh / 2, bh / 2);
+    if (rgt > l) dc.DrawRoundedRectangle(Fade(LogoHi, 1, true, true), null, new Rect(bx + l * bw, by, (rgt - l) * bw, bh), bh / 2, bh / 2);
     dc.Pop();
-    Shade(dc, cx, cy, z * 1.25, z * 1.25, dark, 0.95); Shade(dc, cx, cy, z * 1.0, z * 1.0, gold ? GoldLo : Pink, gold ? 0.40 : 0.36);
-    if (gold) for (int i = 0; i < 3; i++) { double q = (g - i * 0.12) / 0.9; if (q > 0 && q < 1) dc.DrawEllipse(null, P(Gold, 0.7 * (1 - q), (6 - 5 * q) * S), new Point(cx, cy), Out(q) * W, Out(q) * W); }
-    // turning rings
-    double rr = z * 0.74; Pen rp = new Pen(B(gold ? Gold : White, 0.5), 3 * S); rp.DashStyle = new DashStyle(new double[] { 1, 5 }, 0); dc.PushTransform(new RotateTransform(e * 24, cx, cy)); dc.DrawEllipse(null, rp, new Point(cx, cy), rr, rr); dc.Pop();
-    for (int i = 0; i < 3; i++) Arc(dc, cx, cy, rr + (14 + i * 14) * S, e * (40 + i * 22) * (i % 2 == 0 ? 1 : -1) + i * 120, 62 - i * 12, gold ? (i == 1 ? GoldHi : Gold) : i == 0 ? Pink : i == 1 ? Cyan : White, (5 - i) * S);
-    double beat = Math.Abs(Math.Sin(e * 8.5)), bump = gold ? 1 + 0.14 * Math.Max(0, 1 - g / 0.3) + 0.008 * Math.Sin(e * 3) : (0.6 + 0.4 * Pop1(e / 0.25)) * (1 + 0.045 * beat);
-    double sp = gold ? 14 * S * Math.Max(0, 1 - g / 0.25) : (5 + 16 * R((int)(e * 16), 4)) * S, zz = z * 0.82 * bump, ty = cy - z * 0.07 - (gold ? 0 : 8 * S * beat);
-    if (sp > 0.5) { Tri(dc, cx - sp, ty, zz, Cyan, 0.85); Tri(dc, cx + sp, ty, zz, Pink, 0.85); }
-    Tri(dc, cx, ty, zz, gold ? Gold : White, 1);
-    // the words
-    string big = gold ? Label.ToUpper() : "SYSTEM TAKEN OVER"; double ws = 100 * S, wide = Wide(big, ws, Big, 2 * S), room = W * 0.88; if (wide > room) ws *= room / wide;
-    double wy = cy + z * 0.74 + (W > H ? 62 : 120) * S; string shown = Decode(big, gold ? g / 0.35 : (e - 0.15) / 0.5, e);
-    double gx = gold ? 0 : (2 + 6 * R((int)(e * 18), 6)) * S; if (gx > 0) { T(dc, shown, cx - gx, wy, ws, B(Cyan, 0.8), Big, 1, 2 * S); T(dc, shown, cx + gx, wy, ws, B(Pink, 0.8), Big, 1, 2 * S); }
-    T(dc, shown, cx, wy, ws, B(White, 1), Big, 1, 2 * S);
-    double sy = wy + ws * 1.42, sa = gold ? Cl((g - 0.15) / 0.3) : Cl((e - 0.5) / 0.2); string sub = gold ? "ONLINE" : "BY LIONBYTEGG SERVICES"; double ss = 30 * S;
-    if (!gold) T(dc, sub, cx, sy, ss, B(Pink, sa), MonoB, 1, 8 * S);
-    else {
-      double sw = Wide(sub, ss, MonoB, 8 * S); dc.DrawEllipse(B(Green, sa * (0.6 + 0.4 * Math.Sin(e * 6))), null, new Point(cx - sw / 2 - 12 * S, sy + ss * 0.6), 9 * S, 9 * S); T(dc, sub, cx + 14 * S, sy, ss, B(Green, sa), MonoB, 1, 8 * S);
-      double bw = Math.Min(W * 0.5, 460 * S), bx = cx - bw / 2, by = sy + 74 * S; dc.DrawRoundedRectangle(B(C("#22222c"), sa), null, new Rect(bx, by, bw, 5 * S), 2, 2);
-      double hp = (g * 0.9) % 1.4 - 0.4, l = Math.Max(0, hp), rgt = Math.Min(1, hp + 0.4); if (rgt > l) dc.DrawRoundedRectangle(B(Gold, sa), null, new Rect(bx + l * bw, by, (rgt - l) * bw, 5 * S), 2, 2);
-      T(dc, "LIONBYTEGG SERVICES", cx, by + 26 * S, 19 * S, B(Dim, sa), Mono, 1, 5 * S);
-    }
-    Color cc = gold ? Gold : Pink; Corners(dc, cc, 0.8);
-    T(dc, "LBG//" + ((int)(R((int)(e * 10), 8) * 0xFFFF)).ToString("X4"), 44 * S, 40 * S, 18 * S, B(cc, 0.8), Mono, 0); T(dc, Pc, W - 44 * S, 40 * S, 18 * S, B(cc, 0.8), Mono, 2);
-  }
-  void Arc(DrawingContext dc, double cx, double cy, double r, double from, double sweep, Color c, double w) {
-    double a = from * Math.PI / 180, b = (from + sweep) * Math.PI / 180; StreamGeometry g = new StreamGeometry();
-    using (StreamGeometryContext s = g.Open()) for (int i = 0; i < 2; i++) { double q = i * Math.PI; s.BeginFigure(new Point(cx + r * Math.Cos(a + q), cy + r * Math.Sin(a + q)), false, false); s.ArcTo(new Point(cx + r * Math.Cos(b + q), cy + r * Math.Sin(b + q)), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false); }
-    g.Freeze(); dc.DrawGeometry(null, P(c, 0.9, w), g);
   }
 
   // ------------------------------------------------------------------ Windows calls
-  struct RECT { public int L, T, R, B; }
   [DllImport("kernel32.dll")] static extern IntPtr GetConsoleWindow();
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int n);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint f);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
-  [DllImport("user32.dll")] static extern int GetSystemMetrics(int n);
-  [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
-  [DllImport("gdi32.dll")] static extern int CombineRgn(IntPtr d, IntPtr a, IntPtr b, int mode);
-  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+  delegate IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowProc(IntPtr h, int n, IntPtr v);
+  [DllImport("user32.dll", EntryPoint = "CallWindowProcW")] static extern IntPtr CallWindowProc(IntPtr p, IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int n);
+  [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int n, int v);
+  [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
 }
 }
 '@
-# The start-up show: a full-screen window that plays while the steps below really happen. Skipped when
+# The start-up screen: the gold logo and the steps below, ticked off as they really happen. Skipped when
 # the watchdog is only restarting. If it can't run on this PC, start-up carries on without it.
 function Open-Show($names) {
   if ($env:KIOSK_RESTARTED -or -not $ShowCode) { return $false }
   try {
-    Add-Type -IgnoreWarnings -TypeDefinition $ShowCode -ReferencedAssemblies PresentationCore, PresentationFramework, WindowsBase, System.Xaml, System.Drawing -ErrorAction Stop
-    return [bool][LbgKiosk.Show]::Open([string]$K.Label, ($K.Base -replace '^https?://', ''), [string]$K.Pc, [string[]]$names)
+    Add-Type -IgnoreWarnings -TypeDefinition $ShowCode -ReferencedAssemblies PresentationCore, PresentationFramework, WindowsBase, System.Xaml -ErrorAction Stop
+    return [bool][LbgKiosk.Show]::Open([string]$K.Label, [string[]]$names)
   } catch { return $false }
 }
 function Get-ScreenWindow {
@@ -1141,38 +880,39 @@ function Get-ScreenWindow {
 }
 function Start-Kiosk {
   Initialize-Window
-  # name in the show, name in the terminal, what to do (gives back: what it says when done, 0 = good / 1 = heads-up)
+  # name on the start-up screen, name in the terminal, what to do (gives back: what it says when done, 0 = good / 1 = heads-up)
   $steps = @(
-    @('WINDOWS KEY', 'Blocking the Windows key', { Set-KeyPolicy; Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30); @{ Text = 'Blocked'; Mood = 0 } }),
-    @('NOVA', 'Connecting to Nova', { Read-Plan; Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10); if ($S.Nova) { @{ Text = 'Connected'; Mood = 0 } } else { @{ Text = 'No answer yet'; Mood = 1 } } }),
-    @('SHUTDOWN TIMER', 'Checking the shutdown timer', { $p = Step-Power ((Get-Date) + $S.Offset); if ($p.At) { Add-Log ('Turns off {0} at {1}' -f $p.At.DayOfWeek, (Show-Time $p.At)); @{ Text = (Show-Time $p.At); Mood = 0 } } else { Add-Log 'No shutdown time set'; @{ Text = 'Off'; Mood = 0 } } }),
-    @('WATCHDOG', 'Waking up the watchdog', { @{ Text = 'Armed'; Mood = 0 } }),
-    @('KIOSK', 'Getting the kiosk ready', { @{ Text = 'Ready'; Mood = 0 } })
+    @('Windows key', 'Locking the Windows key', { Set-KeyPolicy; Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30); @{ Text = 'Locked'; Mood = 0 } }),
+    @('Windows desktop', 'Hiding the Windows desktop', { Stop-Desktop; if (Test-Desktop) { @{ Text = 'Still open'; Mood = 1 } } else { @{ Text = 'Hidden'; Mood = 0 } } }),
+    @('Nova', 'Connecting to Nova', { Read-Plan; Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10); if ($S.Nova) { @{ Text = 'Connected'; Mood = 0 } } else { @{ Text = 'No answer'; Mood = 1 } } }),
+    @('Shutdown timer', 'Checking the shutdown timer', {
+      $n = (Get-Date) + $S.Offset; $p = Step-Power $n
+      if (-not $p.At) { Add-Log 'No shutdown time set'; @{ Text = 'Off'; Mood = 0 } }
+      else {
+        Add-Log ('Turns off {0} at {1}' -f $p.At.DayOfWeek, (Show-Time $p.At))
+        @{ Text = $(if ($p.At.Date -eq $n.Date) { Show-Time $p.At } else { '{0} {1}' -f ([string]$p.At.DayOfWeek).Substring(0, 3), (Show-Time $p.At) }); Mood = 0 }
+      } }),
+    @('Kiosk', 'Opening the kiosk', { if (-not $env:KIOSK_RESTARTED -or -not (Test-Screen)) { Start-Screen }; $S.Screen = $true; Add-Log 'Kiosk is live'; @{ Text = 'Opening'; Mood = 0 } })
   )
-  $S.Boot = @($steps | ForEach-Object { $_[1] }) + @('Hiding the Windows desktop', 'Opening the kiosk')
-  for ($i = 1; $i -le 5; $i++) { Show-Rows (Get-BootRows $i); Start-Sleep -Milliseconds 60 }
+  $S.Boot = @($steps | ForEach-Object { $_[1] })
+  for ($i = 1; $i -le 5; $i++) { Show-Rows (Get-LogoRows $i); Start-Sleep -Milliseconds 60 }
   $show = Open-Show @($steps | ForEach-Object { $_[0] })
   for ($i = 0; $i -lt $steps.Count; $i++) {
     $S.BootAt = $i; Show-Rows (Get-BootRows 5); Start-Sleep -Milliseconds 300
     $said = $null
     try { $said = @(& $steps[$i][2])[-1] } catch { Add-Log "Start-up step failed: $($steps[$i][1])" }
-    if ($show) { try { if ($said) { [LbgKiosk.Show]::Done($i, $said.Text, $said.Mood) } else { [LbgKiosk.Show]::Done($i, 'Skipped', 1) } } catch { } }
+    if ($show) { try { if ($said) { [LbgKiosk.Show]::Done($i, $said.Text, $said.Mood) } else { [LbgKiosk.Show]::Done($i, 'Problem', 1) } } catch { } }
   }
-  # The takeover wants the real desktop on screen for a moment, so the desktop goes away after that.
-  if ($show) { try { [void][LbgKiosk.Show]::Takeover(10000) } catch { } }
-  $S.BootAt = $steps.Count; Show-Rows (Get-BootRows 5)
-  try { Stop-Desktop } catch { Add-Log 'Start-up step failed: hiding the desktop' }
-  $S.BootAt = $steps.Count + 1; Show-Rows (Get-BootRows 5)
-  try { if (-not $env:KIOSK_RESTARTED -or -not (Test-Screen)) { Start-Screen }; Add-Log 'Kiosk is live' } catch { Add-Log 'Start-up step failed: opening the kiosk' }
   $S.Screen = $true
-  if ($show) {                                        # let the kiosk load underneath, then step aside
+  if ($show) {                                        # let the kiosk load underneath, then fade into it
     try {
+      [LbgKiosk.Show]::Verify()
       for ($i = 0; $i -lt 32 -and (Get-ScreenWindow) -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250 }
-      Start-Sleep -Milliseconds 1500
+      Start-Sleep -Milliseconds 1200
       [LbgKiosk.Show]::Front((Get-ScreenWindow))
       [LbgKiosk.Show]::Finish(12000)
       [LbgKiosk.Show]::Front((Get-ScreenWindow))
-      if ([LbgKiosk.Show]::Broken) { Add-Log 'The start-up show had a problem' }
+      if ([LbgKiosk.Show]::Broken) { Add-Log 'The start-up screen had a problem' }
     } catch { }
   }
   $S.BootAt = $S.Boot.Count; Show-Rows (Get-BootRows 5); Start-Sleep -Milliseconds 500
@@ -1237,7 +977,262 @@ function Stop-Kiosk {
   $S.Armed = $null; $S.Ends = $null; $S.NextPoll = (Get-Date).AddSeconds(60)
 }
 
+# LionByteGG Nova - the kiosk set-up window. Nova adds this file to the watchdog inside every downloaded
+# launcher (.bat). It is what people see when they run the file they downloaded:
+#   "Are you sure?"  No = close, nothing is changed.
+#                    Yes = put the launcher in this PC's Startup folder, then restart the PC after 10 seconds.
+# From then on the launcher runs from the Startup folder, where this window is skipped.
+# Keep it plain ASCII, and never start a line with a colon.
+$Z = @{ Win = $null; Stage = 'ask'; Step = 0; Next = [DateTime]::MaxValue; Ends = $null; Preview = $false; File = ''; Skin = '' }
+$Z.Skin = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="LionByteGG Kiosk Setup" Width="700" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+  ResizeMode="NoResize" WindowStartupLocation="CenterScreen" Topmost="True" FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True" Opacity="0">
+ <Window.Resources>
+  <LinearGradientBrush x:Key="GoldFill" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FBE3A1" Offset="0"/><GradientStop Color="#E0B862" Offset="0.5"/><GradientStop Color="#B4863A" Offset="1"/></LinearGradientBrush>
+  <LinearGradientBrush x:Key="Fade" StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#00E8C26A" Offset="0"/><GradientStop Color="#E8C26A" Offset="0.5"/><GradientStop Color="#00E8C26A" Offset="1"/></LinearGradientBrush>
+  <Style x:Key="Btn" TargetType="Button">
+   <Setter Property="Height" Value="54"/><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="26,0"/>
+   <Setter Property="Background" Value="#10FFFFFF"/><Setter Property="BorderBrush" Value="#33FFFFFF"/><Setter Property="Foreground" Value="#E7E5DE"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Box" CornerRadius="13" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.4" Padding="{TemplateBinding Padding}"><Grid><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#CFB991"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#FBE3A1"/><Setter TargetName="Box" Property="Opacity" Value="0.9"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value="0.7"/></Trigger>
+    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="BtnGold" TargetType="Button" BasedOn="{StaticResource Btn}"><Setter Property="Background" Value="{StaticResource GoldFill}"/><Setter Property="BorderBrush" Value="#00000000"/><Setter Property="Foreground" Value="#1B1706"/></Style>
+  <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontSize" Value="25"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#F6F4EE"/><Setter Property="TextAlignment" Value="Center"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+  <Style x:Key="Say" TargetType="TextBlock"><Setter Property="FontSize" Value="16.5"/><Setter Property="Foreground" Value="#AEB4C8"/><Setter Property="TextAlignment" Value="Center"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="25"/><Setter Property="Margin" Value="0,12,0,0"/></Style>
+  <Style x:Key="Item" TargetType="TextBlock"><Setter Property="FontSize" Value="15.5"/><Setter Property="Foreground" Value="#DEDCD4"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  <Style x:Key="Dot" TargetType="Ellipse"><Setter Property="Width" Value="7"/><Setter Property="Height" Value="7"/><Setter Property="Fill" Value="#E8C26A"/><Setter Property="Margin" Value="2,9,15,0"/><Setter Property="VerticalAlignment" Value="Top"/></Style>
+ </Window.Resources>
+ <Window.Triggers><EventTrigger RoutedEvent="Window.Loaded"><BeginStoryboard><Storyboard>
+  <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.28"/>
+  <DoubleAnimation Storyboard.TargetName="Lift" Storyboard.TargetProperty="Y" From="22" To="0" Duration="0:0:0.45"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
+  <DoubleAnimation Storyboard.TargetName="Shine" Storyboard.TargetProperty="X" From="-1" To="1.4" Duration="0:0:3.2" RepeatBehavior="Forever"/>
+ </Storyboard></BeginStoryboard></EventTrigger></Window.Triggers>
+ <Grid Margin="36"><Grid.RenderTransform><TranslateTransform x:Name="Lift"/></Grid.RenderTransform>
+  <Border CornerRadius="22" Background="#0B0E17"><Border.Effect><DropShadowEffect BlurRadius="34" ShadowDepth="6" Opacity="0.75" Color="Black"/></Border.Effect></Border>
+  <Border CornerRadius="22" BorderBrush="#59CFB991" BorderThickness="1.4">
+   <Border.Background><LinearGradientBrush StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Color="#16214A" Offset="0"/><GradientStop Color="#0E1226" Offset="0.4"/><GradientStop Color="#07080D" Offset="1"/></LinearGradientBrush></Border.Background>
+   <Grid ClipToBounds="True">
+    <Rectangle Height="2" VerticalAlignment="Top" Margin="70,0" Fill="{StaticResource Fade}"/>
+    <Ellipse Width="430" Height="270" VerticalAlignment="Top" Margin="0,-60,0,0" IsHitTestVisible="False"><Ellipse.Fill><RadialGradientBrush><GradientStop Color="#30E8C26A" Offset="0"/><GradientStop Color="#00E8C26A" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
+    <StackPanel Margin="46,36,46,40">
+     <Viewbox Height="92" HorizontalAlignment="Center"><Canvas Width="590" Height="660"><Canvas.RenderTransform><TranslateTransform X="295" Y="328"/></Canvas.RenderTransform>
+      <Path Data="M0,-318 L-275,67 L275,67 Z" Stroke="#E8C26A" StrokeThickness="14" StrokeLineJoin="Round"/>
+      <Path Data="M0,-193 L-275,192 L275,192 Z" Stroke="#E8C26A" StrokeThickness="14" StrokeLineJoin="Round"/>
+      <Path Data="M0,-71 L-280,318 L280,318 Z" Fill="{StaticResource GoldFill}"/>
+     </Canvas></Viewbox>
+     <TextBlock HorizontalAlignment="Center" Margin="0,18,0,0" FontSize="30" FontWeight="Black" Text="L&#x200A;I&#x200A;O&#x200A;N&#x200A;B&#x200A;Y&#x200A;T&#x200A;E&#x200A;G&#x200A;G">
+      <TextBlock.Foreground><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.15"><LinearGradientBrush.RelativeTransform><TranslateTransform x:Name="Shine"/></LinearGradientBrush.RelativeTransform>
+       <GradientStop Color="#E8C26A" Offset="0.3"/><GradientStop Color="#FFFDF4" Offset="0.5"/><GradientStop Color="#E8C26A" Offset="0.7"/></LinearGradientBrush></TextBlock.Foreground></TextBlock>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+      <Rectangle Width="60" Height="1" Fill="#66CFB991"/><TextBlock Margin="16,0" FontSize="12.5" FontWeight="SemiBold" Foreground="#CFB991" Text="K&#x2009;I&#x2009;O&#x2009;S&#x2009;K &#x2009; S&#x2009;E&#x2009;T&#x2009;U&#x2009;P"/><Rectangle Width="60" Height="1" Fill="#66CFB991"/>
+     </StackPanel>
+
+     <Grid Margin="0,30,0,0" MinHeight="352">
+      <StackPanel x:Name="PageAsk">
+       <TextBlock Style="{StaticResource Head}" Text="Are you sure you want to run this program?"/>
+       <TextBlock Style="{StaticResource Say}" Foreground="#E8D5A8" Text="Installing this program will completely turn this machine into a kiosk."/>
+       <Border Margin="0,24,0,0" Padding="22,18" CornerRadius="15" Background="#0AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1"><StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><TextBlock FontSize="15.5" Foreground="#8F95AB" Text="This PC will become  "/><TextBlock x:Name="Kiosk" FontSize="15.5" FontWeight="SemiBold" Foreground="#E8D5A8"/></StackPanel>
+        <DockPanel><Ellipse Style="{StaticResource Dot}"/><TextBlock Style="{StaticResource Item}" Text="The kiosk opens every time this PC turns on."/></DockPanel>
+        <DockPanel Margin="0,9,0,0"><Ellipse Style="{StaticResource Dot}"/><TextBlock Style="{StaticResource Item}" Text="The desktop, taskbar and Windows key are locked."/></DockPanel>
+        <DockPanel Margin="0,9,0,0"><Ellipse Style="{StaticResource Dot}"/><TextBlock Style="{StaticResource Item}" Text="This PC restarts when setup is done, so save your work first."/></DockPanel>
+       </StackPanel></Border>
+       <Grid Margin="0,26,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+        <Button x:Name="BtnNo" Grid.Column="0" Style="{StaticResource Btn}" IsCancel="True" Content="No, cancel"/>
+        <Button x:Name="BtnYes" Grid.Column="2" Style="{StaticResource BtnGold}" Content="Yes, set up this kiosk"/>
+       </Grid>
+      </StackPanel>
+
+      <StackPanel x:Name="PageWork" Visibility="Collapsed">
+       <TextBlock Style="{StaticResource Head}" Text="Setting up this kiosk"/>
+       <TextBlock Style="{StaticResource Say}" Text="This only takes a few seconds."/>
+       <StackPanel Margin="0,26,0,0">@@ROWS@@</StackPanel>
+      </StackPanel>
+
+      <StackPanel x:Name="PageCount" Visibility="Collapsed">
+       <Grid Width="148" Height="148" HorizontalAlignment="Center">
+        <Ellipse Stroke="#1FFFFFFF" StrokeThickness="7"/><Path x:Name="Ring" Stroke="{StaticResource GoldFill}" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <TextBlock x:Name="Left" FontSize="58" FontWeight="Bold" Foreground="#FBE3A1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-6,0,0" Text="10"/>
+       </Grid>
+       <TextBlock x:Name="CountHead" Style="{StaticResource Head}" Margin="0,24,0,0" FontSize="21"/>
+       <TextBlock x:Name="CountSay" Style="{StaticResource Say}"/>
+       <Button x:Name="BtnNow" Style="{StaticResource Btn}" Margin="0,24,0,0" HorizontalAlignment="Center" Content="Restart now"/>
+      </StackPanel>
+
+      <StackPanel x:Name="PageOops" Visibility="Collapsed" VerticalAlignment="Center">
+       <Grid Width="84" Height="84" HorizontalAlignment="Center"><Ellipse Fill="#22FBBF24" Stroke="#88FBBF24" StrokeThickness="2"/><TextBlock Text="!" FontSize="44" FontWeight="Bold" Foreground="#FBBF24" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-5,0,0"/></Grid>
+       <TextBlock x:Name="OopsHead" Style="{StaticResource Head}" Margin="0,22,0,0" Text="Setup didn't finish"/>
+       <TextBlock x:Name="Why" Style="{StaticResource Say}"/>
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,28,0,0"><Button x:Name="BtnShut" Style="{StaticResource Btn}" Width="150" Content="Close"/><Button x:Name="BtnAgain" Style="{StaticResource BtnGold}" Margin="14,0,0,0" Width="180" Content="Try again"/></StackPanel>
+      </StackPanel>
+     </Grid>
+    </StackPanel>
+   </Grid>
+  </Border>
+ </Grid>
+</Window>
+'@
+$Z.Row = @'
+<Border x:Name="Line{0}" Margin="0,0,0,11" Padding="18,15" CornerRadius="14" Background="#08FFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1.2" Opacity="0.45"><DockPanel>
+ <Grid Width="30" Height="30" Margin="0,0,16,0"><Ellipse x:Name="Disc{0}" Fill="#10FFFFFF" Stroke="#24FFFFFF" StrokeThickness="1.2"/>
+  <Ellipse x:Name="Spin{0}" Width="16" Height="16" Stroke="#E8D5A8" StrokeThickness="2.2" StrokeDashArray="14 8" RenderTransformOrigin="0.5,0.5" Visibility="Hidden"><Ellipse.RenderTransform><RotateTransform x:Name="Turn{0}"/></Ellipse.RenderTransform>
+   <Ellipse.Triggers><EventTrigger RoutedEvent="Ellipse.Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn{0}" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:0.8" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Ellipse.Triggers></Ellipse>
+  <Path x:Name="Yep{0}" Data="M8,15.5 L13,20.5 L22.5,10" Stroke="#34D399" StrokeThickness="2.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden"/></Grid>
+ <TextBlock FontSize="17" FontWeight="SemiBold" Foreground="#F3F1EA" VerticalAlignment="Center" Text="{1}"/></DockPanel></Border>
+'@
+
+# ------------------------------------------------------------------ the real work
+# Both give back '' when all is well, or the reason it didn't work.
+function Test-SetupPC {
+  if ($Z.Preview) { return '' }
+  $mine = "This PC runs Nova, so it can't be turned into a kiosk. Run this file on the kiosk PC instead."
+  if ($S.Server -or (Test-NovaHere)) { return $mine }
+  if (-not $K.Browser) { return 'Google Chrome is not on this PC. Install it, then try again.' }
+  $ans = Get-Reply 'setup' 0
+  if (-not $ans -or -not $ans.success) { return "Nova didn't answer. Check that this PC is on the arena network, then try again." }
+  if ($ans.server) { return $mine }
+  return ''
+}
+function Test-NovaHere {
+  try {
+    $to = ([Uri]$K.Base).Host
+    $here = @([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | ForEach-Object { $_.IPAddressToString }) + @('127.0.0.1', '::1')
+    foreach ($ip in [Net.Dns]::GetHostAddresses($to)) { if ($here -contains $ip.IPAddressToString) { return $true } }
+  } catch { }
+  return $false
+}
+function Get-StartupFolder { [Environment]::GetFolderPath('Startup') }
+function Install-Kiosk {
+  if ($Z.Preview) { return '' }
+  try {
+    $dir = Get-StartupFolder
+    if (-not $dir -or (Split-Path $dir -Leaf) -ne 'Startup') { return "Windows didn't say where its Startup folder is. Press the Windows key and R, type shell:startup, and put this file in there yourself." }
+    [void][IO.Directory]::CreateDirectory($dir)
+    $name = ([string]$K.Label -replace '[^A-Za-z0-9 _-]', '').Trim() -replace ' +', '-'
+    if (-not $name) { $name = 'Kiosk' }
+    $Z.File = Join-Path $dir "Launch-$name.bat"
+    $me = [IO.File]::ReadAllBytes($env:KIOSK_SELF)
+    [IO.File]::WriteAllBytes($Z.File, $me)
+    if ((New-Object IO.FileInfo $Z.File).Length -ne $me.Length) { return "The file didn't copy all the way. Check that this PC's drive isn't full, then try again." }
+  } catch { return "Windows wouldn't save the file: " + $_.Exception.GetBaseException().Message }
+  Remove-OldLaunchers $dir $Z.File
+  if (-not [IO.File]::Exists($Z.File)) { return "The file didn't stay in the Startup folder. An antivirus may have removed it." }
+  return ''
+}
+# Any other kiosk launcher (or shortcut to one) in the Startup folder goes, or two would start at once.
+function Remove-OldLaunchers([string]$dir, [string]$keep) {
+  $link = $null
+  foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Force -ErrorAction SilentlyContinue)) {
+    try {
+      if ($f.Name -eq (Split-Path $keep -Leaf)) { continue }        # by name: Windows can spell the same folder two ways
+      $look = $f.FullName
+      if ($f.Extension -eq '.lnk') { if (-not $link) { $link = New-Object -ComObject WScript.Shell }; $look = $link.CreateShortcut($f.FullName).TargetPath }
+      if ($look -notmatch '\.(bat|cmd)$' -or -not [IO.File]::Exists($look)) { continue }
+      if ([IO.File]::ReadAllText($look).Contains('LionByteGG Nova - ' + 'Kiosk Lockdown')) { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop }
+    } catch { }
+  }
+}
+
+# ------------------------------------------------------------------ the window
+function Get-Part([string]$n) { $Z.Win.FindName($n) }
+function Show-Page([string]$n) { foreach ($pg in 'Ask', 'Work', 'Count', 'Oops') { (Get-Part "Page$pg").Visibility = $(if ($pg -eq $n) { 'Visible' } else { 'Collapsed' }) } }
+function Show-Line([int]$i, [string]$how) {       # 'wait', 'run' or 'done'
+  $line = Get-Part "Line$i"; if (-not $line) { return }
+  $line.Opacity = $(if ($how -eq 'wait') { 0.45 } else { 1 })
+  $line.BorderBrush = $(if ($how -eq 'done') { '#5534D399' } elseif ($how -eq 'run') { '#77CFB991' } else { '#1FFFFFFF' })
+  (Get-Part "Disc$i").Fill = $(if ($how -eq 'done') { '#2834D399' } else { '#10FFFFFF' })
+  (Get-Part "Spin$i").Visibility = $(if ($how -eq 'run') { 'Visible' } else { 'Hidden' })
+  (Get-Part "Yep$i").Visibility = $(if ($how -eq 'done') { 'Visible' } else { 'Hidden' })
+}
+function Show-Oops([string]$why, [bool]$again = $true, [string]$head = "Setup didn't finish") {
+  $Z.Stage = 'oops'; (Get-Part 'Why').Text = $why; (Get-Part 'OopsHead').Text = $head
+  (Get-Part 'BtnAgain').Visibility = $(if ($again) { 'Visible' } else { 'Collapsed' })
+  Show-Page 'Oops'; [void](Get-Part 'BtnShut').Focus()
+}
+function Start-Work {
+  $Z.Stage = 'work'; $Z.Step = 0; $Z.Next = (Get-Date).AddSeconds(0.9)
+  Show-Line 0 'run'; Show-Line 1 'wait'; Show-Line 2 'wait'; Show-Page 'Work'
+}
+function Step-Setup {
+  $t = Get-Date
+  if ($Z.Stage -eq 'work' -and $t -ge $Z.Next) {
+    $why = $(if ($Z.Step -eq 0) { Test-SetupPC } elseif ($Z.Step -eq 1) { Install-Kiosk } else { '' })
+    if ($why) { Show-Oops $why ($why -notlike 'This PC runs Nova*'); return }
+    Show-Line $Z.Step 'done'
+    $Z.Step++; $Z.Next = (Get-Date).AddSeconds(0.9)
+    if ($Z.Step -le 2) { Show-Line $Z.Step 'run' }
+    if ($Z.Step -eq 3) { $Z.Stage = 'finish' }
+  }
+  elseif ($Z.Stage -eq 'finish' -and $t -ge $Z.Next) { $Z.Stage = 'count'; $Z.Ends = $t.AddSeconds(10); Show-Page 'Count' }
+  if ($Z.Stage -eq 'count') {
+    $left = ($Z.Ends - (Get-Date)).TotalSeconds; $n = [int][Math]::Max(0, [Math]::Ceiling($left))
+    (Get-Part 'Left').Text = [string]$n
+    (Get-Part 'CountHead').Text = 'This PC will restart in {0} second{1} to finalize the setup.' -f $n, $(if ($n -eq 1) { '' } else { 's' })
+    Show-Ring ([Math]::Max(0.0, $left / 10))
+    if ($left -le 0) { Complete-Setup }
+  }
+}
+function Show-Ring([double]$part) {
+  $r = 70.5; $mid = 74; $a = [Math]::PI * 2 * [Math]::Min(0.9999, $part)
+  $inv = [Globalization.CultureInfo]::InvariantCulture
+  $ring = [string]::Format($inv, 'M{0},{1} A{2},{2} 0 {3} 1 {4:0.###},{5:0.###}', $mid, ($mid - $r), $r, $(if ($part -gt 0.5) { 1 } else { 0 }), ($mid + $r * [Math]::Sin($a)), ($mid - $r * [Math]::Cos($a)))
+  (Get-Part 'Ring').Data = [Windows.Media.Geometry]::Parse($ring)
+}
+function Complete-Setup {
+  $Z.Stage = 'gone'
+  if ($Z.Preview) { Show-Oops 'Nothing was installed and this PC is not restarting.' $false 'That was the preview'; return }
+  (Get-Part 'BtnNow').Visibility = 'Hidden'; (Get-Part 'CountHead').Text = 'Restarting this PC...'; (Get-Part 'CountSay').Text = ''
+  $Z.Win.Dispatcher.Invoke([Action] { }, 'ApplicationIdle')          # draw that before Windows starts closing things
+  $code = Stop-ThisPC '/r'
+  if ($code -ne 0) { Show-Oops "The kiosk is installed, but Windows wouldn't restart. Restart this PC yourself to finish." $false 'Almost done' }
+}
+function Show-Setup {
+  Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+  $rows = ''; $i = 0
+  foreach ($say in 'Checking this PC', 'Adding the kiosk to Windows startup', 'Getting ready to restart') { $rows += $Z.Row.Replace('{0}', [string]$i).Replace('{1}', $say); $i++ }
+  $Z.Win = [Windows.Markup.XamlReader]::Parse($Z.Skin.Replace('@@ROWS@@', $rows))
+  $area = [Windows.SystemParameters]::WorkArea        # a small screen gets a smaller window
+  $fit = [Math]::Min(1.0, [Math]::Min(($area.Height - 30) / 704, ($area.Width - 8) / 700))
+  if ($fit -lt 1) { $Z.Win.Content.LayoutTransform = New-Object Windows.Media.ScaleTransform $fit, $fit; $Z.Win.Width = 700 * $fit }
+  (Get-Part 'Kiosk').Text = [string]$K.Label
+  (Get-Part 'CountSay').Text = 'When it turns back on, it will open as ' + [string]$K.Label + '.'
+  (Get-Part 'BtnNo').Add_Click({ $Z.Win.Close() })
+  (Get-Part 'BtnShut').Add_Click({ $Z.Win.Close() })
+  (Get-Part 'BtnYes').Add_Click({ Start-Work })
+  (Get-Part 'BtnAgain').Add_Click({ Start-Work })
+  (Get-Part 'BtnNow').Add_Click({ if ($Z.Stage -eq 'count') { $Z.Ends = Get-Date } })
+  $Z.Win.Add_MouseLeftButtonDown({ try { $Z.Win.DragMove() } catch { } })
+  $Z.Win.Add_Closing({ param($o, $a) if ($Z.Stage -notin 'ask', 'oops', 'gone') { $a.Cancel = $true } })
+  $Z.Win.Add_ContentRendered({ [void]$Z.Win.Activate(); [void](Get-Part 'BtnNo').Focus() })
+  $clock = New-Object Windows.Threading.DispatcherTimer
+  $clock.Interval = [TimeSpan]::FromMilliseconds(40)
+  $clock.Add_Tick({ try { Step-Setup } catch { Show-Oops $_.Exception.Message } })
+  $clock.Start()
+  try { [void]$Z.Win.ShowDialog() } finally { $clock.Stop() }
+}
+# The same thing with plain Windows boxes, for a PC that can't show the window above.
+function Show-SetupPlain {
+  Add-Type -AssemblyName System.Windows.Forms
+  $ask = [Windows.Forms.MessageBox]; $title = 'LionByteGG Kiosk Setup'
+  $ok = $ask::Show("Are you sure you want to run this program?`n`nInstalling this program will completely turn this machine into a kiosk.", $title, 'YesNo', 'Warning', 'Button2')
+  if ("$ok" -ne 'Yes') { return }
+  $why = Test-SetupPC; if (-not $why) { $why = Install-Kiosk }
+  if ($why) { [void]$ask::Show($why, $title, 'OK', 'Warning'); return }
+  [void]$ask::Show("Setup is done. Click OK and this PC will restart in 10 seconds to finalize the setup.", $title, 'OK', 'Information')
+  if (-not $Z.Preview) { Start-Sleep -Seconds 10; [void](Stop-ThisPC '/r') }
+}
+function Start-Setup {
+  try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+  try { Show-Setup } catch { if ($Z.Stage -eq 'ask') { Show-SetupPlain } }
+}
 # --- main ---
+if ($env:KIOSK_SETUP) { Start-Setup; exit 0 }
 Start-Kiosk
 while ($true) {
   try { Step-Watchdog } catch { Add-Log ('Problem: ' + $_.Exception.Message) }

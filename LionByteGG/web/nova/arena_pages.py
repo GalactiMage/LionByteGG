@@ -209,6 +209,7 @@ Add-Type -AssemblyName System.Windows.Forms
 
 _KIOSK_WATCHDOG_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "launcher", "kiosk_watchdog.ps1")
 _KIOSK_SHOW_FILE = os.path.join(os.path.dirname(_KIOSK_WATCHDOG_FILE), "kiosk_show.cs")
+_KIOSK_SETUP_FILE = os.path.join(os.path.dirname(_KIOSK_WATCHDOG_FILE), "kiosk_setup.ps1")
 
 
 def _arena_kiosk_launcher_bat(setup_lines):
@@ -216,6 +217,10 @@ def _arena_kiosk_launcher_bat(setup_lines):
     KIOSK_URL, KIOSK_DISPLAY (address shown on screen, without the secret key),
     KIOSK_LABEL and PROFILE. Used for BOTH the per-kiosk download in
     Nova and the local Launch Kiosk *.bat files, so they can never drift apart.
+
+    The download also sets KIOSK_INSTALL: run from anywhere but the Startup folder, it shows
+    the set-up window (launcher/kiosk_setup.ps1) instead of locking the PC. "Yes" copies the
+    file into the Startup folder and restarts; from there it starts the kiosk.
 
     The work is done by launcher/kiosk_watchdog.ps1 (lockdown, live status window and the
     shutdown timer), which is added to the end of the file; the batch part just runs it, and
@@ -225,10 +230,14 @@ def _arena_kiosk_launcher_bat(setup_lines):
     winkey_b64 = _b64.b64encode(_KIOSK_WINKEY_BLOCKER_PS.strip().encode("utf-16-le")).decode("ascii")
     with open(_KIOSK_WATCHDOG_FILE, encoding="ascii") as f:
         watchdog = f.read().splitlines()
-    with open(_KIOSK_SHOW_FILE, encoding="ascii") as f:      # the start-up animation goes inside the watchdog
+    with open(_KIOSK_SHOW_FILE, encoding="ascii") as f:      # the start-up screen goes inside the watchdog
         show = f.read().splitlines()
     at = watchdog.index("#KIOSK-SHOW-CODE#")
     watchdog[at:at + 1] = ["$ShowCode = @'", *show, "'@"]
+    with open(_KIOSK_SETUP_FILE, encoding="ascii") as f:     # and so does the set-up window
+        setup = f.read().splitlines()
+    at = watchdog.index("#KIOSK-SETUP-CODE#")
+    watchdog[at:at + 1] = setup
     lines = [
         "@echo off",
         "setlocal EnableExtensions EnableDelayedExpansion",
@@ -239,17 +248,27 @@ def _arena_kiosk_launcher_bat(setup_lines):
         "REM  4) Stays open as a WATCHDOG: re-kills Explorer, relaunches the browser",
         "REM     and keeps the Windows-key blocker alive for the whole session.",
         "REM  5) Turns this PC off at the time set in Nova (Settings - Arena - Kiosks).",
-        "REM  Put this file in the Startup folder (Win+R, shell:startup). Nothing else goes in there.",
+        "REM  Run the file you downloaded and click Yes: it puts itself in the Startup folder (shell:startup)",
+        "REM  and restarts the PC. From then on the kiosk starts every time the PC turns on.",
         "REM  Reboot the PC to get the normal desktop back.",
         "REM ==========================================================================",
+        "",
+        'set "KIOSK_INSTALL="',
+        *setup_lines,
+        "",
+        "REM ---- Just downloaded, so not in the Startup folder yet? Then ask first, and set this PC up. ----",
+        'set "KIOSK_SETUP="',
+        'set "KIOSK_SIZE=/max"',
+        'set "KIOSK_HERE=%~dp0"',
+        'if defined KIOSK_INSTALL if /i "!KIOSK_HERE:\\Startup\\=!"=="!KIOSK_HERE!" set "KIOSK_SETUP=1"',
+        'if defined KIOSK_SETUP set "KIOSK_SIZE=/min"',
         "",
         "REM ---- Open in a window of our own that can go full screen (Windows Terminal can't be told to) ----",
         "if defined KIOSK_WINDOW goto in_window",
         'set "KIOSK_WINDOW=1"',
-        'start "" /max "%SystemRoot%\\System32\\conhost.exe" "%ComSpec%" /c call "%~f0" %* && exit /b 0',
+        'start "" %KIOSK_SIZE% "%SystemRoot%\\System32\\conhost.exe" "%ComSpec%" /c call "%~f0" %* && exit /b 0',
         ":in_window",
-        "",
-        *setup_lines,
+        "if defined KIOSK_SETUP goto after_folders",
         "",
         "REM ---- Chrome's folder lives in AppData. It used to be made next to this file, and Windows opens",
         "REM      everything in the Startup folder, so File Explorer popped up every time the PC started. ----",
@@ -257,6 +276,7 @@ def _arena_kiosk_launcher_bat(setup_lines):
         'if exist "%~dp0.kiosk-profile\\" if not exist "%PROFILE%\\" move "%~dp0.kiosk-profile" "%PROFILE%" >nul 2>&1',
         'if exist "%~dp0.kiosk-profile\\" if exist "%PROFILE%\\Local State" rd /s /q "%~dp0.kiosk-profile" >nul 2>&1',
         'if exist "%~dp0.kiosk-profile-power-*.json" del /q "%~dp0.kiosk-profile-power-*.json" >nul 2>&1',
+        ":after_folders",
         "",
         'set "KIOSK_SELF=%~f0"',
         'set "KIOSK_RESTARTED="',
@@ -279,6 +299,7 @@ def _arena_kiosk_launcher_bat(setup_lines):
         '    "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"',
         '  ) do if not defined BROWSER if exist %%~P set "BROWSER=%%~P"',
         ")",
+        "if defined KIOSK_SETUP goto set_up",
         "if not defined BROWSER (",
         "  color 0C",
         "  echo.",
@@ -335,6 +356,12 @@ def _arena_kiosk_launcher_bat(setup_lines):
         "  echo   [!time:~0,8!] WATCHDOG: All systems secure",
         ")",
         "goto watchdog",
+        "",
+        "REM ---------------------------------------------------------------- the set-up window (then we're done: it never locks this PC by itself)",
+        ":set_up",
+        'set "BROWSER_EXE=chrome.exe"',
+        """powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "$m='#KIOSK'+'-WATCHDOG#'; $t=[IO.File]::ReadAllText($env:KIOSK_SELF); & ([scriptblock]::Create($t.Substring($t.IndexOf($m))))\"""",
+        "exit /b 0",
         "",
         "REM ---------------------------------------------------------------- subroutines",
         ":start_winkey",
@@ -421,6 +448,7 @@ def arena_kiosk_launcher(kid):
         f'set "KIOSK_DISPLAY={_arena_bat_safe(f"http://{server}/arena/kiosk/{kid_path}")}"',
         f'set "KIOSK_LABEL={label}"',
         f'set "PROFILE=%LOCALAPPDATA%\\LionByteGG\\kiosk-{_arena_bat_safe(kid_path)}"',
+        'set "KIOSK_INSTALL=1"',
     ])
     safe_name = "".join(c for c in str(kcfg.get("label") or kid) if c.isalnum() or c in " -_").strip().replace(" ", "-")
     resp = Response(bat, mimetype="application/bat")

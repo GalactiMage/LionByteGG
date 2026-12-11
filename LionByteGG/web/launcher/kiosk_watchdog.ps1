@@ -3,7 +3,8 @@
 #  - keeps the kiosk locked: no Windows key, no desktop, kiosk screen always open
 #  - turns the PC off at the time set in Nova (Settings > Arena > Kiosks), even if Nova is down
 #  - restarts or turns off the PC when staff press the buttons in Nova's Settings
-#  - plays the start-up show (kiosk_show.cs, also added by Nova) the first time it runs
+#  - shows the start-up screen (kiosk_show.cs, also added by Nova) the first time it runs
+#  - or, in a launcher someone just downloaded, asks before turning the PC into a kiosk (kiosk_setup.ps1)
 # Keep it plain ASCII (symbols come from character codes), and never start a line with a colon.
 $ErrorActionPreference = 'Continue'
 $E = [string][char]27
@@ -270,6 +271,7 @@ function Get-BootRows([int]$lit) {
   Row ('   ' + (Paint Gold ($Full * $fill)) + (Paint Line ($Shade * ($width - $fill)))); Row
   Paint Line ($Box.BL + $Box.H * ($W - 2) + $Box.BR)
 }
+function Get-LogoRows([int]$lit) { Get-Logo $lit; ''; Middle (Paint Text 'S   E   R   V   I   C   E   S') $W }
 function Get-ByeRows([string]$big = 'G O O D   N I G H T', [string]$small = 'This PC is turning off.') {
   ''; ''; ''; ''; ''; Get-Logo; ''; ''; ''; Middle ("$E[1m" + (Paint Bright $big)) $W; ''; Middle (Paint Dim $small) $W
 }
@@ -327,13 +329,13 @@ function Set-FullScreen($out) {
 # ------------------------------------------------------------------ start up, then watch forever
 $ShowCode = ''
 #KIOSK-SHOW-CODE#
-# The start-up show: a full-screen window that plays while the steps below really happen. Skipped when
+# The start-up screen: the gold logo and the steps below, ticked off as they really happen. Skipped when
 # the watchdog is only restarting. If it can't run on this PC, start-up carries on without it.
 function Open-Show($names) {
   if ($env:KIOSK_RESTARTED -or -not $ShowCode) { return $false }
   try {
-    Add-Type -IgnoreWarnings -TypeDefinition $ShowCode -ReferencedAssemblies PresentationCore, PresentationFramework, WindowsBase, System.Xaml, System.Drawing -ErrorAction Stop
-    return [bool][LbgKiosk.Show]::Open([string]$K.Label, ($K.Base -replace '^https?://', ''), [string]$K.Pc, [string[]]$names)
+    Add-Type -IgnoreWarnings -TypeDefinition $ShowCode -ReferencedAssemblies PresentationCore, PresentationFramework, WindowsBase, System.Xaml -ErrorAction Stop
+    return [bool][LbgKiosk.Show]::Open([string]$K.Label, [string[]]$names)
   } catch { return $false }
 }
 function Get-ScreenWindow {
@@ -342,38 +344,39 @@ function Get-ScreenWindow {
 }
 function Start-Kiosk {
   Initialize-Window
-  # name in the show, name in the terminal, what to do (gives back: what it says when done, 0 = good / 1 = heads-up)
+  # name on the start-up screen, name in the terminal, what to do (gives back: what it says when done, 0 = good / 1 = heads-up)
   $steps = @(
-    @('WINDOWS KEY', 'Blocking the Windows key', { Set-KeyPolicy; Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30); @{ Text = 'Blocked'; Mood = 0 } }),
-    @('NOVA', 'Connecting to Nova', { Read-Plan; Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10); if ($S.Nova) { @{ Text = 'Connected'; Mood = 0 } } else { @{ Text = 'No answer yet'; Mood = 1 } } }),
-    @('SHUTDOWN TIMER', 'Checking the shutdown timer', { $p = Step-Power ((Get-Date) + $S.Offset); if ($p.At) { Add-Log ('Turns off {0} at {1}' -f $p.At.DayOfWeek, (Show-Time $p.At)); @{ Text = (Show-Time $p.At); Mood = 0 } } else { Add-Log 'No shutdown time set'; @{ Text = 'Off'; Mood = 0 } } }),
-    @('WATCHDOG', 'Waking up the watchdog', { @{ Text = 'Armed'; Mood = 0 } }),
-    @('KIOSK', 'Getting the kiosk ready', { @{ Text = 'Ready'; Mood = 0 } })
+    @('Windows key', 'Locking the Windows key', { Set-KeyPolicy; Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30); @{ Text = 'Locked'; Mood = 0 } }),
+    @('Windows desktop', 'Hiding the Windows desktop', { Stop-Desktop; if (Test-Desktop) { @{ Text = 'Still open'; Mood = 1 } } else { @{ Text = 'Hidden'; Mood = 0 } } }),
+    @('Nova', 'Connecting to Nova', { Read-Plan; Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10); if ($S.Nova) { @{ Text = 'Connected'; Mood = 0 } } else { @{ Text = 'No answer'; Mood = 1 } } }),
+    @('Shutdown timer', 'Checking the shutdown timer', {
+      $n = (Get-Date) + $S.Offset; $p = Step-Power $n
+      if (-not $p.At) { Add-Log 'No shutdown time set'; @{ Text = 'Off'; Mood = 0 } }
+      else {
+        Add-Log ('Turns off {0} at {1}' -f $p.At.DayOfWeek, (Show-Time $p.At))
+        @{ Text = $(if ($p.At.Date -eq $n.Date) { Show-Time $p.At } else { '{0} {1}' -f ([string]$p.At.DayOfWeek).Substring(0, 3), (Show-Time $p.At) }); Mood = 0 }
+      } }),
+    @('Kiosk', 'Opening the kiosk', { if (-not $env:KIOSK_RESTARTED -or -not (Test-Screen)) { Start-Screen }; $S.Screen = $true; Add-Log 'Kiosk is live'; @{ Text = 'Opening'; Mood = 0 } })
   )
-  $S.Boot = @($steps | ForEach-Object { $_[1] }) + @('Hiding the Windows desktop', 'Opening the kiosk')
-  for ($i = 1; $i -le 5; $i++) { Show-Rows (Get-BootRows $i); Start-Sleep -Milliseconds 60 }
+  $S.Boot = @($steps | ForEach-Object { $_[1] })
+  for ($i = 1; $i -le 5; $i++) { Show-Rows (Get-LogoRows $i); Start-Sleep -Milliseconds 60 }
   $show = Open-Show @($steps | ForEach-Object { $_[0] })
   for ($i = 0; $i -lt $steps.Count; $i++) {
     $S.BootAt = $i; Show-Rows (Get-BootRows 5); Start-Sleep -Milliseconds 300
     $said = $null
     try { $said = @(& $steps[$i][2])[-1] } catch { Add-Log "Start-up step failed: $($steps[$i][1])" }
-    if ($show) { try { if ($said) { [LbgKiosk.Show]::Done($i, $said.Text, $said.Mood) } else { [LbgKiosk.Show]::Done($i, 'Skipped', 1) } } catch { } }
+    if ($show) { try { if ($said) { [LbgKiosk.Show]::Done($i, $said.Text, $said.Mood) } else { [LbgKiosk.Show]::Done($i, 'Problem', 1) } } catch { } }
   }
-  # The takeover wants the real desktop on screen for a moment, so the desktop goes away after that.
-  if ($show) { try { [void][LbgKiosk.Show]::Takeover(10000) } catch { } }
-  $S.BootAt = $steps.Count; Show-Rows (Get-BootRows 5)
-  try { Stop-Desktop } catch { Add-Log 'Start-up step failed: hiding the desktop' }
-  $S.BootAt = $steps.Count + 1; Show-Rows (Get-BootRows 5)
-  try { if (-not $env:KIOSK_RESTARTED -or -not (Test-Screen)) { Start-Screen }; Add-Log 'Kiosk is live' } catch { Add-Log 'Start-up step failed: opening the kiosk' }
   $S.Screen = $true
-  if ($show) {                                        # let the kiosk load underneath, then step aside
+  if ($show) {                                        # let the kiosk load underneath, then fade into it
     try {
+      [LbgKiosk.Show]::Verify()
       for ($i = 0; $i -lt 32 -and (Get-ScreenWindow) -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250 }
-      Start-Sleep -Milliseconds 1500
+      Start-Sleep -Milliseconds 1200
       [LbgKiosk.Show]::Front((Get-ScreenWindow))
       [LbgKiosk.Show]::Finish(12000)
       [LbgKiosk.Show]::Front((Get-ScreenWindow))
-      if ([LbgKiosk.Show]::Broken) { Add-Log 'The start-up show had a problem' }
+      if ([LbgKiosk.Show]::Broken) { Add-Log 'The start-up screen had a problem' }
     } catch { }
   }
   $S.BootAt = $S.Boot.Count; Show-Rows (Get-BootRows 5); Start-Sleep -Milliseconds 500
@@ -438,7 +441,9 @@ function Stop-Kiosk {
   $S.Armed = $null; $S.Ends = $null; $S.NextPoll = (Get-Date).AddSeconds(60)
 }
 
+#KIOSK-SETUP-CODE#
 # --- main ---
+if ($env:KIOSK_SETUP) { Start-Setup; exit 0 }
 Start-Kiosk
 while ($true) {
   try { Step-Watchdog } catch { Add-Log ('Problem: ' + $_.Exception.Message) }

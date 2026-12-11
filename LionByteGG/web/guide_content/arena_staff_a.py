@@ -177,7 +177,8 @@ same network as the Nova server, and the kiosk already created in Nova by an adm
 
 <div class="ng-steps">
     <div class="ng-step"><div class="ng-step-n">4</div><div>This downloads <code>Launch-&lt;Label&gt;.bat</code>, with the server's address already built in. Nothing to configure.</div></div>
-    <div class="ng-step"><div class="ng-step-n">5</div><div><b>Run the downloaded file.</b> It finds Chrome (or Edge) and opens the kiosk in true locked kiosk mode: no address bar, tabs or exit button, right-click and dev tools disabled, using its own browser profile.</div></div>
+    <div class="ng-step"><div class="ng-step-n">5</div><div><b>Open the downloaded file on the kiosk PC and click "Yes, set up this kiosk".</b> Save any open work first. It adds itself to Windows startup, then restarts the PC after 10 seconds. Clicking <b>No</b> closes it and changes nothing.</div></div>
+    <div class="ng-step"><div class="ng-step-n"><i class="fas fa-check"></i></div><div><b>The PC comes back on as the kiosk</b>, and does the same every time it turns on (sign in to Windows first if it asks). The kiosk is fully locked: no desktop, taskbar, address bar or exit button.</div></div>
 </div>
 <div class="ng-mock">
     <div class="ng-mock-bar"><span></span><span></span><span></span></div>
@@ -194,13 +195,13 @@ same network as the Nova server, and the kiosk already created in Nova by an adm
 
 <h4>Exiting or releasing the kiosk (for maintenance)</h4>
 <p>There's no exit button by design. <b>Alt+F4</b> closes the browser, or use the kiosk's passcode-protected
-admin/release option first. Run the same launcher again to bring it back.</p>
-<div class="ng-callout ng-callout-info"><i class="fas fa-lightbulb"></i><div><b>Recommended:</b> put a shortcut to the launcher in the device's Windows <b>Startup</b> folder (type <code>shell:startup</code> in the Run box) so it re-locks itself automatically after a power cut or reboot.</div></div>
+admin/release option first. Restart the PC to bring the kiosk back.</p>
+<div class="ng-callout ng-callout-info"><i class="fas fa-lightbulb"></i><div><b>Starts by itself:</b> set-up puts the launcher in the PC's Windows <b>Startup</b> folder, so the kiosk comes back after a power cut or reboot. To turn the PC back into a normal one, delete <code>Launch-&lt;Label&gt;.bat</code> from that folder (type <code>shell:startup</code> in the Run box) and restart.</div></div>
 
 <h3>Part 2: Daily power-on</h3>
 <div class="ng-steps">
     <div class="ng-step"><div class="ng-step-n">1</div><div><b>Power on</b> and make sure it's on the arena network.</div></div>
-    <div class="ng-step"><div class="ng-step-n">2</div><div>If it doesn't start kiosk mode by itself, run its <code>Launch-&lt;Label&gt;.bat</code> shortcut. Never open a normal browser and navigate there by hand.</div></div>
+    <div class="ng-step"><div class="ng-step-n">2</div><div>If it doesn't start kiosk mode by itself, download its launcher again and click <b>Yes</b>. Never open a normal browser and navigate there by hand.</div></div>
     <div class="ng-step"><div class="ng-step-n">3</div><div><b>Wait for the welcome screen</b> to load (a few seconds on first boot).</div></div>
     <div class="ng-step"><div class="ng-step-n">4</div><div><b>Check it shows Online</b> in the Live Feed's <b>Kiosks</b> card.</div></div>
     <div class="ng-step"><div class="ng-step-n">5</div><div>Stuck? See <a data-ng-link="arena-staff/kiosk-troubleshooting">Troubleshooting the Kiosk</a>.</div></div>
@@ -209,7 +210,7 @@ admin/release option first. Run the same launcher again to bring it back.</p>
 <h3>First-time setup problems</h3>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-triangle-exclamation"></i> The launcher says it couldn't find Chrome or Edge</div><div class="ng-fix-answer">Install Google Chrome (preferred) or Microsoft Edge, then run the launcher again.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-link-slash"></i> The kiosk page won't load</div><div class="ng-fix-answer">The device can't reach the Nova server. Make sure it's on the arena network (not guest Wi-Fi) and the server is running.</div></div>
-<div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-circle-question"></i> It loads but still shows Offline</div><div class="ng-fix-answer">Give it a minute. Still offline? Close it (Alt+F4), re-run the launcher and check the network.</div></div>
+<div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-circle-question"></i> It loads but still shows Offline</div><div class="ng-fix-answer">Give it a minute. Still offline? Restart the PC and check the network.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-rotate-left"></i> Downloaded the wrong kiosk's launcher</div><div class="ng-fix-answer">No harm done. Delete it and download the right card's launcher from Launch Kiosk → Select a Kiosk.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-lock"></i> "This Kiosk Isn't Started"</div><div class="ng-fix-answer">The page was opened without its launcher (typed or bookmarked by hand, or an old shortcut). Download a fresh launcher and run that.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-mobile-screen"></i> "Please Rotate to Portrait"</div><div class="ng-fix-answer">Kiosks run in portrait. Rotate the screen, or change the Windows display orientation to portrait.</div></div>

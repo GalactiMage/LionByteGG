@@ -117,7 +117,7 @@ game-library calls. Both are created on GGLeap's site.</p>
        "Save. The kiosk gets its own ID and appears with live Online/Offline status, plus <b>Unlock</b> and <b>Reload</b> buttons.")}
 <h3>2. Start it on the device</h3>
 <p>Follow {link("arena-staff/starting-a-kiosk", "Starting Up a Kiosk (Step-by-Step)")}: <b>Launch Kiosk → Select a Kiosk →
-Start Watchdog</b>, then run the downloaded launcher on the kiosk device.</p>
+Start Watchdog</b>, then open the downloaded file on the kiosk PC and click <b>Yes</b>. It sets itself up and restarts.</p>
 {tip("To retire a kiosk, remove it in Settings → Arena → Kiosks. Its sign-in history is kept.", "fa-trash-can")}
 """),
 
