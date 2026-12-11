@@ -167,6 +167,7 @@ REM ---------------------------------------------------------------- the watchdo
 # LionByteGG Nova - kiosk watchdog. Nova adds this file to the end of every kiosk launcher (.bat).
 #  - keeps the kiosk locked: no Windows key, no desktop, kiosk screen always open
 #  - turns the PC off at the time set in Nova (Settings > Arena > Kiosks), even if Nova is down
+#  - restarts or turns off the PC when staff press the buttons in Nova's Settings
 #  - plays the start-up show (kiosk_show.cs, also added by Nova) the first time it runs
 # Keep it plain ASCII (symbols come from character codes), and never start a line with a colon.
 $ErrorActionPreference = 'Continue'
@@ -175,17 +176,18 @@ $E = [string][char]27
 $K = @{
   Label = $env:KIOSK_LABEL; Url = $env:KIOSK_URL; Show = $env:KIOSK_DISPLAY; Profile = $env:PROFILE
   Browser = $env:BROWSER; Exe = ([string]$env:BROWSER_EXE -replace '\.exe$', ''); Pc = $env:COMPUTERNAME
-  Key = ''; Base = ''; Id = ''; PlanFile = ''
+  Key = ''; Base = ''; Id = ''; PlanFile = ''; DoneFile = ''
 }
 if ($K.Url -match '[?&]k=([^&]+)') { $K.Key = $Matches[1] }
 if ($K.Show -match '^(https?://[^/]+)/arena/kiosk/([^/?]+)') { $K.Base = $Matches[1]; $K.Id = $Matches[2] }
 $K.PlanFile = '{0}-power-{1}.json' -f $K.Profile, $K.Id      # our own copy of the shutdown times
+$K.DoneFile = '{0}-order-{1}.txt' -f $K.Profile, $K.Id     # the last Restart / Shut down from Nova, so it's never done twice
 
 # Everything the watchdog knows. "Server" = this PC is Nova itself, so it must never be turned off.
 $S = @{
   Started = Get-Date; Nova = $null; Server = ($K.Base -match '^https?://(127\.|localhost|\[)'); Screen = $false
   On = $false; Week = @(-1, -1, -1, -1, -1, -1, -1); Skip = ''; Warn = 60; Offset = [TimeSpan]::Zero
-  Busy = $false; Armed = $null; Ends = $null; EndsFor = $null; Sent = ''
+  Order = $null; LastOrder = ''; Busy = $false; Armed = $null; Ends = $null; EndsFor = $null; Sent = ''
   NextPoll = [DateTime]::MinValue; NextLook = [DateTime]::MinValue; NextKeys = [DateTime]::MinValue
   Log = New-Object System.Collections.ArrayList; Tick = 0; Boot = @(); BootAt = 0
 }
@@ -225,14 +227,14 @@ function Watch-Kiosk {
   $S.Screen = Test-Screen
   if (-not $S.Screen) { Start-Screen; $S.Screen = $true; Add-Log 'Kiosk screen closed, opened it again' }
 }
-function Stop-ThisPC {
-  & "$env:SystemRoot\System32\shutdown.exe" /s /f /t 0 /d p:0:0 2>&1 | Out-Null
+function Stop-ThisPC([string]$how = '/s') {
+  & "$env:SystemRoot\System32\shutdown.exe" $how /f /t 0 /d p:0:0 2>&1 | Out-Null
   return $LASTEXITCODE
 }
 
 # ------------------------------------------------------------------ the shutdown timer
 function Get-Reply([string]$state, [double]$left) {
-  $u = '{0}/api/arena/kiosk/{1}/launcher?v=2&pc={2}&state={3}&left={4}' -f $K.Base, $K.Id, [Uri]::EscapeDataString([string]$K.Pc), $state, [int][Math]::Ceiling($left)
+  $u = '{0}/api/arena/kiosk/{1}/launcher?v=3&pc={2}&state={3}&left={4}' -f $K.Base, $K.Id, [Uri]::EscapeDataString([string]$K.Pc), $state, [int][Math]::Ceiling($left)
   $resp = $null
   try {
     $r = [Net.HttpWebRequest][Net.WebRequest]::Create($u)
@@ -247,6 +249,7 @@ function Save-Plan {
   try { [IO.File]::WriteAllText($K.PlanFile, (@{ on = $S.On; week = $S.Week; skip = $S.Skip } | ConvertTo-Json -Compress)) } catch { }
 }
 function Read-Plan {
+  try { $S.LastOrder = [IO.File]::ReadAllText($K.DoneFile).Trim() } catch { }
   try {
     $p = [IO.File]::ReadAllText($K.PlanFile) | ConvertFrom-Json
     if (@($p.week).Count -eq 7) { $S.On = [bool]$p.on; $S.Week = @($p.week); $S.Skip = [string]$p.skip }
@@ -270,6 +273,18 @@ function Sync-Nova([string]$state, [double]$left) {
   $was = '{0}|{1}|{2}' -f $S.On, ($S.Week -join ','), $S.Skip
   $S.On = [bool]$d.on; $S.Week = @($d.week); $S.Skip = [string]$d.skip
   if ($was -ne ('{0}|{1}|{2}' -f $S.On, ($S.Week -join ','), $S.Skip)) { Save-Plan }
+  Read-Order $d.order
+}
+# Staff pressed Restart or Shut down in Nova's Settings (or called it off).
+function Read-Order($ask) {
+  if ($S.Server -or -not $ask -or -not $ask.id -or $ask.do -notin 'restart', 'shutdown') {
+    if ($S.Order) { $S.Order = $null; Add-Log 'Staff called it off' }
+    return
+  }
+  if ($ask.id -eq $S.LastOrder -or ($S.Order -and $S.Order.Id -eq $ask.id)) { return }
+  $wait = [int]$ask.wait; if ($wait -lt 3 -or $wait -gt 60) { $wait = 15 }
+  $S.Order = @{ Id = [string]$ask.id; Do = [string]$ask.do; Ends = (Get-Date).AddSeconds($wait) }
+  Add-Log $(if ($ask.do -eq 'restart') { 'Staff asked for a restart' } else { 'Staff asked this PC to shut down' })
 }
 # The next shutdown after $now, or the one happening right now. A shutdown missed by 30 minutes
 # (the PC was asleep) is left for the next day.
@@ -420,8 +435,13 @@ function Get-BootRows([int]$lit) {
   Row ('   ' + (Paint Gold ($Full * $fill)) + (Paint Line ($Shade * ($width - $fill)))); Row
   Paint Line ($Box.BL + $Box.H * ($W - 2) + $Box.BR)
 }
-function Get-ByeRows {
-  ''; ''; ''; ''; ''; Get-Logo; ''; ''; ''; Middle ("$E[1m" + (Paint Bright 'G O O D   N I G H T')) $W; ''; Middle (Paint Dim 'This PC is turning off.') $W
+function Get-ByeRows([string]$big = 'G O O D   N I G H T', [string]$small = 'This PC is turning off.') {
+  ''; ''; ''; ''; ''; Get-Logo; ''; ''; ''; Middle ("$E[1m" + (Paint Bright $big)) $W; ''; Middle (Paint Dim $small) $W
+}
+function Get-OrderRows([string]$what, [double]$left) {
+  ''; ''; Get-Logo; ''; ''; ''
+  foreach ($l in (Get-Big ([string][int][Math]::Ceiling($left)) 'Amber')) { Middle $l $W }
+  ''; ''; Middle ("$E[1m" + (Paint Bright $(if ($what -eq 'restart') { 'R E S T A R T I N G' } else { 'S H U T T I N G   D O W N' }))) $W; ''; Middle (Paint Dim 'Staff sent this from Nova.') $W
 }
 function Show-Rows($rows) {
   $cw = 100; $ch = 30
@@ -1162,6 +1182,7 @@ function Step-Watchdog {
   $t = Get-Date
   if ($t -ge $S.NextLook) { Watch-Kiosk; $S.NextLook = (Get-Date).AddSeconds(3) }
   if ($t -ge $S.NextKeys) { Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30) }
+  if ($S.Order) { Step-Order; return }
   $now = (Get-Date) + $S.Offset
   $p = Step-Power $now
   if ($p.State -ne 'off' -and ((Get-Date) -ge $S.NextPoll -or $p.State -ne $S.Sent)) {      # Stop-Kiosk reports 'off' itself
@@ -1169,10 +1190,36 @@ function Step-Watchdog {
     $now = (Get-Date) + $S.Offset
     $p = Step-Power $now
     $soon = $p.At -and [Math]::Abs(($p.At - $now).TotalSeconds) -lt 130
-    $S.NextPoll = (Get-Date).AddSeconds($(if ($soon -or $p.State -in 'hold', 'count') { 2 } else { 10 }))
+    $S.NextPoll = (Get-Date).AddSeconds($(if ($soon -or $p.State -in 'hold', 'count') { 2 } else { 5 }))
+    if ($S.Order) { Step-Order; return }
   }
   if ($p.State -eq 'off') { Stop-Kiosk; return }
   Show-Rows (Get-Rows $p $now (Get-Height))
+}
+# A Restart / Shut down from Nova: count down where the student can see it, then do it.
+function Step-Order {
+  $left = ($S.Order.Ends - (Get-Date)).TotalSeconds
+  if ($left -le 0) { Complete-Order; return }
+  if ((Get-Date) -ge $S.NextPoll -or $S.Sent -ne 'order') {
+    Sync-Nova 'order' $left
+    $S.NextPoll = (Get-Date).AddSeconds(1.5)
+    if (-not $S.Order) { return }
+  }
+  Show-Rows (Get-OrderRows $S.Order.Do $left)
+}
+function Complete-Order {
+  Sync-Nova 'order' 0                                  # one last look: staff may have just called it off
+  if (-not $S.Order -or $S.Server) { $S.Order = $null; return }
+  $what = $S.Order.Do; $S.LastOrder = $S.Order.Id; $S.Order = $null
+  try { [IO.File]::WriteAllText($K.DoneFile, $S.LastOrder) } catch { }
+  Sync-Nova 'going' 0
+  Add-Log $(if ($what -eq 'restart') { 'Restarting' } else { 'Shutting down' })
+  for ($i = 0; $i -lt 12; $i++) { Show-Rows $(if ($what -eq 'restart') { Get-ByeRows 'B E   R I G H T   B A C K' 'This PC is restarting.' } else { Get-ByeRows 'S E E   Y A' }); Start-Sleep -Milliseconds 300 }
+  $code = Stop-ThisPC $(if ($what -eq 'restart') { '/r' } else { '/s' })
+  Start-Sleep -Seconds 60
+  Add-Log "Windows would not $(if ($what -eq 'restart') { 'restart' } else { 'shut down' }) (code $code)"
+  Sync-Nova 'failed' 0
+  $S.NextPoll = (Get-Date).AddSeconds(60)
 }
 function Stop-Kiosk {
   # One last look: staff may have just said "keep it on", or a student may have just started.

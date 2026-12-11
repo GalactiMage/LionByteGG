@@ -221,6 +221,11 @@
 .sh-kio-ps i { margin-top:2px; flex:none; }
 .sh-kio-ps.ok { color:#6ee7b7; } .sh-kio-ps.warn { color:#fbbf24; } .sh-kio-ps.bad { color:#f2877f; }
 .sh-kio-ps button { margin-left:auto; flex:none; }
+.sh-kio-pc { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; }
+.sh-kio-pc > span { font-size:12.5px; font-weight:600; color:var(--sh-t1); }
+.sh-kio-pc > span i { color:#CFB991; margin-right:7px; width:14px; text-align:center; }
+.sh-kio-pc > div { display:flex; gap:6px; flex-wrap:wrap; }
+.sh-kio-ps.ok > i.fa-circle { font-size:7px; margin-top:6px; }
 
 /* announcement preview */
 .sh-annpv { width:100%; border:1px solid; border-radius:10px; overflow:hidden; white-space:nowrap; padding:11px 0; font-weight:700; font-size:14px; letter-spacing:.02em; }
@@ -576,7 +581,7 @@ const PAGES = [
             NUM('closing_soon_minutes', '"Closing soon" warning', 'How long before close the kiosk shows a closing-soon notice. 0 = off.', 0, 120, 'min') ] } ] },
     { id: 'arena-kiosks', group: 'arena', icon: 'fa-display', title: 'Kiosks', desc: 'Each check-in kiosk, its room and type, and the staff unlock PIN.', view: 'arena_view', stores: ['arena'],
       cards: [
-        { title: 'Kiosks', icon: 'fa-display', store: 'arena', fields: [ { k: 'kiosks', type: 'kiosks', label: 'Kiosks', desc: '', keywords: 'kiosk room label pc console enabled bypass add remove shutdown shut down turn off power timer night' } ], noRow: true },
+        { title: 'Kiosks', icon: 'fa-display', store: 'arena', fields: [ { k: 'kiosks', type: 'kiosks', label: 'Kiosks', desc: '', keywords: 'kiosk restart reboot shut down shutdown power room label pc console enabled bypass add remove shutdown shut down turn off power timer night' } ], noRow: true },
         { title: 'Staff unlock', icon: 'fa-lock', store: 'arena', fields: [
             TXT('staff_passcode', 'Staff passcode', 'The PIN staff type to unlock a kiosk. 4–12 digits.', { secret: true, pattern: /^\d{4,12}$/, patternMsg: '4–12 digits' }),
             NUM('max_attempts', 'Failed attempts before lockout', 'Wrong entries in a row before a kiosk locks and needs staff.', 1, 20, 'tries') ] },
@@ -1288,6 +1293,11 @@ const WIDGETS = {
                 ${p.on ? `<div class="sh-kio-pw"><div><label class="f">Time</label><input type="time" data-p="${esc(id)}" data-x="time" value="${esc(p.time)}" ${dis}></div>
                 <div><label class="f">Days</label><div class="sh-kio-days">${DAYS.map((d, j) => `<button type="button" class="${p.days.includes(j) ? 'on' : ''}" data-pd="${j}" data-p="${esc(id)}" title="${d}" aria-pressed="${p.days.includes(j)}" ${dis}>${d[0]}</button>`).join('')}</div></div></div>
                 <div class="sh-kio-ps" data-kps="${esc(id)}"></div>` : ''}</div>`; };
+        // Restart / Shut down that kiosk's PC. Also done by the launcher.
+        const pcBox = id => `<div class="sh-kio-p"><div class="sh-kio-pc"><span><i class="fas fa-computer"></i>This kiosk's PC</span>${c.ro ? '' : `<div>
+                <button class="sh-btn sm" type="button" data-kpc="restart" data-kid="${esc(id)}" disabled><i class="fas fa-rotate-right"></i> Restart</button>
+                <button class="sh-btn sm danger" type="button" data-kpc="shutdown" data-kid="${esc(id)}" disabled><i class="fas fa-power-off"></i> Shut down</button></div>`}</div>
+                <div class="sh-kio-ps" data-kpcs="${esc(id)}"></div></div>`;
         const draw = () => { const v = c.get() || {}; const ids = Object.keys(v);
             el.innerHTML = `<div class="sh-kiosks">${ids.map(id => { const k = v[id];
                 return `<div class="sh-kio"><div class="sh-kio-h"><div class="ic"><i class="fas ${k.type === 'pc' ? 'fa-desktop' : 'fa-gamepad'}"></i></div><div style="min-width:0"><b>${esc(k.label || id)}</b><code>${esc(id)}</code></div>
@@ -1300,8 +1310,8 @@ const WIDGETS = {
                     <div><label>Room</label><input type="text" data-k="${esc(id)}" data-x="room" value="${esc(k.room || '')}" maxlength="60" ${c.ro ? 'disabled' : ''}></div>
                     <div class="full"><label>Type</label><select data-k="${esc(id)}" data-x="type" ${c.ro ? 'disabled' : ''}><option value="pc" ${k.type === 'pc' ? 'selected' : ''}>PC room (station picker)</option><option value="console" ${k.type !== 'pc' ? 'selected' : ''}>Standard room (visiting / play)</option></select></div></div>
                     <div class="sh-kio-t"><span>Accept sign-ins</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="enabled" ${k.enabled !== false ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div>
-                    <div class="sh-kio-t" style="border:none;margin-top:0"><span>Bypass hours (force open)</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="bypass" ${k.bypass ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div>${k.demo ? '' : powerBox(id, k)}</div>`; }).join('')}</div>
-                <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${c.ro ? '' : '<button class="sh-btn" data-add><i class="fas fa-plus"></i> Add kiosk</button>'}<button class="sh-btn" data-kact="reload" data-kid="all"><i class="fas fa-rotate"></i> Reload all kiosks</button><button class="sh-btn" data-kact="unlock" data-kid="all"><i class="fas fa-unlock"></i> Unlock all kiosks</button></div>`;
+                    <div class="sh-kio-t" style="border:none;margin-top:0"><span>Bypass hours (force open)</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="bypass" ${k.bypass ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div>${k.demo ? '' : pcBox(id) + powerBox(id, k)}</div>`; }).join('')}</div>
+                <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${c.ro ? '' : '<button class="sh-btn" data-add><i class="fas fa-plus"></i> Add kiosk</button>'}<button class="sh-btn" data-kact="reload" data-kid="all"><i class="fas fa-rotate"></i> Reload all kiosks</button><button class="sh-btn" data-kact="unlock" data-kid="all"><i class="fas fa-unlock"></i> Unlock all kiosks</button>${c.ro ? '' : `<button class="sh-btn" type="button" data-kpc="restart" data-kid="all"><i class="fas fa-rotate-right"></i> Restart all PCs</button><button class="sh-btn danger" type="button" data-kpc="shutdown" data-kid="all"><i class="fas fa-power-off"></i> Shut down all PCs</button>`}</div>`;
             $$('[data-kact]', el).forEach(b => b.addEventListener('click', async () => {
                 b.disabled = true;
                 const d = await api('/api/arena/kiosk/' + encodeURIComponent(b.dataset.kid) + '/' + b.dataset.kact, { method: 'POST' });
@@ -1618,6 +1628,7 @@ function repaintRoles(){ const r = $$('.sh-row[data-fk]', $('#sh-main')).find(x 
 /* ───────────── Live tools (no more switching to Arena Manager) ───────────── */
 function paintKioskLive(){
     const live = EXTRA.kioskLive || {};
+    paintKioskPcs();
     $$('[data-kst]').forEach(b => {
         const k = live[b.dataset.kst];
         if (!k) { b.className = 'sh-live'; b.innerHTML = '<i class="fas fa-circle"></i> unknown'; return; }
@@ -1638,9 +1649,58 @@ function paintKioskLive(){
         if (w.live) return w.skip ? box('ok', 'fa-mug-hot', 'Staying on ' + (w.today ? 'tonight.' : 'on ' + esc(w.day) + '.'), skipBtn(id, false))
             : box('ok', 'fa-circle-check', w.in == null ? 'Ready.' : 'Turns off ' + (w.today ? 'today' : esc(w.day || '')) + ' at ' + esc(w.time) + '.', w.today ? skipBtn(id, true) : '');
         if (w.turned_off) return box('', 'fa-moon', 'Turned itself off for the night.');
+        if (w.went) return box('', 'fa-circle-notch', w.went.do === 'restart' ? 'That PC is restarting.' : 'That PC was shut down.');
         box('warn', 'fa-triangle-exclamation', 'Not ready: that PC is off, or still has the old launcher. On that PC, open Nova, click <b>Launch Kiosk</b> and run the new file.');
     });
 }
+// Restart / Shut down: can that kiosk's PC be reached, and what is it doing?
+let KPC_TIMER = null;
+function kpcState(id){
+    const k = (EXTRA.kioskLive || {})[id], w = k && k.power;
+    if (!w) return { txt: 'Checking the PC…', icon: 'fa-circle-notch' };
+    const o = w.order, again = o && o.do === 'restart', stop = `<button class="sh-btn sm" type="button" data-kpc="cancel" data-kid="${esc(id)}">Cancel</button>`;
+    if (w.server) return { txt: 'Running on the Nova server, so it can\'t be restarted or shut down from here.', icon: 'fa-server' };
+    if (o && o.state === 'sent') return { cls: 'warn', icon: 'fa-paper-plane', txt: again ? 'Restart sent. Waiting for the PC…' : 'Shutdown sent. Waiting for the PC…', btn: stop, busy: true };
+    if (o && o.state === 'count') return { cls: 'warn', icon: 'fa-hourglass-half', txt: (again ? 'Restarting in ' : 'Shutting down in ') + Math.ceil(o.left) + ' s…', btn: stop, busy: true };
+    if (o) return { cls: 'warn', icon: 'fa-rotate-right', txt: again ? 'Restarting now…' : 'Shutting down now…', busy: true };
+    if (w.state === 'failed') return { cls: 'bad', icon: 'fa-triangle-exclamation', txt: 'Windows on that PC refused. Try again, or restart it in person.', can: true };
+    if (!w.live && w.went) return w.went.do === 'shutdown' ? { icon: 'fa-power-off', txt: 'Shut down. Press its power button to turn it back on.' }
+        : w.went.ago < 240 ? { cls: 'warn', icon: 'fa-rotate-right', txt: 'Restarting. It\'s usually back in a minute or two.', busy: true }
+        : { cls: 'bad', icon: 'fa-triangle-exclamation', txt: 'It hasn\'t come back since the restart. Check on it in person.' };
+    if (!w.live) return { icon: 'fa-plug-circle-xmark', txt: 'Can\'t reach this PC. It\'s off, or its launcher isn\'t running.' };
+    if (w.old) return { cls: 'warn', icon: 'fa-download', txt: 'Needs the new launcher first. On that PC, open Nova, click Launch Kiosk and run the new file.' };
+    return { cls: 'ok', icon: 'fa-circle', txt: w.busy ? 'Connected. A student is using it right now.' : 'Connected.', can: true, student: w.busy };
+}
+function paintKioskPcs(){
+    let soon = false;
+    $$('[data-kpcs]').forEach(b => {
+        const s = kpcState(b.dataset.kpcs), h = `<i class="fas ${s.icon}"></i><span>${s.txt}</span>${s.btn || ''}`;
+        if (b._h !== s.cls + h) { b._h = s.cls + h; b.className = 'sh-kio-ps ' + (s.cls || ''); b.innerHTML = h; }
+        $$('.sh-kio-pc [data-kpc]', b.parentElement).forEach(x => x.disabled = !s.can);
+        if (s.busy) soon = true;
+    });
+    clearTimeout(KPC_TIMER);                     // follow along closely while one is on its way
+    if (soon && CUR === 'arena-kiosks') KPC_TIMER = setTimeout(() => { if (!document.hidden) POLLS['arena-kiosks'](); else paintKioskPcs(); }, 1500);
+}
+document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-kpc]'); if (!b || b.disabled) return;
+    const id = b.dataset.kid, what = b.dataset.kpc, all = id === 'all', again = what === 'restart';
+    const send = async () => {
+        b.disabled = true;
+        const d = await api('/api/arena/kiosk/' + encodeURIComponent(id) + '/pc', { method: 'POST', body: { do: what } });
+        b.disabled = false;
+        if (!okRes(d)) toast(d.error || 'Failed', 'error');
+        else if (what === 'cancel') toast('Called off.', 'success');
+        else toast((again ? 'Restart sent to ' : 'Shutdown sent to ') + d.sent.join(', ') + '.' + ((d.problems || []).length ? ' Not sent: ' + d.problems.join(' ') : ''), (d.problems || []).length ? 'warning' : 'success');
+        POLLS['arena-kiosks']();
+    };
+    if (what === 'cancel') return send();
+    const name = all ? 'all the kiosk PCs' : (((ST.arena && ST.arena.cur.kiosks) || {})[id] || {}).label || id;
+    const using = all ? $$('[data-kpcs]').some(x => kpcState(x.dataset.kpcs).student) : kpcState(id).student;
+    confirmBox((again ? 'Restart ' : 'Shut down ') + name + '?', (using ? 'A student is using ' + (all ? 'one of them' : 'it') + ' right now and will lose their place. ' : '')
+        + (again ? 'The kiosk counts down for 15 seconds, then restarts. It\'s usually back in a minute or two.' : 'The kiosk counts down for 15 seconds, then turns off. Someone has to press ' + (all ? 'each' : 'the') + ' power button to turn it back on.'),
+        again ? 'Restart' : 'Shut down', send, true);
+});
 function skipBtn(id, on){ return `<button class="sh-btn sm" type="button" data-skip="${esc(id)}" data-on="${on ? 1 : 0}">${on ? 'Keep on tonight' : 'Undo'}</button>`; }
 document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-skip]'); if (!b) return;
@@ -1653,7 +1713,7 @@ document.addEventListener('click', async e => {
     paintKioskLive();
 });
 const POLLS = {
-    'arena-kiosks': async () => { const d = await api('/api/arena/stats').catch(() => ({})); if (d && d.kiosks) { EXTRA.kioskLive = {}; d.kiosks.forEach(k => EXTRA.kioskLive[k.id] = k); paintKioskLive(); } },
+    'arena-kiosks': async () => { const d = await api('/api/arena/stats?t=' + Date.now()).catch(() => ({})); if (d && d.kiosks) { EXTRA.kioskLive = {}; d.kiosks.forEach(k => EXTRA.kioskLive[k.id] = k); paintKioskLive(); } },
     'arena-pcs': () => CUSTOM.pclive_refresh && CUSTOM.pclive_refresh(),
     'arena-security': () => CUSTOM.flags_refresh && CUSTOM.flags_refresh(),
     'overview': () => CUSTOM.overview_refresh && CUSTOM.overview_refresh(),
