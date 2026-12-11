@@ -1186,6 +1186,61 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
 .sched-badge.live { background:rgba(47,182,124,.16); color:#5fd39f; }
 .sched-badge.live::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:#2fb67c; margin-right:6px; vertical-align:middle; }
 .sched-badge.past { background:rgba(255,255,255,.06); color:var(--text-muted); }
+/* ─── Schedules strip: every schedule, one click from anywhere ─── */
+.ss-wrap { margin-bottom:16px; border:1px solid var(--border); border-radius:16px; background:var(--surface); padding:14px 16px 16px; }
+.ss-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.ss-head h3 { margin:0; font-size:15px; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:9px; }
+.ss-head h3 i { color:var(--text-muted); font-size:13px; }
+.ss-head small { font-size:12.5px; color:var(--text-muted); }
+.ss-head .sp { flex:1; }
+.ss-head .sx-btn { height:32px; font-size:12px; }
+.ss-row { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(250px, 270px); gap:12px; overflow-x:auto; padding-bottom:4px; scrollbar-width:thin; }
+.ss-card { --c:#5fd39f; position:relative; display:flex; flex-direction:column; gap:7px; min-height:196px; padding:13px 14px 12px; border:1px solid var(--border); border-radius:14px; background:var(--background-secondary, rgba(255,255,255,.02)); cursor:pointer; transition:border-color .15s, transform .15s, background .15s; }
+.ss-card::before { content:''; position:absolute; left:14px; right:14px; top:-1px; height:2px; border-radius:0 0 2px 2px; background:var(--c); opacity:.85; }
+.ss-card:hover { border-color:color-mix(in srgb, var(--c) 45%, var(--border)); background:var(--surface-hover); transform:translateY(-1px); }
+.ss-card.st-draft, .ss-card.st-old { --c:#f0c06a; }
+.ss-card.st-up { --c:#8fb6fa; }
+.ss-card.st-past { --c:#6b7080; opacity:.72; }
+.ss-top { display:flex; align-items:center; gap:8px; }
+.ss-chip { display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:20px; font-size:10.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--c); background:color-mix(in srgb, var(--c) 14%, transparent); }
+.ss-card.st-live .ss-chip::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--c); box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+.ss-dates { margin-left:auto; font-size:12px; color:var(--text-muted); white-space:nowrap; }
+.ss-name { font-size:14.5px; font-weight:700; color:var(--text-primary); line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.ss-meta { font-size:12px; color:var(--text-secondary); }
+.ss-team { display:flex; min-height:26px; }
+.ss-team .sx-av { width:26px; height:26px; font-size:11px; margin-right:-6px; border:2px solid var(--surface); }
+.ss-check { display:flex; align-items:center; gap:7px; font-size:12px; font-weight:600; color:#5fd39f; }
+.ss-check.warn { color:#f0c06a; } .ss-check.bad { color:#f2877f; } .ss-check.none { color:var(--text-muted); font-weight:500; }
+.ss-check span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ss-acts { display:flex; gap:8px; margin-top:auto; padding-top:4px; }
+.ss-acts > * { flex:1; justify-content:center; height:34px; }
+.ss-acts .ls-btn { display:inline-flex; align-items:center; gap:7px; }
+.ss-new { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:196px; border:1.5px dashed var(--border-light, var(--border)); border-radius:14px; color:var(--text-secondary); cursor:pointer; background:none; font:600 13px 'Inter',sans-serif; }
+.ss-new i { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; font-size:15px; color:#f0c06a; background:rgba(224,161,58,.12); }
+.ss-new:hover { border-color:rgba(224,161,58,.55); color:var(--text-primary); }
+.ss-empty { padding:18px 4px; color:var(--text-muted); font-size:13px; }
+/* builder: switch to another schedule without going back */
+.sb-sw-wrap { position:relative; }
+.sb-sw { height:30px; padding:0 10px; border-radius:9px; border:1px solid var(--border); background:var(--surface-light, var(--surface)); color:var(--text-secondary); font:600 12px 'Inter',sans-serif; cursor:pointer; display:inline-flex; align-items:center; gap:7px; }
+.sb-sw:hover { color:var(--text-primary); border-color:var(--border-light); }
+.sb-swm { display:none; position:absolute; left:0; top:calc(100% + 6px); z-index:45; width:340px; max-height:420px; overflow:auto; padding:6px; border-radius:12px; border:1px solid var(--border-light); background:var(--surface-light); box-shadow:0 18px 40px -12px rgba(0,0,0,.7); }
+.sb-swm.open { display:block; }
+.sb-swm .swl { padding:8px 10px 4px; font-size:10.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted); }
+.sb-swm button { --c:#5fd39f; width:100%; display:flex; gap:10px; align-items:center; padding:8px 10px; border:0; border-radius:8px; background:none; color:var(--text-primary); cursor:pointer; text-align:left; font-family:'Inter',sans-serif; }
+.sb-swm button:hover { background:var(--surface-hover); }
+.sb-swm button.cur { background:rgba(224,161,58,.08); }
+.sb-swm button .d { width:8px; height:8px; border-radius:50%; background:var(--c); flex-shrink:0; }
+.sb-swm button.st-draft, .sb-swm button.st-old { --c:#f0c06a; } .sb-swm button.st-up { --c:#8fb6fa; } .sb-swm button.st-past { --c:#6b7080; }
+.sb-swm button b { display:block; font-size:13px; font-weight:600; }
+.sb-swm button small { display:block; font-size:11.5px; color:var(--text-muted); margin-top:1px; }
+.sb-swm button .ck { margin-left:auto; color:#f0c06a; font-size:12px; }
+.sp-note { padding:4px 8px 10px; font-size:12px; color:var(--text-muted); line-height:1.45; }
+.sp-row { display:flex; align-items:center; gap:6px; }
+.sp-row .sp-item { flex:1; min-width:0; }
+.sp-fix { flex-shrink:0; height:28px; padding:0 10px; border-radius:8px; border:1px solid rgba(224,161,58,.45); background:rgba(224,161,58,.1); color:#f0c06a; font:600 11.5px 'Inter',sans-serif; cursor:pointer; white-space:nowrap; }
+.sp-fix:hover { background:rgba(224,161,58,.18); }
+.pub-ok { display:flex; gap:10px; align-items:center; padding:10px 12px; border-radius:10px; font-size:13px; color:#5fd39f; background:rgba(47,182,124,.1); border:1px solid rgba(47,182,124,.3); }
+@media (max-width:700px) { .ss-row { grid-auto-columns:minmax(230px, 82vw); } .sb-swm { width:min(340px, 90vw); } }
 @media (max-width:1100px) {
   .sl-row { grid-template-columns:minmax(200px,2fr) minmax(120px,1fr) 70px 110px 110px; }
   .sl-row > :nth-child(4), .sl-row > :nth-child(5) { display:none; }
@@ -1499,6 +1554,7 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
 
 <!-- ═══════════════════ OVERVIEW ═══════════════════ -->
 <div class="ls-panel" id="panel-overview">
+    <div class="ss-wrap" id="ssOverview"></div>
     <div class="ov-grid">
         <div class="ov-col">
             <section class="ov-card"><div class="ov-h"><h3><i class="fas fa-signal"></i> On shift now</h3><span class="r" id="ovNowCount"></span></div><div class="ov-b" id="ovNow"><div class="ov-empty"><i class="fas fa-circle-notch fa-spin"></i>Loading…</div></div></section>
@@ -1525,6 +1581,7 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
         <button type="button" class="sx-btn" onclick="openKeysModal()" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
         {% if has_perm('schedules.manage') %}<button type="button" class="ls-btn ls-btn-primary ls-btn-sm" onclick="newSchedForView()" title="New schedule (N)"><i class="fas fa-plus"></i> New schedule</button>{% endif %}
     </div>
+    <div class="ss-wrap" id="ssCal"></div>
     <div id="weekView"><div id="wvNote"></div><div id="wvGrid"><div class="sk-grid"><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk h"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div></div>
     <div class="cal-wrapper" id="monthView">
         <div class="cal-main">
@@ -1583,7 +1640,7 @@ kbd { font:600 11px 'Inter',sans-serif; padding:1px 6px; border-radius:5px; bord
         <div class="sb-top">
             <button type="button" class="sx-btn sb-back" onclick="closeSchedEditor()" title="Back to all schedules" aria-label="Back to all schedules"><i class="fas fa-arrow-left"></i></button>
             <div class="sb-title">
-                <div class="sb-name-row"><input type="text" class="sb-name" id="edName" placeholder="Schedule name" aria-label="Schedule name"><span id="edBannerBadge"></span><span class="sb-dirty" id="sbDirty" hidden><i class="fas fa-circle"></i> Unsaved changes</span></div>
+                <div class="sb-name-row"><input type="text" class="sb-name" id="edName" placeholder="Schedule name" aria-label="Schedule name"><span id="edBannerBadge"></span><span class="sb-sw-wrap"><button type="button" class="sb-sw" onclick="toggleSbSwitch(event)" title="Open another schedule"><i class="fas fa-layer-group"></i> Switch schedule <i class="fas fa-chevron-down" style="font-size:10px"></i></button><div class="sb-swm" id="sbSwMenu"></div></span><span class="sb-dirty" id="sbDirty" hidden><i class="fas fa-circle"></i> Unsaved changes</span></div>
                 <div class="sb-dates"><i class="fas fa-calendar-week"></i><input type="date" id="edStart" aria-label="Start date"><span>to</span><input type="date" id="edEnd" aria-label="End date"></div>
             </div>
             <div class="sb-kpis" id="sbKpis"></div>
@@ -2540,6 +2597,7 @@ async function loadOverview(quiet) {
 }
 window.addEventListener('ls:team', e => { _ov.team = e.detail; if (document.getElementById('panel-overview').classList.contains('active')) renderOverview(); });
 function renderOverview() {
+    renderShelves();
     const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
     const pub = sh => ((schedules[sh._schedIdx] || {}).status || 'published') !== 'draft';
     const wById = {}; workers.forEach(w => { wById[String(w.id || w.discord_id)] = w; });
@@ -2710,6 +2768,7 @@ async function loadSchedules() {
         schedules = d.schedules || [];
         buildShiftsByDate();
         populateSchedFilter();
+        renderShelves();
     } catch(e) { console.error(e); }
 }
 async function loadOffersAndTrades() {
@@ -2850,7 +2909,7 @@ function calNav(dir) {
     if (calView === 'week') { wvStart = new Date(wvStart.getFullYear(), wvStart.getMonth(), wvStart.getDate() + 7 * dir); renderCalendar(); }
     else navMonth(dir);
 }
-function renderCalendar() { _applyCalView(); if (calView === 'week') renderWeekView(); else { const lg = document.getElementById('wvLegend'); if (lg) lg.innerHTML = ''; _renderMonth(); } }
+function renderCalendar() { renderShelves(); _applyCalView(); if (calView === 'week') renderWeekView(); else { const lg = document.getElementById('wvLegend'); if (lg) lg.innerHTML = ''; _renderMonth(); } }
 function renderWeekView() {
     const box = document.getElementById('wvGrid'); if (!box) return;
     _wvBind();
@@ -3129,6 +3188,104 @@ function renderSchedCards() {
             <span class="sl-act">${acts}</span>
         </div>`;
     }).join('') + '</div>';
+}
+
+/* ═══ SCHEDULES STRIP (Overview + Schedule tab) and the builder's "Switch schedule" ═══ */
+let _ssPast = false;
+const _SS_LBL = { live: 'Live now', up: 'Upcoming', draft: 'Draft', old: 'Old draft', past: 'Past' };
+function _schedState(s) {
+    const past = !!s.end_date && s.end_date < todayStr;
+    if ((s.status || 'published') === 'draft') return past ? 'old' : 'draft';
+    if (s.start_date && s.start_date <= todayStr && todayStr <= (s.end_date || s.start_date)) return 'live';
+    return past ? 'past' : 'up';
+}
+// What a schedule still needs, in plain words. Only a missing shift type stops it from being published.
+function _schedCheck(s) {
+    const sh = s.shifts || [], lim = _maxHrs(), c = { type: 0, dbl: 0, long: 0, over: 0, open: 0 }, wk = {};
+    sh.forEach((x, n) => {
+        if (!x.type) c.type++;
+        if (_shiftHrs(x) > 10) c.long++;
+        if (!x.worker_id) { c.open++; return; }
+        const k = x.worker_id + '|' + _weekOf(x.date); wk[k] = (wk[k] || 0) + _shiftHrs(x);
+        sh.slice(n + 1).forEach(o => { if (o.date === x.date && String(o.worker_id || '') === String(x.worker_id) && _mins(o.start) < _end(x) && _mins(x.start) < _end(o)) c.dbl++; });
+    });
+    c.over = Object.values(wk).filter(h => h > lim).length;
+    const pl = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    c.words = [c.type && pl(c.type, 'shift needs a shift type', 'shifts need a shift type'), c.dbl && pl(c.dbl, 'double-booking', 'double-bookings'),
+               c.long && pl(c.long, 'shift is over 10 hours', 'shifts are over 10 hours'), c.over && pl(c.over, 'person is', 'people are') + ` over ${lim}h`,
+               c.open && pl(c.open, 'open shift', 'open shifts')].filter(Boolean);
+    c.bad = c.type + c.dbl + c.long + c.over;
+    return c;
+}
+function _ssOrder(withPast) {
+    const rank = { live: 0, draft: 1, up: 1, old: 2, past: 3 };
+    return schedules.map((s, i) => ({ s, i, st: _schedState(s) })).filter(x => withPast || (x.st !== 'past' && x.st !== 'old'))
+        .sort((a, b) => rank[a.st] - rank[b.st] || (a.st === 'past' || a.st === 'old' ? (b.s.start_date || '').localeCompare(a.s.start_date || '') : (a.s.start_date || '').localeCompare(b.s.start_date || '')));
+}
+function _ssCard(x) {
+    const s = x.s, i = x.i, sh = s.shifts || [], st = x.st, c = _schedCheck(s);
+    const ppl = [...new Set(sh.filter(y => y.worker_id).map(y => String(y.worker_id)))];
+    const hrs = sh.reduce((a, y) => a + _shiftHrs(y), 0);
+    const stack = ppl.slice(0, 6).map(id => { const w = workers.find(y => _wkey(y) === id) || {}; return _avatar({ id, name: w.name || (sh.find(y => String(y.worker_id) === id) || {}).worker_name || '?', av: w.avatar_url || '' }); }).join('')
+        + (ppl.length > 6 ? `<span class="sx-av more">+${ppl.length - 6}</span>` : '');
+    const ready = st === 'draft' || st === 'old';
+    const chk = !sh.length ? '<div class="ss-check none"><i class="fas fa-circle-info"></i><span>No shifts yet</span></div>'
+        : c.words.length ? `<div class="ss-check ${c.bad ? 'bad' : 'warn'}" title="${escAttr(c.words.join(' · ') + (c.type ? '' : '. None of this stops you from publishing.'))}"><i class="fas fa-${c.bad ? 'circle-exclamation' : 'triangle-exclamation'}"></i><span>${esc(c.words[0])}${c.words.length > 1 ? ` · +${c.words.length - 1} more` : ''}</span></div>`
+        : `<div class="ss-check"><i class="fas fa-circle-check"></i><span>${ready ? 'Ready to publish' : 'All good'}</span></div>`;
+    const go = CAN_MANAGE ? (ready ? `<button type="button" class="ls-btn ls-btn-success ls-btn-sm" onclick="event.stopPropagation();ssPublish(${i})"><i class="fas fa-paper-plane"></i> Publish</button>`
+                                   : st !== 'past' ? `<button type="button" class="sx-btn" onclick="event.stopPropagation();ssPublish(${i})" title="Post it in Discord again"><i class="fas fa-bullhorn"></i> Announce</button>` : '') : '';
+    return `<div class="ss-card st-${st}" onclick="ssOpen(${i})" title="Open ${escAttr(s.name || 'this schedule')}">
+        <div class="ss-top"><span class="ss-chip">${_SS_LBL[st]}</span><span class="ss-dates">${esc(_rangeLabel(s.start_date, s.end_date).replace(/, \d{4}/g, ''))}</span></div>
+        <b class="ss-name">${esc(s.name || 'Untitled')}</b>
+        <div class="ss-meta">${sh.length} shift${sh.length === 1 ? '' : 's'} · ${_fh(hrs)} · ${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</div>
+        <div class="ss-team">${stack}</div>
+        ${chk}
+        <div class="ss-acts"><button type="button" class="sx-btn" onclick="event.stopPropagation();ssOpen(${i})"><i class="fas fa-${CAN_MANAGE ? 'pen' : 'eye'}"></i> ${CAN_MANAGE ? 'Edit' : 'View'}</button>${go}</div>
+    </div>`;
+}
+function renderShelves() {
+    ['ssOverview', 'ssCal'].forEach(id => {
+        const box = document.getElementById(id); if (!box) return;
+        const list = _ssOrder(_ssPast), nPast = schedules.length - _ssOrder(false).length;
+        const head = `<div class="ss-head"><h3><i class="fas fa-layer-group"></i> Schedules</h3><small>${schedules.length ? 'Click one to open it' : ''}</small><span class="sp"></span>`
+            + (nPast ? `<button type="button" class="sx-btn${_ssPast ? ' on' : ''}" onclick="toggleSsPast()"><i class="fas fa-clock-rotate-left"></i> ${_ssPast ? 'Hide' : 'Show'} past (${nPast})</button>` : '')
+            + `<button type="button" class="sx-btn" onclick="switchTab('schedules');closeSchedEditor()"><i class="fas fa-list"></i> List</button></div>`;
+        const body = list.map(_ssCard).join('') + (CAN_MANAGE ? '<button type="button" class="ss-new" onclick="ssNew()"><i class="fas fa-plus"></i>New schedule</button>' : '');
+        box.innerHTML = head + (body ? `<div class="ss-row">${body}</div>` : '<div class="ss-empty">No schedules yet.</div>');
+    });
+}
+function toggleSsPast() { _ssPast = !_ssPast; renderShelves(); }
+function ssOpen(i) { return goToSchedEditor(i); }
+function ssNew() { switchTab('schedules'); openSchedEditor(null); }
+// Publish (or announce again) straight from the strip: opens it with the review box already up.
+function ssPublish(i) { if (goToSchedEditor(i) === false) return; setTimeout(openPublishModal, 60); }
+function toggleSbSwitch(e) {
+    if (e) e.stopPropagation();
+    const m = document.getElementById('sbSwMenu'); if (!m) return;
+    if (m.classList.contains('open')) { m.classList.remove('open'); return; }
+    const all = _ssOrder(true), grp = { live: 'Now', draft: 'Drafts and upcoming', up: 'Drafts and upcoming', old: 'Past', past: 'Past' };
+    let last = '', h = '';
+    all.forEach(x => {
+        if (grp[x.st] !== last) { last = grp[x.st]; h += `<div class="swl">${last}</div>`; }
+        h += `<button type="button" class="st-${x.st}${x.i === editorIndex ? ' cur' : ''}" onclick="sbSwitchTo(${x.i})"><span class="d"></span><span style="min-width:0"><b>${esc(x.s.name || 'Untitled')}</b><small>${_SS_LBL[x.st]} · ${esc(_rangeLabel(x.s.start_date, x.s.end_date))} · ${(x.s.shifts || []).length} shifts</small></span>${x.i === editorIndex ? '<i class="fas fa-check ck"></i>' : ''}</button>`;
+    });
+    if (CAN_MANAGE) h += '<div class="swl"></div><button type="button" onclick="sbSwitchTo(null)"><i class="fas fa-plus" style="color:#f0c06a;width:8px"></i><span><b>New schedule</b></span></button>';
+    m.innerHTML = h; m.classList.add('open');
+}
+function sbSwitchTo(i) { document.getElementById('sbSwMenu').classList.remove('open'); if (i === null) { if (editorIndex !== null || _sbIsDirty()) openSchedEditor(null); return; } openSchedEditor(i); }
+document.addEventListener('click', e => { if (!e.target.closest('.sb-sw-wrap')) { const m = document.getElementById('sbSwMenu'); if (m) m.classList.remove('open'); } });
+// A shift over 10 hours that starts in the morning is nearly always AM picked instead of PM.
+function _pmFix(s) {
+    const a = _mins(s.start); if (_shiftHrs(s) <= 10 || a >= 720 || a + 720 >= _end(s)) return null;
+    const t = `${String(Math.floor((a + 720) / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+    return { start: t, label: 'Make it ' + fmtTimeShort(t) };
+}
+function fixProblem(n) {
+    const p = _sbProbCache[n]; if (!p || !p.fix) return;
+    const s = editorShifts[p.dk] && editorShifts[p.dk][p.i]; if (!s) return;
+    const was = `${fmtTimeShort(s.start)} – ${fmtTimeShort(s.end)}`; s.start = p.fix.start;
+    renderWeekBlocks(); toggleProblems(null, true);
+    _toast(`Changed ${was} to ${fmtTimeShort(s.start)} – ${fmtTimeShort(s.end)}. Press Save to keep it.`);
 }
 
 function setSlFilter(f) { _slFilter = ['upcoming', 'draft', 'past'].includes(f) ? f : 'all'; _lsSet('ls_sl_filter', _slFilter); renderSchedCards(); }
@@ -3761,6 +3918,10 @@ function savePanelShift(keepOpen) {
         }).filter(Boolean);
         if (clash.length && !confirm(clash.join('\n') + '\n\nSchedule anyway?')) return;
     }
+    {
+        const st = document.getElementById('panelStart').value || shift.start, en = document.getElementById('panelEnd').value || shift.end, pm = _pmFix({ start: st, end: en });
+        if (pm && confirm(`${fmtTimeShort(st)} – ${fmtTimeShort(en)} is ${_fh(_shiftHrs({ start: st, end: en }))} long.\n\nDid you mean ${fmtTimeShort(pm.start)} – ${fmtTimeShort(en)}? Press OK to change it, or Cancel to keep it as it is.`)) document.getElementById('panelStart').value = pm.start;
+    }
     shift.type = activeType.dataset.type;
     shift.room = document.getElementById('panelRoom')?.value || shift.room || (_lsRooms[0] && _lsRooms[0].id) || null;
     // Get times
@@ -4050,7 +4211,7 @@ function renderTeamGrid() {
         const openN = all.filter(s => !s.worker_id).length;
         const rows = [{ id: '', name: 'Open shifts', open: true, sub: openN ? `${openN} not assigned yet` : 'Shifts nobody has yet' }]
             .concat(people.map(p => { const mh = _maxWeekHrs(p.id, days), lim = _maxHrs();
-                return { ...p, over: mh > lim, meter: p.n ? _meter(mh) : '', sub: p.n ? `${_fh(p.h)} · ${p.n} shift${p.n === 1 ? '' : 's'}${mh > lim ? ' · over ' + lim + 'h' : ''}` : (p.gone ? 'Not on the team' : 'No shifts') }; }));
+                return { ...p, over: mh > lim, meter: p.n ? _meter(mh) : '', sub: p.n ? `${_fh(p.h)} · ${p.n} shift${p.n === 1 ? '' : 's'}${mh > lim ? ' · over ' + lim + 'h' : ''}` : (p.gone ? 'Not on the team' : "No shifts · that's OK") }; }));
         const stat = dk => { const l = editorShifts[dk] || []; return { list: l, n: l.length, h: l.reduce((a, s) => a + _shiftHrs(s), 0), people: new Set(l.filter(s => s.worker_id).map(s => String(s.worker_id))).size }; };
         const cell = (p, dk) => {
             const list = (editorShifts[dk] || []).map((s, i) => ({ s, i })).filter(x => p.open ? !x.s.worker_id : String(x.s.worker_id) === p.id)
@@ -4184,7 +4345,9 @@ function openPublishModal() {
         + (() => { const nt = _sbRange().reduce((a, d) => a + (editorShifts[d] || []).filter(x => !x._new && !x.type).length, 0);
                    return nt ? `<div class="pub-warn"><i class="fas fa-layer-group"></i><span>${nt} shift${nt === 1 ? ' needs' : 's need'} a shift type before you can publish. Pick Opener, Mid-Shift or Closer.</span></div>` : ''; })()
         + (() => { const pr = _sbProblems().filter(p => p.k !== 'open' && p.k !== 'type'), bad = pr.filter(p => p.sev === 'bad').length;
-                   return pr.length ? `<div class="pub-warn"><i class="fas fa-list-check"></i><span>${pr.length} thing${pr.length === 1 ? '' : 's'} to check${bad ? `, ${bad} serious (like double-bookings or time off)` : ''}. <a onclick="event.stopPropagation();closePublishModal();toggleProblems(null,true)">Review</a></span></div>` : ''; })()
+                   return pr.length ? `<div class="pub-warn"><i class="fas fa-list-check"></i><span>${pr.length} thing${pr.length === 1 ? '' : 's'} worth a look${bad ? ` (${bad} important, like long shifts, double-bookings or time off)` : ''}. ${pr.length === 1 ? "It won't" : "They won't"} stop you publishing. <a onclick="event.stopPropagation();closePublishModal();toggleProblems(null,true)">Review</a></span></div>` : ''; })()
+        + (() => { const nt = _sbRange().reduce((a, d) => a + (editorShifts[d] || []).filter(x => !x._new && !x.type).length, 0);
+                   return st.n && !nt ? `<div class="pub-ok"><i class="fas fa-circle-check"></i><span>Ready to ${pub ? 'announce' : 'publish'}.</span></div>` : ''; })()
         + (pub ? '<div class="pub-info"><i class="fas fa-circle-info"></i><span>This schedule is already published. This saves your changes and posts the announcement again.</span></div>' : '');
     document.getElementById('pubGo').innerHTML = pub ? '<i class="fas fa-bullhorn"></i> Save &amp; announce again' : '<i class="fas fa-paper-plane"></i> Publish &amp; announce';
     document.getElementById('pubModal').classList.add('open');
@@ -4401,6 +4564,8 @@ function _sbProblems() {
         list.forEach(({ s, i }, n) => {
             const t = `${fmtTimeShort(s.start)}–${fmtTimeShort(s.end)}`;
             if (!s.type) out.push({ sev: 'bad', ic: 'fa-layer-group', k: 'type', text: `${s.worker_id ? (s.worker_name || _nameFor(s.worker_id) || 'Someone') + "'s" : 'An open'} shift ${_fmtD(dk)}, ${t} has no shift type`, sub: 'Pick Opener, Mid-Shift or Closer', dk, i });
+            const pm = _pmFix(s);
+            if (_shiftHrs(s) > 10) out.push({ sev: 'bad', ic: 'fa-hourglass-half', k: 'long', text: `${s.worker_id ? (s.worker_name || _nameFor(s.worker_id) || 'Someone') + "'s" : 'An open'} shift ${_fmtD(dk)} is ${_fh(_shiftHrs(s))} long (${t})`, sub: pm ? `Did you mean ${fmtTimeShort(pm.start)} – ${fmtTimeShort(s.end)}?` : 'Check the start and end times', dk, i, fix: pm });
             if (!s.worker_id) { out.push({ sev: 'warn', ic: 'fa-inbox', k: 'open', text: `Open shift ${_fmtD(dk)}, ${t}`, sub: 'Nobody is assigned yet', dk, i }); return; }
             const wid = String(s.worker_id), who = s.worker_name || _nameFor(wid) || 'Someone';
             list.slice(n + 1).forEach(({ s: o }) => {
@@ -4434,7 +4599,8 @@ function _renderProblems() {
     btn.title = list.length ? 'Double-bookings, time off, gaps and open shifts' : 'No conflicts, gaps or open shifts';
     const nOpen = list.filter(p => p.k === 'open').length, nGap = list.filter(p => p.k === 'gap').length;
     const head = nOpen || nGap ? `<div class="sp-head">${nOpen ? `<button type="button" class="sx-btn" onclick="openAutoAssign()"><i class="fas fa-user-check"></i> Fill ${nOpen} open shift${nOpen === 1 ? '' : 's'}</button>` : ''}${nGap ? `<button type="button" class="sx-btn" onclick="fillCoverageGaps()"><i class="fas fa-fill-drip"></i> Cover ${nGap} gap${nGap === 1 ? '' : 's'}</button>` : ''}</div>` : '';
-    box.innerHTML = list.length ? head + list.map((p, n) => `<button type="button" class="sp-item ${p.sev}" onclick="gotoProblem(${n})"><i class="fas ${p.ic}"></i><span><b>${esc(p.text)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span></button>`).join('')
+    const note = list.some(p => p.k === 'type') ? "Every shift needs a shift type before you can publish. Everything else here is a heads-up and won't stop you." : "None of these stop you from publishing. They're just worth a look. Click one to go to it.";
+    box.innerHTML = list.length ? head + `<div class="sp-note">${note}</div>` + list.map((p, n) => `<div class="sp-row"><button type="button" class="sp-item ${p.sev}" onclick="gotoProblem(${n})"><i class="fas ${p.ic}"></i><span><b>${esc(p.text)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span></button>${p.fix ? `<button type="button" class="sp-fix" onclick="event.stopPropagation();fixProblem(${n})">${esc(p.fix.label)}</button>` : ''}</div>`).join('')
         : '<div class="sp-none"><i class="fas fa-circle-check"></i>No double-bookings, time-off clashes, gaps or open shifts.</div>';
 }
 function toggleProblems(e, force) {
@@ -6263,7 +6429,8 @@ Object.assign(window, {
     copyLastWeekForView, setSlFilter, sbUndo, sbRedo, toggleProblems, gotoProblem, fillCoverageGaps,
     openAutoAssign, closeAutoAssign, applyAutoAssign, onAutoPick, printSchedule, openKeysModal, closeKeysModal,
     renderInbox, setTsView, tsNav, tsPick, exportTimesheetCsv,
-    setColorBy, setTypeSpot, setPubView, lsAddWorker, lsAfterWorker
+    setColorBy, setTypeSpot, setPubView, lsAddWorker, lsAfterWorker,
+    renderShelves, toggleSsPast, ssOpen, ssNew, ssPublish, toggleSbSwitch, sbSwitchTo, fixProblem
 });
 })();
 </script>
