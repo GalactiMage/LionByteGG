@@ -208,6 +208,7 @@ Add-Type -AssemblyName System.Windows.Forms
 
 
 _KIOSK_WATCHDOG_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "launcher", "kiosk_watchdog.ps1")
+_KIOSK_SHOW_FILE = os.path.join(os.path.dirname(_KIOSK_WATCHDOG_FILE), "kiosk_show.cs")
 
 
 def _arena_kiosk_launcher_bat(setup_lines):
@@ -224,6 +225,10 @@ def _arena_kiosk_launcher_bat(setup_lines):
     winkey_b64 = _b64.b64encode(_KIOSK_WINKEY_BLOCKER_PS.strip().encode("utf-16-le")).decode("ascii")
     with open(_KIOSK_WATCHDOG_FILE, encoding="ascii") as f:
         watchdog = f.read().splitlines()
+    with open(_KIOSK_SHOW_FILE, encoding="ascii") as f:      # the start-up animation goes inside the watchdog
+        show = f.read().splitlines()
+    at = watchdog.index("#KIOSK-SHOW-CODE#")
+    watchdog[at:at + 1] = ["$ShowCode = @'", *show, "'@"]
     lines = [
         "@echo off",
         "setlocal EnableExtensions EnableDelayedExpansion",
@@ -234,10 +239,25 @@ def _arena_kiosk_launcher_bat(setup_lines):
         "REM  4) Stays open as a WATCHDOG: re-kills Explorer, relaunches the browser",
         "REM     and keeps the Windows-key blocker alive for the whole session.",
         "REM  5) Turns this PC off at the time set in Nova (Settings - Arena - Kiosks).",
+        "REM  Put this file in the Startup folder (Win+R, shell:startup). Nothing else goes in there.",
         "REM  Reboot the PC to get the normal desktop back.",
         "REM ==========================================================================",
         "",
+        "REM ---- Open in a window of our own that can go full screen (Windows Terminal can't be told to) ----",
+        "if defined KIOSK_WINDOW goto in_window",
+        'set "KIOSK_WINDOW=1"',
+        'start "" /max "%SystemRoot%\\System32\\conhost.exe" "%ComSpec%" /c call "%~f0" %* && exit /b 0',
+        ":in_window",
+        "",
         *setup_lines,
+        "",
+        "REM ---- Chrome's folder lives in AppData. It used to be made next to this file, and Windows opens",
+        "REM      everything in the Startup folder, so File Explorer popped up every time the PC started. ----",
+        'if not exist "%LOCALAPPDATA%\\LionByteGG\\" mkdir "%LOCALAPPDATA%\\LionByteGG" >nul 2>&1',
+        'if exist "%~dp0.kiosk-profile\\" if not exist "%PROFILE%\\" move "%~dp0.kiosk-profile" "%PROFILE%" >nul 2>&1',
+        'if exist "%~dp0.kiosk-profile\\" if exist "%PROFILE%\\Local State" rd /s /q "%~dp0.kiosk-profile" >nul 2>&1',
+        'if exist "%~dp0.kiosk-profile-power-*.json" del /q "%~dp0.kiosk-profile-power-*.json" >nul 2>&1',
+        "",
         'set "KIOSK_SELF=%~f0"',
         'set "KIOSK_RESTARTED="',
         f'set "WINKEY_PS={winkey_b64}"',
@@ -400,7 +420,7 @@ def arena_kiosk_launcher(kid):
         f'set "KIOSK_URL={kiosk_url}"',
         f'set "KIOSK_DISPLAY={_arena_bat_safe(f"http://{server}/arena/kiosk/{kid_path}")}"',
         f'set "KIOSK_LABEL={label}"',
-        'set "PROFILE=%~dp0.kiosk-profile"',
+        f'set "PROFILE=%LOCALAPPDATA%\\LionByteGG\\kiosk-{_arena_bat_safe(kid_path)}"',
     ])
     safe_name = "".join(c for c in str(kcfg.get("label") or kid) if c.isalnum() or c in " -_").strip().replace(" ", "-")
     resp = Response(bat, mimetype="application/bat")

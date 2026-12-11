@@ -2,6 +2,7 @@
 # LionByteGG Nova - kiosk watchdog. Nova adds this file to the end of every kiosk launcher (.bat).
 #  - keeps the kiosk locked: no Windows key, no desktop, kiosk screen always open
 #  - turns the PC off at the time set in Nova (Settings > Arena > Kiosks), even if Nova is down
+#  - plays the start-up show (kiosk_show.cs, also added by Nova) the first time it runs
 # Keep it plain ASCII (symbols come from character codes), and never start a line with a colon.
 $ErrorActionPreference = 'Continue'
 $E = [string][char]27
@@ -264,42 +265,98 @@ function Show-Rows($rows) {
   $rows = @($rows); if ($rows.Count -ge $ch) { $rows = $rows[0..($ch - 2)] }
   $sb = New-Object Text.StringBuilder
   [void]$sb.Append("$E[?25l$E[H")
+  for ($i = [int][Math]::Floor(($ch - $rows.Count) / 2) - 2; $i -gt 0; $i--) { [void]$sb.Append("$E[K`n") }
   foreach ($r in $rows) { [void]$sb.Append($pad).Append($r).Append("$E[K`n") }
   [void]$sb.Append("$E[J")
   try { [Console]::Out.Write($sb.ToString()) } catch { }
   $S.Tick++
 }
 function Get-Height { try { [Console]::WindowHeight } catch { 30 } }
-# Colors and symbols on; clicking the window no longer freezes the watchdog.
+# Colors and symbols on; clicking the window no longer freezes the watchdog; the window fills the whole screen.
 function Initialize-Window {
   try {
-    Add-Type -Namespace LbgKiosk -Name Con -MemberDefinition '[DllImport("kernel32.dll")] public static extern System.IntPtr GetStdHandle(int n); [DllImport("kernel32.dll")] public static extern bool GetConsoleMode(System.IntPtr h, out uint m); [DllImport("kernel32.dll")] public static extern bool SetConsoleMode(System.IntPtr h, uint m);'
+    Add-Type -Namespace LbgKiosk -Name Con -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int n);
+[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);
+[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+[DllImport("kernel32.dll")] public static extern bool SetConsoleDisplayMode(IntPtr h, uint mode, out uint size);
+[DllImport("kernel32.dll")] public static extern bool SetCurrentConsoleFontEx(IntPtr h, bool max, ref FontInfo f);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+[DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct FontInfo { public uint Size; public uint Index; public short W; public short H; public int Family; public int Weight; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Face; }
+'@
     $m = [uint32]0
     $o = [LbgKiosk.Con]::GetStdHandle(-11); if ([LbgKiosk.Con]::GetConsoleMode($o, [ref]$m)) { [void][LbgKiosk.Con]::SetConsoleMode($o, [uint32]($m -bor 4)) }
     $i = [LbgKiosk.Con]::GetStdHandle(-10); if ([LbgKiosk.Con]::GetConsoleMode($i, [ref]$m)) { [void][LbgKiosk.Con]::SetConsoleMode($i, [uint32](($m -band (-bnot 0x40)) -bor 0x80)) }
   } catch { }
   try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
+  try { Set-FullScreen $o } catch { }
   try { [Console]::BackgroundColor = 'Black'; [Console]::Clear() } catch { }
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 }
+function Set-FullScreen($out) {
+  $f = New-Object LbgKiosk.Con+FontInfo
+  $f.Size = [uint32][Runtime.InteropServices.Marshal]::SizeOf($f); $f.Face = 'Consolas'; $f.Family = 54; $f.Weight = 400
+  $f.H = [int16][Math]::Max(14, [Math]::Min([LbgKiosk.Con]::GetSystemMetrics(1) / 36, [LbgKiosk.Con]::GetSystemMetrics(0) / 45))      # about 90 letters across on any screen
+  [void][LbgKiosk.Con]::SetCurrentConsoleFontEx($out, $false, [ref]$f)
+  $size = [uint32]0
+  if (-not [LbgKiosk.Con]::SetConsoleDisplayMode($out, 1, [ref]$size)) { [void][LbgKiosk.Con]::ShowWindow([LbgKiosk.Con]::GetConsoleWindow(), 3) }
+}
 
 # ------------------------------------------------------------------ start up, then watch forever
+$ShowCode = ''
+#KIOSK-SHOW-CODE#
+# The start-up show: a full-screen window that plays while the steps below really happen. Skipped when
+# the watchdog is only restarting. If it can't run on this PC, start-up carries on without it.
+function Open-Show($names) {
+  if ($env:KIOSK_RESTARTED -or -not $ShowCode) { return $false }
+  try {
+    Add-Type -IgnoreWarnings -TypeDefinition $ShowCode -ReferencedAssemblies PresentationCore, PresentationFramework, WindowsBase, System.Xaml, System.Drawing -ErrorAction Stop
+    return [bool][LbgKiosk.Show]::Open([string]$K.Label, ($K.Base -replace '^https?://', ''), [string]$K.Pc, [string[]]$names)
+  } catch { return $false }
+}
+function Get-ScreenWindow {
+  foreach ($p in @(Get-Process -Name $K.Exe -ErrorAction SilentlyContinue)) { if ($p.MainWindowHandle -ne [IntPtr]::Zero) { return $p.MainWindowHandle } }
+  return [IntPtr]::Zero
+}
 function Start-Kiosk {
   Initialize-Window
+  # name in the show, name in the terminal, what to do (gives back: what it says when done, 0 = good / 1 = heads-up)
   $steps = @(
-    @('Blocking the Windows key', { Set-KeyPolicy; Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30) }),
-    @('Hiding the Windows desktop', { Stop-Desktop }),
-    @('Connecting to Nova', { Read-Plan; Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10) }),
-    @('Checking the shutdown timer', { $p = Step-Power ((Get-Date) + $S.Offset); if ($p.At) { Add-Log ('Turns off {0} at {1}' -f $p.At.DayOfWeek, (Show-Time $p.At)) } else { Add-Log 'No shutdown time set' } }),
-    @('Opening the kiosk', { if (-not $env:KIOSK_RESTARTED -or -not (Test-Screen)) { Start-Screen }; $S.Screen = $true; Add-Log 'Kiosk is live' })
+    @('WINDOWS KEY', 'Blocking the Windows key', { Set-KeyPolicy; Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30); @{ Text = 'Blocked'; Mood = 0 } }),
+    @('NOVA', 'Connecting to Nova', { Read-Plan; Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10); if ($S.Nova) { @{ Text = 'Connected'; Mood = 0 } } else { @{ Text = 'No answer yet'; Mood = 1 } } }),
+    @('SHUTDOWN TIMER', 'Checking the shutdown timer', { $p = Step-Power ((Get-Date) + $S.Offset); if ($p.At) { Add-Log ('Turns off {0} at {1}' -f $p.At.DayOfWeek, (Show-Time $p.At)); @{ Text = (Show-Time $p.At); Mood = 0 } } else { Add-Log 'No shutdown time set'; @{ Text = 'Off'; Mood = 0 } } }),
+    @('WATCHDOG', 'Waking up the watchdog', { @{ Text = 'Armed'; Mood = 0 } }),
+    @('KIOSK', 'Getting the kiosk ready', { @{ Text = 'Ready'; Mood = 0 } })
   )
-  $S.Boot = @($steps | ForEach-Object { $_[0] })
-  for ($i = 1; $i -le 5; $i++) { Show-Rows (Get-BootRows $i); Start-Sleep -Milliseconds 90 }
+  $S.Boot = @($steps | ForEach-Object { $_[1] }) + @('Hiding the Windows desktop', 'Opening the kiosk')
+  for ($i = 1; $i -le 5; $i++) { Show-Rows (Get-BootRows $i); Start-Sleep -Milliseconds 60 }
+  $show = Open-Show @($steps | ForEach-Object { $_[0] })
   for ($i = 0; $i -lt $steps.Count; $i++) {
-    $S.BootAt = $i; Show-Rows (Get-BootRows 5); Start-Sleep -Milliseconds 350
-    try { & $steps[$i][1] } catch { Add-Log "Start-up step failed: $($steps[$i][0])" }
+    $S.BootAt = $i; Show-Rows (Get-BootRows 5); Start-Sleep -Milliseconds 300
+    $said = $null
+    try { $said = @(& $steps[$i][2])[-1] } catch { Add-Log "Start-up step failed: $($steps[$i][1])" }
+    if ($show) { try { if ($said) { [LbgKiosk.Show]::Done($i, $said.Text, $said.Mood) } else { [LbgKiosk.Show]::Done($i, 'Skipped', 1) } } catch { } }
   }
-  $S.BootAt = $steps.Count; Show-Rows (Get-BootRows 5); Start-Sleep -Milliseconds 500
+  # The takeover wants the real desktop on screen for a moment, so the desktop goes away after that.
+  if ($show) { try { [void][LbgKiosk.Show]::Takeover(10000) } catch { } }
+  $S.BootAt = $steps.Count; Show-Rows (Get-BootRows 5)
+  try { Stop-Desktop } catch { Add-Log 'Start-up step failed: hiding the desktop' }
+  $S.BootAt = $steps.Count + 1; Show-Rows (Get-BootRows 5)
+  try { if (-not $env:KIOSK_RESTARTED -or -not (Test-Screen)) { Start-Screen }; Add-Log 'Kiosk is live' } catch { Add-Log 'Start-up step failed: opening the kiosk' }
+  $S.Screen = $true
+  if ($show) {                                        # let the kiosk load underneath, then step aside
+    try {
+      for ($i = 0; $i -lt 32 -and (Get-ScreenWindow) -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250 }
+      Start-Sleep -Milliseconds 1500
+      [LbgKiosk.Show]::Front((Get-ScreenWindow))
+      [LbgKiosk.Show]::Finish(12000)
+      [LbgKiosk.Show]::Front((Get-ScreenWindow))
+      if ([LbgKiosk.Show]::Broken) { Add-Log 'The start-up show had a problem' }
+    } catch { }
+  }
+  $S.BootAt = $S.Boot.Count; Show-Rows (Get-BootRows 5); Start-Sleep -Milliseconds 500
   $S.NextLook = (Get-Date).AddSeconds(8)
 }
 function Step-Watchdog {
