@@ -189,6 +189,36 @@ def api_rosters():
         "pending": pending
     })
 
+@app.route('/api/rosters/arena-suspensions')
+@api_auth_required
+@api_perm_required('page.rosters')
+def api_rosters_arena_suspensions():
+    """Read-only: roster players whose arena access is suspended right now (matched by their emails).
+    The reason is only included for admins, like on the Students page."""
+    try:
+        import arena_db
+        from .core import _is_full_access_user
+        active = arena_db.suspended_hashes()
+        if not active:
+            return jsonify({"players": {}})
+        show_reason = _is_full_access_user()
+        out = {}
+        for p in load_rosters().get("players", []):
+            for em in (p.get("purdue_email"), p.get("personal_email")):
+                if not em or arena_db._email_hash(em) not in active:
+                    continue
+                s = arena_db.suspension_active(em) or {}
+                out[str(p.get("discord_id"))] = {
+                    "since": s.get("suspended_at") or "",
+                    "by": s.get("suspended_by") or "",
+                    "reason": (s.get("reason") or "") if show_reason else "",
+                }
+                break
+        return jsonify({"players": out})
+    except Exception as e:
+        print(f"[Roster] arena suspension lookup failed: {e}")
+        return jsonify({"players": {}})
+
 @app.route('/api/rosters/player', methods=['POST'])
 @api_auth_required
 @api_perm_required('rosters.manage_players')
@@ -209,6 +239,8 @@ def api_add_player():
     
     if existing:
         # Update existing player
+        if data.get("status") and data.get("status") != existing.get("status", "active"):
+            existing["status_updated_at"] = datetime.now(timezone.utc).isoformat()
         existing.update({
             "full_name": data.get("full_name", existing.get("full_name")),
             "player_type": data.get("player_type", existing.get("player_type")),
@@ -854,7 +886,7 @@ def api_update_player_status():
     if not discord_id:
         return jsonify({"error": "Discord ID is required"}), 400
     
-    valid_statuses = ["active", "inactive", "bench", "injured", "leave"]
+    valid_statuses = ["active", "inactive", "bench", "injured", "leave", "suspended", "tryout"]
     if status not in valid_statuses:
         return jsonify({"error": f"Invalid status. Must be one of: {', '.join(valid_statuses)}"}), 400
     

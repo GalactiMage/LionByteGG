@@ -293,13 +293,18 @@
                 All Players
             </h3>
             <div style="display: flex; gap: 8px;">
-                <input type="text" id="search-players" class="form-input" placeholder="Search players..." style="width: 200px;" oninput="searchPlayers()">
+                <div class="tm-viewtog" title="Cards or list">
+                    <button type="button" data-v="cards" onclick="tmSetView('cards')" title="Cards"><i class="fas fa-th-large"></i></button>
+                    <button type="button" data-v="list" onclick="tmSetView('list')" title="List"><i class="fas fa-list"></i></button>
+                </div>
+                <input type="text" id="search-players" class="form-input" placeholder="Search name, IGN or Discord ID..." style="width: 240px;" oninput="searchPlayers()">
                 <button class="btn btn-secondary btn-sm" onclick="refreshRosters()">
                     <i class="fas fa-sync-alt"></i>
                 </button>
             </div>
         </div>
         <div class="card-body">
+            <div class="tm-toolbar"><div class="tm-chips" id="tm-status-chips"></div></div>
             <div id="players-container">
                 <div class="loading-state">
                     <i class="fas fa-spinner fa-spin fa-2x"></i>
@@ -1418,10 +1423,12 @@
                     <option value="inactive">⏸️ Inactive</option>
                     <option value="bench">🪑 Benched</option>
                     <option value="suspended">🚫 Suspended</option>
-                    <option value="tryout">� Tryout</option>
+                    <option value="tryout">🧪 Tryout</option>
+                    <option value="injured">🩹 Injured</option>
+                    <option value="leave">✈️ On leave</option>
                 </select>
             </div>
-            
+
             {% if has_perm('rosters.manage_players') %}
             <div class="checkbox-enhanced" id="edit-is-captain-row">
                 <input type="checkbox" id="edit-is-captain" onchange="toggleEditSpecialRole('captain')">
@@ -8876,6 +8883,215 @@
 @media (max-width: 640px) { .mt-split-grid { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .myteam-stats { grid-template-columns: repeat(2, 1fr); } }
 </style>
+<style>
+/* ===================== Team Manager refresh (tm-*) ===================== */
+:root { --tm-card: #121218; --tm-card2: #16161d; --tm-line: rgba(255,255,255,0.07); --tm-line2: rgba(255,255,255,0.11); --tm-mute: #8b8b97; --tm-dim: #5f5f6b; --tm-red: #ef4444; }
+
+/* status chips + view switch above the roster */
+.tm-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.tm-chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+.tm-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--tm-line2); background: rgba(255,255,255,0.02); color: var(--text-secondary); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s; user-select: none; }
+.tm-chip:hover { border-color: rgba(255,255,255,0.2); color: #fff; }
+.tm-chip .tm-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c, #9ca3af); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, #9ca3af) 18%, transparent); }
+.tm-chip .tm-n { font-variant-numeric: tabular-nums; color: var(--tm-mute); font-weight: 700; }
+.tm-chip.on { background: color-mix(in srgb, var(--c, #7c6cf2) 16%, transparent); border-color: color-mix(in srgb, var(--c, #7c6cf2) 55%, transparent); color: #fff; }
+.tm-chip.on .tm-n { color: #fff; }
+.tm-chip.alert { --c: #ef4444; }
+.tm-viewtog { display: inline-flex; border: 1px solid var(--tm-line2); border-radius: 9px; overflow: hidden; }
+.tm-viewtog button { background: transparent; border: 0; color: var(--tm-mute); padding: 7px 11px; cursor: pointer; font-size: 13px; }
+.tm-viewtog button + button { border-left: 1px solid var(--tm-line2); }
+.tm-viewtog button.on { background: rgba(124,108,242,0.18); color: #fff; }
+
+/* player cards */
+.tm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: stretch; }
+.tm-pcard { position: relative; background: linear-gradient(180deg, var(--tm-card2), var(--tm-card)); border: 1px solid var(--tm-line); border-radius: 14px; padding: 14px 14px 12px 17px; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; overflow: hidden; display: flex; flex-direction: column; gap: 10px; min-height: 150px; }
+.tm-pcard::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--tc, #3f3f4a); opacity: .9; }
+.tm-pcard:hover { transform: translateY(-2px); border-color: var(--tm-line2); box-shadow: 0 10px 28px -14px rgba(0,0,0,.8); }
+.tm-pcard.is-captain { border-color: rgba(212,175,55,0.28); }
+.tm-pcard.s-suspended { border-color: rgba(239,68,68,0.55); background: linear-gradient(180deg, rgba(239,68,68,0.10), var(--tm-card) 55%); }
+.tm-pcard.s-suspended::before { background: var(--tm-red); }
+.tm-pcard.s-suspended .tm-av img, .tm-pcard.s-suspended .tm-av .tm-ini { filter: grayscale(.85); opacity: .75; }
+.tm-pcard.s-inactive { opacity: .72; }
+.tm-pcard-check { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; padding: 3px; }
+.tm-pcard-check input { width: 16px; height: 16px; accent-color: #7c6cf2; cursor: pointer; opacity: .45; transition: opacity .15s; }
+.tm-pcard:hover .tm-pcard-check input, .tm-pcard-check input:checked { opacity: 1; }
+.tm-pcard-top { display: flex; align-items: center; gap: 12px; padding-right: 22px; }
+.tm-av { position: relative; flex-shrink: 0; width: 48px; height: 48px; border-radius: 13px; background: linear-gradient(135deg, color-mix(in srgb, var(--ty, #9ca3af) 30%, #16161d), #16161d); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; color: var(--ty, #cbd5e1); letter-spacing: .5px; }
+.tm-av img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; }
+.tm-av .tm-av-dot { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%; background: var(--sc, #22c55e); border: 3px solid #121218; }
+.tm-av.lg { width: 84px; height: 84px; border-radius: 22px; font-size: 28px; }
+.tm-av.lg img { border-radius: 22px; }
+.tm-av.lg .tm-av-dot { width: 18px; height: 18px; border-width: 4px; right: -4px; bottom: -4px; }
+.tm-pid { min-width: 0; flex: 1; }
+.tm-pname { font-weight: 700; color: #fff; font-size: 15px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-pname .tm-crown { color: #fbbf24; font-size: 11px; flex-shrink: 0; }
+.tm-psub { color: var(--tm-mute); font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-psub b { color: #d4d4dc; font-weight: 600; }
+.tm-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tm-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .2px; background: color-mix(in srgb, var(--c, #9ca3af) 14%, transparent); color: var(--c, #9ca3af); border: 1px solid color-mix(in srgb, var(--c, #9ca3af) 32%, transparent); white-space: nowrap; }
+.tm-tag.plain { background: rgba(255,255,255,0.04); color: #c4c4cc; border-color: var(--tm-line); font-weight: 600; }
+.tm-tag i { font-size: 10px; }
+.tm-teams { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.tm-team-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 9px 4px 7px; border-radius: 7px; background: rgba(255,255,255,0.035); border: 1px solid var(--tm-line); color: #dcdce3; font-size: 11.5px; font-weight: 600; }
+.tm-team-pill .tm-sw { width: 8px; height: 8px; border-radius: 3px; background: var(--tc, #10b981); flex-shrink: 0; }
+.tm-team-pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-team-pill.none { color: var(--tm-dim); font-weight: 500; border-style: dashed; }
+.tm-susp-strip { display: flex; align-items: center; gap: 8px; margin: -14px -14px 0 -17px; padding: 7px 14px 7px 17px; background: linear-gradient(90deg, rgba(239,68,68,0.9), rgba(185,28,28,0.75)); color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; }
+.tm-susp-strip small { font-weight: 600; letter-spacing: 0; text-transform: none; opacity: .9; margin-left: auto; padding-right: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-arena-flag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #fca5a5; }
+
+/* list view */
+.tm-table-wrap { overflow-x: auto; border: 1px solid var(--tm-line); border-radius: 12px; }
+.tm-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 860px; }
+.tm-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--tm-mute); font-weight: 700; padding: 10px 12px; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--tm-line); white-space: nowrap; }
+.tm-table td { padding: 9px 12px; border-bottom: 1px solid var(--tm-line); color: #d4d4dc; vertical-align: middle; white-space: nowrap; }
+.tm-table tr:last-child td { border-bottom: 0; }
+.tm-table tbody tr { cursor: pointer; transition: background .12s; }
+.tm-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+.tm-table tr.s-suspended { background: rgba(239,68,68,0.07); box-shadow: inset 3px 0 0 var(--tm-red); }
+.tm-table tr.s-suspended:hover { background: rgba(239,68,68,0.11); }
+.tm-table .tm-av { width: 34px; height: 34px; border-radius: 10px; font-size: 12px; }
+.tm-table .tm-av img { border-radius: 10px; }
+.tm-table .tm-av .tm-av-dot { width: 10px; height: 10px; border-width: 2px; right: -2px; bottom: -2px; }
+.tm-table .tm-who { display: flex; align-items: center; gap: 10px; }
+.tm-table .tm-pname { font-size: 13.5px; }
+.tm-table .tm-psub { font-size: 11.5px; }
+.tm-table input[type=checkbox] { width: 16px; height: 16px; accent-color: #7c6cf2; cursor: pointer; }
+.tm-table .tm-muted { color: var(--tm-dim); }
+
+/* player profile (quick view) */
+.tm-pd { display: flex; flex-direction: column; background: #0f0f14; }
+.tm-pd-banner { display: flex; gap: 14px; align-items: flex-start; padding: 16px 22px; background: linear-gradient(90deg, rgba(239,68,68,0.22), rgba(239,68,68,0.06)); border-bottom: 1px solid rgba(239,68,68,0.35); color: #fecaca; }
+.tm-pd-banner .tm-bi { width: 42px; height: 42px; border-radius: 12px; background: #ef4444; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; box-shadow: 0 6px 18px -6px rgba(239,68,68,.8); }
+.tm-pd-banner h4 { margin: 0 0 3px; color: #fff; font-size: 15px; font-weight: 800; letter-spacing: .2px; }
+.tm-pd-banner p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #fecaca; }
+.tm-pd-banner .tm-reason { margin-top: 8px; padding: 8px 12px; background: rgba(0,0,0,0.25); border-left: 3px solid #ef4444; border-radius: 0 8px 8px 0; color: #fff; font-size: 12.5px; white-space: pre-wrap; }
+.tm-pd-banner.arena { background: linear-gradient(90deg, rgba(249,115,22,0.18), rgba(249,115,22,0.04)); border-bottom-color: rgba(249,115,22,0.35); color: #fed7aa; }
+.tm-pd-banner.arena .tm-bi { background: #f97316; box-shadow: 0 6px 18px -6px rgba(249,115,22,.8); }
+.tm-pd-banner.arena p { color: #fed7aa; }
+.tm-pd-banner.arena .tm-reason { border-left-color: #f97316; }
+.tm-pd-hero { position: relative; display: flex; align-items: center; gap: 20px; padding: 24px 22px 20px; background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tc, #7c6cf2) 26%, transparent), transparent 60%), linear-gradient(180deg, #15151c, #0f0f14); border-bottom: 1px solid var(--tm-line); }
+.tm-pd-hero .tm-av { box-shadow: 0 14px 34px -12px rgba(0,0,0,.9); }
+.tm-pd-hero h2 { margin: 0; color: #fff; font-size: 24px; font-weight: 800; letter-spacing: -.3px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tm-pd-hero .tm-handle { color: var(--tm-mute); font-size: 13px; margin: 4px 0 10px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tm-pd-hero .tm-handle button { background: none; border: 0; color: #8b93f8; cursor: pointer; font-size: 12px; padding: 0; }
+.tm-pd-status { margin-left: auto; align-self: flex-start; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.tm-pd-status .tm-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px; color: var(--tm-mute); font-weight: 700; }
+.tm-seg { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; background: rgba(0,0,0,0.3); padding: 4px; border-radius: 10px; border: 1px solid var(--tm-line); }
+.tm-seg button { border: 0; background: transparent; color: var(--tm-mute); font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tm-seg button .tm-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.tm-seg button:hover { color: #fff; background: rgba(255,255,255,0.05); }
+.tm-seg button.on { color: #fff; background: color-mix(in srgb, var(--c) 24%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.tm-susp-form { display: none; width: 320px; max-width: 100%; margin-top: 4px; padding: 12px; border-radius: 10px; background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.35); }
+.tm-susp-form.open { display: block; }
+.tm-susp-form label { font-size: 12px; color: #fecaca; font-weight: 700; display: block; margin-bottom: 6px; }
+.tm-susp-form textarea { width: 100%; min-height: 64px; resize: vertical; background: rgba(0,0,0,0.35); color: #fff; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 12.5px; box-sizing: border-box; }
+.tm-susp-form .tm-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.tm-btn { border: 1px solid var(--tm-line2); background: rgba(255,255,255,0.04); color: #e5e5ea; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tm-btn:hover { background: rgba(255,255,255,0.08); }
+.tm-btn.red { background: #dc2626; border-color: #dc2626; color: #fff; }
+.tm-btn.red:hover { background: #ef4444; }
+.tm-pd-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; padding: 18px 22px 22px; }
+.tm-box { background: var(--tm-card); border: 1px solid var(--tm-line); border-radius: 13px; overflow: hidden; }
+.tm-box + .tm-box { margin-top: 16px; }
+.tm-box-h { display: flex; align-items: center; gap: 9px; padding: 11px 14px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: #c9c9d2; border-bottom: 1px solid var(--tm-line); }
+.tm-box-h i { color: var(--c, #8b93f8); }
+.tm-box-h .tm-right { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--tm-mute); font-size: 11.5px; }
+.tm-box-b { padding: 12px 14px; }
+.tm-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tm-stat { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.025); border: 1px solid var(--tm-line); min-width: 0; }
+.tm-stat .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--tm-mute); font-weight: 700; }
+.tm-stat .v { color: #fff; font-weight: 700; font-size: 14px; margin-top: 3px; overflow-wrap: anywhere; }
+.tm-stat .v a { color: #fbbf24; text-decoration: none; }
+.tm-stat .v.dim { color: var(--tm-dim); font-weight: 500; }
+.tm-kv { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--tm-line); font-size: 13px; }
+.tm-kv:last-child { border-bottom: 0; }
+.tm-kv i { width: 16px; text-align: center; color: var(--tm-mute); }
+.tm-kv .tm-v { color: #e5e5ea; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.tm-kv .tm-v a { color: #a5b4fc; text-decoration: none; }
+.tm-kv .tm-v.dim { color: var(--tm-dim); }
+.tm-kv button { background: none; border: 0; color: var(--tm-mute); cursor: pointer; }
+.tm-kv button:hover { color: #fff; }
+.tm-note { font-size: 13px; color: #d4d4dc; line-height: 1.55; white-space: pre-wrap; }
+.tm-toggle { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.tm-toggle + .tm-toggle { border-top: 1px dashed var(--tm-line); }
+.tm-toggle .tm-ti { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.04); color: var(--tm-mute); font-weight: 800; flex-shrink: 0; }
+.tm-toggle.on .tm-ti { background: var(--c); color: #111; }
+.tm-toggle .tm-tt { flex: 1; min-width: 0; }
+.tm-toggle .tm-tt b { display: block; color: #fff; font-size: 13px; }
+.tm-toggle .tm-tt span { font-size: 11.5px; color: var(--tm-mute); }
+.tm-switch { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+.tm-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.tm-switch span { position: absolute; inset: 0; border-radius: 24px; background: #33333d; cursor: pointer; transition: .2s; }
+.tm-switch span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
+.tm-switch input:checked + span { background: var(--c, #7c6cf2); }
+.tm-switch input:checked + span::after { left: 21px; }
+.tm-teampick { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.tm-teampick label { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--tm-line); background: rgba(255,255,255,0.02); cursor: pointer; transition: border-color .15s, background .15s; min-width: 0; }
+.tm-teampick label:hover { border-color: var(--tm-line2); }
+.tm-teampick label.on { border-color: color-mix(in srgb, var(--tc) 55%, transparent); background: color-mix(in srgb, var(--tc) 10%, transparent); }
+.tm-teampick input { width: 16px; height: 16px; accent-color: var(--tc); cursor: pointer; flex-shrink: 0; }
+.tm-teampick .tm-ic { width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--tc) 20%, transparent); color: var(--tc); font-size: 11px; flex-shrink: 0; }
+.tm-teampick .tm-tn { min-width: 0; }
+.tm-teampick .tm-tn b { display: block; color: #fff; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-teampick .tm-tn span { font-size: 11px; color: var(--tm-mute); }
+.tm-pd-foot { display: flex; gap: 16px; flex-wrap: wrap; padding: 0 22px 18px; font-size: 11.5px; color: var(--tm-dim); }
+.tm-pd-foot span { display: inline-flex; gap: 6px; align-items: center; }
+
+/* full profile: suspension banner */
+.tm-fp-banner { border-radius: 14px; overflow: hidden; border: 1px solid rgba(239,68,68,0.45); margin-bottom: 20px; }
+.tm-fp-banner .tm-pd-banner { border-bottom: 0; }
+.tm-fp-banner.arena { border-color: rgba(249,115,22,0.45); }
+
+/* team cards */
+.tm-tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 18px; align-items: start; }
+.tm-team { position: relative; background: var(--tm-card); border: 1px solid var(--tm-line); border-radius: 16px; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.tm-team:hover { border-color: color-mix(in srgb, var(--tc) 45%, transparent); box-shadow: 0 14px 36px -20px color-mix(in srgb, var(--tc) 70%, transparent); }
+.tm-team-head { position: relative; display: flex; align-items: center; gap: 14px; padding: 18px 18px 16px; background: radial-gradient(130% 160% at 0% 0%, color-mix(in srgb, var(--tc) 34%, transparent), transparent 62%), linear-gradient(180deg, #17171e, var(--tm-card)); border-bottom: 1px solid var(--tm-line); }
+.tm-team-head::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tc); }
+.tm-team-ic { width: 46px; height: 46px; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--tc) 22%, #121218); color: var(--tc); font-size: 19px; border: 1px solid color-mix(in srgb, var(--tc) 40%, transparent); flex-shrink: 0; }
+.tm-team-name { color: #fff; font-weight: 800; font-size: 17px; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-team-sub { color: var(--tm-mute); font-size: 12.5px; margin-top: 2px; }
+.tm-team-desc { padding: 10px 18px 0; color: #a1a1ab; font-size: 12.5px; line-height: 1.5; }
+.tm-team-nums { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 18px 4px; }
+.tm-team-roster { padding: 6px 10px 6px; display: flex; flex-direction: column; }
+.tm-mrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; transition: background .12s; }
+.tm-mrow:hover { background: rgba(255,255,255,0.04); }
+.tm-mrow .tm-av { width: 32px; height: 32px; border-radius: 9px; font-size: 11.5px; }
+.tm-mrow .tm-av img { border-radius: 9px; }
+.tm-mrow .tm-av .tm-av-dot { width: 10px; height: 10px; border-width: 2px; right: -2px; bottom: -2px; }
+.tm-mrow .tm-pname { font-size: 13.5px; }
+.tm-mrow .tm-psub { font-size: 11.5px; }
+.tm-mrow .tm-tags { margin-left: auto; flex-wrap: nowrap; }
+.tm-mrow.s-suspended { background: rgba(239,68,68,0.08); }
+.tm-mrow.s-suspended .tm-pname { color: #fecaca; }
+.tm-team-empty { padding: 18px; text-align: center; color: var(--tm-dim); font-size: 13px; }
+.tm-team-coaches { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 18px 12px; }
+.tm-team-actions { display: flex; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--tm-line); }
+.tm-team-actions .tm-btn.main { flex: 1; justify-content: center; background: color-mix(in srgb, var(--tc) 18%, transparent); border-color: color-mix(in srgb, var(--tc) 45%, transparent); color: #fff; }
+.tm-team-actions .tm-btn.main:hover { background: color-mix(in srgb, var(--tc) 28%, transparent); }
+.tm-team-actions .tm-btn.danger:hover { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.5); color: #fecaca; }
+
+#player-detail-content { overflow-y: auto !important; max-height: 76vh; }
+#player-detail-content > div.tm-pd:first-child { display: flex !important; grid-template-columns: none !important; min-height: 0; overflow: visible; }
+
+/* small screens */
+@media (max-width: 900px) {
+  .tm-pd-body { grid-template-columns: 1fr; }
+  .tm-pd-hero { flex-wrap: wrap; }
+  .tm-pd-status { margin-left: 0; align-items: flex-start; width: 100%; }
+  .tm-seg { justify-content: flex-start; }
+  .tm-tgrid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .tm-grid { grid-template-columns: 1fr; }
+  .tm-pd-hero .tm-av.lg { width: 64px; height: 64px; font-size: 22px; }
+  .tm-pd-hero h2 { font-size: 20px; }
+  .tm-pd-banner { flex-wrap: wrap; padding: 14px 16px; }
+  .tm-pd-banner > div[style] { flex: 1 1 calc(100% - 60px) !important; }
+  .tm-pd-banner > .tm-btn { margin-left: 56px; }
+}
+</style>
 
 <script>
 const ROSTER_PERMS = {
@@ -8894,6 +9110,343 @@ const ROSTER_PERMS = {
 let rosterData = { players: [], teams: [], pending: [] };
 let selectedPlayer = null;
 let selectedPlayers = new Set(); // For bulk actions
+
+// ============ Team Manager refresh: shared look helpers (display only) ============
+const TM_STATUS = {
+    active:    { label: 'Active',    color: '#22c55e', icon: 'fa-circle-check' },
+    bench:     { label: 'Benched',   color: '#f59e0b', icon: 'fa-chair' },
+    benched:   { label: 'Benched',   color: '#f59e0b', icon: 'fa-chair' },
+    tryout:    { label: 'Tryout',    color: '#8b5cf6', icon: 'fa-flask' },
+    inactive:  { label: 'Inactive',  color: '#6b7280', icon: 'fa-circle-pause' },
+    injured:   { label: 'Injured',   color: '#f97316', icon: 'fa-kit-medical' },
+    leave:     { label: 'On leave',  color: '#06b6d4', icon: 'fa-plane' },
+    suspended: { label: 'Suspended', color: '#ef4444', icon: 'fa-ban' }
+};
+const TM_TYPES = {
+    varsity:     { label: 'Varsity',     color: '#d4af37', icon: 'fa-star' },
+    jv:          { label: 'JV',          color: '#a78bfa', icon: 'fa-medal' },
+    sub_varsity: { label: 'Sub Varsity', color: '#34d399', icon: 'fa-user-clock' },
+    sub_jv:      { label: 'Sub JV',      color: '#60a5fa', icon: 'fa-user-clock' },
+    coach:       { label: 'Coach',       color: '#f87171', icon: 'fa-chalkboard-user' }
+};
+const TM_ROLES = {
+    'igl': 'IGL', 'captain': 'Captain', 'coach': 'Coach', 'duelist': 'Duelist', 'controller': 'Controller',
+    'initiator': 'Initiator', 'sentinel': 'Sentinel', 'awper': 'AWPer', 'rifler': 'Rifler', 'support': 'Support',
+    'support_moba': 'Support', 'top': 'Top', 'jungle': 'Jungle', 'mid': 'Mid', 'adc': 'ADC', 'tank': 'Tank',
+    'dps': 'DPS', 'healer': 'Healer', 'flex': 'Flex', 'substitute': 'Sub', 'entry': 'Entry', 'lurker': 'Lurker', 'analyst': 'Analyst'
+};
+const TM_STATUS_PICK = ['active', 'bench', 'tryout', 'inactive', 'suspended'];
+let tmArena = {};          // discord_id -> arena suspension (read-only lookup)
+let tmArenaBusy = false;
+
+function tmStatus(s) {
+    s = s || 'active';
+    return TM_STATUS[s] || { label: String(s).charAt(0).toUpperCase() + String(s).slice(1), color: '#9ca3af', icon: 'fa-circle' };
+}
+function tmType(t) { return TM_TYPES[t] || { label: t ? String(t) : 'Player', color: '#9ca3af', icon: 'fa-user' }; }
+function tmRole(r) { return r ? (TM_ROLES[r] || r) : ''; }
+function tmE(v) {
+    return v == null ? '' : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function tmJs(v) { return tmE(String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
+function tmInitials(n) { return n ? String(n).trim().split(/\s+/).map(x => x[0]).join('').substring(0, 2).toUpperCase() : '??'; }
+function tmTeamsOf(p) {
+    const ids = p.team_ids || (p.team_id ? [p.team_id] : []);
+    return (rosterData.teams || []).filter(t => ids.includes(t.id));
+}
+function tmDate(iso, long) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleDateString('en-US', long ? { month: 'long', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+}
+function tmAvatar(p, cls) {
+    const st = tmStatus(p.status), ty = tmType(p.player_type);
+    return `<div class="tm-av ${cls || ''}" style="--ty:${ty.color};--sc:${st.color}">` +
+        (p.avatar ? `<img src="${tmE(p.avatar)}" alt="" loading="lazy">` : `<span class="tm-ini">${tmE(tmInitials(p.full_name))}</span>`) +
+        `<span class="tm-av-dot" title="${tmE(st.label)}"></span></div>`;
+}
+function tmStatusTag(s) {
+    const st = tmStatus(s);
+    return `<span class="tm-tag" style="--c:${st.color}"><i class="fas ${st.icon}"></i>${tmE(st.label)}</span>`;
+}
+function tmTeamPills(teams, max) {
+    if (!teams.length) return '<span class="tm-team-pill none"><i class="fas fa-user-slash"></i><span>No team yet</span></span>';
+    max = max || 3;
+    return teams.slice(0, max).map(t => `<span class="tm-team-pill" style="--tc:${tmE(t.color || '#10b981')}" title="${tmE(t.name)}"><i class="tm-sw"></i><span>${tmE(t.name)}</span></span>`).join('') +
+        (teams.length > max ? `<span class="tm-team-pill">+${teams.length - max} more</span>` : '');
+}
+
+// Arena suspensions (separate from the team status): looked up by email, read-only
+async function tmLoadArena() {
+    if (tmArenaBusy) return;
+    tmArenaBusy = true;
+    try {
+        const r = await fetch('/api/rosters/arena-suspensions');
+        if (r.ok) {
+            const j = await r.json();
+            const next = j.players || {};
+            const changed = JSON.stringify(next) !== JSON.stringify(tmArena);
+            tmArena = next;
+            if (changed) { renderPlayers(); renderTeams(); }
+        }
+    } catch (e) { /* the page works fine without it */ }
+    finally { tmArenaBusy = false; }
+}
+
+// Roster view: cards or list (remembered on this browser)
+function tmView() { try { return localStorage.getItem('tm_roster_view') === 'list' ? 'list' : 'cards'; } catch (e) { return 'cards'; } }
+function tmSyncViewToggle() {
+    const v = tmView();
+    document.querySelectorAll('.tm-viewtog button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+}
+function tmSetView(v) {
+    try { localStorage.setItem('tm_roster_view', v); } catch (e) {}
+    renderPlayers();
+}
+
+// Quick status chips above the roster (they drive the same Status filter)
+function tmRenderStatusChips(allPlayers, current) {
+    const el = document.getElementById('tm-status-chips');
+    if (!el) return;
+    const counts = {};
+    allPlayers.forEach(p => { const s = p.status || 'active'; counts[s] = (counts[s] || 0) + 1; });
+    const order = ['active', 'suspended', 'bench', 'tryout', 'inactive', 'injured', 'leave'];
+    const keys = order.filter(k => counts[k]).concat(Object.keys(counts).filter(k => !order.includes(k)));
+    const chip = (k, label, n, color) => `<span class="tm-chip ${current === k ? 'on' : ''}" data-status="${tmE(k)}" style="--c:${color}" onclick="tmFilterStatus('${tmJs(k)}')"><i class="tm-dot"></i>${tmE(label)} <span class="tm-n">${n}</span></span>`;
+    el.innerHTML = chip('all', 'Everyone', allPlayers.length, '#7c6cf2') +
+        keys.map(k => { const st = tmStatus(k); return chip(k, st.label, counts[k], st.color); }).join('');
+}
+function tmFilterStatus(k) {
+    const sel = domCache.get('filter-status');
+    if (!sel) return;
+    if (k !== 'all' && ![...sel.options].some(o => o.value === k)) {
+        const o = document.createElement('option'); o.value = k; o.textContent = tmStatus(k).label; sel.appendChild(o);
+    }
+    sel.value = (sel.value === k && k !== 'all') ? 'all' : k;
+    filterRosters();
+}
+
+function tmRenderList(players) {
+    const rows = players.map(p => {
+        const s = p.status || 'active', ty = tmType(p.player_type), id = tmJs(p.discord_id);
+        const roles = [tmRole(p.role), tmRole(p.secondary_role)].filter(Boolean).join(' / ');
+        const arena = tmArena[p.discord_id];
+        return `
+        <tr class="s-${tmE(s)}" data-discord-id="${tmE(p.discord_id)}" onclick="openPlayerDetail('${id}')">
+            <td onclick="event.stopPropagation();"><input type="checkbox" class="player-checkbox" data-discord-id="${tmE(p.discord_id)}" onchange="togglePlayerSelection('${id}', this)"></td>
+            <td><div class="tm-who">${tmAvatar(p)}<div class="tm-pid">
+                <div class="tm-pname">${tmE(p.full_name || 'Unknown Player')}${p.is_captain ? '<i class="fas fa-crown tm-crown" title="Team captain"></i>' : ''}</div>
+                <div class="tm-psub">@${tmE(p.ign || 'no IGN')}</div></div></div></td>
+            <td><div class="tm-tags">${tmStatusTag(s)}${arena ? '<span class="tm-tag" style="--c:#f97316" title="Arena access suspended"><i class="fas fa-door-closed"></i>Arena</span>' : ''}</div></td>
+            <td><span class="tm-tag" style="--c:${ty.color}"><i class="fas ${ty.icon}"></i>${tmE(ty.label)}</span></td>
+            <td>${p.game ? tmE(p.game) : '<span class="tm-muted">—</span>'}</td>
+            <td>${p.rank ? tmE(p.rank) : '<span class="tm-muted">Unranked</span>'}</td>
+            <td>${roles ? tmE(roles) : '<span class="tm-muted">—</span>'}</td>
+            <td><div class="tm-teams">${tmTeamPills(tmTeamsOf(p), 2)}</div></td>
+        </tr>`;
+    }).join('');
+    return `<div class="tm-table-wrap"><table class="tm-table"><thead><tr>
+        <th style="width:34px"></th><th>Player</th><th>Status</th><th>Type</th><th>Game</th><th>Rank</th><th>Role</th><th>Teams</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// Banners shown at the top of a profile
+function tmSuspBanner(player, withButton) {
+    if ((player.status || 'active') !== 'suspended') return '';
+    const since = player.status_updated_at ? tmDate(player.status_updated_at, true) : '';
+    const who = player.full_name ? player.full_name.split(' ')[0] : 'This player';
+    return `
+    <div class="tm-pd-banner" data-tm="suspended">
+        <div class="tm-bi"><i class="fas fa-ban"></i></div>
+        <div style="flex:1;min-width:0">
+            <h4>Suspended from the team</h4>
+            <p>${tmE(who)} is suspended${since ? ' since ' + tmE(since) : ''}. They shouldn't play in matches or practices until their status is changed back.</p>
+            ${player.status_notes ? `<div class="tm-reason">${tmE(player.status_notes)}</div>` : ''}
+        </div>
+        ${withButton && ROSTER_PERMS.manage_players ? `<button class="tm-btn" onclick="tmSetStatus('${tmJs(player.discord_id)}', 'active')"><i class="fas fa-unlock"></i> Lift suspension</button>` : ''}
+    </div>`;
+}
+function tmArenaBanner(player) {
+    const a = tmArena[player.discord_id];
+    if (!a) return '';
+    return `
+    <div class="tm-pd-banner arena" data-tm="arena">
+        <div class="tm-bi"><i class="fas fa-door-closed"></i></div>
+        <div style="flex:1;min-width:0">
+            <h4>Arena access suspended</h4>
+            <p>This student can't sign in at the arena${a.since ? ' (since ' + tmE(tmDate(a.since, true)) + ')' : ''}${a.by ? ', set by ' + tmE(a.by) : ''}. This is separate from their team status.</p>
+            ${a.reason ? `<div class="tm-reason">${tmE(a.reason)}</div>` : ''}
+        </div>
+    </div>`;
+}
+function tmFullProfileBanners(player) {
+    const s = tmSuspBanner(player, false), a = tmArenaBanner(player);
+    return (s ? `<div class="tm-fp-banner">${s}</div>` : '') + (a ? `<div class="tm-fp-banner arena">${a}</div>` : '');
+}
+
+// The player profile (quick view)
+function tmPlayerProfileHtml(player) {
+    const s = player.status || 'active', st = tmStatus(s), ty = tmType(player.player_type);
+    const teams = tmTeamsOf(player);
+    const allTeams = rosterData.teams || [];
+    const playerTeamIds = player.team_ids || (player.team_id ? [player.team_id] : []);
+    const tc = teams[0] ? (teams[0].color || ty.color) : ty.color;
+    const id = tmJs(player.discord_id);
+    const isCoach = player.player_type === 'coach';
+    const roles = [tmRole(player.role), tmRole(player.secondary_role)].filter(Boolean).join(' / ');
+    const first = player.full_name ? player.full_name.split(' ')[0] : 'this player';
+    const rec = player.stats && player.stats.matches_played ? `${player.stats.wins || 0}W – ${player.stats.losses || 0}L` : '';
+
+    const statusPicker = ROSTER_PERMS.manage_players ? `
+        <div class="tm-pd-status">
+            <span class="tm-lbl">Team status</span>
+            <div class="tm-seg">${TM_STATUS_PICK.map(k => { const x = tmStatus(k); return `<button type="button" class="${s === k ? 'on' : ''}" data-status="${k}" style="--c:${x.color}" onclick="tmPickStatus('${id}', '${k}')"><i class="tm-dot"></i>${x.label}</button>`; }).join('')}</div>
+            <div class="tm-susp-form" id="tm-susp-form">
+                <label>Why is ${tmE(first)} suspended? <span style="font-weight:500;opacity:.8">(shown to staff here, optional)</span></label>
+                <textarea id="tm-susp-reason" maxlength="500" placeholder="e.g. Missed three practices without telling the coach.">${tmE(player.status_notes || '')}</textarea>
+                <div class="tm-row">
+                    <button type="button" class="tm-btn" onclick="document.getElementById('tm-susp-form').classList.remove('open')">Cancel</button>
+                    <button type="button" class="tm-btn red" onclick="tmSetStatus('${id}', 'suspended', document.getElementById('tm-susp-reason').value)"><i class="fas fa-ban"></i> ${s === 'suspended' ? 'Save reason' : 'Suspend player'}</button>
+                </div>
+            </div>
+        </div>` : '';
+
+    const contact = [
+        ['fab fa-discord', player.discord_username ? tmE(player.discord_username) : '', 'Discord', true],
+        ['fas fa-university', player.purdue_email ? `<a href="mailto:${tmE(player.purdue_email)}">${tmE(player.purdue_email)}</a>` : '', 'No school email'],
+        ['fas fa-envelope', player.personal_email ? `<a href="mailto:${tmE(player.personal_email)}">${tmE(player.personal_email)}</a>` : '', 'No personal email'],
+        ['fas fa-phone', player.phone ? tmE(player.phone) : '', '']
+    ].filter(c => c[1] || c[2]).map(c => `
+        <div class="tm-kv"><i class="${c[0]}"></i><span class="tm-v ${c[1] ? '' : 'dim'}">${c[1] || c[2]}</span>${c[3] ? `<button type="button" title="Copy Discord ID" onclick="navigator.clipboard.writeText('${id}'); showToast('Discord ID copied', 'success');"><i class="fas fa-copy"></i></button>` : ''}</div>`).join('');
+
+    const roleBox = ROSTER_PERMS.manage_players ? `
+        <div class="tm-box">
+            <div class="tm-box-h" style="--c:#fbbf24"><i class="fas fa-user-shield"></i> Roles</div>
+            <div class="tm-box-b">
+                <div class="tm-toggle ${player.is_captain ? 'on' : ''}" style="--c:#fbbf24">
+                    <div class="tm-ti"><i class="fas fa-crown"></i></div>
+                    <div class="tm-tt"><b>Team captain</b><span>Leads the team in matches</span></div>
+                    <label class="tm-switch" style="--c:#f59e0b"><input type="checkbox" ${player.is_captain ? 'checked' : ''} onchange="toggleCaptain('${id}', this.checked)"><span></span></label>
+                </div>
+                <div class="tm-toggle ${isCoach ? 'on' : ''}" style="--c:#f87171">
+                    <div class="tm-ti"><i class="fas fa-chalkboard-user"></i></div>
+                    <div class="tm-tt"><b>Coach</b><span>${isCoach ? tmE(player.coach_title || 'Head Coach') : 'Coaching staff, not a player'}</span></div>
+                    <label class="tm-switch" style="--c:#ef4444"><input type="checkbox" ${isCoach ? 'checked' : ''} onchange="toggleCoach('${id}', this.checked)"><span></span></label>
+                </div>
+            </div>
+        </div>` : '';
+
+    const teamPick = allTeams.length ? `<div class="tm-teampick">${allTeams.map(team => {
+        const on = playerTeamIds.includes(team.id), c = team.color || '#10b981';
+        return `<label class="${on ? 'on' : ''}" style="--tc:${tmE(c)}">
+            <input type="checkbox" ${on ? 'checked' : ''} onchange="togglePlayerTeam('${id}', '${tmJs(team.id)}', this.checked)">
+            <span class="tm-ic"><i class="fas ${getGameIcon(team.game)}"></i></span>
+            <span class="tm-tn"><b>${tmE(team.name)}</b><span>${tmE(team.game || '')}${team.type ? ' · ' + tmE(tmType(team.type).label) : ''}</span></span>
+        </label>`;
+    }).join('')}</div>` : '<div class="tm-team-empty"><i class="fas fa-users-slash"></i> No teams made yet</div>';
+
+    return `
+    <div class="tm-pd" data-discord-id="${tmE(player.discord_id)}">
+        ${tmSuspBanner(player, true)}
+        ${tmArenaBanner(player)}
+        <div class="tm-pd-hero" style="--tc:${tmE(tc)}">
+            ${tmAvatar(player, 'lg')}
+            <div style="min-width:0">
+                <h2>${tmE(player.full_name || 'Unknown Player')}</h2>
+                <div class="tm-handle">
+                    <span><i class="fab fa-discord" style="color:#5865F2"></i> ${tmE(player.discord_username || 'Unknown')}</span>
+                    ${player.ign ? `<span><i class="fas fa-at"></i> ${tmE(player.ign)}</span>` : ''}
+                </div>
+                <div class="tm-tags">
+                    ${tmStatusTag(s)}
+                    <span class="tm-tag" style="--c:${ty.color}"><i class="fas ${ty.icon}"></i>${tmE(isCoach ? (player.coach_title || 'Coach') : ty.label)}</span>
+                    ${player.is_captain ? '<span class="tm-tag" style="--c:#fbbf24"><i class="fas fa-crown"></i>Captain</span>' : ''}
+                    ${player.game ? `<span class="tm-tag plain"><i class="fas ${getGameIcon(player.game)}"></i>${tmE(player.game)}</span>` : ''}
+                </div>
+            </div>
+            ${statusPicker}
+        </div>
+        <div class="tm-pd-body">
+            <div>
+                <div class="tm-box">
+                    <div class="tm-box-h" style="--c:#a78bfa"><i class="fas fa-gamepad"></i> Player card</div>
+                    <div class="tm-box-b"><div class="tm-stats">
+                        <div class="tm-stat"><div class="k">Game</div><div class="v ${player.game ? '' : 'dim'}">${tmE(player.game || 'Not set')}</div></div>
+                        <div class="tm-stat"><div class="k">In-game name</div><div class="v ${player.ign ? '' : 'dim'}">${tmE(player.ign || 'Not set')}</div></div>
+                        <div class="tm-stat"><div class="k">Rank</div><div class="v ${player.rank ? '' : 'dim'}">${tmE(player.rank || 'Unranked')}</div></div>
+                        <div class="tm-stat"><div class="k">Role</div><div class="v ${roles ? '' : 'dim'}">${tmE(roles || 'Not set')}</div></div>
+                        <div class="tm-stat"><div class="k">Teams</div><div class="v">${teams.length} of ${allTeams.length}</div></div>
+                        <div class="tm-stat"><div class="k">Stats tracker</div><div class="v ${player.tracker ? '' : 'dim'}">${player.tracker ? `<a href="${tmE(player.tracker)}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Open</a>` : 'Not linked'}</div></div>
+                        ${rec ? `<div class="tm-stat"><div class="k">Record</div><div class="v">${tmE(rec)}</div></div>` : ''}
+                    </div></div>
+                </div>
+                <div class="tm-box">
+                    <div class="tm-box-h" style="--c:#60a5fa"><i class="fas fa-address-card"></i> Contact</div>
+                    <div class="tm-box-b">${contact}</div>
+                </div>
+                ${player.notes ? `
+                <div class="tm-box">
+                    <div class="tm-box-h" style="--c:#d4af37"><i class="fas fa-sticky-note"></i> Staff notes</div>
+                    <div class="tm-box-b"><div class="tm-note">${tmE(player.notes)}</div></div>
+                </div>` : ''}
+            </div>
+            <div>
+                ${roleBox}
+                <div class="tm-box">
+                    <div class="tm-box-h" style="--c:#34d399"><i class="fas fa-users"></i> Teams <span class="tm-right">Tick a team to add ${tmE(first)}</span></div>
+                    <div class="tm-box-b">${teamPick}</div>
+                </div>
+            </div>
+        </div>
+        <div class="tm-pd-foot">
+            <span><i class="fas fa-calendar-plus"></i> Added ${tmE(tmDate(player.created_at) || '—')}</span>
+            ${player.updated_at ? `<span><i class="fas fa-pen"></i> Updated ${tmE(tmDate(player.updated_at))}</span>` : ''}
+            ${s !== 'active' && player.status_updated_at ? `<span><i class="fas fa-flag"></i> ${tmE(st.label)} since ${tmE(tmDate(player.status_updated_at))}</span>` : ''}
+            <span style="margin-left:auto;font-family:monospace">ID ${tmE(String(player.discord_id || '').slice(-6))}</span>
+        </div>
+    </div>`;
+}
+
+function tmPickStatus(discordId, status) {
+    const p = (rosterData.players || []).find(x => x.discord_id === discordId);
+    if (!p) return;
+    if (status === 'suspended') {
+        const f = document.getElementById('tm-susp-form');
+        if (f) { f.classList.add('open'); const t = document.getElementById('tm-susp-reason'); if (t) t.focus(); }
+        return;
+    }
+    if ((p.status || 'active') === status) return;
+    tmSetStatus(discordId, status);
+}
+
+async function tmSetStatus(discordId, status, reason) {
+    const body = { discord_id: discordId, status: status };
+    if (status === 'suspended' && typeof reason === 'string') body.notes = reason.trim();
+    try {
+        const r = await fetch('/api/rosters/player/status', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.success) { showToast(j.error || 'Could not change the status', 'error'); return; }
+        showToast(status === 'suspended' ? 'Player suspended' : `Status set to ${tmStatus(status).label}`, status === 'suspended' ? 'warning' : 'success');
+        await loadRosterData();
+        if (document.getElementById('player-detail-modal').classList.contains('active')) openPlayerDetail(discordId);
+    } catch (e) {
+        showToast('Could not change the status', 'error');
+    }
+}
+
+// Edit window safety: if a saved value isn't in a dropdown, add it so saving never blanks it
+function tmKeepSelectValue(selId, value, label) {
+    const sel = document.getElementById(selId);
+    if (!sel || !value) return;
+    if (![...sel.options].some(o => o.value === value)) {
+        const o = document.createElement('option'); o.value = value; o.textContent = label || value; sel.appendChild(o);
+    }
+    sel.value = value;
+}
+
 
 // ============ Performance Optimizations ============
 
@@ -9456,6 +10009,7 @@ async function loadRosterData() {
         renderTeams();
         renderPending();
         populateGameFilter();
+        tmLoadArena();
     } catch (error) {
         console.error('Error loading roster data:', error);
     }
@@ -9539,7 +10093,9 @@ function renderPlayers(gameFilter, typeFilter, statusFilter, roleFilter) {
     
     // Update filter results count
     updateFilterResultsCount(players.length, totalCount);
-    
+    tmRenderStatusChips(allPlayers, statusFilter);
+    tmSyncViewToggle();
+
     if (players.length === 0) {
         container.innerHTML = `
             <div class="empty-state">
@@ -9553,11 +10109,9 @@ function renderPlayers(gameFilter, typeFilter, statusFilter, roleFilter) {
         return;
     }
     
-    container.innerHTML = `
-        <div class="players-grid">
-            ${players.map(player => renderPlayerCard(player)).join('')}
-        </div>
-    `;
+    container.innerHTML = tmView() === 'list'
+        ? tmRenderList(players)
+        : `<div class="tm-grid">${players.map(player => renderPlayerCard(player)).join('')}</div>`;
     
     // Restore checkbox states
     selectedPlayers.forEach(id => {
@@ -9567,173 +10121,33 @@ function renderPlayers(gameFilter, typeFilter, statusFilter, roleFilter) {
 }
 
 function renderPlayerCard(player) {
-    const typeLabels = {
-        'varsity': 'Varsity',
-        'jv': 'JV',
-        'sub_varsity': 'Sub Varsity',
-        'sub_jv': 'Sub JV'
-    };
-    
-    const typeIcons = {
-        'varsity': 'fa-star',
-        'jv': 'fa-medal',
-        'sub_varsity': 'fa-user-clock',
-        'sub_jv': 'fa-user-clock'
-    };
-    
-    const typeColors = {
-        'varsity': { bg: 'rgba(212, 175, 55, 0.12)', text: '#d4af37', border: '#d4af37' },
-        'jv': { bg: 'rgba(124, 58, 237, 0.12)', text: '#a78bfa', border: '#7c3aed' },
-        'sub_varsity': { bg: 'rgba(16, 185, 129, 0.12)', text: '#34d399', border: '#10b981' },
-        'sub_jv': { bg: 'rgba(59, 130, 246, 0.12)', text: '#60a5fa', border: '#3b82f6' }
-    };
-    
-    const statusColors = {
-        'active': '#22c55e',
-        'inactive': '#6b7280',
-        'bench': '#f59e0b',
-        'suspended': '#ef4444',
-        'tryout': '#8b5cf6'
-    };
-    
-    const roleLabels = {
-        'igl': 'IGL', 'captain': 'Captain', 'coach': 'Coach', 'duelist': 'Duelist',
-        'controller': 'Controller', 'initiator': 'Initiator', 'sentinel': 'Sentinel',
-        'awper': 'AWPer', 'rifler': 'Rifler', 'support': 'Support', 'support_moba': 'Support',
-        'top': 'Top', 'jungle': 'Jungle', 'mid': 'Mid', 'adc': 'ADC', 'tank': 'Tank',
-        'dps': 'DPS', 'healer': 'Healer', 'flex': 'Flex', 'substitute': 'Sub',
-        'entry': 'Entry', 'lurker': 'Lurker', 'analyst': 'Analyst'
-    };
-    
-    const status = player.status || 'active';
-    const initials = player.full_name ? player.full_name.split(' ').map(n => n[0]).join('').substring(0, 2) : '??';
-    const typeColor = typeColors[player.player_type] || { bg: 'rgba(107, 114, 128, 0.12)', text: '#9ca3af', border: '#6b7280' };
-    const typeIcon = typeIcons[player.player_type] || 'fa-user';
-    
-    // Get all assigned teams
-    const playerTeamIds = player.team_ids || (player.team_id ? [player.team_id] : []);
-    const assignedTeams = (rosterData.teams || []).filter(t => playerTeamIds.includes(t.id));
-    
-    // Build role string
-    const roles = [];
-    if (player.role) roles.push(roleLabels[player.role] || player.role);
-    if (player.secondary_role) roles.push(roleLabels[player.secondary_role] || player.secondary_role);
-    const roleString = roles.join(' / ');
-    
-    // Build teams HTML for multi-team support
-    let teamsHtml = '';
-    if (assignedTeams.length === 0) {
-        teamsHtml = `
-            <div class="player-no-team">
-                <i class="fas fa-user-slash"></i>
-                <span>No team assigned</span>
-            </div>
-        `;
-    } else if (assignedTeams.length === 1) {
-        const team = assignedTeams[0];
-        const gameIcon = getGameIcon(team.game);
-        teamsHtml = `
-            <div class="player-team-chip" style="border-left-color: ${team.color || '#10b981'};">
-                <div class="team-icon" style="background: ${team.color || '#10b981'}20; color: ${team.color || '#10b981'};">
-                    <i class="fas ${gameIcon}"></i>
-                </div>
-                <div class="team-info">
-                    <div class="team-name">${team.name}</div>
-                    <div class="team-meta">
-                        <span>${team.game || 'No game'}</span>
-                    </div>
-                </div>
-            </div>
-        `;
-    } else {
-        // Multiple teams - show first two with expand option
-        const displayTeams = assignedTeams.slice(0, 2);
-        const remainingCount = assignedTeams.length - 2;
-        
-        teamsHtml = displayTeams.map((team, idx) => {
-            const gameIcon = getGameIcon(team.game);
-            return `
-            <div class="player-team-chip ${idx > 0 ? 'secondary' : ''}" style="border-left-color: ${team.color || (idx === 0 ? '#10b981' : '#7c3aed')};">
-                <div class="team-icon" style="background: ${team.color || (idx === 0 ? '#10b981' : '#7c3aed')}20; color: ${team.color || (idx === 0 ? '#10b981' : '#7c3aed')};">
-                    <i class="fas ${gameIcon}"></i>
-                </div>
-                <div class="team-info">
-                    <div class="team-name">${team.name}</div>
-                    <div class="team-meta"><span>${team.game || ''}</span></div>
-                </div>
-            </div>
-        `}).join('');
-        
-        if (remainingCount > 0) {
-            teamsHtml += `
-                <div class="player-more-teams">
-                    <i class="fas fa-plus" style="margin-right: 6px; font-size: 9px;"></i>
-                    ${remainingCount} more team${remainingCount > 1 ? 's' : ''}
-                </div>
-            `;
-        }
-    }
-    
+    const s = player.status || 'active', ty = tmType(player.player_type);
+    const teams = tmTeamsOf(player);
+    const tc = teams[0] ? (teams[0].color || '#10b981') : '#3f3f4a';
+    const roles = [tmRole(player.role), tmRole(player.secondary_role)].filter(Boolean).join(' / ');
+    const arena = tmArena[player.discord_id];
+    const id = tmJs(player.discord_id);
     return `
-        <div class="player-card-pro ${player.is_captain ? 'is-captain' : ''}" data-discord-id="${player.discord_id}" onclick="openPlayerDetail('${player.discord_id}')">
-            <!-- Selection Checkbox -->
-            <div class="player-card-checkbox" onclick="event.stopPropagation();">
-                <input type="checkbox" class="player-checkbox" data-discord-id="${player.discord_id}" 
-                       onchange="togglePlayerSelection('${player.discord_id}', this)">
-            </div>
-            
-            <!-- Status Indicator -->
-            <div class="player-status-dot" style="background: ${statusColors[status]};" title="${status.charAt(0).toUpperCase() + status.slice(1)}"></div>
-            
-            <!-- Main Content -->
-            <div class="player-card-content">
-                <!-- Avatar Section -->
-                <div class="player-card-avatar" style="border-color: ${typeColor.border};">
-                    ${player.avatar ? `<img src="${player.avatar}" alt="${player.full_name}">` : `<span>${initials}</span>`}
-                </div>
-                
-                <!-- Info Section -->
-                <div class="player-card-info">
-                    <div class="player-card-name-row">
-                        <span class="player-card-name">${player.full_name || 'Unknown Player'}</span>
-                        ${player.is_captain ? '<span class="player-captain-badge" title="Team Captain">C</span>' : ''}
-                    </div>
-                    <div class="player-card-ign">
-                        <i class="fas fa-at"></i> ${player.ign || 'No IGN'}
-                    </div>
+        <div class="tm-pcard s-${tmE(s)} ${player.is_captain ? 'is-captain' : ''}" style="--tc:${tmE(tc)}" data-discord-id="${tmE(player.discord_id)}" onclick="openPlayerDetail('${id}')">
+            ${s === 'suspended' ? `<div class="tm-susp-strip"><i class="fas fa-ban"></i> Suspended${player.status_notes ? `<small>${tmE(player.status_notes)}</small>` : ''}</div>` : ''}
+            <label class="tm-pcard-check" onclick="event.stopPropagation();" title="Select for bulk actions">
+                <input type="checkbox" class="player-checkbox" data-discord-id="${tmE(player.discord_id)}" onchange="togglePlayerSelection('${id}', this)">
+            </label>
+            <div class="tm-pcard-top">
+                ${tmAvatar(player)}
+                <div class="tm-pid">
+                    <div class="tm-pname">${tmE(player.full_name || 'Unknown Player')}${player.is_captain ? '<i class="fas fa-crown tm-crown" title="Team captain"></i>' : ''}</div>
+                    <div class="tm-psub"><b>@${tmE(player.ign || 'no IGN')}</b>${player.rank ? ' · ' + tmE(player.rank) : ' · Unranked'}</div>
                 </div>
             </div>
-            
-            <!-- Type Badge -->
-            <div class="player-type-badge-full" style="background: ${typeColor.bg}; color: ${typeColor.text}; border-color: ${typeColor.border};">
-                <i class="fas ${typeIcon}"></i>
-                ${typeLabels[player.player_type] || 'Player'}
+            <div class="tm-tags">
+                <span class="tm-tag" style="--c:${ty.color}"><i class="fas ${ty.icon}"></i>${tmE(ty.label)}</span>
+                ${s !== 'active' && s !== 'suspended' ? tmStatusTag(s) : ''}
+                ${player.game ? `<span class="tm-tag plain"><i class="fas ${getGameIcon(player.game)}"></i>${tmE(player.game)}</span>` : ''}
+                ${roles ? `<span class="tm-tag plain">${tmE(roles)}</span>` : ''}
+                ${arena ? '<span class="tm-tag" style="--c:#f97316" title="Arena access suspended"><i class="fas fa-door-closed"></i>Arena</span>' : ''}
             </div>
-            
-            <!-- Details -->
-            <div class="player-card-details">
-                <div class="player-detail-item">
-                    <i class="fas fa-gamepad"></i>
-                    <span>${player.game || '—'}</span>
-                </div>
-                <div class="player-detail-item">
-                    <i class="fas fa-trophy"></i>
-                    <span>${player.rank || 'Unranked'}</span>
-                </div>
-                ${roleString ? `
-                <div class="player-detail-item">
-                    <i class="fas fa-user-tag"></i>
-                    <span>${roleString}</span>
-                </div>
-                ` : ''}
-            </div>
-            
-            <!-- Teams Section -->
-            <div class="player-card-teams">
-                <div class="player-teams-container">
-                    ${teamsHtml}
-                </div>
-            </div>
+            <div class="tm-teams">${tmTeamPills(teams, 3)}</div>
         </div>
     `;
 }
@@ -9766,7 +10180,7 @@ function renderTeams() {
     }
     
     container.innerHTML = `
-        <div class="teams-grid" id="teams-sortable-grid">
+        <div class="tm-tgrid" id="teams-sortable-grid">
             ${teams.map((team, index) => renderTeamCard(team, index, teams.length)).join('')}
         </div>
     `;
@@ -9880,60 +10294,60 @@ function renderTeamCard(team, index = 0, totalTeams = 1) {
     });
     const members = teamMembers.filter(p => p.player_type !== 'coach');
     const coaches = teamMembers.filter(p => p.player_type === 'coach');
-    const captains = members.filter(m => m.is_captain);
-    const gameIcon = getGameIcon(team.game);
-    
+    const captains = members.filter(m => m.is_captain).length;
+    const tc = team.color || '#d4af37';
+    const counts = {};
+    members.forEach(m => { const s = m.status || 'active'; counts[s] = (counts[s] || 0) + 1; });
+    const ready = counts.active || 0;
+    const tid = tmJs(team.id);
+    const sorted = [...members].sort((a, b) => (b.is_captain ? 1 : 0) - (a.is_captain ? 1 : 0));
+
+    const nums = [`<span class="tm-tag plain"><i class="fas fa-users"></i>${members.length} player${members.length !== 1 ? 's' : ''}</span>`];
+    if (members.length && ready !== members.length) nums.push(`<span class="tm-tag" style="--c:#22c55e"><i class="fas fa-circle-check"></i>${ready} ready</span>`);
+    Object.keys(counts).filter(k => k !== 'active').sort((a, b) => (b === 'suspended') - (a === 'suspended')).forEach(k => {
+        const st = tmStatus(k);
+        nums.push(`<span class="tm-tag" style="--c:${st.color}"><i class="fas ${st.icon}"></i>${counts[k]} ${tmE(st.label.toLowerCase())}</span>`);
+    });
+    if (captains) nums.push(`<span class="tm-tag" style="--c:#fbbf24"><i class="fas fa-crown"></i>${captains} captain${captains > 1 ? 's' : ''}</span>`);
+
+    const rows = sorted.map(m => {
+        const s = m.status || 'active';
+        const role = tmRole(m.role);
+        return `
+            <div class="tm-mrow s-${tmE(s)}" onclick="openPlayerDetail('${tmJs(m.discord_id)}')" title="Open ${tmE(m.full_name || 'player')}'s profile">
+                ${tmAvatar(m)}
+                <div class="tm-pid">
+                    <div class="tm-pname">${tmE(m.full_name || 'Unknown')}${m.is_captain ? '<i class="fas fa-crown tm-crown" title="Captain"></i>' : ''}</div>
+                    <div class="tm-psub">@${tmE(m.ign || 'no IGN')} · ${tmE(m.rank || 'Unranked')}</div>
+                </div>
+                <div class="tm-tags">
+                    ${s !== 'active' ? tmStatusTag(s) : ''}
+                    ${role ? `<span class="tm-tag plain">${tmE(role)}</span>` : ''}
+                </div>
+            </div>`;
+    }).join('');
+
     return `
-        <div class="team-card" data-team-id="${team.id}" data-game="${team.game || ''}" style="--team-color: ${team.color || '#d4af37'}; --team-color-dark: ${darkenColor(team.color || '#d4af37')};">
-            <div class="drag-handle" title="Drag to reorder">
-                <i class="fas fa-grip-vertical"></i>
-            </div>
-            <div class="team-header">
-                <span class="team-type-badge">${team.type || 'varsity'}</span>
-                <h3>${team.name}</h3>
-                <div class="team-meta">
-                    <i class="fas ${gameIcon}"></i> ${team.game} • 
-                    <i class="fas fa-users"></i> ${members.length} players
-                    ${captains.length > 0 ? `• <i class="fas fa-crown"></i> ${captains.length} captain${captains.length > 1 ? 's' : ''}` : ''}
-                    ${coaches.length > 0 ? `• <i class="fas fa-chalkboard-user"></i> ${coaches.length} coach${coaches.length > 1 ? 'es' : ''}` : ''}
+        <div class="tm-team" data-team-id="${tmE(team.id)}" data-game="${tmE(team.game || '')}" style="--tc:${tmE(tc)}">
+            <div class="tm-team-head">
+                <div class="tm-team-ic"><i class="fas ${getGameIcon(team.game)}"></i></div>
+                <div style="min-width:0;flex:1">
+                    <div class="tm-team-name">${tmE(team.name)}</div>
+                    <div class="tm-team-sub">${tmE(team.game || 'No game')} · ${tmE(tmType(team.type || 'varsity').label)}</div>
                 </div>
             </div>
-            <div class="team-body">
-                ${coaches.length > 0 ? `
-                <div class="team-coaches-strip">
-                    ${coaches.map(c => `<span class="coach-strip-badge"><i class="fas fa-chalkboard-user"></i> ${c.full_name || c.discord_id}</span>`).join('')}
-                </div>
+            ${team.description ? `<div class="tm-team-desc">${tmE(team.description)}</div>` : ''}
+            <div class="tm-team-nums">${nums.join('')}</div>
+            <div class="tm-team-roster">
+                ${rows || '<div class="tm-team-empty">No players yet. Use Manage to add some.</div>'}
+            </div>
+            ${coaches.length ? `<div class="tm-team-coaches">${coaches.map(c => `<span class="tm-tag" style="--c:#f87171"><i class="fas fa-chalkboard-user"></i>${tmE(c.full_name || c.discord_id)} · ${tmE(c.coach_title || 'Coach')}</span>`).join('')}</div>` : ''}
+            <div class="tm-team-actions">
+                <button class="tm-btn main" onclick="openTeamDetail('${tid}')"><i class="fas fa-users-cog"></i> Manage</button>
+                ${ROSTER_PERMS.manage_teams ? `
+                <button class="tm-btn" onclick="openEditTeamModal('${tid}')"><i class="fas fa-edit"></i> Edit</button>
+                <button class="tm-btn danger" onclick="deleteTeam('${tid}')" title="Delete team"><i class="fas fa-trash"></i></button>
                 ` : ''}
-                <div class="team-roster">
-                    ${members.length > 0 ? [...members].sort((a, b) => (b.is_captain ? 1 : 0) - (a.is_captain ? 1 : 0)).map(m => {
-                        const roleMap = {'igl':'IGL','captain':'Captain','coach':'Coach','duelist':'Duelist','controller':'Controller','initiator':'Initiator','sentinel':'Sentinel','awper':'AWPer','rifler':'Rifler','support':'Support','support_moba':'Support','top':'Top','jungle':'Jungle','mid':'Mid','adc':'ADC','tank':'Tank','dps':'DPS','healer':'Healer','flex':'Flex','substitute':'Sub','entry':'Entry','lurker':'Lurker','analyst':'Analyst'};
-                        const roleClass = (m.role || '').toLowerCase().replace('_moba', '');
-                        const secRoleClass = (m.secondary_role || '').toLowerCase().replace('_moba', '');
-                        return `
-                        <div class="team-member">
-                            <div class="team-member-avatar">${m.avatar ? `<img src="${m.avatar}" style="width:100%;height:100%;border-radius:50%;">` : (m.full_name ? m.full_name[0] : '?')}</div>
-                            <div class="team-member-info">
-                                <h5>${m.full_name || 'Unknown'}</h5>
-                                <span>${m.ign || 'No IGN'} • ${m.rank || 'Unranked'}</span>
-                                ${m.role ? `<div class="role-display" style="margin-top:4px;"><span class="role-badge ${roleClass}">${roleMap[m.role] || m.role}</span>${m.secondary_role ? `<span class="role-badge secondary ${secRoleClass}">${roleMap[m.secondary_role] || m.secondary_role}</span>` : ''}</div>` : ''}
-                            </div>
-                            ${m.is_captain ? '<span class="captain-badge"><i class="fas fa-crown"></i> Captain</span>' : ''}
-                        </div>
-                    `}).join('') : '<p style="color: var(--text-muted); text-align: center; padding: 20px;">No members yet</p>'}
-                </div>
-                <div class="team-actions">
-                    <button class="team-action-btn primary" onclick="openTeamDetail('${team.id}')">
-                        <i class="fas fa-users-cog"></i> Manage
-                    </button>
-                    ${ROSTER_PERMS.manage_teams ? `
-                    <button class="team-action-btn secondary" onclick="openEditTeamModal('${team.id}')">
-                        <i class="fas fa-edit"></i> Edit
-                    </button>
-                    <button class="team-action-btn danger" onclick="deleteTeam('${team.id}')">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                    ` : ''}
-                </div>
             </div>
         </div>
     `;
@@ -10016,255 +10430,10 @@ function renderPending() {
 function openPlayerDetail(discordId) {
     const player = rosterData.players.find(p => p.discord_id === discordId);
     if (!player) return;
-    
+
     selectedPlayer = player;
     document.getElementById('detail-player-name').textContent = player.full_name || 'Player Details';
-    
-    const typeLabels = {
-        'varsity': 'Varsity',
-        'jv': 'JV',
-        'sub_varsity': 'Sub Varsity',
-        'sub_jv': 'Sub JV'
-    };
-    
-    const typeColors = {
-        'varsity': { bg: 'rgba(212, 175, 55, 0.15)', color: '#d4af37', icon: 'fa-star', gradient: 'linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(184, 150, 12, 0.1))' },
-        'jv': { bg: 'rgba(124, 58, 237, 0.15)', color: '#a78bfa', icon: 'fa-medal', gradient: 'linear-gradient(135deg, rgba(124, 58, 237, 0.2), rgba(99, 102, 241, 0.1))' },
-        'sub_varsity': { bg: 'rgba(16, 185, 129, 0.15)', color: '#34d399', icon: 'fa-user-clock', gradient: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.1))' },
-        'sub_jv': { bg: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', icon: 'fa-user-clock', gradient: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(37, 99, 235, 0.1))' }
-    };
-    
-    const playerTypeInfo = typeColors[player.player_type] || { bg: 'rgba(107, 114, 128, 0.15)', color: '#9ca3af', icon: 'fa-user', gradient: 'linear-gradient(135deg, rgba(107, 114, 128, 0.2), rgba(75, 85, 99, 0.1))' };
-    
-    const initials = player.full_name ? player.full_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : '??';
-    
-    // Get all assigned teams (support both old team_id and new team_ids)
-    const playerTeamIds = player.team_ids || (player.team_id ? [player.team_id] : []);
-    const assignedTeams = (rosterData.teams || []).filter(t => playerTeamIds.includes(t.id));
-    
-    // Status info
-    const statusLabels = { 'active': 'Active', 'inactive': 'Inactive', 'benched': 'Benched' };
-    const statusColors = { 'active': '#22c55e', 'inactive': '#6b7280', 'benched': '#f59e0b' };
-    const playerStatus = player.status || 'active';
-    
-    // Build roles display
-    const roleLabels = {
-        'igl': 'IGL', 'captain': 'Captain', 'coach': 'Coach', 'duelist': 'Duelist',
-        'controller': 'Controller', 'initiator': 'Initiator', 'sentinel': 'Sentinel',
-        'awper': 'AWPer', 'rifler': 'Rifler', 'support': 'Support', 'support_moba': 'Support',
-        'top': 'Top', 'jungle': 'Jungle', 'mid': 'Mid', 'adc': 'ADC', 'tank': 'Tank',
-        'dps': 'DPS', 'healer': 'Healer', 'flex': 'Flex', 'substitute': 'Sub',
-        'entry': 'Entry', 'lurker': 'Lurker', 'analyst': 'Analyst'
-    };
-    
-    document.getElementById('player-detail-content').innerHTML = `
-        <!-- Landscape Layout Container -->
-        <div style="display: grid; grid-template-columns: 340px 1fr; gap: 0; min-height: 500px; overflow: hidden;">
-            
-            <!-- LEFT SIDEBAR - Player Profile -->
-            <div style="background: linear-gradient(180deg, #0d1117 0%, #12161c 100%); border-right: 1px solid rgba(255,255,255,0.06); display: flex; flex-direction: column;">
-                
-                <!-- Hero Banner -->
-                <div style="height: 100px; background: ${playerTypeInfo.gradient}; position: relative; overflow: hidden;">
-                    <div style="position: absolute; inset: 0; background: url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><defs><pattern id=%22grid%22 width=%2210%22 height=%2210%22 patternUnits=%22userSpaceOnUse%22><path d=%22M 10 0 L 0 0 0 10%22 fill=%22none%22 stroke=%22rgba(255,255,255,0.03)%22 stroke-width=%220.5%22/></pattern></defs><rect width=%22100%22 height=%22100%22 fill=%22url(%23grid)%22/></svg>'); opacity: 0.5;"></div>
-                    <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 60px; background: linear-gradient(to top, #0d1117, transparent);"></div>
-                    ${player.is_captain ? `
-                    <div style="position: absolute; top: 12px; right: 12px; background: linear-gradient(135deg, #fbbf24, #f59e0b); padding: 6px 12px; border-radius: 6px; font-size: 10px; font-weight: 700; color: #000; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(251,191,36,0.4);">
-                        <span style="font-weight: 800;">C</span> CAPTAIN
-                    </div>
-                    ` : ''}
-                </div>
-                
-                <!-- Avatar & Name Section -->
-                <div style="padding: 0 24px 24px; margin-top: -50px; text-align: center; position: relative;">
-                    <div style="width: 100px; height: 100px; margin: 0 auto 16px; border-radius: 20px; background: linear-gradient(135deg, ${playerTypeInfo.color}40, ${playerTypeInfo.color}15); border: 4px solid #0d1117; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; color: ${playerTypeInfo.color}; box-shadow: 0 12px 40px rgba(0,0,0,0.5); overflow: hidden;">
-                        ${player.avatar ? `<img src="${player.avatar}" style="width: 100%; height: 100%; object-fit: cover;">` : `<span style="background: linear-gradient(135deg, ${playerTypeInfo.color}, ${playerTypeInfo.color}99); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">${initials}</span>`}
-                    </div>
-                    <h2 style="font-size: 20px; font-weight: 700; margin: 0 0 8px; color: #fff; letter-spacing: -0.3px;">${player.full_name || 'Unknown Player'}</h2>
-                    <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
-                        <span style="background: ${playerTypeInfo.bg}; color: ${playerTypeInfo.color}; padding: 5px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; border: 1px solid ${playerTypeInfo.color}30;">
-                            <i class="fas ${playerTypeInfo.icon}"></i> ${typeLabels[player.player_type] || 'Player'}
-                        </span>
-                        <span style="background: ${statusColors[playerStatus]}15; color: ${statusColors[playerStatus]}; padding: 5px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; border: 1px solid ${statusColors[playerStatus]}30;">
-                            <span style="width: 6px; height: 6px; background: ${statusColors[playerStatus]}; border-radius: 50%; box-shadow: 0 0 6px ${statusColors[playerStatus]};"></span> ${statusLabels[playerStatus]}
-                        </span>
-                    </div>
-                </div>
-                
-                <!-- Quick Info Cards -->
-                <div style="padding: 0 20px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <div style="background: rgba(255,255,255,0.03); border-radius: 10px; padding: 14px; text-align: center; border: 1px solid rgba(255,255,255,0.05);">
-                        <div style="font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${player.ign || '—'}</div>
-                        <div style="font-size: 9px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px;">IGN</div>
-                    </div>
-                    <div style="background: rgba(245,158,11,0.08); border-radius: 10px; padding: 14px; text-align: center; border: 1px solid rgba(245,158,11,0.15);">
-                        <div style="font-size: 13px; font-weight: 600; color: #f59e0b; margin-bottom: 4px;">${player.rank || '—'}</div>
-                        <div style="font-size: 9px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px;">Rank</div>
-                    </div>
-                    <div style="background: rgba(59,130,246,0.08); border-radius: 10px; padding: 14px; text-align: center; border: 1px solid rgba(59,130,246,0.15);">
-                        <div style="font-size: 13px; font-weight: 600; color: #3b82f6; margin-bottom: 4px;">${player.role ? (roleLabels[player.role] || player.role) : '—'}</div>
-                        <div style="font-size: 9px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px;">Role</div>
-                    </div>
-                    <div style="background: rgba(16,185,129,0.08); border-radius: 10px; padding: 14px; text-align: center; border: 1px solid rgba(16,185,129,0.15);">
-                        <div style="font-size: 13px; font-weight: 600; color: #10b981; margin-bottom: 4px;">${assignedTeams.length}</div>
-                        <div style="font-size: 9px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px;">Teams</div>
-                    </div>
-                </div>
-                
-                <!-- Contact Info - Compact -->
-                <div style="padding: 0 20px 20px; flex: 1; display: flex; flex-direction: column;">
-                    <div style="font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-address-card" style="color: #3b82f6;"></i> Contact
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 8px;">
-                        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(88,101,242,0.1); border-radius: 8px; border: 1px solid rgba(88,101,242,0.15);">
-                            <i class="fab fa-discord" style="color: #5865F2; font-size: 14px;"></i>
-                            <div style="flex: 1; min-width: 0;">
-                                <div style="font-size: 12px; color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${player.discord_username || 'Unknown'}</div>
-                            </div>
-                            <button onclick="navigator.clipboard.writeText('${player.discord_id}'); showToast('ID Copied!', 'success');" style="background: transparent; border: none; color: #5865F2; cursor: pointer; font-size: 12px; padding: 4px;" title="Copy ID">
-                                <i class="fas fa-copy"></i>
-                            </button>
-                        </div>
-                        ${player.purdue_email ? `
-                        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(206,184,136,0.1); border-radius: 8px; border: 1px solid rgba(206,184,136,0.15);">
-                            <i class="fas fa-university" style="color: #CEB888; font-size: 12px;"></i>
-                            <div style="font-size: 11px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">${player.purdue_email}</div>
-                        </div>` : ''}
-                        ${player.personal_email ? `
-                        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-                            <i class="fas fa-envelope" style="color: #9ca3af; font-size: 12px;"></i>
-                            <div style="font-size: 11px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">${player.personal_email}</div>
-                        </div>` : ''}
-                    </div>
-                </div>
-                
-                <!-- Footer Meta -->
-                <div style="padding: 16px 20px; background: rgba(0,0,0,0.2); border-top: 1px solid rgba(255,255,255,0.05); margin-top: auto;">
-                    <div style="display: flex; justify-content: space-between; font-size: 10px; color: #4b5563;">
-                        <span>Added ${player.created_at ? new Date(player.created_at).toLocaleDateString() : '—'}</span>
-                        <span style="font-family: monospace;">${player.discord_id.slice(-6)}</span>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- RIGHT PANEL - Details & Settings -->
-            <div style="background: linear-gradient(145deg, #12161c 0%, #0d1117 100%); padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px;">
-                
-                <!-- Game Info Bar -->
-                ${player.game ? `
-                <div style="display: flex; align-items: center; gap: 14px; padding: 16px 20px; background: linear-gradient(90deg, rgba(124,58,237,0.12) 0%, transparent 100%); border-radius: 12px; border: 1px solid rgba(124,58,237,0.2);">
-                    <div style="width: 44px; height: 44px; background: rgba(124,58,237,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-                        <i class="fas ${getGameIcon(player.game)}" style="color: #a78bfa; font-size: 18px;"></i>
-                    </div>
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #fff;">${player.game}</div>
-                        <div style="font-size: 11px; color: #6b7280;">Primary Game</div>
-                    </div>
-                    ${player.secondary_role ? `
-                    <div style="margin-left: auto; display: flex; gap: 8px;">
-                        <span style="background: rgba(59,130,246,0.15); color: #60a5fa; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600;">${roleLabels[player.role] || player.role}</span>
-                        <span style="background: rgba(16,185,129,0.15); color: #34d399; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 500;">${roleLabels[player.secondary_role] || player.secondary_role}</span>
-                    </div>
-                    ` : (player.role ? `
-                    <div style="margin-left: auto;">
-                        <span style="background: rgba(59,130,246,0.15); color: #60a5fa; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600;">${roleLabels[player.role] || player.role}</span>
-                    </div>
-                    ` : '')}
-                </div>
-                ` : ''}
-                
-                <!-- Two Column Grid for Settings -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                    
-                    <!-- Captain Toggle Card -->
-                    ${ROSTER_PERMS.manage_players ? `
-                    <div style="background: ${player.is_captain ? 'linear-gradient(135deg, rgba(251,191,36,0.1) 0%, rgba(251,191,36,0.05) 100%)' : 'rgba(255,255,255,0.02)'}; border-radius: 12px; padding: 18px; border: 1px solid ${player.is_captain ? 'rgba(251,191,36,0.25)' : 'rgba(255,255,255,0.05)'}; display: flex; align-items: center; gap: 14px;">
-                        <div style="width: 44px; height: 44px; border-radius: 10px; background: ${player.is_captain ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : 'rgba(255,255,255,0.05)'}; display: flex; align-items: center; justify-content: center; box-shadow: ${player.is_captain ? '0 4px 12px rgba(251,191,36,0.3)' : 'none'};">
-                            <span style="font-size: 16px; font-weight: 800; color: ${player.is_captain ? '#000' : '#6b7280'};">C</span>
-                        </div>
-                        <div style="flex: 1;">
-                            <div style="font-weight: 600; color: #fff; font-size: 13px;">Team Captain</div>
-                            <div style="font-size: 10px; color: #6b7280;">Leadership role</div>
-                        </div>
-                        <label style="position: relative; display: inline-block; width: 44px; height: 24px; cursor: pointer;">
-                            <input type="checkbox" ${player.is_captain ? 'checked' : ''} onchange="toggleCaptain('${player.discord_id}', this.checked)" style="opacity: 0; width: 0; height: 0;">
-                            <span style="position: absolute; cursor: pointer; inset: 0; background: ${player.is_captain ? 'linear-gradient(90deg, #fbbf24, #f59e0b)' : '#374151'}; transition: 0.3s; border-radius: 24px;">
-                                <span style="position: absolute; height: 18px; width: 18px; left: ${player.is_captain ? '23px' : '3px'}; bottom: 3px; background: white; transition: 0.3s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></span>
-                            </span>
-                        </label>
-                    </div>
-                    ` : ''}
-                    
-                    <!-- Coach Toggle Card -->
-                    ${ROSTER_PERMS.manage_players ? `
-                    <div style="background: ${player.player_type === 'coach' ? 'linear-gradient(135deg, rgba(239,68,68,0.1) 0%, rgba(239,68,68,0.05) 100%)' : 'rgba(255,255,255,0.02)'}; border-radius: 12px; padding: 18px; border: 1px solid ${player.player_type === 'coach' ? 'rgba(239,68,68,0.25)' : 'rgba(255,255,255,0.05)'}; display: flex; align-items: center; gap: 14px;">
-                        <div style="width: 44px; height: 44px; border-radius: 10px; background: ${player.player_type === 'coach' ? 'linear-gradient(135deg, #ef4444, #b91c1c)' : 'rgba(255,255,255,0.05)'}; display: flex; align-items: center; justify-content: center; box-shadow: ${player.player_type === 'coach' ? '0 4px 12px rgba(239,68,68,0.3)' : 'none'};">
-                            <i class="fas fa-chalkboard-user" style="font-size: 15px; color: ${player.player_type === 'coach' ? '#fff' : '#6b7280'};"></i>
-                        </div>
-                        <div style="flex: 1;">
-                            <div style="font-weight: 600; color: #fff; font-size: 13px;">Coach</div>
-                            <div style="font-size: 10px; color: #6b7280;">${player.player_type === 'coach' ? (player.coach_title || 'Head Coach') : 'Coaching staff'}</div>
-                        </div>
-                        <label style="position: relative; display: inline-block; width: 44px; height: 24px; cursor: pointer;">
-                            <input type="checkbox" ${player.player_type === 'coach' ? 'checked' : ''} onchange="toggleCoach('${player.discord_id}', this.checked)" style="opacity: 0; width: 0; height: 0;">
-                            <span style="position: absolute; cursor: pointer; inset: 0; background: ${player.player_type === 'coach' ? 'linear-gradient(90deg, #ef4444, #b91c1c)' : '#374151'}; transition: 0.3s; border-radius: 24px;">
-                                <span style="position: absolute; height: 18px; width: 18px; left: ${player.player_type === 'coach' ? '23px' : '3px'}; bottom: 3px; background: white; transition: 0.3s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></span>
-                            </span>
-                        </label>
-                    </div>
-                    ` : ''}
-                    
-                    <!-- Stats Tracker Card -->
-                    <div style="background: rgba(245,158,11,0.08); border-radius: 12px; padding: 18px; border: 1px solid rgba(245,158,11,0.15); display: flex; align-items: center; gap: 14px;">
-                        <div style="width: 44px; height: 44px; background: rgba(245,158,11,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-                            <i class="fas fa-chart-line" style="color: #f59e0b; font-size: 16px;"></i>
-                        </div>
-                        <div style="flex: 1;">
-                            <div style="font-weight: 600; color: #fff; font-size: 13px;">Stats Tracker</div>
-                            <div style="font-size: 10px; color: #6b7280;">${player.tracker ? 'Linked' : 'Not linked'}</div>
-                        </div>
-                        ${player.tracker ? `
-                        <a href="${player.tracker}" target="_blank" style="background: rgba(245,158,11,0.2); border: none; color: #f59e0b; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 11px; text-decoration: none; display: flex; align-items: center; gap: 6px; transition: all 0.2s;" onmouseenter="this.style.background='rgba(245,158,11,0.3)'" onmouseleave="this.style.background='rgba(245,158,11,0.2)'">
-                            <i class="fas fa-external-link-alt"></i> View
-                        </a>
-                        ` : '<span style="font-size: 11px; color: #4b5563;">—</span>'}
-                    </div>
-                </div>
-                
-                <!-- Team Assignments Section -->
-                <div style="background: rgba(255,255,255,0.02); border-radius: 14px; border: 1px solid rgba(255,255,255,0.06); overflow: hidden; flex: 1; display: flex; flex-direction: column;">
-                    <div style="padding: 14px 18px; background: linear-gradient(90deg, rgba(16,185,129,0.1) 0%, transparent 100%); border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: space-between;">
-                        <h4 style="margin: 0; font-size: 13px; font-weight: 600; color: #10b981; display: flex; align-items: center; gap: 10px;">
-                            <i class="fas fa-users"></i> Team Assignments
-                        </h4>
-                        <span style="font-size: 10px; color: #6b7280; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 5px;">${assignedTeams.length}/${(rosterData.teams || []).length} teams</span>
-                    </div>
-                    <div style="padding: 14px; overflow-y: auto; flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; align-content: start;">
-                        ${(rosterData.teams || []).map(team => {
-                            const isAssigned = playerTeamIds.includes(team.id);
-                            const teamColor = team.color || '#10b981';
-                            const teamGameIcon = getGameIcon(team.game);
-                            return '<label style="display: flex; align-items: center; gap: 12px; padding: 12px; background: ' + (isAssigned ? 'linear-gradient(90deg, ' + teamColor + '12 0%, transparent 100%)' : 'rgba(255,255,255,0.02)') + '; border-radius: 10px; cursor: pointer; border: 1px solid ' + (isAssigned ? teamColor + '30' : 'rgba(255,255,255,0.04)') + '; transition: all 0.2s;" onmouseenter="this.style.transform=\'translateY(-1px)\'" onmouseleave="this.style.transform=\'translateY(0)\'">' +
-                                '<input type="checkbox" ' + (isAssigned ? 'checked' : '') + ' onchange="togglePlayerTeam(\'' + player.discord_id + '\', \'' + team.id + '\', this.checked)" style="width: 16px; height: 16px; accent-color: ' + teamColor + '; cursor: pointer;">' +
-                                '<div style="width: 28px; height: 28px; background: ' + teamColor + '20; border-radius: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">' +
-                                    '<i class="fas ' + teamGameIcon + '" style="color: ' + teamColor + '; font-size: 11px;"></i>' +
-                                '</div>' +
-                                '<div style="flex: 1; min-width: 0;">' +
-                                    '<div style="font-weight: 600; color: #fff; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + team.name + '</div>' +
-                                    '<div style="font-size: 10px; color: #6b7280;">' + (team.game || '') + '</div>' +
-                                '</div>' +
-                                (isAssigned ? '<i class="fas fa-check" style="color: ' + teamColor + '; font-size: 11px;"></i>' : '') +
-                            '</label>';
-                        }).join('')}
-                        ${(rosterData.teams || []).length === 0 ? '<div style="grid-column: 1/-1; text-align: center; color: #6b7280; padding: 30px;"><i class="fas fa-users-slash" style="font-size: 20px; display: block; margin-bottom: 10px; opacity: 0.5;"></i>No teams created</div>' : ''}
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-
-    
+    document.getElementById('player-detail-content').innerHTML = tmPlayerProfileHtml(player);
     document.getElementById('player-detail-modal').classList.add('active');
 }
 
@@ -10331,6 +10500,10 @@ async function openFullPlayerProfile() {
             <i class="fas fa-star"></i> ${typeLabels[player.player_type] || 'Player'}
         </span>
     `;
+    if ((player.status || 'active') !== 'active') {
+        const fst = tmStatus(player.status);
+        badgesHtml += `<span class="full-profile-badge" style="background: ${fst.color}22; color: ${fst.color}; border: 1px solid ${fst.color}55;"><i class="fas ${fst.icon}"></i> ${tmE(fst.label)}</span>`;
+    }
     if (player.is_captain) {
         badgesHtml += `<span class="full-profile-badge" style="background: rgba(251,191,36,0.15); color: #fbbf24; border: 1px solid rgba(251,191,36,0.3);"><i class="fas fa-crown"></i> Captain</span>`;
     }
@@ -10480,9 +10653,9 @@ function renderFullProfile(player, data) {
     const typeLabels = {
         'varsity': 'Varsity', 'jv': 'JV', 'sub_varsity': 'Sub Varsity', 'sub_jv': 'Sub JV'
     };
-    const statusLabels = { 'active': 'Active', 'inactive': 'Inactive', 'benched': 'Benched' };
-    const statusColors = { 'active': '#22c55e', 'inactive': '#6b7280', 'benched': '#f59e0b' };
     const playerStatus = player.status || 'active';
+    const statusLabels = { [playerStatus]: tmStatus(playerStatus).label };
+    const statusColors = { [playerStatus]: tmStatus(playerStatus).color };
     
     // Build schedule images HTML
     let scheduleHtml = '';
@@ -10506,7 +10679,7 @@ function renderFullProfile(player, data) {
         ? assignedTeams.map(t => `<span style="background: ${t.color || '#10b981'}20; color: ${t.color || '#10b981'}; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; border: 1px solid ${t.color || '#10b981'}30;"><i class="fas fa-users" style="margin-right: 5px;"></i>${escapeHtml(t.name)}</span>`).join(' ')
         : '<span class="full-profile-no-data">Not assigned to any team</span>';
     
-    document.getElementById('full-profile-content').innerHTML = `
+    document.getElementById('full-profile-content').innerHTML = tmFullProfileBanners(player) + `
         <div class="full-profile-grid">
             <!-- Roster Status Card - FEATURED -->
             <div class="full-profile-card full-width" style="background: linear-gradient(135deg, rgba(212, 175, 55, 0.08) 0%, rgba(212, 175, 55, 0.02) 100%); border-color: rgba(212, 175, 55, 0.2);">
@@ -12786,6 +12959,7 @@ function openTeamDetail(teamId) {
                             <div class="member-name">
                                 ${m.full_name || 'Unknown'}
                                 ${m.is_captain ? '<span class="captain-badge"><i class="fas fa-crown"></i> Captain</span>' : ''}
+                                ${(m.status || 'active') !== 'active' ? tmStatusTag(m.status) : ''}
                             </div>
                             <div class="member-meta">
                                 <span><i class="fas fa-at"></i> ${m.ign || 'No IGN'}</span>
@@ -13205,7 +13379,12 @@ function openEditPlayerModal() {
     document.getElementById('edit-coach-title-select').value = selectedPlayer.coach_title || 'Head Coach';
     document.getElementById('edit-player-subtitle').textContent = `Editing ${selectedPlayer.full_name || 'Player'}`;
     document.getElementById('edit-coach-title-field').style.display = isCoach ? 'block' : 'none';
-    
+    tmKeepSelectValue('edit-game', selectedPlayer.game);
+    tmKeepSelectValue('edit-player-status', selectedPlayer.status, tmStatus(selectedPlayer.status).label);
+    tmKeepSelectValue('edit-role', selectedPlayer.role, tmRole(selectedPlayer.role));
+    tmKeepSelectValue('edit-secondary-role', selectedPlayer.secondary_role, tmRole(selectedPlayer.secondary_role));
+    tmKeepSelectValue('edit-coach-title-select', selectedPlayer.coach_title);
+
     closeModal('player-detail-modal');
     document.getElementById('edit-player-modal').classList.add('active');
 }
