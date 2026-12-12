@@ -26,99 +26,54 @@
 }
 </style>
 
-<div class="members-container">
-    <!-- Search and Filters -->
-    <div class="card mb-4">
-        <div class="card-header">
-            <h3><i class="fas fa-search"></i> Search & Filter</h3>
-        </div>
-        <div class="card-body">
-            <div class="filters-row">
-                <div class="filter-group">
-                    <label>Search Members</label>
-                    <input type="text" id="memberSearch" class="form-input" placeholder="Search by name or ID...">
-                </div>
-                <div class="filter-group">
-                    <label>Filter by Role</label>
-                    <select id="roleFilter" class="form-select">
-                        <option value="">All Roles</option>
-                    </select>
-                </div>
-                <div class="filter-group">
-                    <label>Sort By</label>
-                    <select id="sortBy" class="form-select">
-                        <option value="name">Name (A-Z)</option>
-                        <option value="name-desc">Name (Z-A)</option>
-                        <option value="joined">Joined (Newest)</option>
-                        <option value="joined-old">Joined (Oldest)</option>
-                    </select>
-                </div>
-                <div class="filter-group">
-                    <label>Show</label>
-                    <select id="showFilter" class="form-select">
-                        <option value="all">All Members</option>
-                        <option value="humans">Humans Only</option>
-                        <option value="bots">Bots Only</option>
-                    </select>
-                </div>
-            </div>
-        </div>
+<div class="members-container mm-wrap">
+    <!-- Stats (click to filter) -->
+    <div class="mm-stats">
+        <button type="button" class="mm-stat" onclick="mmQuick('all')"><i class="fas fa-users" style="--c:#7c6cf2"></i><div><b id="totalMembers">0</b><span>Total members</span></div></button>
+        <button type="button" class="mm-stat" onclick="mmQuick('online')"><i class="fas fa-circle" style="--c:#23a55a"></i><div><b id="onlineMembers">0</b><span>Online now</span></div></button>
+        <button type="button" class="mm-stat" onclick="mmQuick('humans')"><i class="fas fa-user" style="--c:#d4af37"></i><div><b id="humanMembers">0</b><span>People</span></div></button>
+        <button type="button" class="mm-stat" onclick="mmQuick('bots')"><i class="fas fa-robot" style="--c:#5865f2"></i><div><b id="botMembers">0</b><span>Bots</span></div></button>
     </div>
 
-    <!-- Members Stats -->
-    <div class="stats-row mb-4">
-        <div class="stat-card">
-            <div class="stat-icon" style="background: var(--gradient-1);">
-                <i class="fas fa-users"></i>
+    <div class="card mm-card">
+        <div class="mm-bar">
+            <div class="mm-search">
+                <i class="fas fa-search"></i>
+                <input type="text" id="memberSearch" placeholder="Search name, username, nickname or ID" autocomplete="off">
+                <kbd title="Press / to search">/</kbd>
             </div>
-            <div class="stat-info">
-                <span class="stat-value" id="totalMembers">0</span>
-                <span class="stat-label">Total Members</span>
-            </div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-icon" style="background: var(--gradient-3);">
-                <i class="fas fa-circle" style="color: #43b581;"></i>
-            </div>
-            <div class="stat-info">
-                <span class="stat-value" id="onlineMembers">0</span>
-                <span class="stat-label">Online</span>
-            </div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-icon" style="background: var(--gradient-2);">
-                <i class="fas fa-user"></i>
-            </div>
-            <div class="stat-info">
-                <span class="stat-value" id="humanMembers">0</span>
-                <span class="stat-label">Humans</span>
-            </div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-icon" style="background: linear-gradient(135deg, #5865f2 0%, #7289da 100%);">
-                <i class="fas fa-robot"></i>
-            </div>
-            <div class="stat-info">
-                <span class="stat-value" id="botMembers">0</span>
-                <span class="stat-label">Bots</span>
+            <select id="roleFilter" class="form-select mm-sel" title="Role">
+                <option value="">All roles</option>
+            </select>
+            <select id="sortBy" class="form-select mm-sel" title="Sort">
+                <option value="name">Name (A-Z)</option>
+                <option value="name-desc">Name (Z-A)</option>
+                <option value="status">Online first</option>
+                <option value="joined">Joined (newest)</option>
+                <option value="joined-old">Joined (oldest)</option>
+                <option value="role">Top role</option>
+            </select>
+            <select id="showFilter" class="form-select mm-sel" title="Show">
+                <option value="all">People &amp; bots</option>
+                <option value="humans">People only</option>
+                <option value="bots">Bots only</option>
+            </select>
+            <div class="mm-viewtog" title="Cards or list">
+                <button type="button" data-v="cards" onclick="mmSetView('cards')" title="Cards"><i class="fas fa-th-large"></i></button>
+                <button type="button" data-v="list" onclick="mmSetView('list')" title="List"><i class="fas fa-list"></i></button>
             </div>
         </div>
-    </div>
-
-    <!-- Members Grid -->
-    <div class="card">
-        <div class="card-header">
-            <h3><i class="fas fa-list"></i> Members List</h3>
-            <span class="badge" id="filteredCount">0 members</span>
+        <div class="mm-sub">
+            <div class="mm-chips" id="mmChips"></div>
+            <span class="mm-count" id="filteredCount">0 members</span>
         </div>
-        <div class="card-body">
-            <div class="members-grid" id="membersGrid">
-                <div class="loading-spinner">
-                    <i class="fas fa-spinner fa-spin"></i>
-                    <p>Loading members...</p>
-                </div>
+        <div class="members-grid mm-grid" id="membersGrid">
+            <div class="loading-spinner">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Loading members...</p>
             </div>
         </div>
+        <div class="mm-more" id="mmMore"></div>
     </div>
 </div>
 
@@ -2676,6 +2631,145 @@
     transform: scale(0.98);
 }
 </style>
+<style>
+/* ===================== Server Members refresh (mm-*) ===================== */
+.mm-wrap { --mm-card: #121218; --mm-line: rgba(255,255,255,0.07); --mm-line2: rgba(255,255,255,0.12); --mm-mute: #8b8b97; --mm-dim: #5f5f6b; }
+.mm-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.mm-stat { display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: var(--mm-card); border: 1px solid var(--mm-line); border-radius: 14px; cursor: pointer; text-align: left; color: inherit; font: inherit; transition: border-color .15s, transform .15s; }
+.mm-stat:hover { border-color: var(--mm-line2); transform: translateY(-1px); }
+.mm-stat > i { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); flex-shrink: 0; }
+.mm-stat b { display: block; font-size: 24px; font-weight: 800; color: #fff; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.mm-stat span { font-size: 12px; color: var(--mm-mute); font-weight: 600; }
+.mm-card { padding: 16px; }
+.mm-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.mm-search { flex: 1 1 280px; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--mm-line2); border-radius: 10px; padding: 0 12px; height: 40px; }
+.mm-search:focus-within { border-color: rgba(124,108,242,0.6); box-shadow: 0 0 0 3px rgba(124,108,242,0.15); }
+.mm-search i { color: var(--mm-mute); font-size: 13px; }
+.mm-search input { flex: 1; background: transparent; border: 0; outline: 0; color: #fff; font: inherit; font-size: 14px; min-width: 0; }
+.mm-search kbd { font-size: 11px; color: var(--mm-mute); border: 1px solid var(--mm-line2); border-radius: 5px; padding: 1px 6px; font-family: inherit; }
+.mm-sel { height: 40px; width: auto; min-width: 140px; }
+.mm-viewtog { display: inline-flex; border: 1px solid var(--mm-line2); border-radius: 10px; overflow: hidden; height: 40px; }
+.mm-viewtog button { background: transparent; border: 0; color: var(--mm-mute); padding: 0 13px; cursor: pointer; font-size: 13px; }
+.mm-viewtog button + button { border-left: 1px solid var(--mm-line2); }
+.mm-viewtog button.on { background: rgba(124,108,242,0.18); color: #fff; }
+.mm-sub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+.mm-chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+.mm-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--mm-line2); background: rgba(255,255,255,0.02); color: var(--text-secondary); font-size: 12.5px; font-weight: 600; cursor: pointer; user-select: none; }
+.mm-chip:hover { color: #fff; border-color: rgba(255,255,255,0.2); }
+.mm-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.mm-chip b { color: var(--mm-mute); font-variant-numeric: tabular-nums; }
+.mm-chip.on { background: color-mix(in srgb, var(--c) 16%, transparent); border-color: color-mix(in srgb, var(--c) 55%, transparent); color: #fff; }
+.mm-chip.on b { color: #fff; }
+.mm-count { color: var(--mm-mute); font-size: 12.5px; font-weight: 600; }
+.members-grid.mm-grid { max-height: none; overflow: visible; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+.members-grid.mm-grid.list { display: block; }
+.mm-m { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--mm-card); border: 1px solid var(--mm-line); border-radius: 12px; cursor: pointer; transition: border-color .15s, transform .15s, background .15s; min-width: 0; }
+.mm-m:hover { border-color: color-mix(in srgb, var(--rc, #7c6cf2) 55%, transparent); background: #15151c; transform: translateY(-1px); }
+.mm-m:focus-visible { outline: 2px solid #7c6cf2; outline-offset: 2px; }
+.mm-av { position: relative; width: 46px; height: 46px; border-radius: 50%; background: color-mix(in srgb, var(--rc, #5865f2) 30%, #1b1b22); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; flex-shrink: 0; }
+.mm-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.mm-dot { position: absolute; right: -1px; bottom: -1px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid #121218; background: #80848e; }
+.mm-dot.online { background: #23a55a; } .mm-dot.idle { background: #f0b232; } .mm-dot.dnd { background: #f23f43; }
+.mm-who { min-width: 0; flex: 1; }
+.mm-name { color: #fff; font-weight: 700; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.mm-user { color: var(--mm-mute); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-tags { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
+.mm-tag { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--c, #8b8b97) 14%, transparent); color: color-mix(in srgb, var(--c, #8b8b97) 80%, #fff); border: 1px solid color-mix(in srgb, var(--c, #8b8b97) 30%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-tag.bot { --c: #5865f2; }
+.mm-tag.plain { --c: #8b8b97; font-weight: 600; }
+.mm-joined { font-size: 11px; color: var(--mm-dim); white-space: nowrap; }
+.mm-more { text-align: center; margin-top: 14px; }
+.mm-btn { border: 1px solid var(--mm-line2); background: rgba(255,255,255,0.04); color: #e5e5ea; padding: 8px 14px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; font-family: inherit; text-decoration: none; }
+.mm-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.mm-btn:disabled { opacity: .4; cursor: default; }
+.mm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mm-table-wrap { overflow-x: auto; border: 1px solid var(--mm-line); border-radius: 12px; }
+.mm-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--mm-mute); padding: 10px 12px; border-bottom: 1px solid var(--mm-line); background: rgba(255,255,255,0.02); white-space: nowrap; }
+.mm-table td { padding: 8px 12px; border-bottom: 1px solid var(--mm-line); color: #d4d4dc; white-space: nowrap; }
+.mm-table tr:last-child td { border-bottom: 0; }
+.mm-table tbody tr { cursor: pointer; }
+.mm-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+.mm-table .mm-av { width: 32px; height: 32px; font-size: 13px; }
+.mm-table .mm-dot { width: 11px; height: 11px; border-width: 2px; }
+.mm-table .mm-cell { display: flex; align-items: center; gap: 10px; }
+.mm-st { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.mm-st i { width: 8px; height: 8px; border-radius: 50%; background: #80848e; }
+.mm-st.online i { background: #23a55a; } .mm-st.idle i { background: #f0b232; } .mm-st.dnd i { background: #f23f43; }
+
+/* member window */
+#memberModal .modal-large { max-width: 1000px; width: 95%; }
+#memberModal .modal-header h3 { display: flex; align-items: center; gap: 10px; }
+#memberModal .modal-large { max-height: 92vh; background: #0f0f14; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; }
+#memberModal .modal-header { background: #0f0f14; border-bottom: 1px solid rgba(255,255,255,0.06); }
+#memberModal .modal-close { width: 34px; height: 34px; border-radius: 8px; font-size: 22px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+#memberModal .modal-close:hover { background: rgba(255,255,255,0.08); }
+#memberModal .modal-large .modal-body { max-height: none; min-height: 0; }
+@media (max-width: 700px) { .mm-keyhint { display: none; } }
+.mm-pd { background: #0f0f14; }
+.mm-hero { position: relative; }
+.mm-banner { height: 110px; background: linear-gradient(120deg, color-mix(in srgb, var(--rc, #5865f2) 70%, #000), color-mix(in srgb, var(--rc, #5865f2) 25%, #0f0f14)); background-size: cover; background-position: center; }
+.mm-hero-row { display: flex; align-items: flex-end; gap: 18px; padding: 0 22px; margin-top: -46px; flex-wrap: wrap; }
+.mm-hero .mm-av { width: 104px; height: 104px; font-size: 38px; border: 6px solid #0f0f14; box-sizing: content-box; }
+.mm-hero .mm-dot { width: 22px; height: 22px; border-width: 5px; border-color: #0f0f14; right: 4px; bottom: 4px; }
+.mm-hero-id { flex: 1; min-width: 220px; padding-bottom: 6px; }
+.mm-hero-id h2 { margin: 0; font-size: 25px; font-weight: 800; color: #fff; letter-spacing: -.3px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mm-hero-id .mm-user { font-size: 13.5px; margin-top: 2px; }
+.mm-hero-acts { display: flex; gap: 8px; padding-bottom: 10px; flex-wrap: wrap; }
+.mm-hero-tags { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 22px 0; }
+.mm-alert { display: flex; gap: 12px; align-items: flex-start; margin: 14px 22px 0; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.mm-alert > i { width: 34px; height: 34px; border-radius: 10px; background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.mm-alert b { display: block; color: #fff; font-size: 14px; }
+.mm-alert p { margin: 2px 0 0; font-size: 12.5px; color: color-mix(in srgb, var(--c) 35%, #fff); line-height: 1.5; }
+.mm-alert .mm-why { margin-top: 6px; padding: 6px 10px; border-left: 3px solid var(--c); background: rgba(0,0,0,0.25); border-radius: 0 7px 7px 0; color: #fff; font-size: 12.5px; white-space: pre-wrap; }
+.mm-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 16px 22px 0; }
+.mm-tile { padding: 11px 13px; border-radius: 11px; background: var(--mm-card, #121218); border: 1px solid rgba(255,255,255,0.07); min-width: 0; }
+.mm-tile .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: #8b8b97; font-weight: 700; }
+.mm-tile .v { color: #fff; font-weight: 700; font-size: 14.5px; margin-top: 3px; }
+.mm-tile .s { color: #6b6b76; font-size: 11.5px; margin-top: 1px; }
+.mm-tile.warn .v { color: #fca5a5; }
+.mm-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 22px 20px; }
+.mm-box { background: #121218; border: 1px solid rgba(255,255,255,0.07); border-radius: 13px; overflow: hidden; }
+.mm-box + .mm-box { margin-top: 16px; }
+.mm-box-h { display: flex; align-items: center; gap: 9px; padding: 11px 14px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: #c9c9d2; border-bottom: 1px solid rgba(255,255,255,0.07); }
+.mm-box-h i { color: var(--c, #8b93f8); }
+.mm-box-h .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 600; color: #8b8b97; font-size: 11.5px; }
+.mm-box-b { padding: 12px 14px; }
+.mm-kv { display: flex; gap: 10px; padding: 6px 0; font-size: 13px; border-bottom: 1px dashed rgba(255,255,255,0.07); }
+.mm-kv:last-child { border-bottom: 0; }
+.mm-kv span { color: #8b8b97; min-width: 110px; }
+.mm-kv b { color: #e5e5ea; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.mm-roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.mm-role { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #dcdce3; font-size: 12px; font-weight: 600; }
+.mm-role i { width: 9px; height: 9px; border-radius: 50%; background: var(--c, #80848e); }
+.mm-hist { display: flex; flex-direction: column; gap: 8px; max-height: 330px; overflow-y: auto; }
+.mm-h { display: flex; gap: 10px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06); border-left: 3px solid var(--c); }
+.mm-h > i { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); font-size: 12px; flex-shrink: 0; }
+.mm-h b { color: #fff; font-size: 13px; text-transform: capitalize; }
+.mm-h p { margin: 2px 0 4px; font-size: 12.5px; color: #c4c4cc; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mm-h small { color: #6b6b76; font-size: 11px; display: flex; gap: 10px; flex-wrap: wrap; }
+.mm-empty { text-align: center; color: #6b6b76; padding: 18px 8px; font-size: 13px; }
+.mm-empty i { display: block; font-size: 22px; color: #23a55a; margin-bottom: 6px; }
+.mm-acts { display: flex; flex-direction: column; gap: 12px; }
+.mm-acts .g { font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px; color: #6b6b76; font-weight: 800; margin-bottom: 6px; }
+.mm-acts .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.mm-btn.c { border-color: color-mix(in srgb, var(--c) 40%, transparent); color: color-mix(in srgb, var(--c) 40%, #fff); background: color-mix(in srgb, var(--c) 10%, transparent); }
+.mm-btn.c:hover { background: color-mix(in srgb, var(--c) 22%, transparent); color: #fff; }
+.mm-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 22px; border-top: 1px solid rgba(255,255,255,0.07); background: #0c0c10; position: sticky; bottom: 0; }
+.mm-nav span { color: #6b6b76; font-size: 12px; }
+.mm-team { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 7px; font-size: 12px; font-weight: 700; color: #fff; background: color-mix(in srgb, var(--c) 18%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.mm-team i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
+@media (max-width: 900px) {
+  .mm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mm-cols { grid-template-columns: 1fr; }
+  .mm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .mm-sel { flex: 1 1 45%; min-width: 0; }
+  .members-grid.mm-grid { grid-template-columns: 1fr; }
+  .mm-hero-acts { width: 100%; }
+  .mm-nav .mm-btn span { display: none; }
+}
+</style>
 
 <script>
 let allMembers = [];
@@ -2712,428 +2806,421 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('actionForm').addEventListener('submit', submitAction);
 });
 
+// ============ Server Members refresh (mm-*) ============
+const MM_PAGE = 120;
+const MM_CAN_ROSTERS = {{ has_perm('page.rosters')|tojson }};
+let mmShown = MM_PAGE;
+let mmStatus = 'all';
+let mmLastJson = '';
+let mmCurrentId = null;
+const MM_STATUS_LABEL = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Offline' };
+const MM_STATUS_COLOR = { online: '#23a55a', idle: '#f0b232', dnd: '#f23f43', offline: '#80848e' };
+const MM_ROSTER_ST = { active: ['Active', '#22c55e'], bench: ['Benched', '#f59e0b'], tryout: ['Tryout', '#8b5cf6'], inactive: ['Inactive', '#6b7280'],
+                       injured: ['Injured', '#f97316'], leave: ['On leave', '#06b6d4'], suspended: ['Suspended', '#ef4444'] };
+const MM_TYPES = { varsity: 'Varsity', jv: 'JV', sub_varsity: 'Sub Varsity', sub_jv: 'Sub JV', coach: 'Coach' };
+
+function mmE(v) {
+    return v == null ? '' : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function mmJs(v) { return mmE(String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
+function mmInitial(m) { const n = String(m.display_name || m.name || '?').trim(); return (Array.from(n)[0] || '?').toUpperCase(); }
+function mmRoleColor(m) {
+    const roles = m.roles || [];
+    const top = roles.find(r => r.name === m.top_role);
+    if (top && top.color && top.color !== '#000000') return top.color;
+    const any = roles.find(r => r.color && r.color !== '#000000');
+    return any ? any.color : '#5865f2';
+}
+function mmStatusOf(m) { return ['online', 'idle', 'dnd'].includes(m.status) ? m.status : 'offline'; }
+function mmDate(iso, opts) {
+    if (!iso) return 'Unknown';
+    const d = new Date(iso);
+    return isNaN(d) ? 'Unknown' : d.toLocaleDateString('en-US', opts || { month: 'short', day: 'numeric', year: 'numeric' });
+}
+function mmAgo(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    const days = Math.floor((Date.now() - d) / 86400000);
+    if (days < 1) return 'today';
+    if (days < 31) return days + ' day' + (days === 1 ? '' : 's') + ' ago';
+    const mo = Math.floor(days / 30.44);
+    if (mo < 12) return mo + ' month' + (mo === 1 ? '' : 's') + ' ago';
+    const y = Math.floor(days / 365.25), rm = Math.floor((days - y * 365.25) / 30.44);
+    return y + ' year' + (y === 1 ? '' : 's') + (rm ? ' ' + rm + ' mo' : '') + ' ago';
+}
+function mmAvatar(m) {
+    const st = mmStatusOf(m);
+    return `<div class="mm-av" style="--rc:${mmE(mmRoleColor(m))}">` +
+        (m.avatar ? `<img src="${mmE(m.avatar)}" alt="" loading="lazy">` : mmE(mmInitial(m))) +
+        `<span class="mm-dot ${st}" title="${MM_STATUS_LABEL[st]}"></span></div>`;
+}
+function mmDataAttrs(m) {
+    const dn = m.display_name || m.name || 'Unknown';
+    return `data-member-id="${mmE(m.id)}" data-member-name="${mmE(dn)}" data-member-username="${mmE(m.name)}" data-member-avatar="${mmE(m.avatar || '')}"`;
+}
+
 async function loadMembers(silent = false) {
     try {
         const response = await fetch('/api/members');
         if (!response.ok) throw new Error('Failed to load members');
-        
-        allMembers = await response.json();
-        
-        // Update stats
+        const text = await response.text();
+        const lu = document.getElementById('lastUpdated');
+        if (lu) lu.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        if (silent && text === mmLastJson) return;           // nothing changed: don't redraw
+        mmLastJson = text;
+        let data = JSON.parse(text);
+        allMembers = Array.isArray(data) ? data : (data.members || []);
+
         document.getElementById('totalMembers').textContent = allMembers.length;
         document.getElementById('humanMembers').textContent = allMembers.filter(m => !m.bot).length;
         document.getElementById('botMembers').textContent = allMembers.filter(m => m.bot).length;
-        
-        // Count online members (online, idle, dnd are all considered "online")
-        const onlineCount = allMembers.filter(m => 
-            m.status === 'online' || m.status === 'idle' || m.status === 'dnd'
-        ).length;
-        document.getElementById('onlineMembers').textContent = onlineCount;
-        
-        // Update last updated time
-        const lastUpdatedEl = document.getElementById('lastUpdated');
-        if (lastUpdatedEl) {
-            lastUpdatedEl.textContent = 'Updated just now';
-        }
-        
-        // Populate role filter (only on first load)
-        if (!silent) {
-            const roles = new Set();
-            allMembers.forEach(m => {
-                if (m.roles) {
-                    m.roles.forEach(r => roles.add(r.name));
-                }
-            });
-            
-            const roleFilter = document.getElementById('roleFilter');
-            roles.forEach(role => {
-                const option = document.createElement('option');
-                option.value = role;
-                option.textContent = role;
-                roleFilter.appendChild(option);
-            });
-        }
-        
-        filterMembers();
+        document.getElementById('onlineMembers').textContent = allMembers.filter(m => mmStatusOf(m) !== 'offline').length;
+
+        // Role list: keeps up with new roles and keeps your current pick
+        const roleFilter = document.getElementById('roleFilter');
+        const names = new Set();
+        allMembers.forEach(m => (m.roles || []).forEach(r => { if (r.name && r.name !== '@everyone') names.add(r.name); }));
+        const keep = roleFilter.value;
+        roleFilter.innerHTML = '<option value="">All roles</option>' +
+            [...names].sort((a, b) => a.localeCompare(b)).map(n => `<option value="${mmE(n)}">${mmE(n)}</option>`).join('');
+        roleFilter.value = names.has(keep) ? keep : '';
+
+        filterMembers(silent === true);
     } catch (error) {
         console.error('Error loading members:', error);
+        if (silent) return;
         document.getElementById('membersGrid').innerHTML = `
             <div class="empty-state">
                 <i class="fas fa-exclamation-triangle"></i>
-                <h3>Failed to Load Members</h3>
+                <h3>Couldn't load members</h3>
                 <p>Make sure the bot is running and syncing data.</p>
-            </div>
-        `;
+            </div>`;
     }
 }
 
-function filterMembers() {
-    const search = document.getElementById('memberSearch').value.toLowerCase();
+function filterMembers(keepPage) {
+    if (keepPage !== true) mmShown = MM_PAGE;
+    const search = document.getElementById('memberSearch').value.trim().toLowerCase();
     const roleFilter = document.getElementById('roleFilter').value;
     const sortBy = document.getElementById('sortBy').value;
     const showFilter = document.getElementById('showFilter').value;
-    
-    filteredMembers = allMembers.filter(member => {
-        // Search filter
+
+    const base = allMembers.filter(m => {
         if (search) {
-            const matchName = member.name?.toLowerCase().includes(search);
-            const matchDisplay = member.display_name?.toLowerCase().includes(search);
-            const matchId = member.id?.includes(search);
-            if (!matchName && !matchDisplay && !matchId) return false;
+            const hay = [m.name, m.display_name, m.nick, m.username, m.id].map(x => String(x || '').toLowerCase());
+            if (!hay.some(x => x.includes(search))) return false;
         }
-        
-        // Role filter
-        if (roleFilter) {
-            const hasRole = member.roles?.some(r => r.name === roleFilter);
-            if (!hasRole) return false;
-        }
-        
-        // Show filter
-        if (showFilter === 'humans' && member.bot) return false;
-        if (showFilter === 'bots' && !member.bot) return false;
-        
+        if (roleFilter && !(m.roles || []).some(r => r.name === roleFilter)) return false;
+        if (showFilter === 'humans' && m.bot) return false;
+        if (showFilter === 'bots' && !m.bot) return false;
         return true;
     });
-    
-    // Sort
+    const counts = { online: 0, idle: 0, dnd: 0, offline: 0 };
+    base.forEach(m => counts[mmStatusOf(m)]++);
+    const active = counts.online + counts.idle + counts.dnd;
+    filteredMembers = mmStatus === 'all' ? base
+        : mmStatus === 'active' ? base.filter(m => mmStatusOf(m) !== 'offline')
+        : base.filter(m => mmStatusOf(m) === mmStatus);
+
+    const nm = m => String(m.display_name || m.name || '');
+    const rank = { online: 0, idle: 1, dnd: 2, offline: 3 };
     filteredMembers.sort((a, b) => {
         switch (sortBy) {
-            case 'name':
-                return (a.display_name || a.name).localeCompare(b.display_name || b.name);
-            case 'name-desc':
-                return (b.display_name || b.name).localeCompare(a.display_name || a.name);
-            case 'joined':
-                return new Date(b.joined_at) - new Date(a.joined_at);
-            case 'joined-old':
-                return new Date(a.joined_at) - new Date(b.joined_at);
-            default:
-                return 0;
+            case 'name-desc': return nm(b).localeCompare(nm(a));
+            case 'joined': return new Date(b.joined_at || 0) - new Date(a.joined_at || 0);
+            case 'joined-old': return new Date(a.joined_at || 0) - new Date(b.joined_at || 0);
+            case 'status': return (rank[mmStatusOf(a)] - rank[mmStatusOf(b)]) || nm(a).localeCompare(nm(b));
+            case 'role': {
+                const ra = a.top_role && a.top_role !== '@everyone' ? a.top_role : '￿', rb = b.top_role && b.top_role !== '@everyone' ? b.top_role : '￿';
+                return ra.localeCompare(rb) || nm(a).localeCompare(nm(b));
+            }
+            default: return nm(a).localeCompare(nm(b));
         }
     });
-    
-    document.getElementById('filteredCount').textContent = `${filteredMembers.length} members`;
+
+    const chip = (k, label, n, c) => `<span class="mm-chip ${mmStatus === k ? 'on' : ''}" data-status="${k}" style="--c:${c}" onclick="mmSetStatus('${k}')"><i></i>${label} <b>${n}</b></span>`;
+    document.getElementById('mmChips').innerHTML =
+        chip('all', 'Everyone', base.length, '#7c6cf2') + chip('active', 'Online', active, '#23a55a') +
+        chip('idle', 'Idle', counts.idle, '#f0b232') + chip('dnd', 'Do not disturb', counts.dnd, '#f23f43') + chip('offline', 'Offline', counts.offline, '#80848e');
+    document.getElementById('filteredCount').textContent = filteredMembers.length === allMembers.length
+        ? `${allMembers.length} members` : `Showing ${filteredMembers.length} of ${allMembers.length}`;
     renderMembers();
+}
+
+function mmView() { try { return localStorage.getItem('mm_members_view') === 'list' ? 'list' : 'cards'; } catch (e) { return 'cards'; } }
+function mmSetView(v) { try { localStorage.setItem('mm_members_view', v); } catch (e) {} renderMembers(); }
+function mmSetStatus(k) { mmStatus = (mmStatus === k && k !== 'all') ? 'all' : k; filterMembers(); }
+function mmShowMore() { mmShown += MM_PAGE; renderMembers(); }
+function mmQuick(kind) {
+    const show = document.getElementById('showFilter');
+    if (kind === 'all') { mmStatus = 'all'; show.value = 'all'; }
+    else if (kind === 'online') { mmStatus = mmStatus === 'active' ? 'all' : 'active'; }
+    else { show.value = show.value === kind ? 'all' : kind; }
+    filterMembers();
+}
+function mmClearFilters() {
+    document.getElementById('memberSearch').value = '';
+    document.getElementById('roleFilter').value = '';
+    document.getElementById('showFilter').value = 'all';
+    mmStatus = 'all';
+    filterMembers();
+}
+
+function mmCardHtml(m) {
+    const dn = m.display_name || m.name || 'Unknown';
+    const id = mmJs(m.id);
+    return `
+    <div class="mm-m" tabindex="0" role="button" style="--rc:${mmE(mmRoleColor(m))}" ${mmDataAttrs(m)}
+         onclick="openMemberModal('${id}')" onkeydown="if(event.key==='Enter')openMemberModal('${id}')" oncontextmenu="showContextMenu(event, this)">
+        ${mmAvatar(m)}
+        <div class="mm-who">
+            <div class="mm-name"><span style="overflow:hidden;text-overflow:ellipsis">${mmE(dn)}</span>${m.bot ? '<span class="mm-tag bot">BOT</span>' : ''}</div>
+            <div class="mm-user">@${mmE(m.name)}</div>
+            <div class="mm-tags">
+                ${m.top_role && m.top_role !== '@everyone' ? `<span class="mm-tag" style="--c:${mmE(mmRoleColor(m))}">${mmE(m.top_role)}</span>` : ''}
+                <span class="mm-joined">Joined ${mmE(mmDate(m.joined_at, { month: 'short', year: 'numeric' }))}</span>
+            </div>
+        </div>
+    </div>`;
+}
+
+function mmListHtml(rows) {
+    return `<div class="mm-table-wrap"><table class="mm-table"><thead><tr>
+        <th>Member</th><th>Status</th><th>Top role</th><th>Roles</th><th>Joined server</th><th>Account created</th>
+    </tr></thead><tbody>${rows.map(m => {
+        const dn = m.display_name || m.name || 'Unknown', st = mmStatusOf(m), id = mmJs(m.id);
+        return `<tr ${mmDataAttrs(m)} onclick="openMemberModal('${id}')" oncontextmenu="showContextMenu(event, this)">
+            <td><div class="mm-cell">${mmAvatar(m)}<div class="mm-who"><div class="mm-name">${mmE(dn)}${m.bot ? '<span class="mm-tag bot">BOT</span>' : ''}</div><div class="mm-user">@${mmE(m.name)}</div></div></div></td>
+            <td><span class="mm-st ${st}"><i></i>${MM_STATUS_LABEL[st]}</span></td>
+            <td>${m.top_role && m.top_role !== '@everyone' ? `<span class="mm-tag" style="--c:${mmE(mmRoleColor(m))}">${mmE(m.top_role)}</span>` : '<span style="color:#5f5f6b">—</span>'}</td>
+            <td>${(m.roles || []).filter(r => r.name !== '@everyone').length}</td>
+            <td>${mmE(mmDate(m.joined_at))}</td>
+            <td>${mmE(mmDate(m.created_at))}</td>
+        </tr>`;
+    }).join('')}</tbody></table></div>`;
 }
 
 function renderMembers() {
     const grid = document.getElementById('membersGrid');
-    
+    const more = document.getElementById('mmMore');
+    const list = mmView() === 'list';
+    grid.classList.toggle('list', list);
+    document.querySelectorAll('.mm-viewtog button').forEach(b => b.classList.toggle('on', b.dataset.v === mmView()));
     if (filteredMembers.length === 0) {
         grid.innerHTML = `
-            <div class="empty-state">
+            <div class="empty-state" style="grid-column:1/-1">
                 <i class="fas fa-users-slash"></i>
-                <h3>No Members Found</h3>
-                <p>Try adjusting your search or filters.</p>
-            </div>
-        `;
+                <h3>No members found</h3>
+                <p>Nobody matches this search or filter.</p>
+                <button class="mm-btn" onclick="mmClearFilters()" style="margin-top:10px"><i class="fas fa-times"></i> Clear filters</button>
+            </div>`;
+        more.innerHTML = '';
         return;
     }
-    
-    grid.innerHTML = filteredMembers.map(member => `
-        <div class="member-card" 
-             onclick="openMemberModal('${member.id}')"
-             oncontextmenu="showContextMenu(event, this)"
-             data-member-id="${member.id}"
-             data-member-name="${escapeHtml(member.display_name || member.name)}"
-             data-member-username="${escapeHtml(member.name)}"
-             data-member-avatar="${member.avatar || ''}">
-            <div class="member-avatar">
-                ${member.avatar 
-                    ? `<img src="${member.avatar}" alt="${member.display_name}">`
-                    : member.display_name?.charAt(0).toUpperCase() || '?'
-                }
-            </div>
-            <div class="member-info">
-                <div class="member-name">${escapeHtml(member.display_name || member.name)}</div>
-                <div class="member-username">@${escapeHtml(member.name)}</div>
-                <div class="member-badges">
-                    ${member.bot ? '<span class="member-badge bot">BOT</span>' : ''}
-                    ${member.top_role && member.top_role !== '@everyone' 
-                        ? `<span class="member-badge role">${escapeHtml(member.top_role)}</span>` 
-                        : ''
-                    }
+    const shown = filteredMembers.slice(0, mmShown);
+    grid.innerHTML = list ? mmListHtml(shown) : shown.map(mmCardHtml).join('');
+    const left = filteredMembers.length - shown.length;
+    more.innerHTML = left > 0
+        ? `<button class="mm-btn" onclick="mmShowMore()"><i class="fas fa-chevron-down"></i> Show ${Math.min(MM_PAGE, left)} more <span style="color:#8b8b97;font-weight:600">(${left} not shown)</span></button>`
+        : '';
+}
+
+// ---------- member window ----------
+function mmAlert(color, icon, title, text, why) {
+    return `<div class="mm-alert" style="--c:${color}"><i class="fas ${icon}"></i><div style="min-width:0"><b>${mmE(title)}</b><p>${mmE(text)}</p>${why ? `<div class="mm-why">${mmE(why)}</div>` : ''}</div></div>`;
+}
+
+function mmProfileHtml(m, data) {
+    const records = (data.records || []).slice().sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+    const watch = data.watchlist, roster = data.roster;
+    const regs = data.varsity_registration;
+    const lastReg = Array.isArray(regs) ? regs[regs.length - 1] : regs;
+    const dn = m.display_name || m.name || 'Unknown';
+    const st = mmStatusOf(m), rc = mmRoleColor(m);
+    const id = mmJs(m.id), nameJs = mmJs(dn), avJs = mmJs(m.avatar || '');
+    const roles = (m.roles || []).filter(r => r.name !== '@everyone');
+    const idx = filteredMembers.findIndex(x => String(x.id) === String(m.id));
+    const accountDays = m.created_at ? (Date.now() - new Date(m.created_at)) / 86400000 : 9999;
+
+    let alerts = '';
+    if (roster && roster.status === 'suspended') {
+        alerts += mmAlert('#ef4444', 'fa-ban', 'Suspended from their team',
+            `${roster.full_name || dn} is suspended in Team Manager${roster.status_since ? ' since ' + mmDate(roster.status_since, { month: 'long', day: 'numeric', year: 'numeric' }) : ''}. They shouldn't play in matches or practices.`,
+            roster.status_note);
+    }
+    if (roster && roster.arena_suspended) {
+        alerts += mmAlert('#f97316', 'fa-door-closed', 'Arena access suspended',
+            `They can't sign in at the arena${roster.arena_suspended.since ? ' (since ' + mmDate(roster.arena_suspended.since) + ')' : ''}.`, roster.arena_suspended.reason);
+    }
+    if (watch) {
+        const lvl = (watch.alert_level || 'normal');
+        alerts += mmAlert('#f59e0b', 'fa-eye', 'On the watchlist' + (lvl !== 'normal' ? ' (' + lvl + ' alert)' : ''),
+            `Added by ${watch.added_by || 'staff'} on ${mmDate(watch.added_at)}.`, [watch.reason, watch.notes].filter(Boolean).join('\n'));
+    }
+    if (!m.bot && accountDays < 30) {
+        alerts += mmAlert('#3b82f6', 'fa-seedling', 'New Discord account', `This account was made ${mmAgo(m.created_at)}.`, '');
+    }
+
+    const rst = roster ? (MM_ROSTER_ST[roster.status] || [roster.status, '#9ca3af']) : null;
+    const heroTags = [
+        `<span class="mm-tag" style="--c:${MM_STATUS_COLOR[st]}"><i class="fas fa-circle" style="font-size:7px"></i>${MM_STATUS_LABEL[st]}</span>`,
+        m.top_role && m.top_role !== '@everyone' ? `<span class="mm-tag" style="--c:${mmE(rc)}">${mmE(m.top_role)}</span>` : '',
+        roster ? `<span class="mm-tag" style="--c:#d4af37"><i class="fas fa-trophy"></i>${mmE(roster.player_type === 'coach' ? (roster.coach_title || 'Coach') : ((MM_TYPES[roster.player_type] || 'Roster') + ' roster'))}</span>` : '',
+        roster && roster.is_captain ? '<span class="mm-tag" style="--c:#fbbf24"><i class="fas fa-crown"></i>Captain</span>' : '',
+        roster && roster.status !== 'active' ? `<span class="mm-tag" style="--c:${rst[1]}">${mmE(rst[0])}</span>` : '',
+        watch ? '<span class="mm-tag" style="--c:#f59e0b"><i class="fas fa-eye"></i>Watched</span>' : ''
+    ].join('');
+
+    const lastRec = records[0];
+    const tiles = `
+        <div class="mm-tiles">
+            <div class="mm-tile"><div class="k">Joined server</div><div class="v">${mmE(mmDate(m.joined_at))}</div><div class="s">${mmE(mmAgo(m.joined_at))}</div></div>
+            <div class="mm-tile ${!m.bot && accountDays < 30 ? 'warn' : ''}"><div class="k">Account created</div><div class="v">${mmE(mmDate(m.created_at))}</div><div class="s">${mmE(mmAgo(m.created_at))}</div></div>
+            <div class="mm-tile"><div class="k">Roles</div><div class="v">${roles.length}</div><div class="s">${roles.length ? 'Top: ' + mmE(m.top_role || roles[0].name) : 'No roles'}</div></div>
+            <div class="mm-tile ${records.length ? 'warn' : ''}"><div class="k">Moderation</div><div class="v">${records.length ? records.length + ' record' + (records.length === 1 ? '' : 's') : 'Clean'}</div><div class="s">${lastRec ? 'Last: ' + mmE(lastRec.type || 'action') + ', ' + mmE(mmAgo(lastRec.timestamp)) : 'No warnings or bans'}</div></div>
+        </div>`;
+
+    // Esports box
+    let esports = '';
+    if (roster) {
+        esports = `
+            <div class="mm-kv"><span>Name</span><b>${mmE(roster.full_name || '—')}</b></div>
+            <div class="mm-kv"><span>Team status</span><b><span class="mm-tag" style="--c:${rst[1]}">${mmE(rst[0])}</span></b></div>
+            <div class="mm-kv"><span>Type</span><b>${mmE(roster.player_type === 'coach' ? (roster.coach_title || 'Coach') : (MM_TYPES[roster.player_type] || roster.player_type || '—'))}${roster.is_captain ? ' · Captain' : ''}</b></div>
+            <div class="mm-kv"><span>Teams</span><b>${roster.teams && roster.teams.length ? `<span style="display:inline-flex;gap:6px;flex-wrap:wrap">${roster.teams.map(t => `<span class="mm-team" style="--c:${mmE(t.color || '#10b981')}"><i></i>${mmE(t.name)}</span>`).join('')}</span>` : 'Not on a team'}</b></div>
+            <div class="mm-kv"><span>Game</span><b>${mmE([roster.game, roster.ign ? '@' + roster.ign : '', roster.rank].filter(Boolean).join(' · ') || '—')}</b></div>`;
+    } else if (MM_CAN_ROSTERS) {
+        esports = '<div class="mm-empty" style="padding:10px"><i class="fas fa-user-slash" style="color:#6b6b76"></i>Not on a Team Manager roster</div>';
+    }
+    if (lastReg && lastReg.status) {
+        esports += `<div class="mm-kv"><span>Varsity sign-up</span><b>${mmE(String(lastReg.status).charAt(0).toUpperCase() + String(lastReg.status).slice(1))}${lastReg.timestamp ? ' · ' + mmE(mmDate(lastReg.timestamp)) : ''}</b></div>`;
+    }
+
+    const typeIcon = { ban: ['fa-ban', '#ef4444'], kick: ['fa-user-minus', '#f97316'], timeout: ['fa-clock', '#f59e0b'], unban: ['fa-undo', '#22c55e'], warn: ['fa-exclamation-triangle', '#eab308'] };
+    const hist = records.length ? `<div class="mm-hist">${records.map(r => {
+        const t = String(r.type || 'action').toLowerCase(), ti = typeIcon[t] || ['fa-exclamation-triangle', '#eab308'];
+        const src = r.source === 'website' ? 'Dashboard' : r.source === 'discord' ? 'Discord' : r.source ? 'Bot' : '';
+        return `<div class="mm-h" style="--c:${ti[1]}"><i class="fas ${ti[0]}"></i><div style="min-width:0;flex:1">
+            <b>${mmE(r.type || 'Action')}</b><p>${mmE(r.reason || 'No reason given')}</p>
+            <small><span><i class="fas fa-clock"></i> ${r.timestamp ? mmE(new Date(r.timestamp).toLocaleString()) : 'Unknown time'}</span>${r.moderator ? `<span><i class="fas fa-user-shield"></i> ${mmE(r.moderator)}</span>` : ''}${src ? `<span>${src}</span>` : ''}</small>
+        </div></div>`;
+    }).join('')}</div>` : '<div class="mm-empty"><i class="fas fa-check-circle"></i>Clean record. No warnings, timeouts, kicks or bans.</div>';
+
+    const P = MEMBER_PERMS;
+    const modRow = m.bot ? '' : [
+        P.watch ? (watch ? `<button class="mm-btn c" style="--c:#22c55e" onclick="removeFromWatchlist('${id}')"><i class="fas fa-eye-slash"></i> Unwatch</button>`
+                         : `<button class="mm-btn c" style="--c:#f59e0b" onclick="openWatchlistModal('${id}', '${nameJs}')"><i class="fas fa-eye"></i> Watch</button>`) : '',
+        P.warn ? `<button class="mm-btn c" style="--c:#eab308" onclick="openActionModal('${id}', '${nameJs}', 'warn')"><i class="fas fa-exclamation-triangle"></i> Violation</button>` : '',
+        P.timeout ? `<button class="mm-btn c" style="--c:#f59e0b" onclick="openActionModal('${id}', '${nameJs}', 'timeout')"><i class="fas fa-clock"></i> Timeout</button>` : '',
+        P.kick ? `<button class="mm-btn c" style="--c:#f97316" onclick="openActionModal('${id}', '${nameJs}', 'kick')"><i class="fas fa-user-minus"></i> Kick</button>` : '',
+        P.ban ? `<button class="mm-btn c" style="--c:#ef4444" onclick="openActionModal('${id}', '${nameJs}', 'ban')"><i class="fas fa-ban"></i> Ban</button>` : ''
+    ].join('');
+    const espRow = [
+        P.send_varsity && !m.bot ? `<button class="mm-btn c" style="--c:#d4af37" onclick="openVarsityModal('${id}', '${nameJs}', '${avJs}')"><i class="fas fa-trophy"></i> Send varsity sign-up</button>` : '',
+        roster && MM_CAN_ROSTERS ? `<a class="mm-btn c" style="--c:#a78bfa" href="/rosters?player=${encodeURIComponent(m.id)}"><i class="fas fa-users"></i> Open in Team Manager</a>` : ''
+    ].join('');
+
+    return `
+    <div class="mm-pd" data-member-id="${mmE(m.id)}">
+        <div class="mm-hero" style="--rc:${mmE(rc)}">
+            <div class="mm-banner" ${m.banner_url ? `style="background-image:url('${mmE(m.banner_url)}')"` : ''}></div>
+            <div class="mm-hero-row">
+                ${mmAvatar(m)}
+                <div class="mm-hero-id">
+                    <h2>${mmE(dn)}${m.bot ? '<span class="mm-tag bot">BOT</span>' : ''}</h2>
+                    <div class="mm-user">@${mmE(m.name)}${m.nick && m.nick !== dn ? ' · nickname ' + mmE(m.nick) : ''}</div>
+                </div>
+                <div class="mm-hero-acts">
+                    <button class="mm-btn" onclick="copyToClipboard('${id}')" title="${mmE(m.id)}"><i class="fas fa-copy"></i> Copy ID</button>
+                    ${P.dm && !m.bot ? `<button class="mm-btn" onclick="openDmModal('${id}', '${nameJs}')"><i class="fas fa-envelope"></i> Message</button>` : ''}
+                    <button class="mm-btn" onclick="closeMemberModal(); openUserProfile('${id}');"><i class="fas fa-id-card"></i> Full profile</button>
                 </div>
             </div>
-            <div class="member-status ${member.status || 'offline'}"></div>
+            <div class="mm-hero-tags">${heroTags}</div>
         </div>
-    `).join('');
+        ${alerts}
+        ${tiles}
+        <div class="mm-cols">
+            <div>
+                ${esports || espRow ? `<div class="mm-box"><div class="mm-box-h" style="--c:#d4af37"><i class="fas fa-trophy"></i> Esports</div><div class="mm-box-b">${esports}${espRow ? `<div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:${esports ? '10px' : '0'}">${espRow}</div>` : ''}</div></div>` : ''}
+                <div class="mm-box"><div class="mm-box-h" style="--c:#8b93f8"><i class="fas fa-tags"></i> Roles <span class="r">${roles.length}</span></div>
+                    <div class="mm-box-b">${roles.length ? `<div class="mm-roles">${roles.map(r => `<span class="mm-role" style="--c:${mmE(r.color && r.color !== '#000000' ? r.color : '#80848e')}"><i></i>${mmE(r.name)}</span>`).join('')}</div>` : '<div class="mm-empty" style="padding:8px">No roles</div>'}</div>
+                </div>
+            </div>
+            <div>
+                ${modRow ? `<div class="mm-box"><div class="mm-box-h" style="--c:#ef4444"><i class="fas fa-gavel"></i> Moderate</div><div class="mm-box-b"><div class="row" style="display:flex;gap:6px;flex-wrap:wrap">${modRow}</div></div></div>` : ''}
+                <div class="mm-box"><div class="mm-box-h" style="--c:#f59e0b"><i class="fas fa-history"></i> Moderation history <span class="r">${records.length}</span></div>
+                    <div class="mm-box-b">${hist}</div>
+                </div>
+            </div>
+        </div>
+        ${idx >= 0 ? `
+        <div class="mm-nav">
+            <button class="mm-btn" onclick="mmStep(-1)" ${idx === 0 ? 'disabled' : ''} title="Previous (left arrow)"><i class="fas fa-arrow-left"></i> <span>Previous</span></button>
+            <span>${idx + 1} of ${filteredMembers.length}<span class="mm-keyhint"> · use ← → keys</span></span>
+            <button class="mm-btn" onclick="mmStep(1)" ${idx >= filteredMembers.length - 1 ? 'disabled' : ''} title="Next (right arrow)"><span>Next</span> <i class="fas fa-arrow-right"></i></button>
+        </div>` : ''}
+    </div>`;
 }
 
 async function openMemberModal(userId) {
     const modal = document.getElementById('memberModal');
     const content = document.getElementById('memberModalContent');
-    
+    const myId = String(userId);
+    mmCurrentId = myId;
+    const cached = allMembers.find(m => String(m.id) === myId);
     content.innerHTML = `
-        <div class="loading-spinner">
+        <div class="loading-spinner" style="padding:60px 0">
             <i class="fas fa-spinner fa-spin"></i>
-            <p>Loading member details...</p>
-        </div>
-    `;
-    
+            <p>Loading ${cached ? mmE(cached.display_name || cached.name) : 'member'}...</p>
+        </div>`;
     modal.classList.add('active');
-    
+    const title = modal.querySelector('.modal-header h3');
+    if (title) title.innerHTML = '<i class="fas fa-user"></i> ' + (cached ? mmE(cached.display_name || cached.name) : 'Member details');
     try {
-        const response = await fetch(`/api/members/${userId}`);
-        const data = await response.json();
-        
-        const member = data.member || allMembers.find(m => m.id === userId);
-        const records = data.records || [];
-        const watchlist = data.watchlist; // May be null if not watched
-        
+        const response = await fetch(`/api/members/${encodeURIComponent(userId)}`);
+        const data = response.ok ? await response.json() : {};
+        if (mmCurrentId !== myId) return;                    // already moved to someone else
+        const member = data.member || cached;
         if (!member) {
-            content.innerHTML = '<p>Member not found</p>';
+            content.innerHTML = '<div class="mm-empty" style="padding:50px"><i class="fas fa-user-slash" style="color:#6b6b76"></i>This member isn\'t in the server list any more.</div>';
             return;
         }
-        
-        const joinedDate = member.joined_at ? new Date(member.joined_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Unknown';
-        const createdDate = member.created_at ? new Date(member.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Unknown';
-        const statusClass = member.status || 'offline';
-        const statusText = (member.status || 'offline').charAt(0).toUpperCase() + (member.status || 'offline').slice(1);
-        
-        // Watchlist badge HTML
-        const watchlistBadgeHtml = watchlist ? `
-            <span class="member-hero-badge watchlist" title="Watched since ${new Date(watchlist.added_at).toLocaleDateString()}: ${escapeHtml(watchlist.reason)}">
-                <i class="fas fa-eye"></i> Watched
-            </span>
-        ` : '';
-        
-        // Watchlist button HTML
-        const watchlistButtonHtml = !MEMBER_PERMS.watch ? '' : (watchlist ? `
-            <button class="member-action-btn unwatch" onclick="removeFromWatchlist('${member.id}')">
-                <div class="action-icon"><i class="fas fa-eye-slash"></i></div>
-                <span class="action-label">Unwatch</span>
-            </button>
-        ` : `
-            <button class="member-action-btn watch" onclick="openWatchlistModal('${member.id}', '${escapeHtml(member.display_name || member.name)}')">
-                <div class="action-icon"><i class="fas fa-eye"></i></div>
-                <span class="action-label">Watch</span>
-            </button>
-        `);
-        
-        // Watchlist info card if user is watched
-        const watchlistInfoHtml = watchlist ? `
-            <div class="member-info-card member-watchlist-card">
-                <div class="member-info-card-header watchlist">
-                    <i class="fas fa-eye"></i>
-                    <h4>Watchlist Status</h4>
-                    <span class="alert-level-badge ${watchlist.alert_level || 'normal'}">${(watchlist.alert_level || 'normal').charAt(0).toUpperCase() + (watchlist.alert_level || 'normal').slice(1)}</span>
-                </div>
-                <div class="member-info-card-body">
-                    <div class="member-info-field">
-                        <span class="member-info-label"><i class="fas fa-comment"></i> Reason</span>
-                        <span class="member-info-value">${escapeHtml(watchlist.reason || 'No reason')}</span>
-                    </div>
-                    <div class="member-info-field">
-                        <span class="member-info-label"><i class="fas fa-user-shield"></i> Added By</span>
-                        <span class="member-info-value">${escapeHtml(watchlist.added_by || 'Unknown')}</span>
-                    </div>
-                    <div class="member-info-field">
-                        <span class="member-info-label"><i class="fas fa-calendar"></i> Since</span>
-                        <span class="member-info-value">${watchlist.added_at ? new Date(watchlist.added_at).toLocaleString() : 'Unknown'}</span>
-                    </div>
-                    ${watchlist.notes ? `
-                    <div class="member-info-field full-width">
-                        <span class="member-info-label"><i class="fas fa-sticky-note"></i> Notes</span>
-                        <span class="member-info-value notes">${escapeHtml(watchlist.notes)}</span>
-                    </div>
-                    ` : ''}
-                </div>
-            </div>
-        ` : '';
-        
-        content.innerHTML = `
-            <div class="member-detail-container">
-                <!-- Hero Section -->
-                <div class="member-detail-hero">
-                    <div class="member-hero-content">
-                        <div class="member-hero-avatar">
-                            ${member.avatar 
-                                ? `<img src="${member.avatar}" alt="${member.display_name}">`
-                                : (member.display_name?.charAt(0).toUpperCase() || '?')
-                            }
-                        </div>
-                        <div class="member-hero-info">
-                            <h2>${escapeHtml(member.display_name || member.name)}</h2>
-                            <div class="username">@${escapeHtml(member.name)}</div>
-                            <div class="member-hero-id">
-                                <i class="fas fa-fingerprint"></i>
-                                ${member.id}
-                            </div>
-                            <div class="member-hero-badges">
-                                ${member.bot ? '<span class="member-hero-badge bot"><i class="fas fa-robot"></i> Bot</span>' : ''}
-                                <span class="member-hero-badge ${statusClass}"><i class="fas fa-circle"></i> ${statusText}</span>
-                                ${watchlistBadgeHtml}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Body Content -->
-                <div class="member-detail-body">
-                    <div class="member-detail-grid">
-                        ${watchlistInfoHtml}
-                        
-                        <!-- Account Information Card -->
-                        <div class="member-info-card">
-                            <div class="member-info-card-header">
-                                <i class="fas fa-calendar-alt"></i>
-                                <h4>Account Information</h4>
-                            </div>
-                            <div class="member-info-card-body">
-                                <div class="member-info-field">
-                                    <span class="member-info-label"><i class="fas fa-sign-in-alt"></i> Joined Server</span>
-                                    <span class="member-info-value">${joinedDate}</span>
-                                </div>
-                                <div class="member-info-field">
-                                    <span class="member-info-label"><i class="fas fa-birthday-cake"></i> Account Created</span>
-                                    <span class="member-info-value">${createdDate}</span>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Profile Information Card -->
-                        <div class="member-info-card">
-                            <div class="member-info-card-header">
-                                <i class="fas fa-id-card"></i>
-                                <h4>Profile Details</h4>
-                            </div>
-                            <div class="member-info-card-body">
-                                <div class="member-info-field">
-                                    <span class="member-info-label"><i class="fas fa-tag"></i> Nickname</span>
-                                    <span class="member-info-value">${member.nick || 'None set'}</span>
-                                </div>
-                                <div class="member-info-field">
-                                    <span class="member-info-label"><i class="fas fa-circle"></i> Status</span>
-                                    <span class="member-info-value status-${statusClass}">${statusText}</span>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Roles Card -->
-                        <div class="member-info-card member-roles-card">
-                            <div class="member-info-card-header">
-                                <i class="fas fa-tags"></i>
-                                <h4>Roles (${member.roles?.length || 0})</h4>
-                            </div>
-                            <div class="member-info-card-body">
-                                <div class="roles-grid">
-                                    ${member.roles && member.roles.length > 0 
-                                        ? member.roles.map(r => `
-                                            <div class="role-pill">
-                                                <span class="role-color-dot" style="background: ${r.color !== '#000000' ? r.color : '#747f8d'}"></span>
-                                                ${escapeHtml(r.name)}
-                                            </div>
-                                        `).join('')
-                                        : '<span style="color: var(--text-muted);">No roles assigned</span>'
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Moderation History Card -->
-                        <div class="member-info-card member-history-card">
-                            <div class="member-info-card-header">
-                                <i class="fas fa-gavel"></i>
-                                <h4>Moderation History (${records.length})</h4>
-                            </div>
-                            <div class="member-info-card-body">
-                                <div class="history-list">
-                                    ${records.length > 0 
-                                        ? records.map(r => {
-                                            const type = (r.type || 'action').toLowerCase();
-                                            const icon = type === 'ban' ? 'fa-ban' : type === 'kick' ? 'fa-user-minus' : type === 'timeout' ? 'fa-clock' : type === 'unban' ? 'fa-undo' : 'fa-exclamation-triangle';
-                                            const sourceIcon = r.source === 'website' ? 'fa-globe' : r.source === 'discord' ? 'fa-discord fab' : 'fa-robot';
-                                            const sourceLabel = r.source === 'website' ? 'Dashboard' : r.source === 'discord' ? 'Discord' : 'Bot';
-                                            return `
-                                            <div class="history-item ${type}">
-                                                <div class="history-icon">
-                                                    <i class="fas ${icon}"></i>
-                                                </div>
-                                                <div class="history-content">
-                                                    <div class="history-type-row">
-                                                        <span class="history-type">${r.type || 'Action'}</span>
-                                                        ${r.source ? `<span class="history-source ${r.source}"><i class="${sourceIcon}"></i> ${sourceLabel}</span>` : ''}
-                                                    </div>
-                                                    <div class="history-reason">${escapeHtml(r.reason || 'No reason provided')}</div>
-                                                    <div class="history-meta">
-                                                        <span><i class="fas fa-clock"></i> ${r.timestamp ? new Date(r.timestamp).toLocaleString() : 'Unknown'}</span>
-                                                        ${r.moderator ? `<span><i class="fas fa-user-shield"></i> ${escapeHtml(r.moderator)}</span>` : ''}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        `}).join('')
-                                        : `<div class="history-empty">
-                                            <i class="fas fa-check-circle"></i>
-                                            <p>No moderation history</p>
-                                            <span style="font-size: 12px;">This member has a clean record</span>
-                                        </div>`
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Action Buttons -->
-                    ${!member.bot ? `
-                    <div class="member-actions-section">
-                        <div class="member-actions-title">Quick Actions</div>
-                        <div class="member-actions-grid">
-                            <button class="member-action-btn profile" onclick="closeMemberModal(); openUserProfile('${member.id}');">
-                                <div class="action-icon"><i class="fas fa-user-circle"></i></div>
-                                <span class="action-label">View Profile</span>
-                            </button>
-                            ${watchlistButtonHtml}
-                            ${MEMBER_PERMS.send_varsity ? `
-                            <button class="member-action-btn varsity" onclick="openVarsityModal('${member.id}', '${escapeHtml(member.display_name || member.name)}', '${member.avatar || ''}')">
-                                <div class="action-icon"><i class="fas fa-trophy"></i></div>
-                                <span class="action-label">Register Varsity</span>
-                            </button>
-                            ` : ''}
-                            ${MEMBER_PERMS.warn ? `
-                            <button class="member-action-btn warn" onclick="openActionModal('${member.id}', '${escapeHtml(member.display_name || member.name)}', 'warn')">
-                                <div class="action-icon"><i class="fas fa-exclamation-triangle"></i></div>
-                                <span class="action-label">Issue Violation</span>
-                            </button>
-                            ` : ''}
-                            ${MEMBER_PERMS.timeout ? `
-                            <button class="member-action-btn timeout" onclick="openActionModal('${member.id}', '${escapeHtml(member.display_name || member.name)}', 'timeout')">
-                                <div class="action-icon"><i class="fas fa-clock"></i></div>
-                                <span class="action-label">Timeout</span>
-                            </button>
-                            ` : ''}
-                            ${MEMBER_PERMS.kick ? `
-                            <button class="member-action-btn kick" onclick="openActionModal('${member.id}', '${escapeHtml(member.display_name || member.name)}', 'kick')">
-                                <div class="action-icon"><i class="fas fa-user-minus"></i></div>
-                                <span class="action-label">Kick</span>
-                            </button>
-                            ` : ''}
-                            ${MEMBER_PERMS.ban ? `
-                            <button class="member-action-btn ban" onclick="openActionModal('${member.id}', '${escapeHtml(member.display_name || member.name)}', 'ban')">
-                                <div class="action-icon"><i class="fas fa-ban"></i></div>
-                                <span class="action-label">Ban</span>
-                            </button>
-                            ` : ''}
-                        </div>
-                    </div>
-                    ` : `
-                    <div class="member-actions-section">
-                        <div class="member-actions-title">Quick Actions</div>
-                        <div class="member-actions-grid">
-                            <button class="member-action-btn profile" onclick="closeMemberModal(); openUserProfile('${member.id}');">
-                                <div class="action-icon"><i class="fas fa-user-circle"></i></div>
-                                <span class="action-label">View Profile</span>
-                            </button>
-                        </div>
-                    </div>
-                    `}
-                </div>
-            </div>
-        `;
+        if (title) title.innerHTML = '<i class="fas fa-user"></i> ' + mmE(member.display_name || member.name);
+        content.innerHTML = mmProfileHtml(member, data);
+        content.scrollTop = 0;
     } catch (error) {
         console.error('Error loading member details:', error);
-        content.innerHTML = '<p>Failed to load member details</p>';
+        if (mmCurrentId !== myId) return;
+        content.innerHTML = cached ? mmProfileHtml(cached, {}) : '<div class="mm-empty" style="padding:50px">Couldn\'t load this member. Try again.</div>';
     }
 }
+
+function mmStep(dir) {
+    const idx = filteredMembers.findIndex(x => String(x.id) === String(mmCurrentId));
+    const next = filteredMembers[idx + dir];
+    if (idx >= 0 && next) openMemberModal(next.id);
+}
+
+document.addEventListener('keydown', function (e) {
+    const ae = document.activeElement;
+    const aeBox = ae && ae.closest ? ae.closest('.modal-overlay') : null;
+    // a text box only counts if it is on screen (closed pop-ups can keep focus in a hidden box)
+    const typing = !!ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '') || ae.isContentEditable) && (!aeBox || aeBox.classList.contains('active'));
+    const memberOpen = document.getElementById('memberModal')?.classList.contains('active');
+    const others = [...document.querySelectorAll('.modal-overlay.active')].filter(x => x.id !== 'memberModal').length;
+    if (memberOpen && !others && !typing) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); mmStep(-1); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); mmStep(1); }
+        else if (e.key === 'Escape') { closeMemberModal(); }
+        return;
+    }
+    if (e.key === '/' && !typing && !memberOpen && !others) {
+        e.preventDefault();
+        document.getElementById('memberSearch')?.focus();
+    }
+});
 
 function closeMemberModal() {
     document.getElementById('memberModal').classList.remove('active');

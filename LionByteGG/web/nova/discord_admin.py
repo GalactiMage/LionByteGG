@@ -738,14 +738,59 @@ def api_member_detail(user_id):
 
     # Get watchlist status
     watchlist_entry = get_watched_user(user_id)
-    
+
     return jsonify({
         "member": member,
         "records": records,
         "guest_time": guest_time,
         "varsity_registration": varsity_reg,
-        "watchlist": watchlist_entry
+        "watchlist": watchlist_entry,
+        "roster": _member_roster_summary(user_id),
     })
+
+
+def _member_roster_summary(user_id):
+    """Read-only: this member's Team Manager entry (status, teams), for people who can see Team Manager."""
+    if not has_perm('page.rosters'):
+        return None
+    try:
+        from .rosters import load_teams
+        p = next((x for x in load_rosters().get("players", []) if str(x.get("discord_id")) == str(user_id)), None)
+        if not p:
+            return None
+        teams = {t.get("id"): t for t in load_teams().get("teams", [])}
+        ids = p.get("team_ids") or ([p["team_id"]] if p.get("team_id") else [])
+        status = p.get("status") or "active"
+        out = {
+            "full_name": p.get("full_name") or "",
+            "player_type": p.get("player_type") or "",
+            "coach_title": p.get("coach_title") or "",
+            "status": status,
+            "status_note": (p.get("status_notes") or "") if status != "active" else "",
+            "status_since": p.get("status_updated_at") or "",
+            "is_captain": bool(p.get("is_captain")),
+            "game": p.get("game") or "",
+            "ign": p.get("ign") or "",
+            "rank": p.get("rank") or "",
+            "teams": [{"name": teams[i].get("name", ""), "color": teams[i].get("color", ""), "game": teams[i].get("game", ""),
+                       "type": teams[i].get("type", "")} for i in ids if i in teams],
+            "arena_suspended": None,
+        }
+        try:
+            import arena_db
+            from .core import _is_full_access_user
+            for em in (p.get("purdue_email"), p.get("personal_email")):
+                s = arena_db.suspension_active(em) if em else None
+                if s:
+                    out["arena_suspended"] = {"since": s.get("suspended_at") or "",
+                                              "reason": (s.get("reason") or "") if _is_full_access_user() else ""}
+                    break
+        except Exception:
+            pass
+        return out
+    except Exception as e:
+        print(f"[Members] roster lookup failed: {e}")
+        return None
 
 @app.route('/api/members/<user_id>/action', methods=['POST'])
 @api_auth_required

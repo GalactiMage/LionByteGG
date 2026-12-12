@@ -9194,6 +9194,15 @@ async function tmLoadArena() {
     finally { tmArenaBusy = false; }
 }
 
+// /rosters?player=<discord id> opens that player's profile once (used by Server Members)
+let tmUrlDone = false;
+function tmOpenFromUrl() {
+    if (tmUrlDone) return;
+    tmUrlDone = true;
+    const pid = new URLSearchParams(window.location.search).get('player');
+    if (pid && (rosterData.players || []).some(p => p.discord_id === pid)) openPlayerDetail(pid);
+}
+
 // Roster view: cards or list (remembered on this browser)
 function tmView() { try { return localStorage.getItem('tm_roster_view') === 'list' ? 'list' : 'cards'; } catch (e) { return 'cards'; } }
 function tmSyncViewToggle() {
@@ -10010,6 +10019,7 @@ async function loadRosterData() {
         renderPending();
         populateGameFilter();
         tmLoadArena();
+        tmOpenFromUrl();
     } catch (error) {
         console.error('Error loading roster data:', error);
     }
