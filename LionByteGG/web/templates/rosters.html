@@ -10911,6 +10911,9 @@ function exportProfileAsJSON(player, data, assignedTeams) {
             discordUsername: player.discord_username,
             playerType: player.player_type,
             status: player.status || 'active',
+            statusLabel: tmStatus(player.status).label,
+            statusNote: player.status_notes || '',
+            statusSince: player.status_updated_at || '',
             isCaptain: player.is_captain || false,
             teams: assignedTeams.map(t => ({ id: t.id, name: t.name, game: t.game })),
             memberSince: player.created_at
@@ -10956,317 +10959,191 @@ function exportProfileAsJSON(player, data, assignedTeams) {
 }
 
 function exportProfileAsPrint(player, data, assignedTeams, saveAsPdf) {
-    const typeLabels = { 'varsity': 'Varsity', 'jv': 'JV', 'sub_varsity': 'Sub Varsity', 'sub_jv': 'Sub JV' };
-    const statusLabels = { 'active': 'Active', 'inactive': 'Inactive', 'benched': 'Benched' };
+    const E = tmE;
     const origin = window.location.origin;
     const lionLogo = origin + '/static/images/LionByteGGLogo.png';
     const playerName = data['Full Name'] || player.full_name || 'Player';
-    const initials = playerName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
-    const exportDate = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const playerType = typeLabels[player.player_type] || 'Player';
-    const playerStatus = statusLabels[player.status] || 'Active';
-    const isCaptain = player.is_captain;
+    const initials = tmInitials(playerName);
+    const now = new Date();
+    const exportDate = now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) + ' at ' + now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const s = player.status || 'active';
+    const st = tmStatus(s);
+    const ty = tmType(player.player_type);
+    const isCoach = player.player_type === 'coach';
+    const typeLabel = isCoach ? (player.coach_title || 'Coach') : ty.label;
     const gameName = data['Primary Game Title'] || player.game || '';
-    const statusColor = player.status === 'inactive' ? '#dc2626' : player.status === 'benched' ? '#d97706' : '#16a34a';
+    const since = player.status_updated_at ? tmDate(player.status_updated_at, true) : '';
+    const arena = tmArena[player.discord_id];
+    const docId = 'PNW-' + String(player.discord_id || '').slice(-6) + '-' + now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+    const roles = [tmRole(player.role), tmRole(player.secondary_role)].filter(Boolean).join(' / ');
+    const PRINT_COLORS = {
+        active: ['#166534', '#dcfce7', '#16a34a'], bench: ['#92400e', '#fef3c7', '#d97706'], benched: ['#92400e', '#fef3c7', '#d97706'],
+        tryout: ['#5b21b6', '#ede9fe', '#7c3aed'], inactive: ['#374151', '#f3f4f6', '#6b7280'], injured: ['#9a3412', '#ffedd5', '#ea580c'],
+        leave: ['#155e75', '#cffafe', '#0891b2'], suspended: ['#991b1b', '#fee2e2', '#dc2626']
+    };
+    const pc = PRINT_COLORS[s] || ['#374151', '#f3f4f6', '#6b7280'];
+    const val = (v, cls) => v ? `<div class="v ${cls || ''}">${E(v)}</div>` : '<div class="v empty">Not provided</div>';
+    const field = (k, v, cls, wide) => `<div class="f${wide ? ' wide' : ''}"><div class="k">${k}</div>${val(v, cls)}</div>`;
+    const statusSentence = {
+        active: 'This player is in good standing and eligible to compete.',
+        bench: 'This player is on the roster but currently benched.',
+        benched: 'This player is on the roster but currently benched.',
+        tryout: 'This player is trying out and is not yet a confirmed roster member.',
+        inactive: 'This player is currently inactive and not competing.',
+        injured: 'This player is injured and not currently competing.',
+        leave: 'This player is on leave and not currently competing.',
+        suspended: 'This player is SUSPENDED from the team and is not eligible to compete in matches or practices until the suspension is lifted.'
+    }[s] || ('Roster status: ' + st.label + '.');
 
     const printContent = `<!DOCTYPE html>
 <html>
 <head>
-<title>Player Profile - ${playerName}</title>
+<meta charset="utf-8">
+<title>Player Profile - ${E(playerName)}${s !== 'active' ? ' (' + E(st.label) + ')' : ''}</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter',system-ui,sans-serif;color:#1e293b;background:#fff;line-height:1.5}
-
-.page{max-width:800px;margin:0 auto;padding:20px 32px;position:relative}
-
-/* === HEADER BAR === */
-.header-bar{background:#0f1225;padding:18px 24px;border-radius:10px 10px 0 0;display:flex;align-items:center;justify-content:space-between;position:relative;overflow:hidden}
-.header-bar::after{content:'';position:absolute;bottom:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#d4af37,#f5c842,#d4af37)}
-.header-left{display:flex;align-items:center;gap:14px}
-.header-logo{height:36px;filter:brightness(1.2)}
-.header-sep{width:1px;height:28px;background:rgba(255,255,255,.15)}
-.header-brand{color:#d4af37;font-size:15px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
-.header-brand span{display:block;font-size:9px;letter-spacing:1.5px;color:#8892b0;font-weight:500;margin-top:1px}
-.gold-strip{height:2px;background:linear-gradient(90deg,#d4af37 0%,#f5c842 50%,#d4af37 100%);margin-bottom:22px;border-radius:0 0 2px 2px}
-
-/* === PLAYER HERO === */
-.player-hero{display:flex;align-items:center;gap:22px;padding-bottom:20px;margin-bottom:20px;border-bottom:2px solid #f1f5f9}
-.hero-avatar{width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,#d4af37,#b8960c);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#fff;flex-shrink:0;box-shadow:0 0 0 3px #fff,0 0 0 5px #d4af37}
-.hero-info h1{font-size:30px;font-weight:900;color:#0f1225;letter-spacing:-.5px;line-height:1.1}
-.hero-sub{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:2px;font-weight:600;margin-top:3px}
-.hero-badges{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
-.pill{padding:4px 13px;border-radius:20px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px}
-.pill-gold{background:#fef3c7;color:#92400e;border:1.5px solid #fbbf24}
-.pill-green{background:#dcfce7;color:#166534;border:1.5px solid #4ade80}
-.pill-red{background:#fee2e2;color:#991b1b;border:1.5px solid #f87171}
-.pill-yellow{background:#fef9c3;color:#854d0e;border:1.5px solid #facc15}
-.pill-blue{background:#dbeafe;color:#1e40af;border:1.5px solid #60a5fa}
-
-/* === SECTION BLOCKS === */
-.section-block{margin-bottom:14px;border-radius:10px;overflow:hidden;border:1.5px solid #e2e8f0}
-.section-hdr{display:flex;align-items:center;gap:10px;padding:10px 18px;background:#f8fafc;border-bottom:1.5px solid #e2e8f0}
-.sec-accent{width:4px;height:22px;border-radius:4px;flex-shrink:0}
-.sec-accent.gold{background:#d4af37}
-.sec-accent.blue{background:#3b82f6}
-.sec-accent.green{background:#22c55e}
-.sec-accent.purple{background:#a855f7}
-.sec-accent.red{background:#ef4444}
-.sec-accent.cyan{background:#06b6d4}
-.sec-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:#475569}
-.section-body{padding:16px 18px}
-
-/* === DATA GRID === */
-.dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 20px}
-.dgrid.two-col{grid-template-columns:repeat(2,1fr)}
-.dg-item{}
-.dg-key{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;color:#94a3b8;font-weight:700;margin-bottom:2px}
-.dg-val{font-size:13px;color:#1e293b;font-weight:500}
-.dg-val.mono{font-family:'Courier New',Consolas,monospace;font-size:12px;color:#64748b}
-.dg-val.empty{color:#cbd5e1;font-style:italic;font-weight:400}
-.dg-val.accent{color:#b8860b;font-weight:700}
-.dg-item.full{grid-column:1/-1}
-
-/* === TEAMS === */
-.team-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.team-chip{padding:5px 14px;border-radius:6px;font-size:11px;font-weight:700;background:#0f1225;color:#d4af37;letter-spacing:.3px}
-
-/* === SCHEDULE === */
-.sched-placeholder{text-align:center;padding:14px;color:#94a3b8;font-size:12px;border:1.5px dashed #e2e8f0;border-radius:8px;background:#fafafa}
-
-/* === NOTES === */
-.notes-content{background:#fffbeb;border-left:4px solid #d4af37;padding:12px 16px;border-radius:0 8px 8px 0;color:#44403c;font-size:13px;line-height:1.7}
-
-/* === FOOTER === */
-.doc-footer{display:flex;align-items:center;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:2px solid #0f1225}
-.doc-footer-left{display:flex;align-items:center;gap:10px}
-.doc-footer img{height:18px;opacity:.6}
-.doc-footer-text{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#94a3b8;font-weight:700}
-.doc-footer-id{font-family:'Courier New',Consolas,monospace;font-size:8px;color:#cbd5e1;margin-top:1px}
-.doc-footer-date{font-size:9px;color:#94a3b8;letter-spacing:.3px}
-
-/* === PRINT === */
-@media print{
-    body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important}
-    .page{padding:12px 20px}
-    .section-block{break-inside:avoid}
-    .player-hero{break-inside:avoid}
-}
-@page{margin:0.3in;size:letter portrait}
+body{font-family:'Inter',system-ui,sans-serif;color:#0f172a;background:#fff;line-height:1.45;font-size:12px}
+.page{max-width:780px;margin:0 auto;padding:22px 30px;position:relative}
+.wm{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%) rotate(-28deg);font-size:120px;font-weight:900;letter-spacing:12px;color:rgba(220,38,38,.07);white-space:nowrap;pointer-events:none;z-index:0}
+.page > *{position:relative;z-index:1}
+.top{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:3px solid #0f1225}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{height:34px}
+.brand b{display:block;font-size:15px;font-weight:900;letter-spacing:2px;text-transform:uppercase;color:#0f1225}
+.brand span{display:block;font-size:9.5px;letter-spacing:1.6px;text-transform:uppercase;color:#64748b;font-weight:700}
+.meta{text-align:right;font-size:9.5px;color:#64748b;line-height:1.6}
+.meta b{color:#0f172a;font-family:'Courier New',Consolas,monospace;font-size:10px}
+.conf{margin:7px 0 12px;font-size:9px;letter-spacing:1.2px;text-transform:uppercase;color:#991b1b;font-weight:800;display:flex;justify-content:space-between}
+.conf span:last-child{color:#94a3b8;font-weight:700}
+.hero{display:flex;gap:18px;align-items:center;margin-bottom:11px}
+.av{width:64px;height:64px;border-radius:14px;background:#0f1225;color:#d4af37;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;flex-shrink:0;overflow:hidden;border:3px solid ${pc[2]}}
+.av img{width:100%;height:100%;object-fit:cover}
+.hero h1{font-size:28px;font-weight:900;letter-spacing:-.5px;line-height:1.1}
+.hero .sub{font-size:11px;color:#475569;margin-top:4px;font-weight:600}
+.tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.tag{padding:3px 10px;border-radius:5px;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;border:1.5px solid #cbd5e1;color:#334155;background:#f8fafc}
+.tag.st{border-color:${pc[2]};color:${pc[0]};background:${pc[1]}}
+.tag.cap{border-color:#d4af37;color:#854d0e;background:#fef9c3}
+.standing{display:flex;align-items:stretch;border:2px solid ${pc[2]};border-radius:10px;overflow:hidden;margin-bottom:11px;break-inside:avoid}
+.standing .lbl{background:${pc[2]};color:#fff;padding:10px 16px;display:flex;flex-direction:column;justify-content:center;min-width:170px}
+.standing .lbl small{font-size:8.5px;letter-spacing:1.6px;text-transform:uppercase;font-weight:700;opacity:.85}
+.standing .lbl b{font-size:20px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;margin-top:2px}
+.standing .txt{background:${pc[1]};color:${pc[0]};padding:11px 16px;flex:1;font-size:11.5px;font-weight:600}
+.standing .txt .reason{margin-top:7px;padding:7px 10px;background:#fff;border-left:3px solid ${pc[2]};border-radius:0 6px 6px 0;color:#0f172a;font-weight:500;white-space:pre-wrap}
+.standing .txt .when{margin-top:5px;font-size:10px;font-weight:700;opacity:.85}
+.alert2{border:2px solid #ea580c;background:#fff7ed;color:#9a3412;border-radius:10px;padding:9px 14px;margin-bottom:11px;font-size:11.5px;font-weight:600;break-inside:avoid}
+.alert2 b{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;font-weight:900;margin-bottom:3px}
+.sec{border:1.5px solid #e2e8f0;border-radius:9px;margin-bottom:9px;overflow:hidden;break-inside:avoid}
+.sec h2{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;font-weight:800;color:#0f1225;background:#f1f5f9;padding:7px 14px;border-bottom:1.5px solid #e2e8f0;display:flex;align-items:center;gap:8px}
+.sec h2::before{content:'';width:4px;height:13px;border-radius:2px;background:#d4af37}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 18px;padding:9px 14px}
+.f.wide{grid-column:1/-1}
+.k{font-size:8.5px;letter-spacing:1.1px;text-transform:uppercase;color:#64748b;font-weight:800;margin-bottom:1px}
+.v{font-size:12px;font-weight:600;color:#0f172a;word-break:break-word}
+.v.mono{font-family:'Courier New',Consolas,monospace;font-weight:500}
+.v.empty{color:#94a3b8;font-style:italic;font-weight:400}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
+.chip{padding:3px 10px;border-radius:5px;font-size:10px;font-weight:800;background:#0f1225;color:#d4af37}
+.note2{white-space:pre-wrap;font-weight:500}
+.end{break-inside:avoid}
+.sign{display:grid;grid-template-columns:1.4fr 1fr;gap:28px;margin-top:22px}
+.sign div{border-top:1.5px solid #0f172a;padding-top:4px;font-size:9px;letter-spacing:1.2px;text-transform:uppercase;color:#64748b;font-weight:700}
+.foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1.5px solid #e2e8f0;font-size:8.5px;color:#94a3b8;letter-spacing:.6px}
+@media print{body{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.page{padding:0}}
+@page{margin:.4in;size:letter portrait}
 </style>
 </head>
 <body>
+${s === 'suspended' ? '<div class="wm">SUSPENDED</div>' : ''}
 <div class="page">
-    <!-- Header -->
-    <div class="header-bar">
-        <div class="header-left">
-            <img src="${lionLogo}" class="header-logo" alt="LionByte" onerror="this.style.display='none'">
-            <div class="header-sep"></div>
-            <div class="header-brand">PNW Esports<span>Official Player Profile</span></div>
+    <div class="top">
+        <div class="brand">
+            <img src="${E(lionLogo)}" alt="" onerror="this.style.display='none'">
+            <div><b>PNW Esports</b><span>Official Player Profile</span></div>
         </div>
+        <div class="meta">Document <b>${E(docId)}</b><br>Generated ${E(exportDate)}</div>
     </div>
-    <div class="gold-strip"></div>
+    <div class="conf"><span>Confidential &bull; Contains student information &bull; Staff use only</span><span>Do not share outside the program</span></div>
 
-    <!-- Player Hero -->
-    <div class="player-hero">
-        <div class="hero-avatar">${initials}</div>
-        <div class="hero-info">
-            <h1>${playerName}</h1>
-            <div class="hero-sub">${gameName ? gameName + ' \u2022 ' : ''}${playerType}</div>
-            <div class="hero-badges">
-                <span class="pill pill-gold">${playerType}</span>
-                <span class="pill ${player.status === 'inactive' ? 'pill-red' : player.status === 'benched' ? 'pill-yellow' : 'pill-green'}">${playerStatus}</span>
-                ${isCaptain ? '<span class="pill pill-yellow">\u2605 Captain</span>' : ''}
-                ${gameName ? '<span class="pill pill-blue">' + gameName + '</span>' : ''}
+    <div class="hero">
+        <div class="av">${player.avatar ? `<img src="${E(player.avatar)}" alt="">` : E(initials)}</div>
+        <div>
+            <h1>${E(playerName)}</h1>
+            <div class="sub">${E([gameName, typeLabel, assignedTeams.map(t => t.name).join(', ')].filter(Boolean).join('  •  '))}</div>
+            <div class="tags">
+                <span class="tag st">${E(st.label)}</span>
+                <span class="tag">${E(typeLabel)}</span>
+                ${player.is_captain ? '<span class="tag cap">★ Team Captain</span>' : ''}
             </div>
         </div>
     </div>
 
-    <!-- Roster Information -->
-    <div class="section-block">
-        <div class="section-hdr">
-            <div class="sec-accent gold"></div>
-            <div class="sec-label">Roster Information</div>
-        </div>
-        <div class="section-body">
-            <div class="dgrid">
-                <div class="dg-item">
-                    <div class="dg-key">Discord</div>
-                    <div class="dg-val">${player.discord_username || 'Unknown'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">Discord ID</div>
-                    <div class="dg-val mono">${player.discord_id}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">Member Since</div>
-                    <div class="dg-val">${player.created_at ? new Date(player.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Unknown'}</div>
-                </div>
-            </div>
-            <div class="dg-item full" style="margin-top:14px">
-                <div class="dg-key">Team Assignments</div>
-                <div class="team-chips">
-                    ${assignedTeams.length > 0
-                        ? assignedTeams.map(t => '<span class="team-chip">' + t.name + '</span>').join('')
-                        : '<span class="dg-val empty">Not assigned to any team</span>'
-                    }
-                </div>
-            </div>
+    <div class="standing">
+        <div class="lbl"><small>Roster status</small><b>${E(st.label)}</b></div>
+        <div class="txt">
+            ${E(statusSentence)}
+            ${s === 'suspended' && player.status_notes ? `<div class="reason"><b>Reason:</b> ${E(player.status_notes)}</div>` : ''}
+            ${s === 'suspended' && !player.status_notes ? '<div class="reason"><b>Reason:</b> <i>No reason recorded.</i></div>' : ''}
+            ${since && s !== 'active' ? `<div class="when">${E(st.label)} since ${E(since)}</div>` : ''}
         </div>
     </div>
+    ${arena ? `<div class="alert2"><b>Arena access suspended</b>This student cannot sign in at the PNW Esports Arena${arena.since ? ' (since ' + E(tmDate(arena.since, true)) + ')' : ''}.${arena.reason ? ' Reason: ' + E(arena.reason) : ''}</div>` : ''}
 
-    <!-- Personal & Contact -->
-    <div class="section-block">
-        <div class="section-hdr">
-            <div class="sec-accent blue"></div>
-            <div class="sec-label">Personal & Contact Information</div>
-        </div>
-        <div class="section-body">
-            <div class="dgrid">
-                <div class="dg-item">
-                    <div class="dg-key">Full Name</div>
-                    <div class="dg-val ${!data['Full Name'] ? 'empty' : 'accent'}">${data['Full Name'] || 'Not provided'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">Phone Number</div>
-                    <div class="dg-val ${!data['Phone Number'] ? 'empty' : ''}">${data['Phone Number'] || 'Not provided'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">Home Town</div>
-                    <div class="dg-val ${!data['Home Town/City (State)'] ? 'empty' : ''}">${data['Home Town/City (State)'] || 'Not provided'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">Purdue Email</div>
-                    <div class="dg-val ${!data['Purdue Email'] ? 'empty' : ''}">${data['Purdue Email'] || 'Not provided'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">Personal Email</div>
-                    <div class="dg-val ${!data['Personal Email'] ? 'empty' : ''}">${data['Personal Email'] || 'Not provided'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">PUID</div>
-                    <div class="dg-val mono ${!data['PUID'] ? 'empty' : ''}">${data['PUID'] || 'Not provided'}</div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <div class="sec"><h2>Roster</h2><div class="grid">
+        ${field('Player type', typeLabel)}
+        ${field('Team captain', player.is_captain ? 'Yes' : 'No')}
+        ${field('On roster since', player.created_at ? tmDate(player.created_at, true) : '')}
+        ${field('Discord', player.discord_username)}
+        ${field('Discord ID', player.discord_id, 'mono')}
+        ${field('Last updated', player.updated_at ? tmDate(player.updated_at, true) : '')}
+        <div class="f wide"><div class="k">Teams</div>${assignedTeams.length ? `<div class="chips">${assignedTeams.map(t => `<span class="chip">${E(t.name)}${t.game ? ' • ' + E(t.game) : ''}</span>`).join('')}</div>` : '<div class="v empty">Not on a team</div>'}</div>
+    </div></div>
 
-    <!-- Academic -->
-    <div class="section-block">
-        <div class="section-hdr">
-            <div class="sec-accent green"></div>
-            <div class="sec-label">Academic Information</div>
-        </div>
-        <div class="section-body">
-            <div class="dgrid">
-                <div class="dg-item">
-                    <div class="dg-key">Year in School</div>
-                    <div class="dg-val ${!data['Year in School'] ? 'empty' : ''}">${data['Year in School'] || 'Not provided'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">GPA</div>
-                    <div class="dg-val ${!data['GPA'] ? 'empty' : 'accent'}">${data['GPA'] || 'Not provided'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">Major</div>
-                    <div class="dg-val ${!data['Major'] ? 'empty' : ''}">${data['Major'] || 'Not provided'}</div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <div class="sec"><h2>Personal &amp; Contact</h2><div class="grid">
+        ${field('Full name', data['Full Name'] || player.full_name)}
+        ${field('Phone', data['Phone Number'])}
+        ${field('Home town', data['Home Town/City (State)'])}
+        ${field('Purdue email', data['Purdue Email'] || player.purdue_email)}
+        ${field('Personal email', data['Personal Email'] || player.personal_email)}
+        ${field('PUID', data['PUID'], 'mono')}
+    </div></div>
 
-    <!-- Gaming -->
-    <div class="section-block">
-        <div class="section-hdr">
-            <div class="sec-accent purple"></div>
-            <div class="sec-label">Gaming Information</div>
-        </div>
-        <div class="section-body">
-            <div class="dgrid two-col">
-                <div class="dg-item">
-                    <div class="dg-key">Primary Game</div>
-                    <div class="dg-val ${!data['Primary Game Title'] && !player.game ? 'empty' : 'accent'}">${data['Primary Game Title'] || player.game || 'Not specified'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">In-Game Name (IGN)</div>
-                    <div class="dg-val ${!data['IGN'] ? 'empty' : 'accent'}">${data['IGN'] || 'Not specified'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">Current Rank</div>
-                    <div class="dg-val ${!data['Current Rank in Game'] ? 'empty' : ''}">${data['Current Rank in Game'] || 'Not specified'}</div>
-                </div>
-                <div class="dg-item">
-                    <div class="dg-key">Primary Role</div>
-                    <div class="dg-val ${!data['Primary Role'] ? 'empty' : ''}">${data['Primary Role'] || 'Not specified'}</div>
-                </div>
-                ${data['Tracker Link'] ? '<div class="dg-item full"><div class="dg-key">Stats Tracker</div><div class="dg-val mono">' + data['Tracker Link'] + '</div></div>' : ''}
-            </div>
-        </div>
-    </div>
+    <div class="sec"><h2>Academic</h2><div class="grid">
+        ${field('Year in school', data['Year in School'])}
+        ${field('GPA', data['GPA'])}
+        ${field('Major', data['Major'])}
+    </div></div>
 
-    <!-- Jersey -->
-    <div class="section-block">
-        <div class="section-hdr">
-            <div class="sec-accent red"></div>
-            <div class="sec-label">Jersey Details</div>
-        </div>
-        <div class="section-body">
-            <div class="dg-val ${!data['Jersey Details'] ? 'empty' : ''}">${data['Jersey Details'] || 'Not provided'}</div>
-        </div>
-    </div>
+    <div class="sec"><h2>Competitive</h2><div class="grid">
+        ${field('Primary game', gameName)}
+        ${field('In-game name', data['IGN'] || player.ign)}
+        ${field('Current rank', data['Current Rank in Game'] || player.rank)}
+        ${field('Role', roles || data['Primary Role'])}
+        ${field('Jersey', data['Jersey Details'])}
+        ${field('Class schedule', (data.attachments || []).length ? (data.attachments.length + ' image(s) on file in Nova') : '')}
+        ${data['Tracker Link'] || player.tracker ? field('Stats tracker', data['Tracker Link'] || player.tracker, 'mono', true) : ''}
+    </div></div>
 
-    <!-- Schedule -->
-    <div class="section-block">
-        <div class="section-hdr">
-            <div class="sec-accent cyan"></div>
-            <div class="sec-label">Class Schedule</div>
-        </div>
-        <div class="section-body">
-            <div class="sched-placeholder">
-                ${(data.attachments || []).length > 0
-                    ? (data.attachments || []).length + ' schedule image(s) on file \u2014 view in web dashboard'
-                    : 'No schedule images uploaded'
-                }
-            </div>
-        </div>
-    </div>
+    ${data['Anything Else'] || player.notes ? `<div class="sec"><h2>Notes</h2><div class="grid" style="grid-template-columns:1fr 1fr">
+        ${data['Anything Else'] ? `<div class="f"><div class="k">From the player</div><div class="v note2">${E(data['Anything Else'])}</div></div>` : ''}
+        ${player.notes ? `<div class="f"><div class="k">Staff notes</div><div class="v note2">${E(player.notes)}</div></div>` : ''}
+    </div></div>` : ''}
 
-    ${data['Anything Else'] ? `
-    <div class="section-block">
-        <div class="section-hdr">
-            <div class="sec-accent gold"></div>
-            <div class="sec-label">Additional Notes</div>
-        </div>
-        <div class="section-body">
-            <div class="notes-content">${data['Anything Else']}</div>
-        </div>
-    </div>
-    ` : ''}
-
-    <!-- Footer -->
-    <div class="doc-footer">
-        <div class="doc-footer-left">
-            <img src="${lionLogo}" alt="" onerror="this.style.display='none'">
-            <div>
-                <div class="doc-footer-text">PNW Esports \u2022 Official Player Profile</div>
-                <div class="doc-footer-id">DOC-${player.discord_id}-${Date.now().toString(36).toUpperCase()}</div>
-            </div>
-        </div>
-        <div class="doc-footer-date">${exportDate}</div>
+    <div class="end">
+        <div class="sign"><div>Reviewed by (name &amp; signature)</div><div>Date</div></div>
+        <div class="foot"><span>PNW Esports &bull; Generated by Nova</span><span>${E(docId)}</span></div>
     </div>
 </div>
 </body>
 </html>`;
 
     const printWindow = window.open('', '_blank');
+    if (!printWindow) { showToast('Your browser blocked the print window. Allow pop-ups for this site.', 'error'); return; }
     printWindow.document.write(printContent);
     printWindow.document.close();
-    
-    setTimeout(() => {
-        printWindow.print();
-    }, 400);
-    
-    showToast(saveAsPdf ? 'Print dialog opened - Save as PDF' : 'Print dialog opened', 'success');
+    setTimeout(() => { printWindow.focus(); printWindow.print(); }, 700);
+    showToast(saveAsPdf ? 'Print window opened. Pick "Save as PDF".' : 'Print window opened', 'success');
 }
 
 // ============ Sync Roles Functions ============
