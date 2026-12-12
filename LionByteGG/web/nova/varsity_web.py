@@ -1,4 +1,4 @@
-"""Varsity sign-up on the website (test, runs next to the Discord form).
+"""Varsity sign-up on the website (recommended; the Discord form still works too).
 
 Staff send a person a private link in a Discord DM ("Congratulations ... you have been
 selected to join the <team> team"). The link opens a phone- and computer-friendly form at
@@ -11,7 +11,8 @@ Safety:
     staff login, and nothing on it needs a Nova account.
   * Only a hash of each link's secret is stored, so the data files can't be used to
     rebuild a working link.
-  * One person per link. A link works once, runs out after LINK_DAYS days, and sending a
+  * One person per link. A link works once (after the form is sent the link is wiped,
+    so it is dead for good and only shows an error page), runs out after LINK_DAYS days, and sending a
     new one cancels the older ones (only the newest link works).
   * Staff get warned before sending again to someone who already sent a sign-up, and a
     double click can't send two.
@@ -420,7 +421,6 @@ def varsity_join_submit(token):
     game = _clean(f.get("game"), 100)
     size = _clean(f.get("jersey_size"), 10)
     jname = _clean(f.get("jersey_name"), 40)
-    jnum = _clean(f.get("jersey_number"), 3)
     if game not in _games():
         errors["game"] = "Pick your game."
     for fld in ("purdue_email", "personal_email"):
@@ -443,8 +443,6 @@ def varsity_join_submit(token):
         errors["jersey_size"] = "Pick a jersey size."
     if not jname:
         errors["jersey_name"] = "Enter the name for the back of the jersey."
-    if jnum and not re.fullmatch(r"\d{1,2}", jnum):
-        errors["jersey_number"] = "Jersey number is 0 to 99."
 
     files = [x for x in request.files.getlist("schedule") if x and x.filename]
     pics = []
@@ -474,10 +472,10 @@ def varsity_join_submit(token):
             inv, data = _find(token)
             closed = _closed_state(inv)
             if closed:
-                msg = {"submitted": "This form was already sent. You're all set!",
+                msg = {"submitted": "This link no longer works. It was already used to send a registration.",
                        "replaced": "This link was replaced by a newer one. Check your Discord DMs from LionByteGG.",
                        "cancelled": "This link was cancelled. Please contact PNW Esports staff.",
-                       "expired": "This link has expired. Ask PNW Esports staff to send you a new one."}.get(closed, "This link isn't valid.")
+                       "expired": "This link has expired. Ask PNW Esports staff to send you a new one."}.get(closed, "This link no longer works. Sign-up links can only be used once.")
                 return _public(jsonify({"ok": False, "closed": closed, "message": msg}), 410)
             user_id = str(inv["user_id"])
             os.makedirs(SCHEDULE_IMAGES_DIR, exist_ok=True)
@@ -489,7 +487,7 @@ def varsity_join_submit(token):
                     fh.write(blob)
                 saved_files.append(name)
 
-            jersey = f"{size} - {jname}" + (f" #{jnum}" if jnum else "")
+            jersey = f"{size} - {jname}"
             reg = {"Primary Game Title": game}
             for field, key, _label, _n in TEXT_FIELDS:
                 reg[key] = vals[field]
@@ -509,6 +507,7 @@ def varsity_join_submit(token):
 
             inv["status"] = "submitted"
             inv["submitted_at"] = entry["timestamp"]
+            inv["token_hash"] = ""   # kill the link for good: it can never match again
             _save(data)
         team = PLAYER_TYPES.get(inv["player_type"], "Varsity")
     except Exception as e:
@@ -527,6 +526,7 @@ def varsity_join_submit(token):
         logger.warning(f"[VarsityWeb] bell notification failed: {e}")
     try:
         safe_queue_append(QUEUE_FILE, {"type": "varsity_web_submitted", "user_id": user_id, "player_type": inv["player_type"],
+                                       "invite_id": inv["id"],
                                        "status": "pending", "timestamp": _iso(_now())})
     except Exception as e:
         logger.warning(f"[VarsityWeb] bot queue failed: {e}")

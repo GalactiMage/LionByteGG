@@ -23,7 +23,7 @@ from nova import (  # noqa: E402,F401  - order matters, see above
     ggleap,         # GGLeap: API tokens, PC states and usage tracking, PC locks, wellness timers, group sync.
     rosters,        # Rosters, captains, audit log, player status, matches, role sync jobs, announcements, CSV.
     discord_admin,  # VC generators, moderation templates, watchlist, members, Varsity registrations.
-    varsity_web,    # Website Varsity sign-up: private /join/<link> form sent by DM (test).
+    varsity_web,    # Website Varsity sign-up: private /join/<link> form sent by DM.
     equipment,      # Discord channels, equipment check-out API and QR codes.
     site_hooks,     # Live notifications, security headers, error handlers, slow-request log.
     arena_kiosk,    # Arena kiosk config, hours and sign-in records.

@@ -971,7 +971,7 @@
         var NOTE = {
             discord: 'They fill out the form in Discord. When they send it, it shows up in Varsity Registrations for review. They have 48 hours.',
             web: 'LionByteGG DMs them a private link to a sign-up page that works on phones and computers. It asks the same questions and shows up in Varsity Registrations the same way. ' +
-                 'The link works once, for 7 days, and only the newest link works. If their DMs are off you get the link to send another way.'
+                 'The link works once (then it shuts off for good), for 7 days, and only the newest link works. If their DMs are off you get the link to send another way.'
         };
         dlgOpen('varsity', '#d4af37',
             head('fa-trophy', 'Send varsity sign-up', 'They get a sign-up form from LionByteGG in their Discord DMs') +
@@ -981,10 +981,10 @@
             opt('nmw-pt', 'sub_varsity', 'Varsity Sub', 'Backup player', '#60a5fa', 'fa-user-plus') + opt('nmw-pt', 'sub_jv', 'JV Sub', 'JV backup', '#34d399', 'fa-user-tag') +
             '</div></div>' +
             '<div class="nmw-field"><div class="nmw-lbl"><i class="fas fa-route"></i> How to send</div><div class="nmw-opts">' +
-            opt('nmw-how', 'discord', 'Discord form', 'Fill it out inside Discord', '#5865f2', 'fab fa-discord', true) +
-            opt('nmw-how', 'web', 'Website form <span class="nmw-tag" style="--c:#f59e0b;margin-left:4px">Test</span>', 'A link to a sign-up page', '#22c55e', 'fa-globe') +
+            opt('nmw-how', 'web', 'Website form <span class="nmw-tag" style="--c:#22c55e;margin-left:4px">Recommended</span>', 'Phone &amp; computer sign-up page', '#22c55e', 'fa-globe', true) +
+            opt('nmw-how', 'discord', 'Discord form', 'Fill it out inside Discord', '#5865f2', 'fab fa-discord') +
             '</div></div>' +
-            '<div class="nmw-note"><i class="fas fa-paper-plane"></i><div id="nmw-vnote">' + NOTE.discord + '</div></div>' +
+            '<div class="nmw-note"><i class="fas fa-paper-plane"></i><div id="nmw-vnote">' + NOTE.web + '</div></div>' +
             '</div>' + foot('Send sign-up', 'fa-paper-plane'));
         S.onInput = function (e) {
             if (e.target && e.target.name === 'nmw-how') { var n = document.getElementById('nmw-vnote'); if (n) n.textContent = NOTE[e.target.value]; }
@@ -992,7 +992,7 @@
         S.onSubmit = async function () {
             if (S.busy) return;
             var pt = (R.card.querySelector('input[name="nmw-pt"]:checked') || {}).value;
-            var how = (R.card.querySelector('input[name="nmw-how"]:checked') || {}).value || 'discord';
+            var how = (R.card.querySelector('input[name="nmw-how"]:checked') || {}).value || 'web';
             if (!pt) return toast('Pick a player type first', 'warning');
             if (how === 'web') return sendLink(w, pt, false);
             busy(true, 'Sending…');
@@ -1025,7 +1025,7 @@
                                                      : 'It timed out. The bot might not be running. Check the bot status and try again.', false, link);
         setTimeout(function () { pollVarsity(w, job, n + 1, link); }, 1000);
     }
-    /* website form (test): make a private link and have LionByteGG DM it */
+    /* website form (recommended): make a private link and have LionByteGG DM it */
     async function sendLink(w, pt, confirmed) {
         busy(true, 'Sending…');
         try {

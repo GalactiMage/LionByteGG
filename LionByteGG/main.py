@@ -850,7 +850,7 @@ async def process_discord_notifications():
                     processed_any = True
 
                 elif notif_type == 'send_varsity_link':
-                    # Website sign-up (test): DM a private link to the web form.
+                    # Website sign-up: DM a private link to the web form.
                     from views.varsity_view import PLAYER_TYPE_DISPLAY, load_json_file as _vv_load
                     player_type = notif.get('player_type', 'varsity')
                     team_name = notif.get('team_name') or PLAYER_TYPE_DISPLAY.get(player_type, player_type.replace('_', ' ').title())
@@ -889,7 +889,8 @@ async def process_discord_notifications():
                     link_view.add_item(discord.ui.Button(label="Open registration form", style=discord.ButtonStyle.link, url=link, emoji="📝"))
                     user_display = f"{user.display_name} ({user.name})" if user else f"User {user_id}"
                     try:
-                        await user.send(embed=embed, view=link_view)
+                        link_msg = await user.send(embed=embed, view=link_view)
+                        notif['dm_message_id'] = str(link_msg.id)   # so the button can be removed once they submit
                         print(f"[NOTIFICATION] Sent {team_name} web sign-up link to {user_id}")
                         notif['status'] = 'sent'
                         notif['dm_status'] = 'success'
@@ -921,7 +922,7 @@ async def process_discord_notifications():
                     processed_any = True
 
                 elif notif_type == 'varsity_web_submitted':
-                    # Website sign-up (test): post it for review like the Discord form does, and thank the student.
+                    # Website sign-up: post it for review like the Discord form does, and thank the student.
                     from views.varsity_view import PLAYER_TYPE_DISPLAY, REGISTRATION_REVIEW_CHANNEL_NAME, VARSITY_REG_DIR, SCHEDULE_IMAGES_DIR, load_json_file as _vv_load
                     entries = _vv_load(os.path.join(VARSITY_REG_DIR, f"{user_id}_varsity.json"), []) or []
                     if isinstance(entries, dict):
@@ -953,6 +954,23 @@ async def process_discord_notifications():
                             review_embed.add_field(name="Game", value=reg.get("Primary Game Title", "N/A")[:1024] or "N/A", inline=True)
                             review_embed.set_footer(text="PNW Esports | Registration Review")
                             await review_channel.send(embed=review_embed, view=VarsityApproveView(player_id=int(user_id)))
+                    # The link is dead now: take the button off the DM that carried it.
+                    link_job = next((n for n in notifications if n.get('type') == 'send_varsity_link' and n.get('dm_message_id')
+                                     and n.get('invite_id') and n.get('invite_id') == notif.get('invite_id')), None)
+                    if user and link_job:
+                        try:
+                            dm_chan = user.dm_channel or await user.create_dm()
+                            old_msg = await dm_chan.fetch_message(int(link_job['dm_message_id']))
+                            done_embed = discord.Embed(
+                                title="✅ Registration received",
+                                description=f"Your **{team_name}** registration was sent. This sign-up link has been used and no longer works.",
+                                color=discord.Color.green()
+                            )
+                            done_embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1053299583830212639/1374397271583621240/pnw-athletics-head-fc.png")
+                            done_embed.set_footer(text="PNW Esports | Registration")
+                            await old_msg.edit(embed=done_embed, view=None)
+                        except Exception as edit_exc:
+                            print(f"[NOTIFICATION] Could not update the sign-up link DM for {user_id}: {edit_exc}")
                     if user:
                         try:
                             await user.send("✅ Your registration has been submitted! The coaching staff will review your application and contact you soon.")

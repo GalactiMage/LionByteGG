@@ -54,7 +54,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .e{display:none;color:var(--bad);font-size:13.5px;margin-top:6px;font-weight:600}
 .f.err .e{display:block}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.row3{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 2fr;gap:12px}
 .jh{margin:6px 0 10px;padding-top:14px;border-top:1px solid var(--line);color:var(--gold2);font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.7px}
 .games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .game{position:relative}
@@ -179,7 +179,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
       <div class="row3">
         <div class="f" data-f="jersey_size"><label class="l" for="jersey_size">Size</label><select id="jersey_size" name="jersey_size"><option value="">Choose…</option>{% for s in sizes %}<option>{{ s }}</option>{% endfor %}</select><div class="e" role="alert"></div></div>
         <div class="f" data-f="jersey_name"><label class="l" for="jersey_name">Name on back</label><input type="text" id="jersey_name" name="jersey_name" maxlength="40" autocapitalize="characters" placeholder="e.g. SMITH"><div class="e" role="alert"></div></div>
-        <div class="f" data-f="jersey_number"><label class="l" for="jersey_number">Number<span class="opt">Optional</span></label><input type="text" id="jersey_number" name="jersey_number" maxlength="2" inputmode="numeric" placeholder="0–99"><div class="e" role="alert"></div></div>
       </div>
     </div>
 
@@ -262,7 +261,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
     var e = f.querySelector('.e'); if (e) e.textContent = msg || '';
   }
   var STEP_OF = { game: 1, full_name: 2, purdue_email: 2, personal_email: 2, phone: 2, puid: 2, gpa: 3, year: 3, major: 3, hometown: 3,
-                  jersey_size: 3, jersey_name: 3, jersey_number: 3, ign: 4, rank: 4, role: 4, tracker: 4, notes: 4, schedule: 5 };
+                  jersey_size: 3, jersey_name: 3, ign: 4, rank: 4, role: 4, tracker: 4, notes: 4, schedule: 5 };
   var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   function check(name) {
     var v = val(name), m = '';
@@ -276,7 +275,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
     else if (name === 'phone' && v.replace(/\D/g, '').length < 10) m = 'Enter a full phone number with area code.';
     else if (name === 'puid' && !/^\d{8,10}$/.test(v.replace(/\s/g, ''))) m = 'Your PUID is the 8 to 10 digit number on your student ID.';
     else if (name === 'gpa' && !(/^\d(\.\d{1,3})?$/.test(v) && +v <= 4)) m = 'Enter your GPA as a number from 0 to 4.0, like 3.2.';
-    else if (name === 'jersey_number' && v && !/^\d{1,2}$/.test(v)) m = 'Number is 0 to 99.';
     setErr(name, m);
     return !m;
   }
@@ -315,7 +313,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
   form.addEventListener('input', function (e) { var f = e.target.closest('[data-f]'); if (f && f.classList.contains('err')) check(f.dataset.f); });
   form.addEventListener('change', function (e) { var f = e.target.closest('[data-f]'); if (f && f.classList.contains('err')) check(f.dataset.f); });
   $('puid').addEventListener('input', function () { this.value = this.value.replace(/[^\d ]/g, ''); });
-  $('jersey_number').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
   $('jersey_name').addEventListener('input', function () { var p = this.selectionStart; this.value = this.value.toUpperCase(); try { this.setSelectionRange(p, p); } catch (e) {} });
 
   /* ---- schedule pictures ---- */
@@ -365,7 +362,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 
   /* ---- review ---- */
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
-  function jersey() { var s = val('jersey_size'), n = val('jersey_name'), k = val('jersey_number'); return s + ' - ' + n + (k ? ' #' + k : ''); }
+  function jersey() { return val('jersey_size') + ' - ' + val('jersey_name'); }
   function buildReview() {
     var sec = function (title, s, rows) {
       return '<section><h3>' + title + '<button type="button" data-go="' + s + '">Edit</button></h3><dl>' +
@@ -390,7 +387,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
     nextBtn.textContent = 'Sending…';
     $('srvmsg').hidden = true; $('upl').classList.add('on');
     var fd = new FormData();
-    ['game', 'full_name', 'purdue_email', 'personal_email', 'phone', 'puid', 'gpa', 'year', 'major', 'hometown', 'jersey_size', 'jersey_name', 'jersey_number', 'ign', 'rank', 'role', 'tracker', 'notes']
+    ['game', 'full_name', 'purdue_email', 'personal_email', 'phone', 'puid', 'gpa', 'year', 'major', 'hometown', 'jersey_size', 'jersey_name', 'ign', 'rank', 'role', 'tracker', 'notes']
       .forEach(function (n) { fd.append(n, val(n)); });
     files.forEach(function (f, i) { fd.append('schedule', f, 'schedule_' + (i + 1) + (f.type === 'image/png' ? '.png' : f.type === 'image/gif' ? '.gif' : f.type === 'image/webp' ? '.webp' : '.jpg')); });
     var x = new XMLHttpRequest();
@@ -416,9 +413,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
   function finish() {
     done = true;
     files.forEach(function (f) { try { URL.revokeObjectURL(f.url); } catch (e) {} });
-    form.reset(); form.hidden = true; $('done').hidden = false;
+    form.reset(); form.remove(); files = [];   // the form is gone: nothing left to send again
+    $('done').hidden = false;
     window.scrollTo({ top: 0 });
   }
+  // coming back with the Back button (page restored from memory): reload, so a used link shows its error page
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
   window.addEventListener('beforeunload', function (e) {
     if (done || step === 0) return;
     e.preventDefault(); e.returnValue = '';
@@ -428,14 +428,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 
 {% else %}
   {% set msg = {
-    'submitted': ('✓', "You're all set!", "We already have your registration" ~ ((' from ' ~ submitted_at.strftime('%B %d, %Y')) if submitted_at else '') ~ ". The coaching staff will reach out on Discord. You can close this page."),
+    'submitted': ('⨯', 'This link no longer works', "Sign-up links can only be used once, and this one was already used to send a registration. If that was you, you're all set: the coaching staff will reach out on Discord."),
     'replaced': ('↻', 'This link was replaced', 'A newer registration link was sent to you. Open the most recent message from LionByteGG in your Discord DMs.'),
     'cancelled': ('⨯', 'This link was cancelled', 'This registration link is no longer active. If you think this is a mistake, message PNW Esports staff on Discord.'),
     'expired': ('⏱', 'This link has expired', 'Registration links only work for a limited time. Ask PNW Esports staff on Discord to send you a new one.'),
     'slow': ('…', 'Too many tries', 'Please wait a few minutes, then open your link again.'),
     'error': ('!', 'Something went wrong', 'Please try opening your link again in a minute.'),
-  }.get(state, ('?', "This link isn't valid", 'Check that you opened the full link from your LionByteGG message in Discord. If it still does not work, message PNW Esports staff.')) %}
-  <div class="card end {{ '' if state == 'submitted' else 'bad' }}">
+  }.get(state, ('⨯', 'This link no longer works', "Sign-up links can only be used once. If you already sent your registration, you're all set: the coaching staff will reach out on Discord. If you still need to register, ask PNW Esports staff for a new link.")) %}
+  <div class="card end bad">
     <div class="badge" aria-hidden="true">{{ msg[0] }}</div>
     <h1>{{ msg[1] }}</h1>
     <p>{{ msg[2] }}</p>
