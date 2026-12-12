@@ -490,38 +490,6 @@
     </div>
 </div>
 
-<!-- View User Record -->
-<div class="modal-overlay" id="user-record-modal">
-    <div class="modal" style="max-width:700px;">
-        <div class="modal-header">
-            <h3 class="modal-title"><i class="fas fa-user-shield" style="color:var(--primary-light);"></i> User Record</h3>
-            <button class="modal-close" onclick="closeUserRecordModal()"><i class="fas fa-times"></i></button>
-        </div>
-        <div class="modal-body" style="padding:20px;">
-            <!-- User profile -->
-            <div class="mu-header">
-                <div class="mu-avatar" id="modal-avatar">?</div>
-                <div style="flex:1; min-width:0;">
-                    <div class="mu-name" id="modal-display-name">Loading…</div>
-                    <div class="mu-sub" id="modal-user-id-text"></div>
-                    <div class="mu-badges" id="modal-stats"></div>
-                </div>
-            </div>
-            <!-- Tabs -->
-            <div class="mtabs" id="modal-filter-tabs"></div>
-            <!-- Records -->
-            <div id="user-record-content" style="max-height:400px; overflow-y:auto; padding-right:4px;">
-                <div class="empty"><i class="fas fa-spinner fa-spin"></i><p>Loading…</p></div>
-            </div>
-        </div>
-        <div class="modal-footer">
-            {% if has_perm('moderation.user_records') %}
-            <button class="btn btn-danger" id="clear-record-btn"><i class="fas fa-trash"></i> Clear All Records</button>
-            {% endif %}
-            <button class="btn btn-secondary" onclick="closeUserRecordModal()">Close</button>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block scripts %}
@@ -539,9 +507,7 @@ let flaggedWords        = { bannable: [], kickable: [], warning: [] };
 let allUserRecords      = [];
 let currentFilter       = 'all';
 let currentSearch       = '';
-let currentViewUserId   = null;
-let currentViewData     = null;
-let modalFilter         = 'all';
+let shownRecordIds      = [];   // order on screen, for next/previous in the member window
 
 /* ── helpers ── */
 function h(s) { return escapeHtml(s); }  // alias for readability
@@ -652,6 +618,7 @@ function renderRecordsList() {
         return tb - ta;
     });
 
+    shownRecordIds = list.map(u => String(u.user_id));
     if (!list.length) {
         box.innerHTML = `<div class="empty">
             <i class="fas fa-${currentSearch||currentFilter!=='all' ? 'search' : 'check-circle'}" style="color:var(--${currentSearch||currentFilter!=='all' ? 'text-muted' : 'success'});"></i>
@@ -701,142 +668,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-/* ── User Record Modal ── */
-async function viewUserRecord(userId) {
-    currentViewUserId = userId;
-    modalFilter = 'all';
-    document.getElementById('user-record-modal').classList.add('active');
-    document.getElementById('user-record-content').innerHTML = '<div class="empty"><i class="fas fa-spinner fa-spin"></i><p>Loading…</p></div>';
-    document.getElementById('modal-filter-tabs').innerHTML = '';
-
-    const info = allUserRecords.find(u => u.user_id === userId);
-    const name = info ? (info.display_name || info.username || userId) : userId;
-    const avEl = document.getElementById('modal-avatar');
-    avEl.innerHTML = (info && info.avatar_url) ? `<img src="${info.avatar_url}" alt="">` : h(name).substring(0,2).toUpperCase();
-    setText('modal-display-name', name);
-    setText('modal-user-id-text', userId);
-
-    try {
-        const r = await fetch(`/api/user-records/${userId}`);
-        const d = await r.json();
-        currentViewData = d.records || [];
-
-        // counts
-        const cnt = {};
-        currentViewData.forEach(rec => { const t = rec.type||'Unknown'; cnt[t] = (cnt[t]||0)+1; });
-
-        // build badge summary
-        const badgeMap = {
-            'Warning':      {cls:'w', icon:'exclamation-triangle'},
-            'Violation':    {cls:'w', icon:'exclamation-triangle'},
-            'AutoMod Flag': {cls:'a', icon:'robot'},
-            'Kick':         {cls:'k', icon:'user-slash'},
-            'Ban':          {cls:'b', icon:'gavel'},
-            'Timeout':      {cls:'',  icon:'clock'}
-        };
-        let badgesHtml = '';
-        for (const [type, count] of Object.entries(cnt)) {
-            const m = badgeMap[type] || {cls:'', icon:'circle'};
-            const style = type==='Timeout' ? 'background:rgba(6,182,212,0.15);color:#06b6d4;' : '';
-            badgesHtml += `<div class="cnt-badge ${m.cls}" ${style ? `style="${style}"` : ''}><i class="fas fa-${m.icon}" style="font-size:10px;"></i> ${count}</div>`;
-        }
-        document.getElementById('modal-stats').innerHTML = badgesHtml;
-
-        // tabs
-        const types = [...new Set(currentViewData.map(r => r.type||'Unknown'))];
-        let tabs = `<div class="mtab active" onclick="filterModal('all',this)">All <span class="cnt">(${currentViewData.length})</span></div>`;
-        types.forEach(t => {
-            tabs += `<div class="mtab" onclick="filterModal('${t}',this)">${t} <span class="cnt">(${cnt[t]})</span></div>`;
-        });
-        document.getElementById('modal-filter-tabs').innerHTML = tabs;
-
-        renderModalRecords();
-
-        const clearBtn = document.getElementById('clear-record-btn');
-        if (clearBtn) clearBtn.onclick = () => clearUserRecord(userId);
-    } catch(e) {
-        document.getElementById('user-record-content').innerHTML = '<div class="empty"><i class="fas fa-exclamation-circle" style="color:var(--danger);"></i><p>Failed to load record</p></div>';
-    }
+/* ── Member window (shared with Server Members: static/js/member_window.js) ── */
+function viewUserRecord(userId) {
+    const info = allUserRecords.find(u => String(u.user_id) === String(userId));
+    const hint = info ? { display_name: info.display_name, username: info.username, avatar: info.avatar_url } : null;
+    const list = shownRecordIds.includes(String(userId)) ? shownRecordIds : null;
+    if (window.NovaMember) NovaMember.open(userId, { list, hint });
 }
-
-function filterModal(f, el) {
-    modalFilter = f;
-    document.querySelectorAll('.mtab').forEach(t => t.classList.remove('active'));
-    if (el) el.classList.add('active');
-    renderModalRecords();
-}
-
-function renderModalRecords() {
-    const box = document.getElementById('user-record-content');
-    if (!currentViewData || !currentViewData.length) {
-        box.innerHTML = '<div class="empty"><i class="fas fa-check-circle" style="color:var(--success);"></i><p>No records found</p></div>';
-        return;
-    }
-
-    let recs = currentViewData;
-    if (modalFilter !== 'all') recs = recs.filter(r => r.type === modalFilter);
-
-    // newest first
-    const sorted = [...recs].sort((a,b) => new Date(b.timestamp||0) - new Date(a.timestamp||0));
-
-    if (!sorted.length) {
-        box.innerHTML = '<div class="empty"><p>No records for this filter</p></div>';
-        return;
-    }
-
-    const typeMap = {'Warning':'warn','Violation':'warn','Kick':'kick','Ban':'ban','AutoMod Flag':'automod','Timeout':'timeout'};
-
-    box.innerHTML = sorted.map(rec => {
-        const idx = currentViewData.indexOf(rec);
-        const dt = rec.timestamp ? new Date(rec.timestamp) : null;
-        const cls = typeMap[rec.type] || 'warn';
-
-        return `<div class="rec-card t-${cls}">
-            ${MOD_PERMS.user_records ? `<button class="rec-del" onclick="removeRecord('${currentViewUserId}',${idx},this)" title="Remove"><i class="fas fa-times"></i></button>` : ''}
-            <div class="rec-card-head">
-                <span class="rec-type ${cls}">${h(rec.type||'Unknown')}</span>
-            </div>
-            <div class="rec-reason">${h(rec.reason||'No reason provided')}</div>
-            <div class="rec-meta">
-                ${dt ? `<span><i class="fas fa-calendar-alt"></i> ${dt.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</span>` : ''}
-                ${dt ? `<span><i class="fas fa-clock"></i> ${dt.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}</span>` : ''}
-                ${rec.moderator ? `<span><i class="fas fa-user-shield"></i> ${h(rec.moderator)}</span>` : ''}
-                ${rec.source ? `<span><i class="fas fa-link"></i> ${h(rec.source)}</span>` : ''}
-            </div>
-        </div>`;
-    }).join('');
-}
-
-async function removeRecord(userId, index, btn) {
-    if (!confirm('Remove this record? This cannot be undone.')) return;
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; }
-
-    try {
-        const r = await fetch(`/api/user-records/${userId}/remove-record`, {
-            method:'POST', headers:{'Content-Type':'application/json'},
-            body: JSON.stringify({index})
-        });
-        const d = await r.json();
-        if (d.success) {
-            showToast(d.message,'success');
-            await loadUserRecords();
-            await loadStats();
-            viewUserRecord(userId);
-        } else showToast('Failed: '+d.message,'error');
-    } catch(e) { showToast('Error: '+e.message,'error'); }
-}
+// Anything changed in the window (record removed, ban, watchlist...): refresh this page's lists.
+window.addEventListener('nova-member-changed', () => { loadUserRecords(); loadStats(); loadWatchlist(); });
 
 async function clearUserRecord(userId) {
     if (!confirm(`Clear ALL records for ${userId}? This cannot be undone.`)) return;
     try {
         const r = await fetch(`/api/user-records/${userId}/clear`, {method:'POST'});
         const d = await r.json();
-        if (d.success) { showToast('All records cleared!','success'); closeUserRecordModal(); loadUserRecords(); loadStats(); }
+        if (d.success) { showToast('All records cleared!','success'); loadUserRecords(); loadStats(); }
         else showToast('Failed: '+d.message,'error');
     } catch(e) { showToast('Error: '+e.message,'error'); }
 }
 
-function closeUserRecordModal() { closeModalWithAnimation(document.getElementById('user-record-modal')); }
 
 /* ── Add Word Modal ── */
 function openAddWordModal() { document.getElementById('add-word-modal').classList.add('active'); document.getElementById('new-word').value=''; }
@@ -892,6 +743,7 @@ async function loadWatchlist() {
         if (!r.ok) return;
         const d = await r.json();
         const list = d.watched_users || [];
+        window._watchedUsers = list;
         setText('watchlist-count', `${list.length} user${list.length!==1?'s':''}`);
 
         const tbody = document.getElementById('watchlist-body');
@@ -906,7 +758,7 @@ async function loadWatchlist() {
             const last  = u.last_activity ? new Date(u.last_activity).toLocaleString() : 'No activity';
             return `<tr>
                 <td>
-                    <div style="display:flex;align-items:center;gap:10px;">
+                    <div style="display:flex;align-items:center;gap:10px;cursor:pointer;" title="Open profile" onclick="openWatchedProfile('${h(u.user_id)}')">
                         <div style="width:34px;height:34px;border-radius:10px;overflow:hidden;flex-shrink:0;
                                     background:var(--gradient-2);display:flex;align-items:center;justify-content:center;
                                     color:#fff;font-weight:600;font-size:14px;">
@@ -929,6 +781,12 @@ async function loadWatchlist() {
         console.error('Watchlist:', e);
         document.getElementById('watchlist-body').innerHTML = '<tr><td colspan="6" class="text-center" style="padding:40px;color:var(--danger);">Failed to load watchlist</td></tr>';
     }
+}
+
+function openWatchedProfile(userId) {
+    const u = (window._watchedUsers || []).find(x => String(x.user_id) === String(userId));
+    const hint = u && u.in_server !== false ? { display_name: u.display_name, username: u.username, avatar: u.avatar } : null;
+    if (window.NovaMember) NovaMember.open(userId, { list: (window._watchedUsers || []).map(x => String(x.user_id)), hint });
 }
 
 async function removeFromWatchlist(userId) {

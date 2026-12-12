@@ -5702,9 +5702,11 @@
 
         // ============ User Profile Modal ============
         
-        async function openUserProfile(userId) {
-            currentProfileUserId = userId;
+        async function openUserProfile(userId, opts) {
             searchResultsDropdown?.classList.remove('active');
+            // Everything opens the one shared member window (static/js/member_window.js).
+            if (window.NovaMember) { window.NovaMember.open(userId, opts); return; }
+            currentProfileUserId = userId;
             
             const modal = document.getElementById('user-profile-modal');
             const content = document.getElementById('user-profile-content');
@@ -7419,6 +7421,22 @@
     <script src="{{ url_for('static', filename='js/master_console.js') }}?v={{ static_v('js/master_console.js') }}"></script>
     <script>window.NOVA_WEBCLOCK_URL = {{ NOVA_WEBCLOCK_URL|tojson }};</script>
     <script src="{{ url_for('static', filename='js/webclock.js') }}?v={{ static_v('js/webclock.js') }}"></script>
+    {# One member profile window for the whole site (Members, Moderation, search, Dashboard, Logs...) #}
+    {% if session.get('dashboard_user') or session.get('authenticated') %}
+    {% set _nmw_u = session.get('dashboard_user') or {} %}
+    <script>window.NOVA_MEMBER_CFG = {{ {
+        'perms': {
+            'members': has_perm('page.members'), 'rosters': has_perm('page.rosters'),
+            'warn': has_perm('members.warn'), 'timeout': has_perm('members.timeout'),
+            'kick': has_perm('members.kick'), 'ban': has_perm('members.ban'),
+            'watch': has_perm('moderation.watchlist'), 'dm': has_perm('members.send_dm'),
+            'notes': has_perm('members.add_notes'), 'records': has_perm('moderation.user_records'),
+            'varsity': has_perm('varsity.send_registration')
+        },
+        'me': _nmw_u.get('display_name') or _nmw_u.get('username') or session.get('user_name') or 'Staff'
+    }|tojson }};</script>
+    <script src="{{ url_for('static', filename='js/member_window.js') }}?v={{ static_v('js/member_window.js') }}"></script>
+    {% endif %}
 
     <!-- Keyboard Shortcuts Modal -->
     <div class="modal-overlay" id="shortcuts-modal" onclick="if (event.target === this) closeShortcutsModal()">
