@@ -658,7 +658,7 @@ class AdminCommands(commands.Cog):
 
         reaction_roles_cog = self.bot.get_cog("ReactionRoles")
         if reaction_roles_cog:
-            reaction_roles_cog.update_reaction_role(message_id_int, emoji, role.id)
+            reaction_roles_cog.update_reaction_role(message_id_int, emoji, role.id, channel_id=channel.id)
             await interaction.response.send_message(
                 f"Reaction role set: {emoji} → {role.mention} on [message]({message.jump_url}) in {channel.mention}.",
                 ephemeral=True

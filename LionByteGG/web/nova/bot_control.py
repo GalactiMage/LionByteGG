@@ -599,7 +599,7 @@ def api_commands():
         
         # Admin Commands
         {"name": "/setup_ticket_panel", "description": "Create the ticket support panel", "category": "Admin", "admin": True},
-        {"name": "/setup_reaction_roles", "description": "Create reaction role panels", "category": "Admin", "admin": True},
+        {"name": "/setup_reaction_role", "description": "Attach a reaction role to a message (or use the Reaction Roles page in Nova)", "category": "Admin", "admin": True},
         {"name": "/setup_vc_generator", "description": "Set up voice channel generators", "category": "Admin", "admin": True},
         {"name": "/migrate_to_student", "description": "Migrate a guest to student role", "category": "Admin", "admin": True},
         {"name": "/send_varsity_registration", "description": "Send registration to a user", "category": "Admin", "admin": True},

@@ -279,11 +279,12 @@ Feed). Always add a reason. Recent sign-in flags appear right under the list, wi
 
     page("setup-reaction-roles", "Setting Up Reaction Roles", "fa-icons", f"""
 <h2>Reaction Roles</h2>
-{steps("Open <b>Reaction Roles</b> in the LionByteGG sidebar (needs <code>page.reaction_roles</code>).",
-       "Create a panel: choose the channel and write the title and description.",
-       "Add one row per role: an emoji, the Discord role ID and a label.",
-       "Publish. The bot posts it and starts listening right away.")}
-<p>Editing a published panel updates the existing message, so there's no need to repost it.</p>
+{steps("Open <b>Reaction Roles</b> in the LionByteGG sidebar (needs <code>page.reaction_roles</code>; changing panels needs <code>reaction_roles.manage</code>).",
+       "To add a game (or any role) to a panel that already exists, click <b>Add role</b> on its card, pick the role, then pick the emoji, and click <b>Add to panel</b>. LionByteGG reacts with that emoji on the message within a few seconds.",
+       "To start a new panel, click <b>New panel</b>. Either let LionByteGG post a new message (pick the channel, title and text), or paste the link of a message that's already in Discord.",
+       "To take a role off, hover its tile and click the <b>×</b>. People who already have the role keep it.")}
+<p>Panels LionByteGG posted list their roles automatically and stay up to date; use <b>Edit text</b> to change the title or message. Messages someone else posted keep their text, so update the wording in Discord yourself if needed.</p>
+<p>If a tile is red with "above LionByteGG's role", Discord won't let the bot hand that role out. In Discord go to Server Settings &gt; Roles and drag LionByteGG's role above it, then click <b>Refresh</b>.</p>
 """),
 
     page("setup-vc-system", "Setting Up the VC (Voice Channel) System", "fa-microphone", f"""

@@ -849,6 +849,16 @@ async def process_discord_notifications():
                     
                     processed_any = True
 
+                elif notif_type in ('rr_add', 'rr_remove', 'rr_create', 'rr_edit', 'rr_delete', 'rr_refresh', 'rr_reload'):
+                    # Reaction roles managed from Nova
+                    rr_cog = bot.get_cog("ReactionRoles")
+                    if rr_cog:
+                        await rr_cog.handle_job(notif)
+                    else:
+                        notif['status'] = 'failed'
+                        notif['error'] = 'The reaction roles part of LionByteGG is not loaded.'
+                    processed_any = True
+                
                 elif notif_type == 'send_varsity_link':
                     # Website sign-up: DM a private link to the web form.
                     from views.varsity_view import PLAYER_TYPE_DISPLAY, load_json_file as _vv_load
@@ -2294,6 +2304,24 @@ def save_roles_cache():
     except Exception as e:
         print(f"[ERROR] Failed to save roles cache: {e}")
 
+def save_emojis_cache():
+    """Server emojis + LionByteGG's own top role, for Nova's reaction role picker"""
+    try:
+        guild = bot.get_guild(GUILD_ID)
+        if not guild or not guild.me:
+            return
+        top = guild.me.top_role
+        data = {
+            "emojis": [{"id": str(e.id), "name": e.name, "animated": e.animated, "available": e.available,
+                        "text": str(e), "url": str(e.url)} for e in guild.emojis],
+            "bot": {"id": str(guild.me.id), "name": guild.me.display_name, "top_role_id": str(top.id), "top_role_name": top.name,
+                    "top_role_position": top.position, "manage_roles": guild.me.guild_permissions.manage_roles},
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        safe_json_dump(data, os.path.join(DATA_DIR, "emojis_cache.json"), indent=2)
+    except Exception as e:
+        print(f"[ERROR] Failed to save emojis cache: {e}")
+
 def save_channels_cache():
     """Save text channels list to file for dashboard (announcement channel selection)"""
     try:
@@ -2359,6 +2387,10 @@ async def dashboard_sync_loop():
         save_channels_cache()
     except Exception as e:
         print(f"[SYNC ERROR] Channels cache sync failed: {e}")
+    try:
+        save_emojis_cache()
+    except Exception as e:
+        print(f"[SYNC ERROR] Emojis cache sync failed: {e}")
     try:
         save_vc_live_cache()
     except Exception as e:

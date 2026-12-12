@@ -1,335 +1,584 @@
 {% extends "base.html" %}
 {% block title %}Reaction Roles{% endblock %}
-{% block page_title %}Reaction Roles Manager{% endblock %}
+{% block page_title %}Reaction Roles{% endblock %}
 
 {% block content %}
-<div class="content-wrapper">
-    <!-- Info Banner -->
-    <div class="info-banner">
-        <i class="fas fa-info-circle"></i>
-        <div>
-            <strong>Reaction Roles</strong>
-            <p>View and manage reaction role panels. Members can react to messages to get roles.</p>
-        </div>
-    </div>
-
-    <!-- Reaction Role Panels -->
-    <div class="card">
-        <div class="card-header">
-            <h2><i class="fas fa-tags"></i> Active Reaction Role Panels</h2>
-            <button class="btn btn-primary" onclick="refreshPanels()">
-                <i class="fas fa-sync-alt"></i> Refresh
-            </button>
-        </div>
-        <div class="card-body">
-            <div id="panels-container">
-                <div class="loading-spinner">
-                    <i class="fas fa-spinner fa-spin"></i> Loading reaction role panels...
-                </div>
+<div class="rr" id="rr">
+    <section class="rr-hero">
+        <div class="rr-hero-l">
+            <div class="rr-hero-ic"><i class="fas fa-tags"></i></div>
+            <div>
+                <h1>Reaction Roles</h1>
+                <p>Members react to a message in Discord to get a role, and remove the reaction to drop it. LionByteGG does the work.</p>
             </div>
         </div>
-    </div>
+        <div class="rr-hero-r">
+            <span class="rr-bot" id="rr-bot"><i></i> Checking LionByteGG…</span>
+            <button class="rr-btn" id="rr-refresh" title="Re-check every panel in Discord"><i class="fas fa-rotate"></i> Refresh</button>
+            {% if has_perm('reaction_roles.manage') %}<button class="rr-btn solid" id="rr-new"><i class="fas fa-plus"></i> New panel</button>{% endif %}
+        </div>
+    </section>
 
-    <!-- How to Create Panel -->
-    <div class="card" style="margin-top: 24px;">
-        <div class="card-header">
-            <h2><i class="fas fa-question-circle"></i> How to Create Reaction Roles</h2>
-        </div>
-        <div class="card-body">
-            <div class="instructions">
-                <div class="instruction-step">
-                    <div class="step-number">1</div>
-                    <div class="step-content">
-                        <h4>Use the Setup Command</h4>
-                        <p>In Discord, use <code>/setup-reaction-roles</code> to create a new reaction role panel.</p>
-                    </div>
-                </div>
-                <div class="instruction-step">
-                    <div class="step-number">2</div>
-                    <div class="step-content">
-                        <h4>Configure Roles</h4>
-                        <p>Add emoji-role pairs to the panel. Each emoji will assign a specific role when clicked.</p>
-                    </div>
-                </div>
-                <div class="instruction-step">
-                    <div class="step-number">3</div>
-                    <div class="step-content">
-                        <h4>Members React</h4>
-                        <p>Members click the emoji to receive the role. Click again to remove the role.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="rr-stats" id="rr-stats"></div>
+    <div id="rr-alerts"></div>
+    <div class="rr-panels" id="rr-panels">
+        <div class="rr-skel"></div><div class="rr-skel"></div>
     </div>
 </div>
 
+<!-- dialog -->
+<div class="rr-ov" id="rr-ov" aria-hidden="true">
+    <div class="rr-dlg" id="rr-dlg" role="dialog" aria-modal="true"></div>
+</div>
+
 <style>
-    .info-banner {
-        background: rgba(124, 58, 237, 0.1);
-        border: 1px solid rgba(124, 58, 237, 0.3);
-        border-radius: 12px;
-        padding: 16px 20px;
-        display: flex;
-        align-items: flex-start;
-        gap: 16px;
-        margin-bottom: 24px;
-    }
+.rr,.rr-ov{--g:#d4af37;--card:#121218;--card2:#17171f;--ln:rgba(255,255,255,.08);--ln2:rgba(255,255,255,.14);--mut:#8b8b97;--txt:#ececf1}
+.rr{max-width:1280px;margin:0 auto}
+.rr-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding:22px 24px;border-radius:18px;border:1px solid rgba(212,175,55,.25);
+  background:radial-gradient(700px 200px at 0% 0%,rgba(212,175,55,.16),transparent 70%),linear-gradient(135deg,#16161d,#101015);margin-bottom:16px}
+.rr-hero-l{display:flex;gap:16px;align-items:center;min-width:0}
+.rr-hero-ic{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#111;background:linear-gradient(135deg,#f2c94c,var(--g));box-shadow:0 8px 24px rgba(212,175,55,.3);flex-shrink:0}
+.rr-hero h1{margin:0;font-size:22px;color:#fff;letter-spacing:-.2px}
+.rr-hero p{margin:4px 0 0;color:#a1a1aa;font-size:13.5px;max-width:620px}
+.rr-hero-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rr-bot{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--ln2);font-size:12.5px;color:#c4c4cc;background:rgba(255,255,255,.03)}
+.rr-bot i{width:8px;height:8px;border-radius:50%;background:#6b6b76}
+.rr-bot.on i{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+.rr-bot.off{border-color:rgba(239,68,68,.4);color:#fca5a5}.rr-bot.off i{background:#ef4444}
+.rr-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:10px;border:1px solid var(--ln2);background:rgba(255,255,255,.04);color:var(--txt);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,filter .15s;white-space:nowrap;text-decoration:none}
+.rr-btn:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
+.rr-btn.solid{background:linear-gradient(135deg,#f2c94c,var(--g));border-color:var(--g);color:#111}
+.rr-btn.solid:hover{filter:brightness(1.07)}
+.rr-btn.danger{border-color:rgba(239,68,68,.45);color:#fca5a5}.rr-btn.danger:hover{background:rgba(239,68,68,.12)}
+.rr-btn.dsolid{background:#ef4444;border-color:#ef4444;color:#fff}
+.rr-btn:disabled{opacity:.5;cursor:default;filter:none}
+.rr-btn.sm{padding:6px 10px;font-size:12.5px;border-radius:8px}
+.rr-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.rr-stat{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:14px 16px}
+.rr-stat .k{color:var(--mut);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.rr-stat .v{color:#fff;font-size:22px;font-weight:800;margin-top:4px}
+.rr-stat .s{color:var(--mut);font-size:12px;margin-top:2px}
+.rr-alert{display:flex;gap:12px;padding:13px 16px;border-radius:12px;margin-bottom:14px;border:1px solid rgba(245,158,11,.4);background:rgba(245,158,11,.08);color:#fde68a;font-size:13.5px;line-height:1.5}
+.rr-alert>i{margin-top:3px;color:#f59e0b}.rr-alert b{color:#fff}
+.rr-alert.red{border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.08);color:#fecaca}.rr-alert.red>i{color:#ef4444}
+.rr-panels{display:grid;gap:16px}
+.rr-skel{height:170px;border-radius:16px;background:linear-gradient(90deg,#121218,#1a1a22,#121218);background-size:200% 100%;animation:rrsh 1.4s infinite}
+@keyframes rrsh{to{background-position:-200% 0}}
+.rr-card{background:var(--card);border:1px solid var(--ln);border-radius:16px;overflow:hidden;transition:border-color .2s}
+.rr-card:hover{border-color:var(--ln2)}
+.rr-card.missing{border-color:rgba(239,68,68,.35)}
+.rr-ch{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--ln);background:linear-gradient(180deg,rgba(255,255,255,.02),transparent)}
+.rr-ch-l{min-width:0;display:flex;gap:12px;align-items:flex-start}
+.rr-ch-bar{width:4px;align-self:stretch;border-radius:4px;background:var(--pc,var(--g));flex-shrink:0}
+.rr-ch h3{margin:0;font-size:16px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.rr-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;color:var(--mut);font-size:12.5px;align-items:center}
+.rr-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--ln);color:#c4c4cc;font-size:12px}
+.rr-chip.gold{border-color:rgba(212,175,55,.4);color:#f2c94c;background:rgba(212,175,55,.08)}
+.rr-chip.red{border-color:rgba(239,68,68,.4);color:#fca5a5;background:rgba(239,68,68,.08)}
+.rr-ch-r{display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.rr-prev{margin:14px 18px 0;padding:10px 12px;border-left:3px solid var(--ln2);background:rgba(255,255,255,.02);border-radius:0 8px 8px 0;color:#a1a1aa;font-size:13px;line-height:1.5;white-space:pre-wrap;max-height:66px;overflow:hidden;position:relative}
+.rr-prev:after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;background:linear-gradient(transparent,var(--card))}
+.rr-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;padding:16px 18px 18px}
+.rr-it{position:relative;display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;border:1px solid var(--ln);background:var(--card2);min-width:0;transition:border-color .15s,transform .15s}
+.rr-it:hover{border-color:var(--ln2)}
+.rr-it.bad{border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.05)}
+.rr-it.warn{border-color:rgba(245,158,11,.45)}
+.rr-it.pend{border-style:dashed;opacity:.85}
+.rr-em{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(255,255,255,.04);flex-shrink:0;line-height:1}
+.rr-em img{width:28px;height:28px;object-fit:contain}
+.rr-it .t{min-width:0;flex:1}
+.rr-role{display:flex;align-items:center;gap:7px;font-weight:700;color:#fff;font-size:14px;min-width:0}
+.rr-role i{width:10px;height:10px;border-radius:50%;background:var(--rc,#99aab5);flex-shrink:0}
+.rr-role span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr-it .s{color:var(--mut);font-size:12px;margin-top:3px}
+.rr-it .s.bad{color:#fca5a5}.rr-it .s.warn{color:#fcd34d}
+.rr-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:8px;border:0;background:transparent;color:#6b6b76;cursor:pointer;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.rr-it:hover .rr-x,.rr-x:focus{opacity:1}
+.rr-x:hover{background:rgba(239,68,68,.15);color:#fca5a5}
+.rr-add{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:12px;border:1.5px dashed rgba(212,175,55,.45);background:rgba(212,175,55,.04);color:#f2c94c;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;transition:background .15s,border-color .15s}
+.rr-add:hover{background:rgba(212,175,55,.1);border-color:var(--g)}
+.rr-add:disabled{opacity:.45;cursor:default}
+.rr-empty{text-align:center;padding:60px 20px;color:var(--mut);background:var(--card);border:1px dashed var(--ln2);border-radius:16px}
+.rr-empty i{font-size:40px;color:#3f3f46;margin-bottom:12px;display:block}
+.rr-empty h3{color:#fff;margin:0 0 6px}
+.rr-spin{animation:rrspin 1s linear infinite;display:inline-block}
+@keyframes rrspin{to{transform:rotate(360deg)}}
 
-    .info-banner i {
-        font-size: 24px;
-        color: var(--primary-light);
-        margin-top: 2px;
-    }
-
-    .info-banner strong {
-        display: block;
-        margin-bottom: 4px;
-    }
-
-    .info-banner p {
-        color: var(--text-secondary);
-        font-size: 14px;
-        margin: 0;
-    }
-
-    .card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        overflow: hidden;
-    }
-
-    .card-header {
-        padding: 20px 24px;
-        border-bottom: 1px solid var(--border);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-
-    .card-header h2 {
-        font-size: 18px;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .card-header h2 i {
-        color: var(--primary-light);
-    }
-
-    .card-body {
-        padding: 24px;
-    }
-
-    .btn {
-        padding: 10px 20px;
-        border-radius: 8px;
-        font-weight: 500;
-        cursor: pointer;
-        border: none;
-        transition: all 0.2s;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-    .btn-primary {
-        background: var(--primary);
-        color: white;
-    }
-
-    .btn-primary:hover {
-        background: var(--primary-dark);
-    }
-
-    .loading-spinner {
-        text-align: center;
-        padding: 40px;
-        color: var(--text-secondary);
-    }
-
-    .loading-spinner i {
-        margin-right: 8px;
-    }
-
-    .panel-card {
-        background: var(--background-secondary);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 20px;
-        margin-bottom: 16px;
-    }
-
-    .panel-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 16px;
-    }
-
-    .panel-title {
-        font-weight: 600;
-        font-size: 16px;
-    }
-
-    .panel-channel {
-        color: var(--text-secondary);
-        font-size: 14px;
-    }
-
-    .panel-roles {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-    }
-
-    .role-item {
-        background: var(--surface);
-        padding: 8px 14px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 14px;
-    }
-
-    .role-emoji {
-        font-size: 18px;
-    }
-
-    .role-name {
-        color: var(--text-primary);
-    }
-
-    .empty-state {
-        text-align: center;
-        padding: 60px 20px;
-        color: var(--text-secondary);
-    }
-
-    .empty-state i {
-        font-size: 48px;
-        margin-bottom: 16px;
-        color: var(--text-muted);
-    }
-
-    .instructions {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-    }
-
-    .instruction-step {
-        display: flex;
-        gap: 16px;
-        align-items: flex-start;
-    }
-
-    .step-number {
-        width: 36px;
-        height: 36px;
-        background: var(--gradient-1);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-        flex-shrink: 0;
-    }
-
-    .step-content h4 {
-        margin-bottom: 4px;
-        font-size: 15px;
-    }
-
-    .step-content p {
-        color: var(--text-secondary);
-        font-size: 14px;
-        margin: 0;
-    }
-
-    .step-content code {
-        background: var(--background-secondary);
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-family: monospace;
-        font-size: 13px;
-    }
+/* dialog */
+.rr-ov{position:fixed;inset:0;z-index:2000;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(5,5,8,.72);backdrop-filter:blur(6px)}
+.rr-ov.on{display:flex;animation:rrfade .15s ease}
+@keyframes rrfade{from{opacity:0}to{opacity:1}}
+.rr-dlg{width:100%;max-width:640px;max-height:calc(100vh - 36px);display:flex;flex-direction:column;background:#131319;border:1px solid var(--ln2);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden;animation:rrpop .18s ease}
+.rr-dlg.wide{max-width:760px}
+@keyframes rrpop{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.rr-dh{display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1px solid var(--ln);background:linear-gradient(135deg,rgba(212,175,55,.12),transparent 60%)}
+.rr-dh .ic{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f2c94c,var(--g));color:#111;font-size:17px;flex-shrink:0}
+.rr-dh.red .ic{background:#ef4444;color:#fff}.rr-dh.red{background:linear-gradient(135deg,rgba(239,68,68,.12),transparent 60%)}
+.rr-dh h3{margin:0;color:#fff;font-size:17px}
+.rr-dh p{margin:2px 0 0;color:var(--mut);font-size:12.5px}
+.rr-dh .x{margin-left:auto;width:34px;height:34px;border-radius:9px;border:0;background:transparent;color:#a1a1aa;cursor:pointer;font-size:16px}
+.rr-dh .x:hover{background:rgba(255,255,255,.07);color:#fff}
+.rr-db{padding:18px 20px;overflow:auto;display:grid;gap:18px}
+.rr-df{display:flex;justify-content:flex-end;gap:10px;align-items:center;padding:14px 20px;border-top:1px solid var(--ln);background:rgba(0,0,0,.15)}
+.rr-df .hint{margin-right:auto;color:var(--mut);font-size:12.5px}
+.rr-lbl{display:flex;align-items:center;gap:8px;color:#fff;font-weight:700;font-size:13.5px;margin-bottom:8px}
+.rr-lbl .n{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(212,175,55,.15);color:#f2c94c;font-size:12px}
+.rr-lbl .opt{margin-left:auto;color:var(--mut);font-weight:500;font-size:12px}
+.rr-in,.rr-ta,.rr-sel{width:100%;box-sizing:border-box;background:#0b0b0f;border:1px solid var(--ln2);border-radius:10px;color:#f4f4f5;font:inherit;font-size:14px;padding:10px 12px;outline:0;transition:border-color .15s,box-shadow .15s}
+.rr-ta{min-height:80px;resize:vertical}
+.rr-in:focus,.rr-ta:focus,.rr-sel:focus{border-color:rgba(212,175,55,.7);box-shadow:0 0 0 3px rgba(212,175,55,.15)}
+.rr-search{position:relative}.rr-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#6b6b76;font-size:13px}
+.rr-search .rr-in{padding-left:34px}
+.rr-roles{margin-top:8px;max-height:220px;overflow:auto;border:1px solid var(--ln);border-radius:12px;background:#0d0d12}
+.rr-ro{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid rgba(255,255,255,.04);background:transparent;color:#e4e4e7;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.rr-ro:last-child{border-bottom:0}
+.rr-ro:hover{background:rgba(255,255,255,.04)}
+.rr-ro.on{background:rgba(212,175,55,.12);box-shadow:inset 3px 0 0 var(--g)}
+.rr-ro i.d{width:11px;height:11px;border-radius:50%;background:var(--rc);flex-shrink:0}
+.rr-ro .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr-ro .c{color:var(--mut);font-size:12px;white-space:nowrap}
+.rr-ro:disabled{cursor:not-allowed;opacity:.5}
+.rr-ro .why{display:block;color:#fca5a5;font-size:11.5px;white-space:normal;margin-top:2px}
+.rr-tabs{display:flex;gap:6px;margin-bottom:10px}
+.rr-tab{padding:7px 12px;border-radius:9px;border:1px solid var(--ln);background:transparent;color:#a1a1aa;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.rr-tab.on{background:rgba(212,175,55,.12);border-color:rgba(212,175,55,.45);color:#f2c94c}
+.rr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;max-height:208px;overflow:auto;padding:8px;border:1px solid var(--ln);border-radius:12px;background:#0d0d12}
+.rr-eb{height:42px;border-radius:9px;border:1px solid transparent;background:rgba(255,255,255,.03);font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;padding:0;color:#fff}
+.rr-eb img{width:26px;height:26px;object-fit:contain}
+.rr-eb:hover{background:rgba(255,255,255,.09)}
+.rr-eb.on{border-color:var(--g);background:rgba(212,175,55,.15)}
+.rr-eb:disabled{opacity:.25;cursor:not-allowed}
+.rr-cat{grid-column:1/-1;color:var(--mut);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;padding:6px 2px 0}
+.rr-paste{display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--mut);font-size:12.5px}
+.rr-paste .rr-in{width:90px;text-align:center;font-size:20px;padding:6px}
+.rr-pv{display:flex;align-items:center;gap:14px;padding:14px;border-radius:12px;border:1px solid rgba(212,175,55,.3);background:rgba(212,175,55,.06)}
+.rr-pv .rr-em{width:48px;height:48px;font-size:28px}
+.rr-pv .ar{color:#f2c94c}
+.rr-pv .txt{color:#d4d4dc;font-size:13px;line-height:1.5}
+.rr-pv .txt b{color:#fff}
+.rr-mention{display:inline-flex;align-items:center;padding:1px 7px;border-radius:5px;background:color-mix(in srgb,var(--rc) 22%,transparent);color:color-mix(in srgb,var(--rc) 70%,#fff);font-weight:700}
+.rr-err{display:none;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#fecaca;font-size:13px}
+.rr-err.on{display:block}
+.rr-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rr-sw{display:flex;gap:8px;flex-wrap:wrap}
+.rr-sw button{width:30px;height:30px;border-radius:50%;border:2px solid transparent;background:var(--c);cursor:pointer}
+.rr-sw button.on{border-color:#fff;box-shadow:0 0 0 2px var(--c)}
+.rr-check{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:10px;border:1px solid var(--ln);cursor:pointer;color:#d4d4dc;font-size:13.5px}
+.rr-check input{margin-top:3px;accent-color:#ef4444}
+.rr-wait{text-align:center;padding:26px 10px}
+.rr-wait .big{width:68px;height:68px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:28px;background:rgba(212,175,55,.12);color:#f2c94c}
+.rr-wait.ok .big{background:rgba(34,197,94,.14);color:#22c55e}
+.rr-wait.bad .big{background:rgba(239,68,68,.14);color:#ef4444}
+.rr-wait h4{margin:0 0 6px;color:#fff;font-size:17px}
+.rr-wait p{margin:0 auto;color:#a1a1aa;font-size:13.5px;max-width:440px;line-height:1.55}
+@media (max-width:900px){.rr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.rr-ch{flex-direction:column}.rr-ch-r{justify-content:flex-start}.rr-2{grid-template-columns:1fr}.rr-items{grid-template-columns:1fr}.rr-x{opacity:1}}
 </style>
 
 <script>
-    async function loadReactionRoles() {
-        const container = document.getElementById('panels-container');
-        
+(function () {
+    'use strict';
+    var CAN = {{ 'true' if has_perm('reaction_roles.manage') else 'false' }};
+    var D = null, polls = {};
+    var $ = function (id) { return document.getElementById(id); };
+    function E(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    function toast(m, t) { if (window.showToast) window.showToast(m, t || 'info'); }
+    function col(c) { return !c || c === '#000000' ? '#99aab5' : c; }
+    async function j(url, body) {
+        var o = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+        var r = await fetch(url, o), d = null;
+        try { d = await r.json(); } catch (e) { d = null; }
+        return { ok: r.ok, status: r.status, d: d || {} };
+    }
+    function emojiHtml(e) {
+        if (!e) return '';
+        if (e.custom || /^<a?:\w+:\d+>$/.test(e.text || '')) {
+            var url = e.url || ('https://cdn.discordapp.com/emojis/' + (e.id || (e.text.match(/(\d+)>$/) || [])[1]) + '.png?size=64');
+            return '<img src="' + E(url) + '" alt="' + E(e.name || 'emoji') + '" loading="lazy">';
+        }
+        return E(e.text);
+    }
+    function emojiFromText(t) {
+        var m = String(t || '').match(/^<(a?):(\w+):(\d+)>$/);
+        if (!m) return { text: t, custom: false };
+        var found = (D && D.emojis || []).find(function (x) { return x.id === m[3]; });
+        return { text: t, custom: true, id: m[3], name: m[2], url: found ? found.url : null };
+    }
+    function roleById(id) { return (D && D.roles || []).find(function (r) { return r.id === String(id); }); }
+    function panelById(id) { return (D && D.panels || []).find(function (p) { return p.message_id === String(id); }); }
+    /* Discord message text -> plain text (no **bold** marks, :name: for server emojis) */
+    function plain(t) {
+        return String(t || '').replace(/<a?:(\w+):\d+>/g, ':$1:').replace(/<@&?\d+>/g, '@role').replace(/<#\d+>/g, '#channel')
+            .replace(/\*\*|__|~~|`/g, '').replace(/^#+\s*/gm, '').replace(/^>\s?/gm, '').trim();
+    }
+    function previewText(p) {
+        var lines = plain(p.preview).split('\n'), t = panelTitle(p);
+        if (!p.title && lines.length && lines[0].trim() && t.indexOf(lines[0].trim().slice(0, 60)) === 0) lines.shift();
+        return lines.join('\n').trim();
+    }
+    function panelTitle(p) {
+        if (p.title) return p.title;
+        var first = plain(p.preview).split('\n').map(function (s) { return s.trim(); }).filter(Boolean)[0];
+        return first ? (first.length > 70 ? first.slice(0, 70) + '…' : first) : (p.channel_name ? 'Message in #' + p.channel_name : 'Reaction role message');
+    }
+
+    /* ---------------- load + render ---------------- */
+    async function load() {
         try {
-            const response = await fetch('/api/reaction-roles');
-            const data = await response.json();
-            
-            if (!data || Object.keys(data).length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <i class="fas fa-tags"></i>
-                        <h3>No Reaction Role Panels</h3>
-                        <p>Create reaction role panels using the /setup-reaction-roles command in Discord.</p>
-                    </div>
-                `;
-                return;
-            }
-            
-            let html = '';
-            for (const [messageId, panelData] of Object.entries(data)) {
-                const roles = panelData.roles || {};
-                html += `
-                    <div class="panel-card">
-                        <div class="panel-header">
-                            <div>
-                                <div class="panel-title">${escapeHtml(panelData.title || 'Reaction Role Panel')}</div>
-                                <div class="panel-channel">Message ID: ${messageId}</div>
-                            </div>
-                        </div>
-                        <div class="panel-roles">
-                            ${Object.entries(roles).map(([emoji, roleData]) => `
-                                <div class="role-item">
-                                    <span class="role-emoji">${emoji}</span>
-                                    <span class="role-name">${escapeHtml(roleData.name || roleData.role_id || 'Unknown Role')}</span>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                `;
-            }
-            
-            container.innerHTML = html;
-        } catch (error) {
-            console.error('Error loading reaction roles:', error);
-            container.innerHTML = `
-                <div class="empty-state">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    <h3>Error Loading Data</h3>
-                    <p>Could not load reaction role panels. Please try again.</p>
-                </div>
-            `;
+            var r = await j('/api/reaction-roles/panels');
+            if (!r.ok) throw new Error(r.d.message || r.d.error || ('Server said ' + r.status));
+            D = r.d; render();
+        } catch (e) {
+            $('rr-panels').innerHTML = '<div class="rr-empty"><i class="fas fa-triangle-exclamation"></i><h3>Couldn\'t load reaction roles</h3><p>' + E(e.message) + '</p></div>';
+        }
+    }
+    function render() {
+        var b = D.bot || {};
+        var bot = $('rr-bot');
+        bot.className = 'rr-bot ' + (b.online ? 'on' : 'off');
+        bot.innerHTML = '<i></i> LionByteGG ' + (b.online ? 'online' : 'offline');
+        var items = D.panels.reduce(function (n, p) { return n + p.items.length; }, 0);
+        var reacted = D.panels.reduce(function (n, p) { return n + p.items.reduce(function (m, it) { return m + (it.reacted || 0); }, 0); }, 0);
+        var bad = [];
+        D.panels.forEach(function (p) { p.items.forEach(function (it) { if (it.problem) bad.push({ p: p, it: it }); }); });
+        $('rr-stats').innerHTML =
+            stat('Panels', D.panels.length, 'Messages with reaction roles') +
+            stat('Roles handed out', items, 'Emoji → role pairs') +
+            stat('Reactions', reacted, 'People who reacted') +
+            stat('Need attention', bad.length + D.panels.filter(function (p) { return p.missing; }).length, bad.length ? 'See the red tiles' : 'All good');
+        var al = '';
+        if (!b.online) al += '<div class="rr-alert red"><i class="fas fa-plug-circle-xmark"></i><div><b>LionByteGG is offline.</b> Changes you make here are saved and LionByteGG will do them as soon as it\'s back.</div></div>';
+        var high = bad.filter(function (x) { return /above LionByteGG/.test(x.it.problem); });
+        if (high.length) al += '<div class="rr-alert"><i class="fas fa-arrow-up-wide-short"></i><div><b>' + high.length + ' role' + (high.length === 1 ? '' : 's') + ' can\'t be handed out</b> because ' + (high.length === 1 ? 'it\'s' : 'they\'re') +
+            ' above LionByteGG\'s role' + (b.top_role_name ? ' (<b>' + E(b.top_role_name) + '</b>)' : '') + ' in Discord. Fix: Server Settings &gt; Roles, drag LionByteGG\'s role above ' +
+            high.slice(0, 4).map(function (x) { return '<b>' + E(x.it.role.name) + '</b>'; }).join(', ') + (high.length > 4 ? ' and the others' : '') + '. Then click Refresh.</div></div>';
+        if (b.known === false) al += '<div class="rr-alert"><i class="fas fa-circle-info"></i><div>Nova hasn\'t heard from the new LionByteGG yet, so it can\'t check role order or list server emojis. Restart LionByteGG once to turn this on.</div></div>';
+        $('rr-alerts').innerHTML = al;
+
+        var html = D.panels.map(card).join('');
+        (D.creating || []).forEach(function (c) {
+            html += '<div class="rr-card"><div class="rr-ch"><div class="rr-ch-l"><div class="rr-ch-bar"></div><div><h3>' + E(c.title || 'New panel') + '</h3><div class="rr-meta"><span class="rr-chip gold"><i class="fas fa-circle-notch rr-spin"></i> LionByteGG is posting it…</span></div></div></div></div></div>';
+        });
+        if (!html) html = '<div class="rr-empty"><i class="fas fa-tags"></i><h3>No reaction role panels yet</h3><p>' + (CAN ? 'Click <b>New panel</b> to post one, or use a message that\'s already in Discord.' : 'Ask an admin to set one up.') + '</p></div>';
+        $('rr-panels').innerHTML = html;
+    }
+    function stat(k, v, s) { return '<div class="rr-stat"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div></div>'; }
+    function card(p) {
+        var color = p.color ? '#' + Number(p.color).toString(16).padStart(6, '0') : null;
+        var full = p.items.length + p.pending.filter(function (x) { return x.type === 'rr_add'; }).length >= D.max_per_message;
+        var meta = (p.channel_name ? '<span class="rr-chip"><i class="fas fa-hashtag"></i>' + E(p.channel_name) + '</span>' : '<span class="rr-chip"><i class="fas fa-magnifying-glass"></i>Finding channel…</span>') +
+            (p.by_bot ? '<span class="rr-chip gold"><i class="fas fa-robot"></i>Posted by LionByteGG</span>' : p.author_name ? '<span class="rr-chip"><i class="fas fa-user"></i>Posted by ' + E(p.author_name) + '</span>' : '') +
+            (p.missing ? '<span class="rr-chip red"><i class="fas fa-triangle-exclamation"></i>Message not found</span>' : '') +
+            '<span>' + p.items.length + ' role' + (p.items.length === 1 ? '' : 's') + '</span>';
+        var acts = (p.jump_url ? '<a class="rr-btn sm" href="' + E(p.jump_url) + '" target="_blank" rel="noopener"><i class="fab fa-discord"></i> Open in Discord</a>' : '') +
+            (CAN && p.managed && p.by_bot ? '<button class="rr-btn sm" data-act="edit" data-m="' + p.message_id + '"><i class="fas fa-pen"></i> Edit text</button>' : '') +
+            (CAN ? '<button class="rr-btn sm danger" data-act="stop" data-m="' + p.message_id + '"><i class="fas fa-power-off"></i> Stop</button>' : '');
+        var tiles = p.items.map(function (it) {
+            var removing = p.pending.some(function (x) { return x.type === 'rr_remove' && sameEmoji(x.emoji, it.emoji.text); });
+            var st = it.problem ? ['bad', '<i class="fas fa-circle-exclamation"></i> ' + E(it.problem)]
+                : it.reaction_missing ? ['warn', '<i class="fas fa-triangle-exclamation"></i> Reaction is missing from the message. Remove and add it again.']
+                : removing ? ['', '<i class="fas fa-circle-notch rr-spin"></i> Removing…']
+                : ['', it.reacted != null ? it.reacted + ' reacted' + (it.role.members != null ? ' · ' + it.role.members + ' have the role' : '') : (it.role.members != null ? it.role.members + ' have the role' : '')];
+            return '<div class="rr-it ' + (it.problem ? 'bad' : it.reaction_missing ? 'warn' : removing ? 'pend' : '') + '">' +
+                '<div class="rr-em">' + emojiHtml(it.emoji) + '</div><div class="t"><div class="rr-role" style="--rc:' + E(col(it.role.color)) + '"><i></i><span>' + E(it.role.name || 'Deleted role') + '</span></div>' +
+                '<div class="s ' + st[0] + '">' + st[1] + '</div></div>' +
+                (CAN && !removing ? '<button class="rr-x" data-act="remove" data-m="' + p.message_id + '" data-e="' + E(it.emoji.text) + '" title="Remove" aria-label="Remove ' + E(it.role.name || '') + '"><i class="fas fa-xmark"></i></button>' : '') + '</div>';
+        }).join('');
+        p.pending.filter(function (x) { return x.type === 'rr_add'; }).forEach(function (x) {
+            var r = roleById(x.role_id) || {};
+            tiles += '<div class="rr-it pend"><div class="rr-em">' + emojiHtml(emojiFromText(x.emoji)) + '</div><div class="t"><div class="rr-role" style="--rc:' + E(col(r.color)) + '"><i></i><span>' + E(r.name || 'Role') + '</span></div><div class="s"><i class="fas fa-circle-notch rr-spin"></i> LionByteGG is adding it…</div></div></div>';
+        });
+        if (CAN) tiles += '<button class="rr-add" data-act="add" data-m="' + p.message_id + '"' + (full || p.missing ? ' disabled' : '') + '><i class="fas fa-plus"></i> ' + (full ? 'Full (' + D.max_per_message + ' max)' : 'Add role') + '</button>';
+        if (!tiles) tiles = '<div class="rr-it"><div class="t"><div class="s">No roles on this message yet.</div></div></div>';
+        return '<div class="rr-card' + (p.missing ? ' missing' : '') + '" style="' + (color ? '--pc:' + color : '') + '"><div class="rr-ch"><div class="rr-ch-l"><div class="rr-ch-bar"></div><div style="min-width:0">' +
+            '<h3>' + E(panelTitle(p)) + '</h3><div class="rr-meta">' + meta + '</div></div></div><div class="rr-ch-r">' + acts + '</div></div>' +
+            (!p.managed && previewText(p) ? '<div class="rr-prev">' + E(previewText(p)) + '</div>' : (p.managed && p.description ? '<div class="rr-prev">' + E(p.description) + '</div>' : '')) +
+            '<div class="rr-items">' + tiles + '</div></div>';
+    }
+    function sameEmoji(a, b) {
+        var ma = String(a || '').match(/:(\d+)>$/), mb = String(b || '').match(/:(\d+)>$/);
+        if (ma || mb) return !!(ma && mb && ma[1] === mb[1]);
+        return String(a || '').replace(/️/g, '') === String(b || '').replace(/️/g, '');
+    }
+
+    /* ---------------- dialog helpers ---------------- */
+    var dlgState = null;
+    function open(html, opts) {
+        var d = $('rr-dlg');
+        d.className = 'rr-dlg' + (opts && opts.wide ? ' wide' : '');
+        d.innerHTML = html;
+        $('rr-ov').classList.add('on'); $('rr-ov').setAttribute('aria-hidden', 'false');
+        setTimeout(function () { var f = d.querySelector('[autofocus]'); if (f) f.focus(); }, 50);
+    }
+    function close() { if (dlgState && dlgState.busy) return; $('rr-ov').classList.remove('on'); $('rr-ov').setAttribute('aria-hidden', 'true'); dlgState = null; }
+    function head(icon, title, sub, red) {
+        return '<div class="rr-dh' + (red ? ' red' : '') + '"><div class="ic"><i class="fas ' + icon + '"></i></div><div><h3>' + E(title) + '</h3>' + (sub ? '<p>' + E(sub) + '</p>' : '') + '</div><button class="x" data-act="close" aria-label="Close"><i class="fas fa-xmark"></i></button></div>';
+    }
+    function err(msg) { var e = $('rr-err'); if (e) { e.textContent = msg || ''; e.classList.toggle('on', !!msg); } }
+    function busy(on, label) {
+        if (dlgState) dlgState.busy = on;
+        var b = $('rr-ok'); if (!b) return;
+        if (on) { b._h = b._h || b.innerHTML; b.disabled = true; b.innerHTML = '<i class="fas fa-circle-notch rr-spin"></i> ' + E(label || 'Working…'); }
+        else { b.disabled = false; if (b._h) b.innerHTML = b._h; }
+    }
+    /* after a job is queued: show progress in the dialog until LionByteGG finishes */
+    function waitJob(jobId, okTitle, okText, after) {
+        var body = $('rr-dlg').querySelector('.rr-db'), foot = $('rr-dlg').querySelector('.rr-df');
+        body.innerHTML = '<div class="rr-wait"><div class="big"><i class="fas fa-circle-notch rr-spin"></i></div><h4>LionByteGG is on it…</h4><p>This usually takes a few seconds.</p></div>';
+        foot.innerHTML = '<button class="rr-btn" data-act="close">Close</button>';
+        dlgState.busy = false;
+        load();
+        var n = 0;
+        (function tick() {
+            j('/api/reaction-roles/jobs/' + encodeURIComponent(jobId)).then(function (r) {
+                var d = r.d || {};
+                if (d.status === 'done' || d.status === 'gone') return finish(true, null, d.result);
+                if (d.status === 'failed') return finish(false, d.error);
+                if (++n > 40) return finish(null, d.bot_online ? 'LionByteGG is busy. It will finish this shortly. You can close this window.' : 'LionByteGG looks offline. Your change is saved and will happen when it\'s back.');
+                setTimeout(tick, 1500);
+            }).catch(function () { setTimeout(tick, 2000); });
+        })();
+        function finish(ok, msg, result) {
+            load().then(function () { if (after) after(ok, result); });
+            if (!dlgState || !$('rr-dlg').querySelector('.rr-wait')) { toast(ok ? okTitle : (msg || 'That didn\'t work'), ok ? 'success' : ok === null ? 'info' : 'error'); return; }
+            var w = $('rr-dlg').querySelector('.rr-wait');
+            w.className = 'rr-wait ' + (ok ? 'ok' : ok === null ? '' : 'bad');
+            w.innerHTML = '<div class="big"><i class="fas ' + (ok ? 'fa-check' : ok === null ? 'fa-clock' : 'fa-xmark') + '"></i></div><h4>' + E(ok ? okTitle : ok === null ? 'Still waiting' : 'That didn\'t work') + '</h4><p>' +
+                E(ok ? ((result && result.note) || okText) : msg) + '</p>';
+            foot.innerHTML = '<button class="rr-btn solid" data-act="close" autofocus>Done</button>';
         }
     }
 
-    function refreshPanels() {
-        const container = document.getElementById('panels-container');
-        container.innerHTML = `
-            <div class="loading-spinner">
-                <i class="fas fa-spinner fa-spin"></i> Loading reaction role panels...
-            </div>
-        `;
-        loadReactionRoles();
+    /* ---------------- role + emoji pickers ---------------- */
+    var STD = {
+        'Colors': '🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍',
+        'Gaming': '🎮 🕹️ 👾 🏆 🥇 🎯 🎲 ♟️ 🃏 🏎️ 🏁 ⚔️ 🗡️ 🛡️ 🏹 🔫 💣 🧙 🐉 🤖 🚀 🛸 ⛏️ 🧱 🌍 🏰 👑 💎',
+        'Sports': '⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🥅 🏒 🏓 🏸 🥊 🏋️ 🚴 🏂 ⛳',
+        'Symbols': '⭐ 🌟 ✨ 🔥 ⚡ 💥 💫 🎉 🎊 🔔 📢 📣 📌 ✅ ❌ ❗ ❓ 💯 🆕 🔞 ♻️ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣',
+        'Fun': '🎵 🎧 🎤 🎨 📺 📷 🎬 📚 💻 🖥️ ⌨️ 🖱️ 🍕 🍔 ☕ 🐱 🐶 🦁 🐺 🦅 🌙 ☀️ 🌈'
+    };
+    function rolePicker(used) {
+        return '<div class="rr-search"><i class="fas fa-magnifying-glass"></i><input class="rr-in" id="rr-rs" placeholder="Search roles…" autocomplete="off" autofocus></div><div class="rr-roles" id="rr-rl">' + roleRows('', used) + '</div>';
+    }
+    function roleRows(q, used) {
+        q = q.toLowerCase();
+        var rows = D.roles.filter(function (r) { return !q || r.name.toLowerCase().indexOf(q) > -1; }).map(function (r) {
+            var on = dlgState && dlgState.role === r.id, why = r.blocked || (used.indexOf(r.id) > -1 ? 'Already on this panel' : '');
+            return '<button type="button" class="rr-ro' + (on ? ' on' : '') + '" data-act="role" data-r="' + r.id + '" style="--rc:' + E(col(r.color)) + '"' + (r.blocked ? ' disabled' : '') + '>' +
+                '<i class="d"></i><span class="nm">' + E(r.name) + (why ? '<span class="why"' + (r.blocked ? '' : ' style="color:#fcd34d"') + '>' + E(why) + '</span>' : '') + '</span><span class="c">' + (r.members || 0) + ' members</span></button>';
+        }).join('');
+        return rows || '<div style="padding:16px;color:#8b8b97;text-align:center">No roles match.</div>';
+    }
+    function emojiPicker(used, tab) {
+        tab = tab || (D.emojis.length ? 'server' : 'std');
+        return '<div class="rr-tabs"><button type="button" class="rr-tab' + (tab === 'server' ? ' on' : '') + '" data-act="etab" data-t="server">Server emojis (' + D.emojis.length + ')</button>' +
+            '<button type="button" class="rr-tab' + (tab === 'std' ? ' on' : '') + '" data-act="etab" data-t="std">Standard</button></div>' +
+            '<div class="rr-grid" id="rr-eg">' + emojiGrid(tab, used) + '</div>' +
+            '<div class="rr-paste">Or paste any emoji: <input class="rr-in" id="rr-ep" maxlength="16" aria-label="Paste an emoji"></div>';
+    }
+    function emojiGrid(tab, used) {
+        var isUsed = function (t) { return used.some(function (u) { return sameEmoji(u, t); }); };
+        var btn = function (t, inner, title) {
+            return '<button type="button" class="rr-eb' + (dlgState && dlgState.emoji && sameEmoji(dlgState.emoji, t) ? ' on' : '') + '" data-act="emoji" data-e="' + E(t) + '" title="' + E(title + (isUsed(t) ? ' (already used here)' : '')) + '"' + (isUsed(t) ? ' disabled' : '') + '>' + inner + '</button>';
+        };
+        if (tab === 'server') {
+            if (!D.emojis.length) return '<div class="rr-cat" style="text-transform:none;font-weight:500">' + (D.bot.known === false ? 'Restart LionByteGG once so it can share the server emojis.' : 'This server has no custom emojis.') + '</div>';
+            return D.emojis.map(function (e) { return btn(e.text, '<img src="' + E(e.url) + '" alt="" loading="lazy">', ':' + e.name + ':'); }).join('');
+        }
+        return Object.keys(STD).map(function (k) { return '<div class="rr-cat">' + k + '</div>' + STD[k].split(' ').map(function (t) { return btn(t, E(t), t); }).join(''); }).join('');
+    }
+    function preview() {
+        var pv = $('rr-pv'); if (!pv) return;
+        var r = roleById(dlgState.role), e = dlgState.emoji;
+        $('rr-ok').disabled = !(r && e);
+        if (!r && !e) { pv.innerHTML = '<div class="txt">Pick a role and an emoji to see what members will get.</div>'; return; }
+        pv.innerHTML = '<div class="rr-em">' + (e ? emojiHtml(emojiFromText(e)) : '?') + '</div><i class="fas fa-arrow-right ar"></i>' +
+            '<div class="txt">' + (r ? '<span class="rr-mention" style="--rc:' + E(col(r.color)) + '">@' + E(r.name) + '</span>' : '<b>Pick a role</b>') +
+            '<br>LionByteGG will react with ' + (e ? (/^</.test(e) ? 'this emoji' : E(e)) : 'the emoji') + ' on the message' + (dlgState.channel ? ' in <b>#' + E(dlgState.channel) + '</b>' : '') + '. Anyone who clicks it gets the role.</div>';
     }
 
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
+    /* ---------------- actions ---------------- */
+    function addDialog(mid) {
+        var p = panelById(mid); if (!p) return;
+        var usedE = p.items.map(function (it) { return it.emoji.text; }).concat(p.pending.map(function (x) { return x.emoji; }).filter(Boolean));
+        var usedR = p.items.map(function (it) { return it.role.id; });
+        dlgState = { kind: 'add', mid: mid, role: null, emoji: null, usedE: usedE, usedR: usedR, channel: p.channel_name, tab: null };
+        open(head('fa-plus', 'Add a role', panelTitle(p)) +
+            '<div class="rr-db"><div><div class="rr-lbl"><span class="n">1</span> Pick the role</div>' + rolePicker(usedR) + '</div>' +
+            '<div><div class="rr-lbl"><span class="n">2</span> Pick the emoji</div>' + emojiPicker(usedE) + '</div>' +
+            '<div class="rr-pv" id="rr-pv"></div><div class="rr-err" id="rr-err"></div></div>' +
+            '<div class="rr-df"><button class="rr-btn" data-act="close">Cancel</button><button class="rr-btn solid" id="rr-ok" data-act="add-go" disabled><i class="fas fa-plus"></i> Add to panel</button></div>', { wide: true });
+        preview();
+    }
+    async function addGo() {
+        var r = roleById(dlgState.role), e = dlgState.emoji;
+        if (!r || !e) return;
+        err(''); busy(true, 'Sending…');
+        try {
+            var res = await j('/api/reaction-roles/panels/' + dlgState.mid + '/items', { role_id: r.id, emoji: e });
+            if (!res.d.success) { busy(false); return err(res.d.message || 'That didn\'t work.'); }
+            waitJob(res.d.job_id, r.name + ' added', 'LionByteGG reacted on the message. Members can click ' + (/^</.test(e) ? 'it' : e) + ' to get ' + r.name + '.');
+        } catch (x) { busy(false); err('Couldn\'t reach Nova: ' + x.message); }
+    }
+    function removeDialog(mid, emoji) {
+        var p = panelById(mid); if (!p) return;
+        var it = p.items.find(function (x) { return sameEmoji(x.emoji.text, emoji); }); if (!it) return;
+        dlgState = { kind: 'remove', mid: mid, emoji: it.emoji.text };
+        open(head('fa-xmark', 'Remove ' + (it.role.name || 'this role') + '?', panelTitle(p), true) +
+            '<div class="rr-db"><div class="rr-pv"><div class="rr-em">' + emojiHtml(it.emoji) + '</div><i class="fas fa-arrow-right ar"></i><div class="txt"><span class="rr-mention" style="--rc:' + E(col(it.role.color)) + '">@' + E(it.role.name || 'Deleted role') + '</span></div></div>' +
+            '<div style="color:#c4c4cc;font-size:13.5px;line-height:1.6">LionByteGG takes this reaction off the message and stops handing out the role. People who already have the role keep it.</div><div class="rr-err" id="rr-err"></div></div>' +
+            '<div class="rr-df"><button class="rr-btn" data-act="close">Cancel</button><button class="rr-btn dsolid" id="rr-ok" data-act="remove-go" autofocus><i class="fas fa-xmark"></i> Remove</button></div>');
+    }
+    async function removeGo() {
+        busy(true, 'Sending…');
+        var res = await j('/api/reaction-roles/panels/' + dlgState.mid + '/items/remove', { emoji: dlgState.emoji });
+        if (!res.d.success) { busy(false); return err(res.d.message || 'That didn\'t work.'); }
+        waitJob(res.d.job_id, 'Removed', 'The reaction is gone from the message.');
+    }
+    var COLORS = ['#d4af37', '#ef4444', '#f97316', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#99aab5'];
+    function swatches(cur) { return '<div class="rr-sw">' + COLORS.map(function (c) { return '<button type="button" data-act="color" data-c="' + c + '" class="' + (c === cur ? 'on' : '') + '" style="--c:' + c + '" aria-label="Color ' + c + '"></button>'; }).join('') + '</div>'; }
+    function newDialog() {
+        dlgState = { kind: 'new', mode: 'new', color: COLORS[0] };
+        var cats = {};
+        D.channels.forEach(function (c) { (cats[c.category || 'No category'] = cats[c.category || 'No category'] || []).push(c); });
+        var opts = '<option value="">Choose a channel…</option>' + Object.keys(cats).map(function (k) {
+            return '<optgroup label="' + E(k) + '">' + cats[k].map(function (c) { return '<option value="' + c.id + '">#' + E(c.name) + '</option>'; }).join('') + '</optgroup>';
+        }).join('');
+        open(head('fa-tags', 'New reaction role panel', 'LionByteGG posts it, then you add roles to it') +
+            '<div class="rr-db"><div class="rr-tabs"><button type="button" class="rr-tab on" data-act="mode" data-t="new">Post a new message</button><button type="button" class="rr-tab" data-act="mode" data-t="existing">Use a message already in Discord</button></div>' +
+            '<div id="rr-m-new" style="display:grid;gap:14px">' +
+            '<div><div class="rr-lbl">Channel</div><select class="rr-sel" id="rr-ch">' + opts + '</select></div>' +
+            '<div><div class="rr-lbl">Title</div><input class="rr-in" id="rr-ti" maxlength="256" placeholder="e.g. Pick your games" autofocus></div>' +
+            '<div><div class="rr-lbl">Message <span class="opt">Optional</span></div><textarea class="rr-ta" id="rr-de" maxlength="2000" placeholder="e.g. React below to get pinged for the games you play. Remove your reaction to stop."></textarea></div>' +
+            '<div><div class="rr-lbl">Color</div>' + swatches(COLORS[0]) + '</div>' +
+            '<div style="color:#8b8b97;font-size:12.5px"><i class="fas fa-circle-info"></i> LionByteGG lists the roles under your message automatically and keeps the list up to date.</div></div>' +
+            '<div id="rr-m-ex" style="display:none;gap:14px">' +
+            '<div><div class="rr-lbl">Message link</div><input class="rr-in" id="rr-ln" placeholder="https://discord.com/channels/…"><div style="color:#8b8b97;font-size:12.5px;margin-top:6px">In Discord, right-click the message (or long-press on phone) and pick <b>Copy Message Link</b>. LionByteGG won\'t change the message text, it only adds reactions.</div></div></div>' +
+            '<div class="rr-err" id="rr-err"></div></div>' +
+            '<div class="rr-df"><button class="rr-btn" data-act="close">Cancel</button><button class="rr-btn solid" id="rr-ok" data-act="new-go"><i class="fas fa-paper-plane"></i> Create panel</button></div>');
+    }
+    async function newGo() {
+        var body = { mode: dlgState.mode, items: [] };
+        if (dlgState.mode === 'existing') body.link = $('rr-ln').value.trim();
+        else { body.channel_id = $('rr-ch').value; body.title = $('rr-ti').value.trim(); body.description = $('rr-de').value.trim(); body.color = dlgState.color; }
+        if (dlgState.mode === 'new' && !body.channel_id) return err('Pick a channel.');
+        if (dlgState.mode === 'new' && !body.title) return err('Give the panel a title.');
+        if (dlgState.mode === 'existing' && !body.link) return err('Paste the message link.');
+        err(''); busy(true, 'Sending…');
+        var res = await j('/api/reaction-roles/panels', body);
+        if (!res.d.success) { busy(false); return err(res.d.message || 'That didn\'t work.'); }
+        waitJob(res.d.job_id, 'Panel ready', 'Now add roles to it with the Add role button.', function (ok, result) {
+            if (ok && result && result.message_id && dlgState && dlgState.kind === 'new') { setTimeout(function () { if (panelById(result.message_id)) addDialog(result.message_id); }, 900); }
+        });
+    }
+    function editDialog(mid) {
+        var p = panelById(mid); if (!p) return;
+        var c = p.color ? '#' + Number(p.color).toString(16).padStart(6, '0') : COLORS[0];
+        dlgState = { kind: 'edit', mid: mid, color: c };
+        open(head('fa-pen', 'Edit panel text', p.channel_name ? '#' + p.channel_name : '') +
+            '<div class="rr-db"><div><div class="rr-lbl">Title</div><input class="rr-in" id="rr-ti" maxlength="256" value="' + E(p.title || '') + '" autofocus></div>' +
+            '<div><div class="rr-lbl">Message <span class="opt">Optional</span></div><textarea class="rr-ta" id="rr-de" maxlength="2000">' + E(p.description || '') + '</textarea></div>' +
+            '<div><div class="rr-lbl">Color</div>' + swatches(c) + '</div><div class="rr-err" id="rr-err"></div></div>' +
+            '<div class="rr-df"><button class="rr-btn" data-act="close">Cancel</button><button class="rr-btn solid" id="rr-ok" data-act="edit-go"><i class="fas fa-check"></i> Save</button></div>');
+    }
+    async function editGo() {
+        var t = $('rr-ti').value.trim(); if (!t) return err('Give the panel a title.');
+        busy(true, 'Saving…');
+        var res = await j('/api/reaction-roles/panels/' + dlgState.mid + '/edit', { title: t, description: $('rr-de').value.trim(), color: dlgState.color });
+        if (!res.d.success) { busy(false); return err(res.d.message || 'That didn\'t work.'); }
+        waitJob(res.d.job_id, 'Saved', 'The message in Discord is updated.');
+    }
+    function stopDialog(mid) {
+        var p = panelById(mid); if (!p) return;
+        dlgState = { kind: 'stop', mid: mid };
+        open(head('fa-power-off', 'Stop this panel?', panelTitle(p), true) +
+            '<div class="rr-db"><div style="color:#c4c4cc;font-size:13.5px;line-height:1.6">Reacting to this message will stop giving roles. People keep the roles they already have.</div>' +
+            (p.by_bot ? '<label class="rr-check"><input type="checkbox" id="rr-del"><span><b>Also delete the message</b><br><span style="color:#8b8b97">LionByteGG posted it, so it can remove it from #' + E(p.channel_name || 'the channel') + '.</span></span></label>' : '') +
+            '<div class="rr-err" id="rr-err"></div></div>' +
+            '<div class="rr-df"><button class="rr-btn" data-act="close" autofocus>Cancel</button><button class="rr-btn dsolid" id="rr-ok" data-act="stop-go"><i class="fas fa-power-off"></i> Stop panel</button></div>');
+    }
+    async function stopGo() {
+        busy(true, 'Sending…');
+        var del = $('rr-del') && $('rr-del').checked;
+        var res = await j('/api/reaction-roles/panels/' + dlgState.mid + '/delete', { delete_message: del });
+        if (!res.d.success) { busy(false); return err(res.d.message || 'That didn\'t work.'); }
+        waitJob(res.d.job_id, 'Panel stopped', del ? 'The message was deleted.' : 'The message stays, but it no longer gives roles.');
+    }
+    async function refresh() {
+        var b = $('rr-refresh'); b.disabled = true; b.innerHTML = '<i class="fas fa-rotate rr-spin"></i> Checking…';
+        var res = await j('/api/reaction-roles/refresh', {});
+        var n = 0;
+        (function tick() {
+            j('/api/reaction-roles/jobs/' + encodeURIComponent(res.d.job_id || '')).then(function (r) {
+                var st = r.d.status;
+                if (st === 'done' || st === 'gone' || st === 'failed' || ++n > 30) {
+                    b.disabled = false; b.innerHTML = '<i class="fas fa-rotate"></i> Refresh';
+                    toast(st === 'failed' ? (r.d.error || 'Refresh failed') : n > 30 ? 'LionByteGG hasn\'t answered yet. Showing what Nova has.' : 'Up to date with Discord', st === 'failed' ? 'error' : n > 30 ? 'warning' : 'success');
+                    return load();
+                }
+                setTimeout(tick, 1500);
+            });
+        })();
     }
 
-    document.addEventListener('DOMContentLoaded', loadReactionRoles);
+    /* ---------------- events ---------------- */
+    document.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-act]');
+        if (!b || b.disabled) return;
+        if (!$('rr').contains(b) && !$('rr-ov').contains(b)) return;
+        var a = b.getAttribute('data-act');
+        switch (a) {
+            case 'close': close(); break;
+            case 'add': addDialog(b.getAttribute('data-m')); break;
+            case 'remove': removeDialog(b.getAttribute('data-m'), b.getAttribute('data-e')); break;
+            case 'edit': editDialog(b.getAttribute('data-m')); break;
+            case 'stop': stopDialog(b.getAttribute('data-m')); break;
+            case 'role':
+                dlgState.role = b.getAttribute('data-r');
+                [].forEach.call(document.querySelectorAll('.rr-ro'), function (x) { x.classList.toggle('on', x === b); });
+                preview(); break;
+            case 'emoji':
+                dlgState.emoji = b.getAttribute('data-e'); $('rr-ep').value = '';
+                [].forEach.call(document.querySelectorAll('.rr-eb'), function (x) { x.classList.toggle('on', x === b); });
+                preview(); break;
+            case 'etab':
+                [].forEach.call(document.querySelectorAll('.rr-tab'), function (x) { x.classList.toggle('on', x === b); });
+                $('rr-eg').innerHTML = emojiGrid(b.getAttribute('data-t'), dlgState.usedE); break;
+            case 'mode':
+                dlgState.mode = b.getAttribute('data-t');
+                [].forEach.call(document.querySelectorAll('.rr-tab'), function (x) { x.classList.toggle('on', x === b); });
+                $('rr-m-new').style.display = dlgState.mode === 'new' ? 'grid' : 'none';
+                $('rr-m-ex').style.display = dlgState.mode === 'existing' ? 'grid' : 'none';
+                err(''); break;
+            case 'color':
+                dlgState.color = b.getAttribute('data-c');
+                [].forEach.call(document.querySelectorAll('.rr-sw button'), function (x) { x.classList.toggle('on', x === b); }); break;
+            case 'add-go': addGo(); break;
+            case 'remove-go': removeGo(); break;
+            case 'new-go': newGo(); break;
+            case 'edit-go': editGo(); break;
+            case 'stop-go': stopGo(); break;
+        }
+    });
+    document.addEventListener('change', function (ev) { if (dlgState && $('rr-ov').contains(ev.target)) err(''); });
+    document.addEventListener('input', function (ev) {
+        if (!dlgState) return;
+        if ($('rr-ov').contains(ev.target) && ev.target.id !== 'rr-ep') err('');
+        if (ev.target.id === 'rr-rs') $('rr-rl').innerHTML = roleRows(ev.target.value, dlgState.usedR || []);
+        if (ev.target.id === 'rr-ep') {
+            var v = ev.target.value.trim();
+            dlgState.emoji = v || null;
+            [].forEach.call(document.querySelectorAll('.rr-eb'), function (x) { x.classList.toggle('on', !!v && sameEmoji(x.getAttribute('data-e'), v)); });
+            if (v && (dlgState.usedE || []).some(function (u) { return sameEmoji(u, v); })) { dlgState.emoji = null; err(v + ' is already on this panel.'); } else err('');
+            preview();
+        }
+    });
+    $('rr-ov').addEventListener('mousedown', function (ev) { if (ev.target === $('rr-ov')) close(); });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && $('rr-ov').classList.contains('on')) { ev.preventDefault(); close(); } });
+    $('rr-refresh').addEventListener('click', refresh);
+    if ($('rr-new')) $('rr-new').addEventListener('click', newDialog);
+    load();
+    setInterval(function () { if (!$('rr-ov').classList.contains('on') && !document.hidden) load(); }, 20000);
+})();
 </script>
 {% endblock %}

@@ -3396,4 +3396,6 @@ def api_save_reaction_roles():
     data = request.json
     filepath = os.path.join(DATA_DIR, "reaction_roles.json")
     save_json_file(filepath, data)
+    from .reaction_roles_admin import queue_reload
+    queue_reload()   # the bot keeps these in memory: have it load the saved file
     return jsonify({"success": True, "message": "Reaction roles saved"})
