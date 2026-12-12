@@ -746,7 +746,20 @@ def api_member_detail(user_id):
         "varsity_registration": varsity_reg,
         "watchlist": watchlist_entry,
         "roster": _member_roster_summary(user_id),
+        "varsity_invite": _member_varsity_invite(user_id),
     })
+
+
+def _member_varsity_invite(user_id):
+    """Newest website sign-up link for this member (status only, never the link itself)."""
+    if not has_perm('varsity.send_registration'):
+        return None
+    try:
+        from .varsity_web import invite_summary
+        return invite_summary(user_id)
+    except Exception as e:
+        logger.warning(f"[Members] varsity invite lookup failed for {user_id}: {e}")
+        return None
 
 
 def _member_roster_summary(user_id):

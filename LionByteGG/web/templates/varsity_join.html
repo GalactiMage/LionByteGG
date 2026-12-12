@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+{#- Public varsity sign-up form (/join/<token>). Stands alone on purpose: it must not extend
+    base.html, link into Nova, or point anywhere near the staff login. -#}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0c0c0f">
+<meta name="format-detection" content="telephone=no">
+<title>{% if state == 'form' %}PNW Esports Registration{% else %}PNW Esports{% endif %}</title>
+<style>
+:root{--gold:#daaa00;--gold2:#f2c94c;--bg:#0c0c0f;--card:#15151b;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);--txt:#f4f4f5;--mute:#a1a1aa;--dim:#71717a;--bad:#f87171;--ok:#22c55e}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Inter,Arial,sans-serif;min-height:100vh;min-height:100dvh}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(900px 500px at 50% -120px,rgba(218,170,0,.22),transparent 70%);pointer-events:none}
+.wrap{position:relative;max-width:680px;margin:0 auto;padding:22px 16px calc(40px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.logo{background:#fff;border-radius:12px;padding:7px 12px;display:flex;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.logo img{height:30px;width:auto;display:block}
+.top .t{font-weight:800;letter-spacing:.3px;font-size:15px}
+.top .t small{display:block;color:var(--mute);font-weight:600;font-size:12px;letter-spacing:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.hero{text-align:center;padding:30px 22px 26px;background:linear-gradient(160deg,rgba(218,170,0,.18),rgba(21,21,27,1) 60%);border-color:rgba(218,170,0,.35)}
+.hero .badge{width:74px;height:74px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#111;font-size:36px;box-shadow:0 10px 30px rgba(218,170,0,.35)}
+.hero h1{margin:0 0 6px;font-size:clamp(24px,6vw,32px);line-height:1.15;letter-spacing:-.4px}
+.hero h1 .g{color:var(--gold2)}
+.hero p{margin:8px auto 0;color:#d4d4d8;max-width:500px}
+.team{display:inline-block;margin-top:14px;padding:6px 14px;border-radius:999px;border:1px solid rgba(218,170,0,.5);background:rgba(218,170,0,.12);color:var(--gold2);font-weight:800;letter-spacing:.4px}
+.need{margin:20px 0 0;padding:0;list-style:none;display:grid;gap:8px;text-align:left}
+.need li{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:#d4d4d8;font-size:14.5px}
+.need li b{color:var(--txt)}
+.need .i{flex-shrink:0;width:26px;height:26px;border-radius:8px;background:rgba(218,170,0,.15);color:var(--gold2);display:flex;align-items:center;justify-content:center;font-size:14px}
+.prog{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.bar{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:99px;transition:width .3s}
+.prog span{color:var(--mute);font-size:13px;font-weight:700;white-space:nowrap}
+.step{display:none}
+.step.on{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h2{margin:0 0 4px;font-size:21px;letter-spacing:-.2px}
+.sub{margin:0 0 18px;color:var(--mute);font-size:14.5px}
+.f{margin-bottom:16px}
+label.l{display:block;font-weight:700;font-size:14.5px;margin-bottom:6px}
+label.l .opt{color:var(--dim);font-weight:600;font-size:12.5px;margin-left:6px}
+.hint{color:var(--dim);font-size:13px;margin-top:5px}
+input[type=text],input[type=email],input[type=tel],input[type=number],select,textarea{width:100%;font:inherit;font-size:16px;color:var(--txt);background:#0b0b0f;border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;outline:0;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,#a1a1aa 50%),linear-gradient(135deg,#a1a1aa 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
+textarea{min-height:96px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(218,170,0,.2)}
+.f.err input,.f.err select,.f.err textarea{border-color:var(--bad)}
+.e{display:none;color:var(--bad);font-size:13.5px;margin-top:6px;font-weight:600}
+.f.err .e{display:block}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:12px}
+.jh{margin:6px 0 10px;padding-top:14px;border-top:1px solid var(--line);color:var(--gold2);font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.7px}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.game{position:relative}
+.game input{position:absolute;opacity:0;pointer-events:none}
+.game span{display:flex;align-items:center;min-height:56px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line2);background:rgba(255,255,255,.02);font-weight:700;cursor:pointer;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+.game input:checked+span{border-color:var(--gold);background:rgba(218,170,0,.14);color:#fff}
+.game input:focus-visible+span{box-shadow:0 0 0 3px rgba(218,170,0,.3)}
+.drop{display:block;border:2px dashed var(--line2);border-radius:14px;padding:24px 16px;text-align:center;cursor:pointer;background:rgba(255,255,255,.02);transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--gold);background:rgba(218,170,0,.06)}
+.drop .big{font-size:30px}
+.drop b{display:block;margin-top:6px}
+.drop small{color:var(--dim)}
+.drop input{display:none}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:12px}
+.pic{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid var(--line2);background:#000}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic button{position:absolute;top:5px;right:5px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:17px;cursor:pointer;line-height:1}
+.btns{display:flex;gap:10px;margin-top:22px}
+.btn{flex:1;min-height:52px;border-radius:14px;border:1.5px solid var(--line2);background:rgba(255,255,255,.04);color:var(--txt);font:inherit;font-weight:800;font-size:16px;cursor:pointer;padding:0 18px;-webkit-tap-highlight-color:transparent;transition:filter .15s,background .15s}
+.btn:hover{background:rgba(255,255,255,.08)}
+.btn.go{background:linear-gradient(135deg,var(--gold2),var(--gold));border-color:var(--gold);color:#111;flex:2}
+.btn.go:hover{filter:brightness(1.06)}
+.btn:disabled{opacity:.55;cursor:default}
+.rev{display:grid;gap:12px}
+.rev section{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rev h3{margin:0;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);background:rgba(255,255,255,.03);border-bottom:1px solid var(--line)}
+.rev h3 button{border:0;background:none;color:var(--gold2);font:inherit;font-size:13px;font-weight:800;cursor:pointer;text-transform:none;letter-spacing:0;padding:4px 0}
+.rev dl{margin:0;padding:6px 14px}
+.rev .kv{display:flex;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
+.rev .kv:last-child{border-bottom:0}
+.rev dt{color:var(--mute);min-width:118px;flex-shrink:0}
+.rev dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.note{display:flex;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(218,170,0,.08);border:1px solid rgba(218,170,0,.3);color:#e4e4e7;font-size:14px;margin-top:14px}
+.warn{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.4)}
+.upl{display:none;margin-top:14px}
+.upl.on{display:block}
+.end{text-align:center;padding:38px 22px}
+.end .badge{width:80px;height:80px;border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:38px;background:rgba(34,197,94,.15);color:var(--ok)}
+.end.bad .badge{background:rgba(218,170,0,.14);color:var(--gold2)}
+.end h1{margin:0 0 8px;font-size:clamp(22px,5.5vw,28px)}
+.end p{margin:0 auto;color:#d4d4d8;max-width:460px}
+.foot{text-align:center;color:var(--dim);font-size:12.5px;margin-top:22px}
+@media (max-width:520px){.card{padding:18px;border-radius:16px}.row,.row3{grid-template-columns:1fr}.games{grid-template-columns:1fr 1fr}.rev dt{min-width:96px}}
+@media (max-width:360px){.games{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo"><img src="/static/images/pnw-logo.png" alt="PNW"></div>
+    <div class="t">PNW Esports<small>Player registration</small></div>
+  </div>
+
+{% if state == 'form' %}
+  <form id="reg" novalidate autocomplete="on">
+  <!-- 0: welcome -->
+  <div class="step on" data-step="0">
+    <div class="card hero">
+      <div class="badge" aria-hidden="true">🏆</div>
+      <h1>Congratulations{% if name %}, <span class="g">{{ name }}</span>{% endif %}!</h1>
+      <p>Welcome to PNW Esports. You have been selected to join the</p>
+      <div class="team">{{ team }} team</div>
+      <p style="margin-top:16px">PNW Esports is home to the elite and victorious. Fill out this short form to finish your onboarding. We're excited to have you. Roar Pride!</p>
+      <ul class="need">
+        <li><span class="i">⏱</span><span>Takes about <b>5 minutes</b>. Works on your phone or computer.</span></li>
+        <li><span class="i">🪪</span><span>Have your <b>PUID</b> (student ID number) and <b>GPA</b> ready.</span></li>
+        <li><span class="i">📅</span><span>You'll need a <b>picture or screenshot of your class schedule</b>.</span></li>
+        <li><span class="i">🔒</span><span>This link is just for you{% if expires %} and works until <b>{{ expires.strftime('%B %d, %Y') }}</b>{% endif %}. Please don't share it.</span></li>
+      </ul>
+      <div class="btns"><button type="button" class="btn go" data-next>Start registration</button></div>
+    </div>
+  </div>
+
+  <div class="card" id="steps" hidden>
+    <div class="prog"><div class="bar"><i id="barfill"></i></div><span id="stepnum">Step 1 of 6</span></div>
+
+    <!-- 1: game -->
+    <div class="step" data-step="1">
+      <h2>Your game</h2>
+      <p class="sub">Which game will you be competing in?</p>
+      <div class="f" data-f="game">
+        <div class="games">
+          {% for g in games %}<label class="game"><input type="radio" name="game" value="{{ g }}"><span>{{ g }}</span></label>{% endfor %}
+        </div>
+        <div class="e" role="alert"></div>
+      </div>
+    </div>
+
+    <!-- 2: about you -->
+    <div class="step" data-step="2">
+      <h2>About you</h2>
+      <p class="sub">Your contact details, so coaches can reach you.</p>
+      <div class="f" data-f="full_name"><label class="l" for="full_name">Full name</label>
+        <input type="text" id="full_name" name="full_name" maxlength="100" autocomplete="name" placeholder="e.g. John Smith"><div class="e" role="alert"></div></div>
+      <div class="f" data-f="purdue_email"><label class="l" for="purdue_email">Purdue email</label>
+        <input type="email" id="purdue_email" name="purdue_email" maxlength="254" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. smith123@pnw.edu"><div class="e" role="alert"></div></div>
+      <div class="f" data-f="personal_email"><label class="l" for="personal_email">Personal email</label>
+        <input type="email" id="personal_email" name="personal_email" maxlength="254" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="e.g. johnsmith@gmail.com"><div class="e" role="alert"></div></div>
+      <div class="row">
+        <div class="f" data-f="phone"><label class="l" for="phone">Phone number</label>
+          <input type="tel" id="phone" name="phone" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="e.g. 219-555-0123"><div class="e" role="alert"></div></div>
+        <div class="f" data-f="puid"><label class="l" for="puid">PUID</label>
+          <input type="text" id="puid" name="puid" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="e.g. 0012345678"><div class="hint">The number on your student ID.</div><div class="e" role="alert"></div></div>
+      </div>
+    </div>
+
+    <!-- 3: school + jersey -->
+    <div class="step" data-step="3">
+      <h2>School &amp; jersey</h2>
+      <p class="sub">Academic details and your team jersey.</p>
+      <div class="row">
+        <div class="f" data-f="gpa"><label class="l" for="gpa">Current GPA</label>
+          <input type="text" id="gpa" name="gpa" maxlength="5" inputmode="decimal" autocomplete="off" placeholder="e.g. 3.2"><div class="hint">A 2.5 GPA or higher is required to compete.</div><div class="e" role="alert"></div></div>
+        <div class="f" data-f="year"><label class="l" for="year">Year in school</label>
+          <select id="year" name="year"><option value="">Choose…</option>{% for y in years %}<option>{{ y }}</option>{% endfor %}</select><div class="e" role="alert"></div></div>
+      </div>
+      <div class="f" data-f="major"><label class="l" for="major">Major</label>
+        <input type="text" id="major" name="major" maxlength="100" placeholder="e.g. Computer Science"><div class="e" role="alert"></div></div>
+      <div class="f" data-f="hometown"><label class="l" for="hometown">Hometown (city, state)</label>
+        <input type="text" id="hometown" name="hometown" maxlength="100" autocomplete="address-level2" placeholder="e.g. Hammond, IN"><div class="e" role="alert"></div></div>
+      <div class="jh">Team jersey</div>
+      <div class="row3">
+        <div class="f" data-f="jersey_size"><label class="l" for="jersey_size">Size</label><select id="jersey_size" name="jersey_size"><option value="">Choose…</option>{% for s in sizes %}<option>{{ s }}</option>{% endfor %}</select><div class="e" role="alert"></div></div>
+        <div class="f" data-f="jersey_name"><label class="l" for="jersey_name">Name on back</label><input type="text" id="jersey_name" name="jersey_name" maxlength="40" autocapitalize="characters" placeholder="e.g. SMITH"><div class="e" role="alert"></div></div>
+        <div class="f" data-f="jersey_number"><label class="l" for="jersey_number">Number<span class="opt">Optional</span></label><input type="text" id="jersey_number" name="jersey_number" maxlength="2" inputmode="numeric" placeholder="0–99"><div class="e" role="alert"></div></div>
+      </div>
+    </div>
+
+    <!-- 4: gaming -->
+    <div class="step" data-step="4">
+      <h2>Gaming info</h2>
+      <p class="sub">Tell us about you as a player.</p>
+      <div class="row">
+        <div class="f" data-f="ign"><label class="l" for="ign">In-game name (IGN)</label>
+          <input type="text" id="ign" name="ign" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. ProGamer123"><div class="e" role="alert"></div></div>
+        <div class="f" data-f="rank"><label class="l" for="rank">Current rank</label>
+          <input type="text" id="rank" name="rank" maxlength="100" placeholder="e.g. Diamond 2"><div class="e" role="alert"></div></div>
+      </div>
+      <div class="f" data-f="role"><label class="l" for="role">Main role</label>
+        <input type="text" id="role" name="role" maxlength="100" placeholder="e.g. Support, Duelist, Jungle"><div class="e" role="alert"></div></div>
+      <div class="f" data-f="tracker"><label class="l" for="tracker">Stats tracker link</label>
+        <input type="text" id="tracker" name="tracker" maxlength="300" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="e.g. tracker.gg/valorant/profile/..."><div class="hint">If your game doesn't have one, type N/A.</div><div class="e" role="alert"></div></div>
+      <div class="f" data-f="notes"><label class="l" for="notes">Anything else we should know?<span class="opt">Optional</span></label>
+        <textarea id="notes" name="notes" maxlength="2000" placeholder="Other games you play, availability, anything else."></textarea><div class="e" role="alert"></div></div>
+    </div>
+
+    <!-- 5: schedule -->
+    <div class="step" data-step="5">
+      <h2>Class schedule</h2>
+      <p class="sub">Add a picture or screenshot of your class schedule so we can plan practices around it.</p>
+      <div class="f" data-f="schedule">
+        <label class="drop" id="drop">
+          <input type="file" id="schedule" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
+          <div class="big" aria-hidden="true">📷</div>
+          <b>Tap to add a picture</b>
+          <small>Take a photo or pick a screenshot. Up to {{ max_files }} pictures.</small>
+        </label>
+        <div class="pics" id="pics"></div>
+        <div class="e" role="alert"></div>
+      </div>
+    </div>
+
+    <!-- 6: review -->
+    <div class="step" data-step="6">
+      <h2>Check your answers</h2>
+      <p class="sub">Make sure everything looks right, then submit.</p>
+      <div class="rev" id="review"></div>
+      <div class="note warn" id="srvmsg" hidden role="alert"></div>
+      <div class="upl" id="upl"><div class="prog" style="margin:0"><div class="bar"><i id="uplfill"></i></div><span id="upltxt">Sending…</span></div></div>
+    </div>
+
+    <div class="btns" id="nav">
+      <button type="button" class="btn" id="back">Back</button>
+      <button type="button" class="btn go" id="next">Next</button>
+    </div>
+  </div>
+  </form>
+
+  <!-- done -->
+  <div class="card end" id="done" hidden>
+    <div class="badge" aria-hidden="true">✓</div>
+    <h1>You're all set!</h1>
+    <p>Thanks for registering for the <b>{{ team }}</b> team. The coaching staff will review your information and reach out on Discord. You can close this page now.</p>
+  </div>
+
+  <div class="foot">PNW Esports · This page is private to you.</div>
+
+<script>
+(function () {
+  'use strict';
+  var TOKEN_PATH = location.pathname.replace(/\/+$/, '');
+  var MAX_FILES = {{ max_files|tojson }}, MAX_MB = {{ max_mb|tojson }};
+  var LAST = 6, step = 0, sending = false, done = false, files = [];
+  var form = document.getElementById('reg');
+  var steps = [].slice.call(document.querySelectorAll('.step'));
+  var box = document.getElementById('steps');
+  var nextBtn = document.getElementById('next'), backBtn = document.getElementById('back');
+
+  function $(id) { return document.getElementById(id); }
+  function val(n) { var el = form.elements[n]; if (!el) return ''; if (el.length && !el.tagName) { for (var i = 0; i < el.length; i++) if (el[i].checked) return el[i].value; return ''; } return (el.value || '').trim(); }
+  function setErr(name, msg) {
+    var f = form.querySelector('[data-f="' + name + '"]');
+    if (!f) return;
+    f.classList.toggle('err', !!msg);
+    var e = f.querySelector('.e'); if (e) e.textContent = msg || '';
+  }
+  var STEP_OF = { game: 1, full_name: 2, purdue_email: 2, personal_email: 2, phone: 2, puid: 2, gpa: 3, year: 3, major: 3, hometown: 3,
+                  jersey_size: 3, jersey_name: 3, jersey_number: 3, ign: 4, rank: 4, role: 4, tracker: 4, notes: 4, schedule: 5 };
+  var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  function check(name) {
+    var v = val(name), m = '';
+    var req = { game: 'Pick your game.', full_name: 'Enter your full name.', purdue_email: 'Enter your Purdue email.', personal_email: 'Enter your personal email.',
+                phone: 'Enter your phone number.', puid: 'Enter your PUID.', gpa: 'Enter your GPA.', year: 'Pick your year in school.', major: 'Enter your major.',
+                hometown: 'Enter your hometown.', jersey_size: 'Pick a size.', jersey_name: 'Name for the back.', ign: 'Enter your in-game name.',
+                rank: 'Enter your rank.', role: 'Enter your main role.', tracker: 'Add your tracker link, or N/A.' };
+    if (name === 'schedule') m = files.length ? '' : 'Add at least one picture of your schedule.';
+    else if (req[name] && !v) m = req[name];
+    else if ((name === 'purdue_email' || name === 'personal_email') && !EMAIL.test(v)) m = "That doesn't look like an email address.";
+    else if (name === 'phone' && v.replace(/\D/g, '').length < 10) m = 'Enter a full phone number with area code.';
+    else if (name === 'puid' && !/^\d{8,10}$/.test(v.replace(/\s/g, ''))) m = 'Your PUID is the 8 to 10 digit number on your student ID.';
+    else if (name === 'gpa' && !(/^\d(\.\d{1,3})?$/.test(v) && +v <= 4)) m = 'Enter your GPA as a number from 0 to 4.0, like 3.2.';
+    else if (name === 'jersey_number' && v && !/^\d{1,2}$/.test(v)) m = 'Number is 0 to 99.';
+    setErr(name, m);
+    return !m;
+  }
+  function checkStep(s) {
+    var ok = true, first = null;
+    Object.keys(STEP_OF).forEach(function (n) { if (STEP_OF[n] === s && !check(n)) { ok = false; first = first || n; } });
+    if (!ok) {
+      var el = form.querySelector('[data-f="' + first + '"]');
+      if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); var inp = el.querySelector('input,select,textarea'); if (inp && inp.type !== 'radio' && inp.type !== 'file') inp.focus({ preventScroll: true }); }
+    }
+    return ok;
+  }
+  function show(s) {
+    step = s;
+    steps.forEach(function (el) { el.classList.toggle('on', +el.dataset.step === s); });
+    box.hidden = s === 0;
+    if (s > 0) {
+      $('barfill').style.width = Math.round(s / LAST * 100) + '%';
+      $('stepnum').textContent = s === LAST ? 'Last step' : 'Step ' + s + ' of ' + (LAST - 1);
+      nextBtn.textContent = s === LAST ? 'Submit registration' : (s === LAST - 1 ? 'Review answers' : 'Next');
+      if (s === LAST) buildReview();
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  document.querySelector('[data-next]').addEventListener('click', function () { show(1); });
+  backBtn.addEventListener('click', function () { if (!sending) show(step - 1); });
+  nextBtn.addEventListener('click', function () {
+    if (sending) return;
+    if (step < LAST) { if (checkStep(step)) show(step + 1); }
+    else submit();
+  });
+  form.addEventListener('submit', function (e) { e.preventDefault(); });
+  form.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); nextBtn.click(); }
+  });
+  form.addEventListener('input', function (e) { var f = e.target.closest('[data-f]'); if (f && f.classList.contains('err')) check(f.dataset.f); });
+  form.addEventListener('change', function (e) { var f = e.target.closest('[data-f]'); if (f && f.classList.contains('err')) check(f.dataset.f); });
+  $('puid').addEventListener('input', function () { this.value = this.value.replace(/[^\d ]/g, ''); });
+  $('jersey_number').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
+  $('jersey_name').addEventListener('input', function () { var p = this.selectionStart; this.value = this.value.toUpperCase(); try { this.setSelectionRange(p, p); } catch (e) {} });
+
+  /* ---- schedule pictures ---- */
+  function shrink(file) {
+    // big phone photos get resized so they upload fast on mobile data
+    return new Promise(function (resolve) {
+      if (file.size < 3 * 1024 * 1024 || !/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) return resolve(file);
+      createImageBitmap(file).then(function (bmp) {
+        var k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+        var c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { resolve(b && b.size < file.size ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.85);
+      }).catch(function () { resolve(file); });
+    });
+  }
+  function drawPics() {
+    var p = $('pics'); p.innerHTML = '';
+    files.forEach(function (f, i) {
+      var d = document.createElement('div'); d.className = 'pic';
+      var img = document.createElement('img'); img.alt = 'Schedule picture ' + (i + 1); img.src = f.url;
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Remove picture ' + (i + 1)); b.textContent = '×';
+      b.addEventListener('click', function () { URL.revokeObjectURL(f.url); files.splice(i, 1); drawPics(); });
+      d.appendChild(img); d.appendChild(b); p.appendChild(d);
+    });
+    $('drop').querySelector('b').textContent = files.length ? 'Add another picture' : 'Tap to add a picture';
+  }
+  function addFiles(list) {
+    var msg = '';
+    var jobs = [].slice.call(list).map(function (f) {
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type)) { msg = 'Pictures must be PNG, JPG, GIF or WEBP. A screenshot works great.'; return null; }
+      return shrink(f);
+    }).filter(Boolean);
+    Promise.all(jobs).then(function (out) {
+      out.forEach(function (f) {
+        if (files.length >= MAX_FILES) { msg = 'Up to ' + MAX_FILES + ' pictures.'; return; }
+        if (f.size > MAX_MB * 1024 * 1024) { msg = 'Each picture must be under ' + MAX_MB + ' MB.'; return; }
+        f.url = URL.createObjectURL(f); files.push(f);
+      });
+      drawPics(); setErr('schedule', msg);
+    });
+  }
+  $('schedule').addEventListener('change', function () { addFiles(this.files); this.value = ''; });
+  var drop = $('drop');
+  ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+  /* ---- review ---- */
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function jersey() { var s = val('jersey_size'), n = val('jersey_name'), k = val('jersey_number'); return s + ' - ' + n + (k ? ' #' + k : ''); }
+  function buildReview() {
+    var sec = function (title, s, rows) {
+      return '<section><h3>' + title + '<button type="button" data-go="' + s + '">Edit</button></h3><dl>' +
+        rows.map(function (r) { return '<div class="kv"><dt>' + r[0] + '</dt><dd>' + esc(r[1] || '—') + '</dd></div>'; }).join('') + '</dl></section>';
+    };
+    $('review').innerHTML =
+      sec('Game', 1, [['Game', val('game')]]) +
+      sec('About you', 2, [['Full name', val('full_name')], ['Purdue email', val('purdue_email')], ['Personal email', val('personal_email')], ['Phone', val('phone')], ['PUID', val('puid')]]) +
+      sec('School & jersey', 3, [['GPA', val('gpa')], ['Year', val('year')], ['Major', val('major')], ['Hometown', val('hometown')], ['Jersey', jersey()]]) +
+      sec('Gaming', 4, [['IGN', val('ign')], ['Rank', val('rank')], ['Main role', val('role')], ['Tracker', val('tracker')], ['Notes', val('notes')]]) +
+      sec('Schedule', 5, [['Pictures', files.length + ' added']]);
+    [].forEach.call($('review').querySelectorAll('[data-go]'), function (b) { b.addEventListener('click', function () { show(+b.dataset.go); }); });
+    var m = $('srvmsg');
+    if (val('gpa') && +val('gpa') < 2.5) { m.hidden = false; m.textContent = 'Heads up: a 2.5 GPA is required to compete. You can still submit, and staff will follow up with you.'; }
+    else m.hidden = true;
+  }
+
+  /* ---- submit ---- */
+  function submit() {
+    for (var s = 1; s < LAST; s++) if (!checkStep(s)) { show(s); setTimeout(function () { checkStep(step); }, 50); return; }
+    sending = true; nextBtn.disabled = true; backBtn.disabled = true;
+    nextBtn.textContent = 'Sending…';
+    $('srvmsg').hidden = true; $('upl').classList.add('on');
+    var fd = new FormData();
+    ['game', 'full_name', 'purdue_email', 'personal_email', 'phone', 'puid', 'gpa', 'year', 'major', 'hometown', 'jersey_size', 'jersey_name', 'jersey_number', 'ign', 'rank', 'role', 'tracker', 'notes']
+      .forEach(function (n) { fd.append(n, val(n)); });
+    files.forEach(function (f, i) { fd.append('schedule', f, 'schedule_' + (i + 1) + (f.type === 'image/png' ? '.png' : f.type === 'image/gif' ? '.gif' : f.type === 'image/webp' ? '.webp' : '.jpg')); });
+    var x = new XMLHttpRequest();
+    x.open('POST', TOKEN_PATH + '/submit');
+    x.upload.onprogress = function (e) { if (e.lengthComputable) { var p = Math.round(e.loaded / e.total * 100); $('uplfill').style.width = p + '%'; $('upltxt').textContent = p < 100 ? 'Uploading ' + p + '%' : 'Saving…'; } };
+    x.onload = function () {
+      var r = {}; try { r = JSON.parse(x.responseText); } catch (e) { r = {}; }
+      if (x.status === 200 && r.ok) { finish(); return; }
+      if (x.status === 413) r.message = 'Your pictures are too big together. Remove one or use a screenshot instead.';
+      if (r.closed) { fail(r.message, true); return; }
+      fail(r.message || 'Something went wrong. Please try again.');
+      if (r.errors) { var first = null; Object.keys(r.errors).forEach(function (n) { setErr(n, r.errors[n]); if (STEP_OF[n] && (first === null || STEP_OF[n] < first)) first = STEP_OF[n]; }); if (first) show(first); }
+    };
+    x.onerror = function () { fail("Couldn't reach the server. Check your internet connection and tap Submit again. Your answers are still here."); };
+    x.send(fd);
+  }
+  function fail(msg, closed) {
+    sending = false; nextBtn.disabled = !!closed; backBtn.disabled = !!closed;
+    nextBtn.textContent = 'Submit registration';
+    $('upl').classList.remove('on');
+    var m = $('srvmsg'); m.hidden = false; m.textContent = msg;
+  }
+  function finish() {
+    done = true;
+    files.forEach(function (f) { try { URL.revokeObjectURL(f.url); } catch (e) {} });
+    form.reset(); form.hidden = true; $('done').hidden = false;
+    window.scrollTo({ top: 0 });
+  }
+  window.addEventListener('beforeunload', function (e) {
+    if (done || step === 0) return;
+    e.preventDefault(); e.returnValue = '';
+  });
+})();
+</script>
+
+{% else %}
+  {% set msg = {
+    'submitted': ('✓', "You're all set!", "We already have your registration" ~ ((' from ' ~ submitted_at.strftime('%B %d, %Y')) if submitted_at else '') ~ ". The coaching staff will reach out on Discord. You can close this page."),
+    'replaced': ('↻', 'This link was replaced', 'A newer registration link was sent to you. Open the most recent message from LionByteGG in your Discord DMs.'),
+    'cancelled': ('⨯', 'This link was cancelled', 'This registration link is no longer active. If you think this is a mistake, message PNW Esports staff on Discord.'),
+    'expired': ('⏱', 'This link has expired', 'Registration links only work for a limited time. Ask PNW Esports staff on Discord to send you a new one.'),
+    'slow': ('…', 'Too many tries', 'Please wait a few minutes, then open your link again.'),
+    'error': ('!', 'Something went wrong', 'Please try opening your link again in a minute.'),
+  }.get(state, ('?', "This link isn't valid", 'Check that you opened the full link from your LionByteGG message in Discord. If it still does not work, message PNW Esports staff.')) %}
+  <div class="card end {{ '' if state == 'submitted' else 'bad' }}">
+    <div class="badge" aria-hidden="true">{{ msg[0] }}</div>
+    <h1>{{ msg[1] }}</h1>
+    <p>{{ msg[2] }}</p>
+  </div>
+  <div class="foot">PNW Esports</div>
+{% endif %}
+</div>
+</body>
+</html>

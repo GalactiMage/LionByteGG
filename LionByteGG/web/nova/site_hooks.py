@@ -246,7 +246,13 @@ def add_security_headers(response):
     if request.path == '/settings' or request.path.startswith('/admin'):
         response.headers['X-Frame-Options'] = 'DENY'
         response.headers['Cache-Control'] = 'no-store'
-    
+    if request.path.startswith('/join/'):
+        # Public Varsity sign-up links: private, never framed, cached or leaked as a referrer.
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        response.headers['Cache-Control'] = 'no-store, max-age=0'
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+
     # Cache static assets aggressively
     if request.path.startswith('/static/'):
         response.headers['Cache-Control'] = 'public, max-age=86400'  # 24 hours
@@ -267,6 +273,10 @@ def bad_request(e):
     """Handle bad request errors"""
     if request.path.startswith('/api/'):
         return jsonify({"error": "Bad request", "message": str(e.description)}), 400
+    if request.path.startswith('/join'):
+        if request.path.endswith('/submit'):
+            return jsonify({"ok": False, "message": "Something went wrong sending the form. Please try again."}), 400
+        return render_template('varsity_join.html', state='invalid'), 400
     return render_template('404.html'), 400
 
 @app.errorhandler(404)
@@ -274,6 +284,9 @@ def not_found(e):
     """Handle not found errors"""
     if request.path.startswith('/api/'):
         return jsonify({"error": "Not found", "message": "The requested resource was not found"}), 404
+    if request.path.startswith('/join'):
+        # the sign-up form must never point students at Nova (404.html links to the dashboard)
+        return render_template('varsity_join.html', state='invalid'), 404
     return render_template('404.html'), 404
 
 @app.errorhandler(500)
@@ -282,6 +295,8 @@ def server_error(e):
     logger.error(f"Internal server error: {e}", exc_info=True)
     if request.path.startswith('/api/'):
         return jsonify({"error": "Internal server error", "message": "An unexpected error occurred"}), 500
+    if request.path.startswith('/join'):
+        return render_template('varsity_join.html', state='error'), 500
     return render_template('404.html'), 500
 
 @app.errorhandler(Exception)
@@ -296,6 +311,12 @@ def handle_exception(e):
     if isinstance(e, HTTPException):
         if request.path.startswith('/api/'):
             return jsonify({"error": e.name, "message": e.description}), e.code
+        if request.path.startswith('/join/') and request.path.endswith('/submit'):
+            msg = ("Your pictures are too big together. Remove one or use a screenshot instead."
+                   if e.code == 413 else "Something went wrong. Please try again.")
+            return jsonify({"ok": False, "message": msg}), e.code
+        if request.path.startswith('/join'):
+            return render_template('varsity_join.html', state='invalid'), e.code
         return e
     err_id = uuid.uuid4().hex[:8]
     logger.error(f"Unhandled exception [{err_id}] on {request.method} {request.path}: {e}", exc_info=True)
@@ -303,6 +324,8 @@ def handle_exception(e):
         return jsonify({"error": "Internal server error",
                         "message": f"Something went wrong on the server (error id {err_id}).",
                         "error_id": err_id}), 500
+    if request.path.startswith('/join'):
+        return render_template('varsity_join.html', state='error'), 500
     return render_template('404.html'), 500
 
 

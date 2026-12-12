@@ -323,7 +323,7 @@
             var a = await getJson('/api/members/' + enc);
             if (a.ok && a.d && a.d.member) {
                 return { member: a.d.member, records: a.d.records || [], guest: a.d.guest_time || null, regs: normRegs(a.d.varsity_registration),
-                         watch: a.d.watchlist || null, roster: a.d.roster || null };
+                         watch: a.d.watchlist || null, roster: a.d.roster || null, invite: a.d.varsity_invite || null };
             }
         }
         var b = await getJson('/api/user/' + enc + '/full-profile');
@@ -528,6 +528,16 @@
             var rs = String(reg.status || 'Pending');
             esp += '<div class="nmw-kv"><span>Varsity sign-up</span><b>' + E(rs.charAt(0).toUpperCase() + rs.slice(1)) + (reg.game ? ' · ' + E(reg.game) : '') + (reg.timestamp ? ' · ' + E(fmtDate(reg.timestamp)) : '') + '</b></div>';
         }
+        var inv = d.invite;
+        if (inv && P.varsity) {
+            var ist = { active: ['Waiting for them', '#d4af37'], submitted: ['Form sent', '#22c55e'], expired: ['Expired', '#6b6b76'],
+                        replaced: ['Replaced', '#6b6b76'], cancelled: ['Cancelled', '#6b6b76'] }[inv.status] || [inv.status, '#6b6b76'];
+            var idet = inv.status === 'submitted' ? 'on ' + fmtDate(inv.submitted_at)
+                : inv.status === 'active' ? (inv.dm_status === 'failed' ? 'DM didn\'t reach them' : inv.open_count ? 'Opened ' + inv.open_count + '×' : 'Not opened yet') + ' · works until ' + fmtDate(inv.expires_at)
+                : 'sent ' + fmtDate(inv.created_at);
+            esp += '<div class="nmw-kv"><span>Website link</span><b><span class="nmw-tag" style="--c:' + ist[1] + '">' + E(ist[0]) + '</span> ' + E(TYPES[inv.player_type] || inv.team || '') +
+                ' · ' + E(idet) + (inv.status === 'active' ? ' <button class="nmw-btn c" style="--c:#ef4444;padding:3px 9px;font-size:11.5px;margin-left:4px" data-a="vlink-cancel"><i class="fas fa-link-slash"></i> Cancel link</button>' : '') + '</b></div>';
+        }
         var espBtns = [
             P.varsity && m && !bot ? '<button class="nmw-btn c" style="--c:#d4af37" data-a="varsity"><i class="fas fa-trophy"></i> Send varsity sign-up</button>' : '',
             roster && P.rosters ? '<a class="nmw-btn c" style="--c:#a78bfa" href="/rosters?player=' + encodeURIComponent(id) + '"><i class="fas fa-users"></i> Open in Team Manager</a>' : ''
@@ -629,6 +639,8 @@
             case 'watch': watch(S.id); break;
             case 'unwatch': unwatch(S.id); break;
             case 'varsity': varsity(S.id); break;
+            case 'vlink-cancel': cancelLink(S.id); break;
+            case 'vlink-copy': copyLink(b); break;
             case 'act': action(S.id, b.getAttribute('data-t')); break;
             case 'filter': S.filter = S.filter === b.getAttribute('data-f') ? 'all' : b.getAttribute('data-f'); rerenderRecords(); break;
             case 'delrec': delRecord(S.id, +b.getAttribute('data-i')); break;
@@ -953,56 +965,124 @@
     function varsity(id, info) {
         if (!P.varsity) return;
         var w = who(id, info);
-        var opt = function (v, label, desc, c, ic) {
-            return '<label class="nmw-opt" style="--oc:' + c + '"><input type="radio" name="nmw-pt" value="' + v + '"><span class="oi"><i class="fas ' + ic + '"></i></span><span><b>' + label + '</b><small>' + desc + '</small></span></label>';
+        var opt = function (name, v, label, desc, c, ic, on) {
+            return '<label class="nmw-opt" style="--oc:' + c + '"><input type="radio" name="' + name + '" value="' + v + '"' + (on ? ' checked' : '') + '><span class="oi"><i class="' + (ic.indexOf(' ') > -1 ? ic : 'fas ' + ic) + '"></i></span><span><b>' + label + '</b><small>' + desc + '</small></span></label>';
+        };
+        var NOTE = {
+            discord: 'They fill out the form in Discord. When they send it, it shows up in Varsity Registrations for review. They have 48 hours.',
+            web: 'LionByteGG DMs them a private link to a sign-up page that works on phones and computers. It asks the same questions and shows up in Varsity Registrations the same way. ' +
+                 'The link works once, for 7 days, and only the newest link works. If their DMs are off you get the link to send another way.'
         };
         dlgOpen('varsity', '#d4af37',
-            head('fa-trophy', 'Send varsity sign-up', 'They get a sign-up form in their Discord DMs') +
+            head('fa-trophy', 'Send varsity sign-up', 'They get a sign-up form from LionByteGG in their Discord DMs') +
             '<div class="nmw-db">' + target(w) +
             '<div class="nmw-field"><div class="nmw-lbl"><i class="fas fa-medal"></i> Player type <span class="opt">Required</span></div><div class="nmw-opts">' +
-            opt('varsity', 'Varsity', 'Main roster player', '#d4af37', 'fa-star') + opt('jv', 'JV', 'Junior varsity', '#a78bfa', 'fa-medal') +
-            opt('sub_varsity', 'Varsity Sub', 'Backup player', '#60a5fa', 'fa-user-plus') + opt('sub_jv', 'JV Sub', 'JV backup', '#34d399', 'fa-user-tag') +
+            opt('nmw-pt', 'varsity', 'Varsity', 'Main roster player', '#d4af37', 'fa-star') + opt('nmw-pt', 'jv', 'JV', 'Junior varsity', '#a78bfa', 'fa-medal') +
+            opt('nmw-pt', 'sub_varsity', 'Varsity Sub', 'Backup player', '#60a5fa', 'fa-user-plus') + opt('nmw-pt', 'sub_jv', 'JV Sub', 'JV backup', '#34d399', 'fa-user-tag') +
             '</div></div>' +
-            '<div class="nmw-note"><i class="fas fa-paper-plane"></i><div>They fill out the form in Discord. When they send it, it shows up in Varsity Registrations for review. They have 48 hours.</div></div>' +
+            '<div class="nmw-field"><div class="nmw-lbl"><i class="fas fa-route"></i> How to send</div><div class="nmw-opts">' +
+            opt('nmw-how', 'discord', 'Discord form', 'Fill it out inside Discord', '#5865f2', 'fab fa-discord', true) +
+            opt('nmw-how', 'web', 'Website form <span class="nmw-tag" style="--c:#f59e0b;margin-left:4px">Test</span>', 'A link to a sign-up page', '#22c55e', 'fa-globe') +
+            '</div></div>' +
+            '<div class="nmw-note"><i class="fas fa-paper-plane"></i><div id="nmw-vnote">' + NOTE.discord + '</div></div>' +
             '</div>' + foot('Send sign-up', 'fa-paper-plane'));
+        S.onInput = function (e) {
+            if (e.target && e.target.name === 'nmw-how') { var n = document.getElementById('nmw-vnote'); if (n) n.textContent = NOTE[e.target.value]; }
+        };
         S.onSubmit = async function () {
             if (S.busy) return;
             var pt = (R.card.querySelector('input[name="nmw-pt"]:checked') || {}).value;
+            var how = (R.card.querySelector('input[name="nmw-how"]:checked') || {}).value || 'discord';
             if (!pt) return toast('Pick a player type first', 'warning');
+            if (how === 'web') return sendLink(w, pt, false);
             busy(true, 'Sending…');
             try {
                 var r = await postJson('/api/members/' + encodeURIComponent(w.id) + '/send-varsity-registration', { player_type: pt });
                 if (!(r.d && r.d.success)) { busy(false); return toast((r.d && r.d.message) || 'Couldn\'t send it', 'error'); }
                 changed('varsity');
                 if (!r.d.job_id) { varsityDone(w, true); return; }
-                R.card.querySelector('.nmw-db').innerHTML = '<div class="nmw-done" style="--c:#d4af37"><div class="big"><i class="fas fa-circle-notch fa-spin"></i></div><h4>Sending to ' + E(w.name) + '…</h4><p>Waiting for LionByteGG to deliver the DM. This usually takes a few seconds.</p></div>';
-                R.card.querySelector('.nmw-df').innerHTML = '<button class="nmw-btn" data-a="dlg-close">Close</button>';
-                S.busy = false;
+                varsityWaiting(w);
                 pollVarsity(w, r.d.job_id, 0);
             } catch (e) { busy(false); toast('Couldn\'t send it: ' + e.message, 'error'); }
         };
     }
-    async function pollVarsity(w, job, n) {
+    function varsityWaiting(w) {
+        R.card.querySelector('.nmw-db').innerHTML = '<div class="nmw-done" style="--c:#d4af37"><div class="big"><i class="fas fa-circle-notch fa-spin"></i></div><h4>Sending to ' + E(w.name) + '…</h4><p>Waiting for LionByteGG to deliver the DM. This usually takes a few seconds.</p></div>';
+        R.card.querySelector('.nmw-df').innerHTML = '<button class="nmw-btn" data-a="dlg-close">Close</button>';
+        S.busy = false; S.onSubmit = null;
+    }
+    async function pollVarsity(w, job, n, link) {
         if (S.dlg !== 'varsity') return;
         try {
             var r = await getJson('/api/rosters/registration-status/' + encodeURIComponent(job));
             var d = r.d || {};
-            if (d.dm_status === 'failed' || d.status === 'dm_failed') return varsityDone(w, false, d.dm_error);
-            if (d.dm_status === 'success' || d.status === 'sent') return varsityDone(w, true);
-            if (d.status === 'not_found') return varsityDone(w, true, null, true);
+            if (d.dm_status === 'failed' || d.status === 'dm_failed') return varsityDone(w, false, d.dm_error, false, link);
+            if (d.dm_status === 'success' || d.status === 'sent') return varsityDone(w, true, null, false, link);
+            if (d.status === 'skipped') return varsityDone(w, false, 'This link was replaced or cancelled before it was sent, so LionByteGG skipped it.', false, null);
+            if (d.status === 'not_found') return varsityDone(w, true, null, true, link);
         } catch (e) { /* keep trying */ }
-        if (n >= 30) return varsityDone(w, false, 'It timed out. The bot might not be running. Check the bot status and try again.');
-        setTimeout(function () { pollVarsity(w, job, n + 1); }, 1000);
+        if (n >= 30) return varsityDone(w, false, link ? 'LionByteGG hasn\'t picked it up yet. The bot might be offline or need a restart. The link still works: copy it below and send it to them another way.'
+                                                     : 'It timed out. The bot might not be running. Check the bot status and try again.', false, link);
+        setTimeout(function () { pollVarsity(w, job, n + 1, link); }, 1000);
     }
-    function varsityDone(w, ok, err, unsure) {
+    /* website form (test): make a private link and have LionByteGG DM it */
+    async function sendLink(w, pt, confirmed) {
+        busy(true, 'Sending…');
+        try {
+            var r = await postJson('/api/members/' + encodeURIComponent(w.id) + '/send-varsity-link', { player_type: pt, confirm: !!confirmed });
+            var d = r.d || {};
+            if (r.status === 409 && d.code === 'needs_confirm') {
+                busy(false);
+                R.card.querySelector('.nmw-db').innerHTML = target(w) +
+                    '<div class="nmw-done" style="--c:#f59e0b;padding-top:14px"><div class="big"><i class="fas fa-triangle-exclamation"></i></div><h4>Send another link?</h4><p>' + E(d.message || 'They already have a link.') + '</p></div>';
+                R.card.querySelector('.nmw-df').innerHTML = '<button class="nmw-btn" data-a="dlg-close">Cancel</button>' +
+                    '<button class="nmw-btn solid" style="--c:#f59e0b" data-a="submit" data-primary id="nmw-ok" autofocus><i class="fas fa-paper-plane"></i> Send new link</button>';
+                S.onSubmit = function () { if (!S.busy) sendLink(w, pt, true); };
+                return;
+            }
+            if (!d.success) { busy(false); return toast(d.message || 'Couldn\'t send it', r.status === 429 ? 'warning' : 'error'); }
+            changed('varsity');
+            varsityWaiting(w);
+            R.card.querySelector('.nmw-done p').textContent = 'Waiting for LionByteGG to DM them the sign-up link. This usually takes a few seconds.';
+            pollVarsity(w, d.job_id, 0, d.link);
+        } catch (e) { busy(false); toast('Couldn\'t send it: ' + e.message, 'error'); }
+    }
+    function linkBox(link) {
+        return '<div style="display:flex;gap:8px;margin-top:14px;text-align:left"><input class="nmw-in" readonly value="' + E(link) + '" aria-label="Sign-up link" style="flex:1;min-width:0;font-family:Consolas,monospace;font-size:12px" onfocus="this.select()">' +
+            '<button class="nmw-btn solid" style="--c:#22c55e;white-space:nowrap" data-a="vlink-copy" data-link="' + E(link) + '"><i class="fas fa-copy"></i> Copy link</button></div>' +
+            '<p style="margin-top:8px;font-size:12px;color:#8b8b97">Only share it with them. It works once and stops working in 7 days.</p>';
+    }
+    function copyLink(b) {
+        var t = b.getAttribute('data-link') || '';
+        var done = function () { toast('Link copied', 'success'); };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, function () { legacyCopy(t) ? done() : toast('Couldn\'t copy. Select the link and copy it.', 'error'); });
+        else if (legacyCopy(t)) done();
+        else toast('Couldn\'t copy. Select the link and copy it.', 'error');
+    }
+    async function cancelLink(id) {
+        var w = who(id);
+        var ok = await ask({ title: 'Cancel the sign-up link?', icon: 'fa-link-slash', ok: 'Cancel link', okIcon: 'fa-link-slash',
+                             text: 'The website sign-up link sent to <b>' + E(w.name) + '</b> will stop working right away. You can send a new one later.' });
+        if (!ok) return;
+        try {
+            var r = await postJson('/api/varsity-invites/' + encodeURIComponent(id) + '/cancel', {});
+            if (r.d && r.d.success) { toast(r.d.message || 'Link cancelled', 'success'); afterChange('varsity'); }
+            else toast((r.d && r.d.message) || 'Couldn\'t cancel it', 'error');
+        } catch (e) { toast('Couldn\'t cancel it: ' + e.message, 'error'); }
+    }
+    function varsityDone(w, ok, err, unsure, link) {
         if (S.dlg !== 'varsity') { toast(ok ? 'Varsity sign-up sent to ' + w.name : 'Varsity sign-up couldn\'t be delivered', ok ? 'success' : 'error'); return; }
         var body = R.card.querySelector('.nmw-db');
+        var web = !!link;
         body.innerHTML = ok
-            ? '<div class="nmw-done" style="--c:#22c55e"><div class="big"><i class="fas fa-check"></i></div><h4>' + (unsure ? 'Sign-up handed to LionByteGG' : 'Sign-up sent to ' + E(w.name)) + '</h4><p>' +
-              (unsure ? 'Check the bell for the delivery result.' : 'They have 48 hours to fill it out. It will show up in Varsity Registrations when they do.') + '</p></div>'
-            : '<div class="nmw-done" style="--c:#f59e0b"><div class="big"><i class="fas fa-envelope-open"></i></div><h4>Couldn\'t reach their DMs</h4><p>' + E(err || 'They may have DMs turned off for this server.') + '</p>' +
+            ? '<div class="nmw-done" style="--c:#22c55e"><div class="big"><i class="fas fa-check"></i></div><h4>' + (unsure ? 'Sign-up handed to LionByteGG' : (web ? 'Sign-up link sent to ' : 'Sign-up sent to ') + E(w.name)) + '</h4><p>' +
+              (unsure ? 'Check the bell for the delivery result.' : web ? 'They have 7 days to fill it out. It will show up in Varsity Registrations when they do.' : 'They have 48 hours to fill it out. It will show up in Varsity Registrations when they do.') + '</p>' +
+              (web && unsure ? linkBox(link) : '') + '</div>'
+            : '<div class="nmw-done" style="--c:#f59e0b"><div class="big"><i class="fas fa-envelope-open"></i></div><h4>' + (web ? 'The link didn\'t reach their DMs' : 'Couldn\'t reach their DMs') + '</h4><p>' + E(err || 'They may have DMs turned off for this server.') + '</p>' +
+              (web ? linkBox(link) + '<p style="margin-top:10px;font-size:12.5px">Or turn their DMs on and send a new link (it replaces this one):</p>' : '') +
               '<ol class="nmw-steps"><li>Ask them to right-click the server icon</li><li>Open <b>Privacy Settings</b></li><li>Turn on <b>Allow direct messages from server members</b></li><li>Then send the sign-up again</li></ol></div>';
         R.card.querySelector('.nmw-df').innerHTML = '<button class="nmw-btn solid" style="--c:' + (ok ? '#22c55e' : '#f59e0b') + '" data-a="dlg-close" data-primary autofocus>Got it</button>';
+        if (web) afterChange('varsity');
     }
 
     /* ---------------- keyboard ---------------- */

@@ -848,7 +848,119 @@ async def process_discord_notifications():
                         )
                     
                     processed_any = True
-                
+
+                elif notif_type == 'send_varsity_link':
+                    # Website sign-up (test): DM a private link to the web form.
+                    from views.varsity_view import PLAYER_TYPE_DISPLAY, load_json_file as _vv_load
+                    player_type = notif.get('player_type', 'varsity')
+                    team_name = notif.get('team_name') or PLAYER_TYPE_DISPLAY.get(player_type, player_type.replace('_', ' ').title())
+                    link = notif.get('link') or ''
+                    invites = _vv_load(os.path.join(DATA_DIR, "varsity_invites.json"), {}) or {}
+                    inv = next((i for i in invites.get("invites", []) if i.get("id") == notif.get('invite_id')), None)
+                    expires = None
+                    try:
+                        expires = datetime.fromisoformat(str((inv or {}).get('expires_at') or notif.get('expires_at')))
+                    except Exception:
+                        pass
+                    if not inv or inv.get('status') != 'active' or not link.startswith('https://') or (expires and expires <= datetime.now(timezone.utc)):
+                        # Link was replaced/cancelled before the bot got to it: never send a dead link.
+                        notif['status'] = 'skipped'
+                        notif['dm_status'] = 'skipped'
+                        notif['link'] = ''
+                        processed_any = True
+                        continue
+                    embed = discord.Embed(
+                        title="🎉 Congratulations!",
+                        description=(
+                            f"**Congratulations on your introduction to PNW Esports! You have been selected to join the {team_name} team.**\n\n"
+                            "PNW Esports is home to the elite and victorious. Tap the button below to open your registration form. "
+                            "It works on your phone or computer and takes about 5 minutes.\n\n"
+                            "We are excited to have you as part of our competitive family. Good luck and Roar Pride!"
+                        ),
+                        color=discord.Color.gold()
+                    )
+                    embed.add_field(name="📋 Have ready", value="Your PUID, GPA and a picture or screenshot of your class schedule.", inline=False)
+                    if expires:
+                        embed.add_field(name="⏳ Link works until", value=f"<t:{int(expires.timestamp())}:f>", inline=False)
+                    embed.add_field(name="🔒 Keep it private", value="This link is only for you. Please don't share it.", inline=False)
+                    embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1053299583830212639/1374397271583621240/pnw-athletics-head-fc.png")
+                    embed.set_footer(text="PNW Esports | Registration")
+                    link_view = discord.ui.View(timeout=None)
+                    link_view.add_item(discord.ui.Button(label="Open registration form", style=discord.ButtonStyle.link, url=link, emoji="📝"))
+                    user_display = f"{user.display_name} ({user.name})" if user else f"User {user_id}"
+                    try:
+                        await user.send(embed=embed, view=link_view)
+                        print(f"[NOTIFICATION] Sent {team_name} web sign-up link to {user_id}")
+                        notif['status'] = 'sent'
+                        notif['dm_status'] = 'success'
+                        notif['dm_username'] = user.display_name if user else f"User {user_id}"
+                        notif['dm_team'] = team_name
+                        add_bot_live_notification(
+                            notif_type="success",
+                            title="Sign-up Link Sent",
+                            message=f"{team_name} sign-up link sent to {notif['dm_username']}",
+                            link=f"/members?search={user_id}",
+                            target_id=user_id,
+                            target_name=user_display
+                        )
+                    except (discord.Forbidden, discord.HTTPException) as e:
+                        closed = isinstance(e, discord.Forbidden)
+                        print(f"[NOTIFICATION] FAILED to send web sign-up link to {user_id}: {e}")
+                        notif['status'] = 'dm_failed'
+                        notif['dm_status'] = 'failed'
+                        notif['dm_error'] = 'User has DMs disabled or has blocked the bot' if closed else f'Discord API error: {str(e)}'
+                        add_bot_live_notification(
+                            notif_type="warning",
+                            title="Sign-up Link DM Failed",
+                            message=f"Could not DM the {team_name} sign-up link ({'DMs are off' if closed else 'Discord error'}). Copy the link from the send window, or send a new one from their profile and share it another way.",
+                            link=f"/members?search={user_id}",
+                            target_id=user_id,
+                            target_name=user_display
+                        )
+                    notif['link'] = ''   # don't keep a working link sitting in the queue file
+                    processed_any = True
+
+                elif notif_type == 'varsity_web_submitted':
+                    # Website sign-up (test): post it for review like the Discord form does, and thank the student.
+                    from views.varsity_view import PLAYER_TYPE_DISPLAY, REGISTRATION_REVIEW_CHANNEL_NAME, VARSITY_REG_DIR, SCHEDULE_IMAGES_DIR, load_json_file as _vv_load
+                    entries = _vv_load(os.path.join(VARSITY_REG_DIR, f"{user_id}_varsity.json"), []) or []
+                    if isinstance(entries, dict):
+                        entries = [entries]
+                    entry = next((e for e in reversed(entries) if (e.get('data') or {}).get('source') == 'web_form'), None)
+                    reg = (entry or {}).get('data') or {}
+                    team_name = PLAYER_TYPE_DISPLAY.get(reg.get('player_type') or notif.get('player_type', 'varsity'), 'Varsity')
+                    if entry:
+                        guild = bot.get_guild(GUILD_ID)
+                        review_channel = discord.utils.get(guild.text_channels, name=REGISTRATION_REVIEW_CHANNEL_NAME) if guild else None
+                        if review_channel:
+                            for fname in reg.get('attachments', [])[:5]:
+                                fpath = os.path.join(SCHEDULE_IMAGES_DIR, os.path.basename(fname))
+                                if os.path.isfile(fpath):
+                                    try:
+                                        await review_channel.send(file=discord.File(fpath))
+                                    except Exception as att_exc:
+                                        print(f"[NOTIFICATION] Could not attach schedule {fname}: {att_exc}")
+                            review_embed = discord.Embed(
+                                title="📝 New Registration (Pending)",
+                                description=f"A new registration was submitted by <@{user_id}> using the **website form**.",
+                                color=discord.Color.gold(),
+                                timestamp=datetime.now(timezone.utc)
+                            )
+                            review_embed.add_field(name="Discord User", value=f"<@{user_id}> ({user_id})", inline=False)
+                            review_embed.add_field(name="Full Name", value=reg.get("Full Name", "N/A")[:1024] or "N/A", inline=True)
+                            review_embed.add_field(name="Player Type", value=team_name, inline=True)
+                            review_embed.add_field(name="PUID", value=reg.get("PUID", "N/A")[:1024] or "N/A", inline=True)
+                            review_embed.add_field(name="Game", value=reg.get("Primary Game Title", "N/A")[:1024] or "N/A", inline=True)
+                            review_embed.set_footer(text="PNW Esports | Registration Review")
+                            await review_channel.send(embed=review_embed, view=VarsityApproveView(player_id=int(user_id)))
+                    if user:
+                        try:
+                            await user.send("✅ Your registration has been submitted! The coaching staff will review your application and contact you soon.")
+                        except (discord.Forbidden, discord.HTTPException):
+                            pass   # their DMs are off; the form page already told them it went through
+                    notif['status'] = 'sent'
+                    processed_any = True
+
                 elif notif_type == 'ticket_blacklist_add':
                     # Add user to ticket blacklist
                     from utils.constants import ticket_blacklist
