@@ -791,6 +791,11 @@ client.once('clientReady', async () => {
                 players: players,
                 uptime: process.uptime(),
                 // Lets Nova show "bot online but music server down" instead of a vague error.
+                health: {
+                    lastOk: musicHealth.lastOk,
+                    lastError: musicHealth.lastError,
+                    errorsLastHour: musicHealth.errors.filter(t => Date.now() - t < 3600000).length
+                },
                 lavalink: [...client.lavalink.nodeManager.nodes.values()].map(n => ({
                     id: n.options.id,
                     connected: n.connected,
@@ -3315,11 +3320,40 @@ client.lavalink.on('trackEnd', async (player) => {
     }
 });
 
+// Music health for Nova: when songs last played fine / failed, and why (plain words).
+const musicHealth = { lastOk: null, lastError: null, errors: [] };
+function friendlyTrackError(text) {
+    if (/not a bot|requires login|confirm you/i.test(text)) return 'YouTube is blocking this server (it thinks the bot is a robot).';
+    if (/sig function|cipher|signature/i.test(text)) return 'YouTube changed its player and the YouTube add-on needs an update.';
+    if (/All clients failed/i.test(text)) return 'YouTube refused every way of playing this song.';
+    if (/unavailable|private|removed/i.test(text)) return 'This video is unavailable on YouTube.';
+    if (/age|inappropriate/i.test(text)) return 'This video is age-restricted.';
+    return 'The song could not be loaded.';
+}
+function noteTrackOk(track) {
+    musicHealth.lastOk = { at: new Date().toISOString(), title: track?.info?.title || null, source: track?.info?.sourceName || null };
+}
+function noteTrackError(track, text) {
+    const e = { at: new Date().toISOString(), title: track?.info?.title || null, source: track?.info?.sourceName || null, reason: friendlyTrackError(text) };
+    musicHealth.lastError = e;
+    musicHealth.errors.push(Date.now());
+    if (musicHealth.errors.length > 200) musicHealth.errors.splice(0, musicHealth.errors.length - 200);
+}
+client.lavalink.on('playerUpdate', (_old, player) => {
+    // A song that has really been playing for a few seconds counts as working.
+    const t = player?.queue?.current;
+    if (t && player.playing && !player.paused && player.position > 5000 &&
+        (!musicHealth.lastOk || musicHealth.lastOk.title !== t.info.title || Date.now() - Date.parse(musicHealth.lastOk.at) > 60000)) {
+        noteTrackOk(t);
+    }
+});
+
 // Handle track errors (e.g. YouTube stream failures)
 let _ytBlockWarnedAt = 0;
 client.lavalink.on('trackError', async (player, track, payload) => {
     const errText = payload?.exception?.message || payload?.message || 'Unknown error';
     console.error(`Track error for "${track?.info?.title}": ${errText.split('\n')[0]}`);
+    noteTrackError(track, errText);
     // YouTube flags server/campus IPs as bots. Explain the fix once every 30 min instead of spamming stack traces.
     if (/not a bot|requires login|All clients failed/i.test(errText) && Date.now() - _ytBlockWarnedAt > 30 * 60 * 1000) {
         _ytBlockWarnedAt = Date.now();

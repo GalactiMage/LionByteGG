@@ -683,16 +683,72 @@
         min-height: 4px;
         transition: height 0.3s;
     }
+
+    /* ============ LionBeats refresh (matches the Music Dashboard) ============ */
+    .music-container{max-width:1320px;padding:0;margin:0 auto;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+      --lbc:#131317;--lbc2:#18181d;--lbl:#24242b;--lbl2:#2f2f38;--lbi:#ededf0;--lbi2:#a0a0ab;--lbi3:#6b6b76}
+    .lbf-hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding:24px 26px;border-radius:20px;
+      border:1px solid rgba(111,118,239,.3);background:linear-gradient(135deg,#17172a,#101018 60%,#14121f);margin-bottom:16px}
+    .lbf-hero:before{content:"";position:absolute;right:-60px;top:-120px;width:480px;height:380px;background:radial-gradient(closest-side,rgba(111,118,239,.26),transparent);pointer-events:none}
+    .lbf-hero-l{position:relative;display:flex;gap:16px;align-items:center;min-width:0}
+    .lbf-logo{width:56px;height:56px;border-radius:16px;overflow:hidden;flex-shrink:0;box-shadow:0 10px 28px rgba(111,118,239,.4);background:linear-gradient(135deg,#a6abf6,#6f76ef)}
+    .lbf-logo img{width:100%;height:100%;object-fit:cover}
+    .lbf-hero h1{margin:0;font-size:22px;color:#fff;letter-spacing:-.3px}
+    .lbf-hero p{margin:4px 0 0;color:var(--lbi2);font-size:13.5px}
+    .lbf-back{position:relative;display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:10px;border:1px solid var(--lbl2);background:rgba(255,255,255,.04);color:var(--lbi);font-size:13.5px;font-weight:600;text-decoration:none}
+    .lbf-back:hover{background:rgba(255,255,255,.08)}
+    .music-container .tab-nav{background:var(--lbc);border:1px solid var(--lbl);padding:5px;border-radius:14px;gap:3px;margin-bottom:18px}
+    .music-container .tab-btn{padding:9px 15px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--lbi2)}
+    .music-container .tab-btn:hover{background:rgba(255,255,255,.05);color:var(--lbi)}
+    .music-container .tab-btn.active{background:linear-gradient(135deg,#8b90f5,#6f76ef);color:#fff;box-shadow:0 4px 14px rgba(111,118,239,.3)}
+    .music-container .tab-btn:focus-visible{outline:2px solid #8b90f5;outline-offset:2px}
+    .music-container .feature-card{background:var(--lbc);border:1px solid var(--lbl);border-radius:16px;padding:18px 20px;margin-bottom:16px}
+    .music-container .feature-card-header{border-bottom:0;padding-bottom:0;margin-bottom:14px}
+    .music-container .feature-card-header h3{font-size:14.5px;font-weight:700;color:#fff}
+    .music-container .feature-card-header h3 i{color:#b3b7f8}
+    .music-container .stats-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+    .music-container .stat-card{background:var(--lbc);border:1px solid var(--lbl);border-radius:14px;padding:16px 18px;text-align:left}
+    .music-container .stat-value{font-size:26px;font-weight:700;color:#fff;background:none;-webkit-text-fill-color:#fff;letter-spacing:-.4px}
+    .music-container .stat-label{color:var(--lbi2);font-size:12.5px;font-weight:600;text-transform:none;letter-spacing:0;margin-top:2px}
+    .music-container .btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;border:1px solid var(--lbl2);cursor:pointer}
+    .music-container .btn-primary,#add-song-modal .btn-primary{background:linear-gradient(135deg,#8b90f5,#6f76ef);border-color:#6f76ef;color:#fff}
+    .music-container .btn-danger{background:transparent;border-color:rgba(239,68,68,.45);color:#fca5a5}
+    .music-container .btn-danger:hover{background:rgba(239,68,68,.12)}
+    .music-container .genre-pill{border-radius:999px;border:1px solid var(--lbl2);background:rgba(255,255,255,.03);font-weight:600}
+    .music-container .genre-pill.active{background:rgba(111,118,239,.16);border-color:rgba(139,144,245,.6);color:#fff}
+    .music-container .song-item,.music-container .history-item,.music-container .panel-item,.music-container .command-item{background:var(--lbc2);border:1px solid var(--lbl);border-radius:12px}
+    .music-container .song-item:hover,.music-container .history-item:hover{border-color:var(--lbl2)}
+    .music-container .history-artwork{border-radius:9px;overflow:hidden}
+    .music-container .data-table th{color:var(--lbi2);font-weight:600;font-size:12px;text-transform:none;letter-spacing:0;border-bottom:1px solid var(--lbl2)}
+    .music-container .data-table td{border-bottom:1px solid var(--lbl);font-size:13px}
+    .music-container .data-table td.rank{color:var(--lbi3);font-weight:700}
+    .music-container .command-name{color:#c9cbfb}
+    .music-container .command-usage{background:rgba(255,255,255,.05);border-radius:6px}
+    .music-container .player-control-card{background:var(--lbc);border:1px solid var(--lbl2);border-radius:16px;overflow:hidden}
+    .music-container .player-control-header{background:linear-gradient(135deg,rgba(111,118,239,.14),transparent 70%);border-bottom:1px solid var(--lbl)}
+    .music-container .control-btn{border-radius:12px}
+    .music-container .volume-slider{accent-color:#8b90f5}
+    .music-container .empty-state{color:var(--lbi3)}
+    #add-song-modal{backdrop-filter:blur(6px);background:rgba(5,5,8,.72)!important}
+    #add-song-modal>div{background:#131319!important;border:1px solid #2f2f38;border-radius:18px!important;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+    #add-song-modal input,#add-song-modal select{background:#0b0b0f;border:1px solid #2f2f38;border-radius:10px;color:#f4f4f5}
+    #add-song-modal input:focus,#add-song-modal select:focus{border-color:rgba(139,144,245,.7);box-shadow:0 0 0 3px rgba(139,144,245,.15);outline:0}
+    @media (max-width:720px){.music-container .tab-nav{flex-wrap:nowrap;overflow-x:auto}.music-container .tab-btn{white-space:nowrap}.lbf-hero{padding:18px}}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="music-container">
-    <div class="page-header">
-        <div class="page-title">
-            <h1>🎵 LionBeatsGG Features</h1>
+    <section class="lbf-hero">
+        <div class="lbf-hero-l">
+            <div class="lbf-logo"><img src="{{ url_for('static', filename='images/LionBeatsGGLogo.png') }}" alt=""></div>
+            <div>
+                <h1>LionBeatsGG features</h1>
+                <p>Music quiz songs, listening stats, play history, music panels, player controls and commands.</p>
+            </div>
         </div>
-    </div>
+        {% if has_perm('page.music_dashboard') %}<a class="lbf-back" href="/music/dashboard"><i class="fas fa-gauge-high"></i> Music dashboard</a>{% endif %}
+    </section>
 
     <div class="tab-nav">
         <button class="tab-btn active" data-tab="quiz"><i class="fas fa-gamepad"></i> Quiz Manager</button>
@@ -906,6 +962,8 @@
 
 <script>
     const API_BASE = '/api/music';
+    const E = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const JS = v => E(JSON.stringify(String(v == null ? '' : v)));
     const MUSIC_PERMS = {
         quiz_manager: {{ has_perm('music.quiz_manager')|tojson }},
         settings: {{ has_perm('music.settings')|tojson }},
@@ -964,15 +1022,15 @@
     // ============ QUIZ MANAGEMENT ============
     async function loadQuizSongs() {
         try {
-            const res = await fetch(`${API_BASE}/quiz/songs`);
+            const res = await fetch(`${API_BASE}/quiz/songs`, { cache: 'no-store' });
             const data = await res.json();
             quizSongs = data.allSongs || {};
             
             const container = document.getElementById('genre-pills');
             container.innerHTML = data.genres.map(g => `
-                <div class="genre-pill ${currentGenre === g.genre ? 'active' : ''}" onclick="selectGenre('${g.genre}')">
-                    ${getGenreEmoji(g.genre)} ${g.genre.charAt(0).toUpperCase() + g.genre.slice(1)}
-                    <span class="count">${g.count}</span>
+                <div class="genre-pill ${currentGenre === g.genre ? 'active' : ''}" onclick="selectGenre(${JS(g.genre)})">
+                    ${getGenreEmoji(g.genre)} ${E(g.genre.charAt(0).toUpperCase() + g.genre.slice(1))}
+                    <span class="count">${E(g.count)}</span>
                 </div>
             `).join('');
             
@@ -1008,10 +1066,10 @@
         container.innerHTML = songs.map((song, idx) => `
             <div class="song-item">
                 <div class="song-info">
-                    <div class="song-title">${song.title} ${song.anime ? `<span class="song-anime">${song.anime}</span>` : ''}</div>
-                    <div class="song-artist">${song.artist}</div>
+                    <div class="song-title">${E(song.title)} ${song.anime ? `<span class="song-anime">${E(song.anime)}</span>` : ''}</div>
+                    <div class="song-artist">${E(song.artist)}</div>
                 </div>
-                <button class="delete-btn" onclick="deleteSong('${genre}', ${idx})" ${!MUSIC_PERMS.quiz_manager ? 'style="display:none"' : ''}><i class="fas fa-trash"></i></button>
+                <button class="delete-btn" onclick="deleteSong(${JS(genre)}, ${idx})" ${!MUSIC_PERMS.quiz_manager ? 'style="display:none"' : ''}><i class="fas fa-trash"></i></button>
             </div>
         `).join('');
     }
@@ -1089,7 +1147,7 @@
 
     async function loadStats() {
         try {
-            const res = await fetch(`${API_BASE}/stats`);
+            const res = await fetch(`${API_BASE}/stats`, { cache: 'no-store' });
             const data = await res.json();
             
             document.getElementById('total-plays').textContent = data.totalPlays || 0;
@@ -1112,13 +1170,13 @@
             // Top songs table
             const songsTable = document.querySelector('#top-songs-table tbody');
             songsTable.innerHTML = (data.topSongs || []).slice(0, 10).map((s, i) => `
-                <tr><td class="rank">${i+1}</td><td>${s.title}</td><td>${s.author}</td><td>${s.plays}</td></tr>
+                <tr><td class="rank">${i+1}</td><td>${E(s.title)}</td><td>${E(s.author)}</td><td>${E(s.plays)}</td></tr>
             `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">No data yet</td></tr>';
             
             // Top requesters table
             const usersTable = document.querySelector('#top-requesters-table tbody');
             usersTable.innerHTML = (data.topRequesters || []).slice(0, 10).map((u, i) => `
-                <tr><td class="rank">${i+1}</td><td>${u.name}</td><td>${u.plays}</td></tr>
+                <tr><td class="rank">${i+1}</td><td>${E(u.name)}</td><td>${E(u.plays)}</td></tr>
             `).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">No data yet</td></tr>';
             
             // Create Charts
@@ -1304,7 +1362,7 @@
     // ============ HISTORY ============
     async function loadHistory() {
         try {
-            const res = await fetch(`${API_BASE}/history?limit=100`);
+            const res = await fetch(`${API_BASE}/history?limit=100`, { cache: 'no-store' });
             const data = await res.json();
             
             const container = document.getElementById('history-list');
@@ -1316,11 +1374,11 @@
             container.innerHTML = data.history.map(h => `
                 <div class="history-item">
                     <div class="history-artwork">
-                        ${h.artworkUrl ? `<img src="${h.artworkUrl}" onerror="this.src=''" alt="">` : '<i class="fas fa-music" style="padding:15px;color:var(--text-muted);"></i>'}
+                        ${/^https:\/\//i.test(h.artworkUrl || '') ? `<img src="${E(h.artworkUrl)}" alt="" loading="lazy">` : '<i class="fas fa-music" style="padding:15px;color:var(--text-muted);"></i>'}
                     </div>
                     <div class="history-details">
-                        <div class="history-title">${h.title}</div>
-                        <div class="history-meta">${h.author} • Requested by ${h.requesterName} • ${new Date(h.playedAt).toLocaleString()}</div>
+                        <div class="history-title">${E(h.title)}</div>
+                        <div class="history-meta">${E(h.author)} • Requested by ${E(h.requesterName)} • ${E(new Date(h.playedAt).toLocaleString())}</div>
                     </div>
                 </div>
             `).join('');
@@ -1343,7 +1401,7 @@
     // ============ PANELS ============
     async function loadPanels() {
         try {
-            const res = await fetch(`${API_BASE}/panels`);
+            const res = await fetch(`${API_BASE}/panels`, { cache: 'no-store' });
             const data = await res.json();
             
             const container = document.getElementById('panels-list');
@@ -1355,10 +1413,10 @@
             container.innerHTML = data.panels.map(p => `
                 <div class="panel-item">
                     <div class="panel-info">
-                        <h4><i class="fas fa-server" style="color:#5865F2;margin-right:8px;"></i>${p.guildName}</h4>
-                        <p>#${p.channelName} • Message ID: ${p.messageId}</p>
+                        <h4><i class="fas fa-server" style="color:#5865F2;margin-right:8px;"></i>${E(p.guildName)}</h4>
+                        <p>#${E(p.channelName)} • Message ID: ${E(p.messageId)}</p>
                     </div>
-                    <button class="btn btn-danger" onclick="deletePanel('${p.guildId}')"><i class="fas fa-trash"></i></button>
+                    <button class="btn btn-danger" onclick="deletePanel(${JS(p.guildId)})"><i class="fas fa-trash"></i></button>
                 </div>
             `).join('');
         } catch (e) {
@@ -1380,7 +1438,7 @@
     // ============ PLAYER CONTROLS ============
     async function loadPlayerControls() {
         try {
-            const res = await fetch(`${API_BASE}/status`);
+            const res = await fetch(`${API_BASE}/status`, { cache: 'no-store' });
             const data = await res.json();
             
             const container = document.getElementById('player-controls-container');
@@ -1398,7 +1456,7 @@
             container.innerHTML = '<div class="player-controls">' + data.players.map(p => `
                 <div class="player-control-card">
                     <div class="player-control-header">
-                        <h4><i class="fas fa-server"></i> ${p.guildName}</h4>
+                        <h4><i class="fas fa-server"></i> ${E(p.guildName)}</h4>
                         <span style="margin-left:auto;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;${p.playing ? 'background:rgba(34,197,94,0.15);color:#22c55e;' : 'background:rgba(245,158,11,0.15);color:#f59e0b;'}">
                             ${p.playing ? '● Playing' : '● Paused'}
                         </span>
@@ -1406,37 +1464,37 @@
                     <div class="player-control-body">
                         <div style="margin-bottom:20px;text-align:center;padding:16px;background:rgba(88,101,242,0.05);border-radius:12px;">
                             <div style="font-weight:700;color:var(--text-primary);margin-bottom:6px;font-size:16px;">
-                                ${p.currentTrack ? p.currentTrack.title : 'No track playing'}
+                                ${p.currentTrack ? E(p.currentTrack.title) : 'No track playing'}
                             </div>
                             <div style="font-size:13px;color:var(--text-muted);">
-                                ${p.currentTrack ? p.currentTrack.author : '-'} • <i class="fas fa-headphones"></i> ${p.voiceChannel || 'Unknown channel'}
+                                ${p.currentTrack ? E(p.currentTrack.author) : '-'} • <i class="fas fa-headphones"></i> ${E(p.voiceChannel || 'Unknown channel')}
                             </div>
                         </div>
                         <div class="control-buttons">
-                            <button class="control-btn pause" onclick="playerAction('${p.guildId}', 'pause')" title="Pause">
+                            <button class="control-btn pause" onclick="playerAction(${JS(p.guildId)}, 'pause')" title="Pause">
                                 <i class="fas fa-pause"></i>
                             </button>
-                            <button class="control-btn play" onclick="playerAction('${p.guildId}', 'resume')" title="Resume">
+                            <button class="control-btn play" onclick="playerAction(${JS(p.guildId)}, 'resume')" title="Resume">
                                 <i class="fas fa-play"></i>
                             </button>
-                            <button class="control-btn" onclick="playerAction('${p.guildId}', 'skip')" title="Skip">
+                            <button class="control-btn" onclick="playerAction(${JS(p.guildId)}, 'skip')" title="Skip">
                                 <i class="fas fa-forward"></i>
                             </button>
-                            <button class="control-btn" onclick="playerAction('${p.guildId}', 'shuffle')" title="Shuffle">
+                            <button class="control-btn" onclick="playerAction(${JS(p.guildId)}, 'shuffle')" title="Shuffle">
                                 <i class="fas fa-random"></i>
                             </button>
-                            <button class="control-btn stop" onclick="playerAction('${p.guildId}', 'stop')" title="Stop">
+                            <button class="control-btn stop" onclick="playerAction(${JS(p.guildId)}, 'stop')" title="Stop">
                                 <i class="fas fa-stop"></i>
                             </button>
                         </div>
                         <div style="margin-top:20px;">
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                                 <label style="font-size:12px;color:var(--text-muted);"><i class="fas fa-volume-up"></i> Volume</label>
-                                <span style="font-size:14px;font-weight:600;color:#5865F2;" id="vol-${p.guildId}">${p.volume ?? 100}%</span>
+                                <span style="font-size:14px;font-weight:600;color:#5865F2;" id="vol-${E(p.guildId)}">${p.volume ?? 100}%</span>
                             </div>
                             <input type="range" class="volume-slider" min="0" max="200" value="${p.volume ?? 100}" 
-                                   onchange="setVolume('${p.guildId}', this.value)" 
-                                   oninput="document.getElementById('vol-${p.guildId}').textContent = this.value + '%'">
+                                   onchange="setVolume(${JS(p.guildId)}, this.value)" 
+                                   oninput="document.getElementById(${JS('vol-' + p.guildId)}).textContent = this.value + '%'">
                         </div>
                         <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border-color);display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);">
                             <span><i class="fas fa-list"></i> Queue: ${p.queueLength} tracks</span>
@@ -1576,22 +1634,22 @@
             
             document.getElementById('slash-commands').innerHTML = (data.slashCommands || []).map(c => `
                 <div class="command-item">
-                    <div class="command-name">${c.name}</div>
-                    <div class="command-desc">${c.description}</div>
-                    <div class="command-usage">${c.usage}</div>
+                    <div class="command-name">${E(c.name)}</div>
+                    <div class="command-desc">${E(c.description)}</div>
+                    <div class="command-usage">${E(c.usage)}</div>
                 </div>
             `).join('');
             
             document.getElementById('prefix-commands').innerHTML = (data.prefixCommands || []).map(c => `
                 <div class="command-item">
-                    <div class="command-name">${c.name}</div>
-                    <div class="command-desc">${c.description}</div>
-                    <div class="command-usage">${c.usage}</div>
+                    <div class="command-name">${E(c.name)}</div>
+                    <div class="command-desc">${E(c.description)}</div>
+                    <div class="command-usage">${E(c.usage)}</div>
                 </div>
             `).join('');
             
             document.getElementById('button-controls').innerHTML = (data.buttonControls || []).map(b => `
-                <span style="background:var(--background-secondary);padding:8px 16px;border-radius:20px;font-size:13px;">${b}</span>
+                <span style="background:var(--background-secondary);padding:8px 16px;border-radius:20px;font-size:13px;">${E(b)}</span>
             `).join('');
         } catch (e) {
             console.error('Failed to load commands:', e);

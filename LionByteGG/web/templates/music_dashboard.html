@@ -3,1443 +3,537 @@
 {% block title %}LionBeatsGG - Music Dashboard{% endblock %}
 {% block page_title %}Music Dashboard{% endblock %}
 
-{% block extra_styles %}
-<style>
-    /* ============ Music Dashboard Redesign ============ */
-    .music-dashboard {
-        padding: 30px;
-        max-width: 1600px;
-        margin: 0 auto;
-    }
-
-    /* Hero Header */
-    .music-hero {
-        background: linear-gradient(135deg, #1a1a2e 0%, #0f0f1a 50%, #16213e 100%);
-        border-radius: 24px;
-        padding: 40px;
-        margin-bottom: 30px;
-        position: relative;
-        overflow: hidden;
-        border: 1px solid rgba(88, 101, 242, 0.2);
-    }
-
-    .music-hero::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: 
-            radial-gradient(circle at 20% 20%, rgba(88, 101, 242, 0.15) 0%, transparent 50%),
-            radial-gradient(circle at 80% 80%, rgba(139, 92, 246, 0.1) 0%, transparent 50%);
-        pointer-events: none;
-    }
-
-    .music-hero-content {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        position: relative;
-        z-index: 1;
-    }
-
-    .music-hero-left {
-        display: flex;
-        align-items: center;
-        gap: 24px;
-    }
-
-    .music-logo {
-        width: 80px;
-        height: 80px;
-        background: linear-gradient(135deg, #5865F2 0%, #7c3aed 100%);
-        border-radius: 20px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 36px;
-        color: white;
-        box-shadow: 0 10px 40px rgba(88, 101, 242, 0.4);
-    }
-
-    .music-hero-info h1 {
-        font-size: 32px;
-        font-weight: 800;
-        color: white;
-        margin: 0 0 8px 0;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
-
-    .music-hero-info p {
-        color: rgba(255, 255, 255, 0.6);
-        font-size: 15px;
-        margin: 0;
-    }
-
-    .status-badge-large {
-        padding: 10px 20px;
-        border-radius: 30px;
-        font-size: 14px;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .status-badge-large.online {
-        background: rgba(34, 197, 94, 0.2);
-        border: 1px solid rgba(34, 197, 94, 0.4);
-        color: #22c55e;
-    }
-
-    .status-badge-large.offline {
-        background: rgba(239, 68, 68, 0.2);
-        border: 1px solid rgba(239, 68, 68, 0.4);
-        color: #ef4444;
-    }
-
-    .status-badge-large .pulse-ring {
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        background: currentColor;
-        position: relative;
-    }
-
-    .status-badge-large.online .pulse-ring::after {
-        content: '';
-        position: absolute;
-        top: -4px;
-        left: -4px;
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        border: 2px solid currentColor;
-        animation: pulseRing 2s infinite;
-    }
-
-    @keyframes pulseRing {
-        0% { transform: scale(0.8); opacity: 1; }
-        100% { transform: scale(1.4); opacity: 0; }
-    }
-
-    .music-hero-actions {
-        display: flex;
-        gap: 12px;
-    }
-
-    .hero-btn {
-        padding: 12px 24px;
-        border-radius: 12px;
-        font-weight: 600;
-        font-size: 14px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        transition: all 0.2s;
-        border: none;
-    }
-
-    .hero-btn.primary {
-        background: linear-gradient(135deg, #5865F2 0%, #7c3aed 100%);
-        color: white;
-        box-shadow: 0 4px 20px rgba(88, 101, 242, 0.4);
-    }
-
-    .hero-btn.primary:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 30px rgba(88, 101, 242, 0.5);
-    }
-
-    .hero-btn.secondary {
-        background: rgba(255, 255, 255, 0.1);
-        color: white;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-    }
-
-    .hero-btn.secondary:hover {
-        background: rgba(255, 255, 255, 0.15);
-    }
-
-    /* Stats Grid */
-    .music-stats-grid {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 20px;
-        margin-bottom: 30px;
-    }
-
-    @media (max-width: 1200px) {
-        .music-stats-grid {
-            grid-template-columns: repeat(3, 1fr);
-        }
-    }
-
-    @media (max-width: 768px) {
-        .music-stats-grid {
-            grid-template-columns: repeat(2, 1fr);
-        }
-    }
-
-    .music-stat-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 24px;
-        position: relative;
-        overflow: hidden;
-        transition: all 0.3s;
-    }
-
-    .music-stat-card:hover {
-        transform: translateY(-4px);
-        border-color: rgba(88, 101, 242, 0.3);
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-    }
-
-    .music-stat-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 3px;
-        background: linear-gradient(90deg, var(--stat-color, #5865F2), transparent);
-    }
-
-    .music-stat-card.purple { --stat-color: #7c3aed; }
-    .music-stat-card.blue { --stat-color: #3b82f6; }
-    .music-stat-card.green { --stat-color: #22c55e; }
-    .music-stat-card.orange { --stat-color: #f97316; }
-    .music-stat-card.pink { --stat-color: #ec4899; }
-
-    .music-stat-icon {
-        width: 52px;
-        height: 52px;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 22px;
-        margin-bottom: 16px;
-        background: linear-gradient(135deg, rgba(var(--stat-rgb, 88, 101, 242), 0.2) 0%, rgba(var(--stat-rgb, 88, 101, 242), 0.1) 100%);
-        color: var(--stat-color, #5865F2);
-    }
-
-    .music-stat-card.purple .music-stat-icon { --stat-rgb: 124, 58, 237; background: rgba(124, 58, 237, 0.15); color: #7c3aed; }
-    .music-stat-card.blue .music-stat-icon { --stat-rgb: 59, 130, 246; background: rgba(59, 130, 246, 0.15); color: #3b82f6; }
-    .music-stat-card.green .music-stat-icon { --stat-rgb: 34, 197, 94; background: rgba(34, 197, 94, 0.15); color: #22c55e; }
-    .music-stat-card.orange .music-stat-icon { --stat-rgb: 249, 115, 22; background: rgba(249, 115, 22, 0.15); color: #f97316; }
-    .music-stat-card.pink .music-stat-icon { --stat-rgb: 236, 72, 153; background: rgba(236, 72, 153, 0.15); color: #ec4899; }
-
-    .music-stat-value {
-        font-size: 32px;
-        font-weight: 800;
-        color: var(--text-primary);
-        margin-bottom: 4px;
-        font-family: 'JetBrains Mono', monospace;
-    }
-
-    .music-stat-label {
-        font-size: 13px;
-        color: var(--text-muted);
-        font-weight: 500;
-    }
-
-    /* Main Content Grid */
-    .music-content-grid {
-        display: grid;
-        grid-template-columns: 2fr 1fr;
-        gap: 24px;
-    }
-
-    @media (max-width: 1200px) {
-        .music-content-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    /* Now Playing Section */
-    .now-playing-section {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 20px;
-        overflow: hidden;
-    }
-
-    .section-header {
-        padding: 20px 24px;
-        background: linear-gradient(180deg, rgba(88, 101, 242, 0.1) 0%, transparent 100%);
-        border-bottom: 1px solid var(--border);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    .section-header h2 {
-        font-size: 18px;
-        font-weight: 700;
-        color: var(--text-primary);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin: 0;
-    }
-
-    .section-header h2 i {
-        color: #5865F2;
-    }
-
-    .refresh-btn {
-        padding: 10px 18px;
-        background: rgba(88, 101, 242, 0.15);
-        border: 1px solid rgba(88, 101, 242, 0.3);
-        color: #5865F2;
-        border-radius: 10px;
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        transition: all 0.2s;
-    }
-
-    .refresh-btn:hover {
-        background: rgba(88, 101, 242, 0.25);
-    }
-
-    .refresh-btn.spinning i {
-        animation: spin 1s linear infinite;
-    }
-
-    @keyframes spin {
-        from { transform: rotate(0deg); }
-        to { transform: rotate(360deg); }
-    }
-
-    .players-container {
-        padding: 24px;
-    }
-
-    /* Enhanced Player Card */
-    .player-card {
-        background: linear-gradient(135deg, rgba(88, 101, 242, 0.05) 0%, transparent 100%);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 24px;
-        margin-bottom: 20px;
-        display: flex;
-        gap: 24px;
-        transition: all 0.3s;
-    }
-
-    .player-card:hover {
-        border-color: rgba(88, 101, 242, 0.4);
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-        transform: translateY(-2px);
-    }
-
-    .player-card:last-child {
-        margin-bottom: 0;
-    }
-
-    .track-artwork {
-        width: 140px;
-        height: 140px;
-        border-radius: 12px;
-        background: var(--background-tertiary);
-        overflow: hidden;
-        flex-shrink: 0;
-        position: relative;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-    }
-
-    .track-artwork img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-
-    .track-artwork .no-artwork {
-        width: 100%;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 48px;
-        color: var(--text-muted);
-        background: linear-gradient(135deg, #1a1a2e 0%, #0f0f1a 100%);
-    }
-
-    .track-artwork .playing-indicator {
-        position: absolute;
-        bottom: 10px;
-        left: 10px;
-        display: flex;
-        gap: 3px;
-        padding: 6px 10px;
-        background: rgba(0, 0, 0, 0.7);
-        border-radius: 20px;
-    }
-
-    .playing-indicator .bar {
-        width: 3px;
-        height: 16px;
-        background: #22c55e;
-        border-radius: 2px;
-        animation: soundBars 0.8s ease-in-out infinite;
-    }
-
-    .playing-indicator .bar:nth-child(2) { animation-delay: 0.2s; }
-    .playing-indicator .bar:nth-child(3) { animation-delay: 0.4s; }
-    .playing-indicator .bar:nth-child(4) { animation-delay: 0.6s; }
-
-    @keyframes soundBars {
-        0%, 100% { height: 6px; }
-        50% { height: 16px; }
-    }
-
-    .playing-indicator.paused .bar {
-        animation: none;
-        height: 10px;
-        background: #f59e0b;
-    }
-
-    .track-info {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-    }
-
-    .track-server {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 12px;
-        background: rgba(88, 101, 242, 0.15);
-        border-radius: 20px;
-        font-size: 12px;
-        color: #5865F2;
-        width: fit-content;
-        margin-bottom: 12px;
-    }
-
-    .track-title {
-        font-size: 20px;
-        font-weight: 700;
-        color: var(--text-primary);
-        margin-bottom: 6px;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
-
-    .track-artist {
-        font-size: 15px;
-        color: var(--text-secondary);
-        margin-bottom: 16px;
-    }
-
-    .track-meta {
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        font-size: 13px;
-        color: var(--text-muted);
-        margin-bottom: 16px;
-    }
-
-    .track-meta-item {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .track-meta-item.playing {
-        color: #22c55e;
-        font-weight: 600;
-    }
-
-    .track-meta-item.paused {
-        color: #f59e0b;
-        font-weight: 600;
-    }
-
-    .progress-section {
-        margin-top: auto;
-    }
-
-    .progress-bar-wrapper {
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 4px;
-        height: 6px;
-        overflow: hidden;
-        margin-bottom: 8px;
-    }
-
-    .progress-bar-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #5865F2, #7c3aed);
-        border-radius: 4px;
-        transition: width 0.5s linear;
-    }
-
-    .progress-times {
-        display: flex;
-        justify-content: space-between;
-        font-size: 12px;
-        color: var(--text-muted);
-        font-family: 'JetBrains Mono', monospace;
-    }
-
-    /* Queue Preview */
-    .queue-preview {
-        margin-top: 20px;
-        padding-top: 20px;
-        border-top: 1px solid var(--border);
-    }
-
-    .queue-preview-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 12px;
-    }
-
-    .queue-preview-header h4 {
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--text-secondary);
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin: 0;
-    }
-
-    .queue-badge {
-        background: rgba(88, 101, 242, 0.2);
-        color: #5865F2;
-        font-size: 11px;
-        padding: 3px 8px;
-        border-radius: 10px;
-        font-weight: 600;
-    }
-
-    .queue-list {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-    }
-
-    .queue-track {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 10px 14px;
-        background: rgba(255, 255, 255, 0.03);
-        border-radius: 10px;
-        transition: all 0.2s;
-    }
-
-    .queue-track:hover {
-        background: rgba(255, 255, 255, 0.06);
-    }
-
-    .queue-track-num {
-        width: 24px;
-        height: 24px;
-        background: rgba(88, 101, 242, 0.15);
-        color: #5865F2;
-        border-radius: 6px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 11px;
-        font-weight: 700;
-    }
-
-    .queue-track-info {
-        flex: 1;
-        min-width: 0;
-    }
-
-    .queue-track-title {
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--text-primary);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .queue-track-artist {
-        font-size: 11px;
-        color: var(--text-muted);
-    }
-
-    .queue-track-duration {
-        font-size: 12px;
-        color: var(--text-muted);
-        font-family: 'JetBrains Mono', monospace;
-    }
-
-    /* Empty State */
-    .empty-state {
-        text-align: center;
-        padding: 60px 24px;
-    }
-
-    .empty-state-icon {
-        width: 80px;
-        height: 80px;
-        background: rgba(88, 101, 242, 0.1);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 0 auto 20px;
-        font-size: 32px;
-        color: #5865F2;
-    }
-
-    .empty-state h3 {
-        font-size: 18px;
-        color: var(--text-primary);
-        margin-bottom: 8px;
-    }
-
-    .empty-state p {
-        font-size: 14px;
-        color: var(--text-muted);
-    }
-
-    /* Right Sidebar */
-    .music-sidebar {
-        display: flex;
-        flex-direction: column;
-        gap: 24px;
-    }
-
-    /* Quick Actions Card */
-    .quick-actions-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 20px;
-        padding: 24px;
-    }
-
-    .quick-actions-title {
-        font-size: 16px;
-        font-weight: 700;
-        color: var(--text-primary);
-        margin-bottom: 16px;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .quick-actions-title i {
-        color: #5865F2;
-    }
-
-    .quick-actions-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-    }
-
-    .quick-action-btn {
-        padding: 18px;
-        background: rgba(255, 255, 255, 0.03);
-        border: 2px solid var(--border);
-        border-radius: 14px;
-        cursor: pointer;
-        transition: all 0.25s;
-        text-align: center;
-    }
-
-    .quick-action-btn:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-    }
-
-    .quick-action-btn.play:hover {
-        background: rgba(34, 197, 94, 0.15);
-        border-color: rgba(34, 197, 94, 0.4);
-    }
-
-    .quick-action-btn.pause:hover {
-        background: rgba(245, 158, 11, 0.15);
-        border-color: rgba(245, 158, 11, 0.4);
-    }
-
-    .quick-action-btn.skip:hover {
-        background: rgba(59, 130, 246, 0.15);
-        border-color: rgba(59, 130, 246, 0.4);
-    }
-
-    .quick-action-btn.stop:hover {
-        background: rgba(239, 68, 68, 0.15);
-        border-color: rgba(239, 68, 68, 0.4);
-    }
-
-    .quick-action-btn i {
-        font-size: 26px;
-        margin-bottom: 10px;
-        display: block;
-        transition: transform 0.2s;
-    }
-
-    .quick-action-btn:hover i {
-        transform: scale(1.15);
-    }
-
-    .quick-action-btn span {
-        font-size: 12px;
-        color: var(--text-secondary);
-        font-weight: 600;
-    }
-
-    .quick-action-btn.play i { color: #22c55e; }
-    .quick-action-btn.pause i { color: #f59e0b; }
-    .quick-action-btn.skip i { color: #3b82f6; }
-    .quick-action-btn.stop i { color: #ef4444; }
-
-    /* Recent Activity Card */
-    .recent-activity-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 20px;
-        overflow: hidden;
-    }
-
-    .recent-activity-header {
-        padding: 20px 24px;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .recent-activity-header h3 {
-        font-size: 16px;
-        font-weight: 700;
-        color: var(--text-primary);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin: 0;
-    }
-
-    .recent-activity-header h3 i {
-        color: #ec4899;
-    }
-
-    .recent-activity-list {
-        max-height: 300px;
-        overflow-y: auto;
-    }
-
-    .activity-item {
-        padding: 16px 24px;
-        border-bottom: 1px solid var(--border);
-        display: flex;
-        align-items: flex-start;
-        gap: 14px;
-    }
-
-    .activity-item:last-child {
-        border-bottom: none;
-    }
-
-    .activity-icon {
-        width: 36px;
-        height: 36px;
-        border-radius: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        font-size: 14px;
-    }
-
-    .activity-icon.play {
-        background: rgba(34, 197, 94, 0.15);
-        color: #22c55e;
-    }
-
-    .activity-icon.queue {
-        background: rgba(59, 130, 246, 0.15);
-        color: #3b82f6;
-    }
-
-    .activity-icon.skip {
-        background: rgba(249, 115, 22, 0.15);
-        color: #f97316;
-    }
-
-    .activity-content {
-        flex: 1;
-        min-width: 0;
-    }
-
-    .activity-text {
-        font-size: 13px;
-        color: var(--text-primary);
-        margin-bottom: 4px;
-    }
-
-    .activity-text strong {
-        color: #5865F2;
-    }
-
-    .activity-time {
-        font-size: 11px;
-        color: var(--text-muted);
-    }
-
-    /* Top Tracks Card */
-    .top-tracks-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 20px;
-        overflow: hidden;
-    }
-
-    .top-tracks-header {
-        padding: 20px 24px;
-        border-bottom: 1px solid var(--border);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    .top-tracks-header h3 {
-        font-size: 16px;
-        font-weight: 700;
-        color: var(--text-primary);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin: 0;
-    }
-
-    .top-tracks-header h3 i {
-        color: #f59e0b;
-    }
-
-    .top-tracks-list {
-        padding: 16px;
-    }
-
-    .top-track-item {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        padding: 12px;
-        border-radius: 12px;
-        transition: all 0.2s;
-        margin-bottom: 8px;
-    }
-
-    .top-track-item:hover {
-        background: rgba(255, 255, 255, 0.03);
-    }
-
-    .top-track-item:last-child {
-        margin-bottom: 0;
-    }
-
-    .top-track-rank {
-        width: 28px;
-        height: 28px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 12px;
-        font-weight: 800;
-    }
-
-    .top-track-rank.gold {
-        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-        color: #000;
-    }
-
-    .top-track-rank.silver {
-        background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
-        color: #000;
-    }
-
-    .top-track-rank.bronze {
-        background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
-        color: #fff;
-    }
-
-    .top-track-rank.default {
-        background: rgba(255, 255, 255, 0.1);
-        color: var(--text-muted);
-    }
-
-    .top-track-info {
-        flex: 1;
-        min-width: 0;
-    }
-
-    .top-track-title {
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--text-primary);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .top-track-artist {
-        font-size: 11px;
-        color: var(--text-muted);
-    }
-
-    .top-track-plays {
-        font-size: 12px;
-        color: var(--text-muted);
-        display: flex;
-        align-items: center;
-        gap: 4px;
-    }
-
-    .top-track-plays i {
-        color: #5865F2;
-        font-size: 10px;
-    }
-
-    /* Responsive */
-    @media (max-width: 768px) {
-        .music-dashboard {
-            padding: 20px;
-        }
-
-        .music-hero {
-            padding: 24px;
-        }
-
-        .music-hero-content {
-            flex-direction: column;
-            gap: 20px;
-            text-align: center;
-        }
-
-        .music-hero-left {
-            flex-direction: column;
-        }
-
-        .music-hero-actions {
-            width: 100%;
-            flex-direction: column;
-        }
-
-        .hero-btn {
-            width: 100%;
-            justify-content: center;
-        }
-
-        .player-card {
-            flex-direction: column;
-        }
-
-        .track-artwork {
-            width: 100%;
-            height: 200px;
-        }
-
-        .quick-actions-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-</style>
-{% endblock %}
-
 {% block content %}
-<div class="music-dashboard">
-    <!-- Hero Section -->
-    <div class="music-hero">
-        <div class="music-hero-content">
-            <div class="music-hero-left">
-                <div class="music-logo">
-                    <i class="fas fa-headphones"></i>
+<div class="lb" id="lb">
+    <section class="lb-hero">
+        <div class="lb-hero-glow"></div>
+        <div class="lb-hero-l">
+            <div class="lb-logo"><img src="{{ url_for('static', filename='images/LionBeatsGGLogo.png') }}" alt=""></div>
+            <div>
+                <h1>LionBeatsGG</h1>
+                <p>The music bot for the PNW Esports Discord. Play songs from YouTube, Spotify and SoundCloud in any voice channel.</p>
+                <div class="lb-pills">
+                    <span class="lb-pill" id="lb-pill-bot"><i></i> Checking bot…</span>
+                    <span class="lb-pill" id="lb-pill-node"><i></i> Music server</span>
+                    <span class="lb-pill quiet" id="lb-pill-up"><i class="fas fa-clock"></i> --</span>
                 </div>
-                <div class="music-hero-info">
-                    <h1>
-                        LionBeatsGG
-                        <span class="status-badge-large online" id="music-bot-status">
-                            <span class="pulse-ring"></span>
-                            <span id="music-status-text">Checking...</span>
-                        </span>
-                    </h1>
-                    <p>High-quality music streaming for your Discord server</p>
-                </div>
-            </div>
-            <div class="music-hero-actions">
-                <button class="hero-btn primary" onclick="refreshMusicData()">
-                    <i class="fas fa-sync-alt"></i> Refresh Status
-                </button>
-                <a href="/music/features#settings" class="hero-btn secondary">
-                    <i class="fas fa-cog"></i> Settings
-                </a>
             </div>
         </div>
-    </div>
+        <div class="lb-hero-r">
+            <button class="lb-btn" id="lb-refresh" type="button"><i class="fas fa-rotate"></i> Refresh</button>
+            {% if has_perm('page.music_features') %}<a class="lb-btn solid" href="/music/features"><i class="fas fa-star"></i> All features</a>{% endif %}
+        </div>
+    </section>
 
-    <!-- Stats Grid -->
-    <div class="music-stats-grid">
-        <div class="music-stat-card purple">
-            <div class="music-stat-icon">
-                <i class="fas fa-server"></i>
-            </div>
-            <div class="music-stat-value" id="stat-guilds">-</div>
-            <div class="music-stat-label">Servers Connected</div>
-        </div>
-        <div class="music-stat-card blue">
-            <div class="music-stat-icon">
-                <i class="fas fa-headphones"></i>
-            </div>
-            <div class="music-stat-value" id="stat-players">-</div>
-            <div class="music-stat-label">Active Players</div>
-        </div>
-        <div class="music-stat-card green">
-            <div class="music-stat-icon">
-                <i class="fas fa-clock"></i>
-            </div>
-            <div class="music-stat-value" id="stat-uptime">-</div>
-            <div class="music-stat-label">Bot Uptime</div>
-        </div>
-        <div class="music-stat-card orange">
-            <div class="music-stat-icon">
-                <i class="fas fa-play-circle"></i>
-            </div>
-            <div class="music-stat-value" id="stat-tracks">-</div>
-            <div class="music-stat-label">Tracks Played Today</div>
-        </div>
-        <div class="music-stat-card pink">
-            <div class="music-stat-icon">
-                <i class="fas fa-users"></i>
-            </div>
-            <div class="music-stat-value" id="stat-listeners">-</div>
-            <div class="music-stat-label">Current Listeners</div>
-        </div>
-    </div>
+    <div id="lb-health"></div>
 
-    <!-- Main Content Grid -->
-    <div class="music-content-grid">
-        <!-- Now Playing Section -->
-        <div class="now-playing-section">
-            <div class="section-header">
-                <h2><i class="fas fa-play-circle"></i> Now Playing</h2>
-                <button class="refresh-btn" onclick="refreshMusicData()">
-                    <i class="fas fa-sync-alt"></i> Refresh
-                </button>
-            </div>
-            <div class="players-container" id="players-container">
-                <div class="empty-state">
-                    <div class="empty-state-icon">
-                        <i class="fas fa-spinner fa-spin"></i>
-                    </div>
-                    <h3>Loading...</h3>
-                    <p>Fetching music bot status</p>
-                </div>
-            </div>
-        </div>
+    <div class="lb-kpis" id="lb-kpis"></div>
 
-        <!-- Right Sidebar -->
-        <div class="music-sidebar">
-            <!-- Quick Actions -->
-            <div class="quick-actions-card">
-                <h3 class="quick-actions-title">
-                    <i class="fas fa-bolt"></i> Quick Actions
-                </h3>
-                <div class="quick-actions-grid">
-                    {% if has_perm('music.player_controls') %}
-                    <button class="quick-action-btn play" onclick="sendMusicCommand('resume')" title="Resume playback">
-                        <i class="fas fa-play"></i>
-                        <span>Resume</span>
-                    </button>
-                    <button class="quick-action-btn pause" onclick="sendMusicCommand('pause')" title="Pause playback">
-                        <i class="fas fa-pause"></i>
-                        <span>Pause</span>
-                    </button>
-                    <button class="quick-action-btn skip" onclick="sendMusicCommand('skip')" title="Skip current track">
-                        <i class="fas fa-forward"></i>
-                        <span>Skip</span>
-                    </button>
-                    <button class="quick-action-btn stop" onclick="sendMusicCommand('stop')" title="Stop playback">
-                        <i class="fas fa-stop"></i>
-                        <span>Stop</span>
-                    </button>
-                    {% else %}
-                    <div style="grid-column: span 4; text-align: center; padding: 10px; color: var(--text-secondary);">
-                        <i class="fas fa-lock"></i> No player control permission
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
+    <h2 class="lb-h2"><i class="fas fa-compact-disc"></i> Now playing</h2>
+    <div id="lb-players"><div class="lb-skel" style="height:190px"></div></div>
 
-            <!-- Top Tracks -->
-            <div class="top-tracks-card">
-                <div class="top-tracks-header">
-                    <h3><i class="fas fa-trophy"></i> Top Tracks</h3>
-                </div>
-                <div class="top-tracks-list" id="top-tracks-list">
-                    <div class="top-track-item">
-                        <div class="top-track-rank gold">1</div>
-                        <div class="top-track-info">
-                            <div class="top-track-title">Loading...</div>
-                            <div class="top-track-artist">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Recent Activity -->
-            <div class="recent-activity-card">
-                <div class="recent-activity-header">
-                    <h3><i class="fas fa-history"></i> Recent Activity</h3>
-                </div>
-                <div class="recent-activity-list" id="recent-activity-list">
-                    <div class="activity-item">
-                        <div class="activity-icon play">
-                            <i class="fas fa-play"></i>
-                        </div>
-                        <div class="activity-content">
-                            <div class="activity-text">Loading activity...</div>
-                            <div class="activity-time">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="lb-grid">
+        <section class="lb-card">
+            <header><div><h3>Top songs</h3><p>Most played, all time</p></div></header>
+            <div class="lb-body" id="lb-top"><div class="lb-skel"></div></div>
+        </section>
+        <section class="lb-card">
+            <header><div><h3>Top DJs</h3><p>Who queues the most songs</p></div></header>
+            <div class="lb-body" id="lb-djs"><div class="lb-skel"></div></div>
+        </section>
+        <section class="lb-card">
+            <header><div><h3>When people listen</h3><p>Songs by hour of the day, all time</p></div></header>
+            <div class="lb-body" id="lb-hours" style="--h:200px"><div class="lb-skel"></div></div>
+        </section>
+        <section class="lb-card span3">
+            <header><div><h3>Songs played per day</h3><p>The last 30 days</p></div></header>
+            <div class="lb-body" id="lb-daily" style="--h:200px"><div class="lb-skel"></div></div>
+        </section>
+        <section class="lb-card span3">
+            <header>
+                <div><h3>Recently played</h3><p>The latest songs, newest first</p></div>
+                {% if has_perm('page.music_features') %}<a class="lb-link" href="/music/features#history">Full history <i class="fas fa-arrow-right"></i></a>{% endif %}
+            </header>
+            <div class="lb-body" id="lb-recent"><div class="lb-skel"></div></div>
+        </section>
     </div>
 </div>
 
+<div class="lb-tip" id="lb-tip" role="tooltip" hidden></div>
+<div class="lb-toast" id="lb-toast" role="status" aria-live="polite"></div>
+
+<style>
+.lb{--card:#131317;--card2:#18181d;--ln:#24242b;--ln2:#2f2f38;--ink:#ededf0;--ink2:#a0a0ab;--ink3:#6b6b76;--grid:#22222a;--base:#3a3a44;
+  --acc:#8b90f5;--acc2:#6f76ef;--s1:#9887ef;max-width:1320px;margin:0 auto;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.lb *{box-sizing:border-box}
+.lb-hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding:26px 26px;border-radius:20px;border:1px solid rgba(111,118,239,.3);
+  background:linear-gradient(135deg,#17172a,#101018 60%,#14121f);margin-bottom:16px}
+.lb-hero-glow{position:absolute;inset:-40% -10% auto auto;width:520px;height:420px;background:radial-gradient(closest-side,rgba(111,118,239,.28),transparent);pointer-events:none}
+.lb-hero-l{position:relative;display:flex;gap:18px;align-items:center;min-width:0}
+.lb-logo{width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#a6abf6,#6f76ef);box-shadow:0 10px 30px rgba(111,118,239,.4);flex-shrink:0;overflow:hidden;color:#fff;font-size:26px}
+.lb-logo img{width:100%;height:100%;object-fit:cover}
+.lb-hero h1{margin:0;font-size:24px;color:#fff;letter-spacing:-.3px}
+.lb-hero p{margin:4px 0 0;color:var(--ink2);font-size:13.5px;max-width:560px}
+.lb-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.lb-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;border:1px solid var(--ln2);font-size:12px;font-weight:600;color:#c4c4cc;background:rgba(255,255,255,.03)}
+.lb-pill i{width:7px;height:7px;border-radius:50%;background:#6b6b76}
+.lb-pill.on i{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+.lb-pill.off{border-color:rgba(239,68,68,.4);color:#fca5a5}.lb-pill.off i{background:#ef4444}
+.lb-pill.quiet i{width:auto;height:auto;background:none;color:var(--ink3);font-size:11px}
+.lb-hero-r{position:relative;display:flex;gap:10px;flex-wrap:wrap}
+.lb-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:10px;border:1px solid var(--ln2);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;text-decoration:none;transition:background .15s,border-color .15s,filter .15s}
+.lb-btn:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
+.lb-btn.solid{background:linear-gradient(135deg,#8b90f5,#6f76ef);border-color:#6f76ef;color:#fff}
+.lb-btn.solid:hover{filter:brightness(1.08)}
+.lb-btn:disabled{opacity:.55;cursor:default}
+.lb-btn:focus-visible,.lb-ctl:focus-visible,.lb-svg:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* health */
+.lb-health{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;border-radius:14px;margin-bottom:16px;border:1px solid;font-size:13.5px;line-height:1.5}
+.lb-health .ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:15px}
+.lb-health b{color:#fff;display:block;font-size:14px;margin-bottom:2px}
+.lb-health .m{color:var(--ink2)}
+.lb-health .m em{font-style:normal;color:var(--ink)}
+.lb-health.ok{border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.06)}.lb-health.ok .ic{background:rgba(34,197,94,.15);color:#4ade80}
+.lb-health.warn{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.07)}.lb-health.warn .ic{background:rgba(245,158,11,.16);color:#fbbf24}
+.lb-health.bad{border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.07)}.lb-health.bad .ic{background:rgba(239,68,68,.16);color:#f87171}
+.lb-health.idle{border-color:var(--ln2);background:var(--card)}.lb-health.idle .ic{background:rgba(255,255,255,.05);color:var(--ink2)}
+/* kpis */
+.lb-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:8px}
+.lb-kpi{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:13px;min-width:0}
+.lb-kpi .i{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:rgba(111,118,239,.13);color:#b3b7f8;flex-shrink:0}
+.lb-kpi .k{color:var(--ink2);font-size:12px;font-weight:600}
+.lb-kpi .v{color:#fff;font-size:22px;font-weight:700;letter-spacing:-.3px;line-height:1.2}
+.lb-h2{display:flex;align-items:center;gap:10px;margin:24px 2px 12px;font-size:15px;font-weight:700;color:#fff}
+.lb-h2 i{color:#b3b7f8}
+/* player */
+.lb-players{display:grid;gap:14px}
+.lb-player{position:relative;overflow:hidden;border-radius:18px;border:1px solid var(--ln2);background:var(--card)}
+.lb-player-bg{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(40px) saturate(1.3);opacity:.32;transform:scale(1.1)}
+.lb-player-bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(13,13,18,.55),rgba(13,13,18,.92) 60%)}
+.lb-player-in{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(260px,330px);gap:22px;padding:20px}
+.lb-art{width:150px;height:150px;border-radius:14px;background:#1d1d24 center/cover no-repeat;box-shadow:0 16px 40px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;color:#3f3f4a;font-size:40px;flex-shrink:0}
+.lb-np{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.lb-np .where{display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--ink2);font-size:12px;font-weight:600}
+.lb-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);font-size:11.5px;color:#d4d4dc}
+.lb-chip.live{color:#86efac;border-color:rgba(34,197,94,.3)}
+.lb-chip.paused{color:#fcd34d;border-color:rgba(245,158,11,.35)}
+.lb-np h3{margin:6px 0 0;font-size:21px;color:#fff;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.lb-np h3 a{color:inherit;text-decoration:none}.lb-np h3 a:hover{text-decoration:underline}
+.lb-np .by{color:var(--ink2);font-size:14px}
+.lb-np .req{color:var(--ink3);font-size:12.5px;margin-top:2px}
+.lb-prog{margin-top:12px}
+.lb-bar{height:6px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.lb-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#a6abf6,#6f76ef)}
+.lb-times{display:flex;justify-content:space-between;color:var(--ink3);font-size:11.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+.lb-ctls{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.lb-ctl{width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;font-size:14px;transition:background .15s,transform .1s}
+.lb-ctl:hover{background:rgba(255,255,255,.12)}
+.lb-ctl:active{transform:scale(.95)}
+.lb-ctl.big{width:48px;height:48px;border-radius:50%;background:#fff;color:#111;font-size:16px;border:0}
+.lb-ctl.big:hover{background:#e9e9f2}
+.lb-ctl.red:hover{background:rgba(239,68,68,.25);border-color:rgba(239,68,68,.5)}
+.lb-ctl:disabled{opacity:.45;cursor:default}
+.lb-vol{display:flex;align-items:center;gap:8px;margin-left:6px;color:var(--ink2);font-size:12px}
+.lb-vol input{width:110px;accent-color:#8b90f5}
+.lb-vol b{color:var(--ink);min-width:34px;font-variant-numeric:tabular-nums}
+.lb-queue{background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:12px;min-width:0;display:flex;flex-direction:column}
+.lb-queue h4{margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--ink2);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.lb-queue ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:190px;overflow:auto}
+.lb-queue li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 6px;border-radius:8px;font-size:12.5px}
+.lb-queue li:hover{background:rgba(255,255,255,.04)}
+.lb-queue li .n{color:var(--ink3);font-size:11px;text-align:right}
+.lb-queue li .t{min-width:0}
+.lb-queue li .t div{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-queue li .t small{color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.lb-queue li .d{color:var(--ink3);font-size:11.5px;font-variant-numeric:tabular-nums}
+.lb-queue .qe{color:var(--ink3);font-size:12.5px;padding:18px 6px;text-align:center}
+.lb-qtools{display:flex;gap:6px}
+.lb-qtools button{border:0;background:rgba(255,255,255,.06);color:var(--ink2);font:inherit;font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:7px;cursor:pointer;text-transform:none;letter-spacing:0}
+.lb-qtools button:hover{background:rgba(255,255,255,.12);color:#fff}
+.lb-idle{display:flex;gap:18px;align-items:center;padding:26px;border-radius:18px;border:1px dashed var(--ln2);background:var(--card)}
+.lb-idle .ic{width:56px;height:56px;border-radius:16px;background:rgba(111,118,239,.12);display:flex;align-items:center;justify-content:center;color:#b3b7f8;font-size:22px;flex-shrink:0}
+.lb-idle h3{margin:0;color:#fff;font-size:16px}
+.lb-idle p{margin:4px 0 0;color:var(--ink2);font-size:13.5px;line-height:1.55}
+.lb-idle code{background:rgba(255,255,255,.07);border-radius:6px;padding:1px 6px;color:#d4d4dc;font-size:12.5px}
+/* cards */
+.lb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}
+.lb-card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:16px 18px;min-width:0}
+.lb-card.span2{grid-column:span 2}.lb-card.span3{grid-column:1/-1}
+.lb-card>header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.lb-card h3{margin:0;font-size:14.5px;color:#fff}
+.lb-card header p{margin:3px 0 0;color:var(--ink2);font-size:12.5px}
+.lb-link{color:#b3b7f8;font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.lb-link:hover{text-decoration:underline}
+.lb-body{min-height:var(--h,auto);position:relative}
+.lb-skel{height:140px;border-radius:12px;background:linear-gradient(90deg,#131317,#1a1a20,#131317);background-size:200% 100%;animation:lbsh 1.4s infinite}
+@keyframes lbsh{to{background-position:-200% 0}}
+.lb-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:var(--h,120px);color:var(--ink3);font-size:13px;text-align:center;padding:10px}
+.lb-empty i{font-size:22px;color:#3a3a44}
+/* ranked list */
+.lb-rank{display:grid;gap:4px;grid-template-columns:22px fit-content(60%) minmax(0,1fr)}
+.lb-rank>div{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;gap:10px;padding:5px 4px;border-radius:8px;font-size:13px}
+.lb-rank>div:hover{background:rgba(255,255,255,.035)}
+.lb-rank .r{color:var(--ink3);font-size:12px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.lb-rank .nm{min-width:0}
+.lb-rank .nm div{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-rank .nm small{display:block;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px}
+.lb-rank .tr{display:flex;align-items:center;gap:8px;min-width:0}
+.lb-rank .bar{height:8px;border-radius:0 4px 4px 0;background:var(--s1);flex-shrink:0}
+.lb-rank .val{color:var(--ink);font-weight:600;font-size:12.5px;white-space:nowrap}
+/* recent */
+.lb-recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.lb-rp{display:flex;gap:12px;align-items:center;padding:8px;border-radius:12px;border:1px solid var(--ln);background:var(--card2);min-width:0;text-decoration:none;color:inherit;transition:border-color .15s,background .15s}
+.lb-rp:hover{border-color:var(--ln2);background:#1b1b21}
+.lb-rp .th{width:52px;height:52px;border-radius:9px;background:#22222a center/cover no-repeat;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#45454f}
+.lb-rp .t{min-width:0;flex:1}
+.lb-rp .t div{color:var(--ink);font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-rp .t small{display:block;color:var(--ink3);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.lb-src{font-size:15px;flex-shrink:0;width:20px;text-align:center}
+.lb-src.yt{color:#ff4e45}.lb-src.sp{color:#1ed760}.lb-src.sc{color:#ff7700}.lb-src.ot{color:var(--ink3)}
+/* charts */
+.lb-svg{display:block;width:100%;overflow:visible}
+.lb-svg text{font-family:inherit;font-size:11px;fill:var(--ink2);font-variant-numeric:tabular-nums}
+.lb-svg .lbl{fill:var(--ink);font-weight:600}
+.lb-tip{position:fixed;z-index:3000;pointer-events:none;min-width:120px;background:#1c1c23;border:1px solid #2f2f38;border-radius:10px;padding:8px 11px;box-shadow:0 12px 30px rgba(0,0,0,.5);font-family:Inter,system-ui,sans-serif}
+.lb-tip .h{color:#a0a0ab;font-size:11.5px;font-weight:600;margin-bottom:4px}
+.lb-tip .r{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.lb-tip .r i{width:12px;height:2px;border-radius:2px;background:#9887ef}
+.lb-tip .r b{color:#fff}.lb-tip .r span{color:#a0a0ab}
+.lb-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:3001;padding:10px 16px;border-radius:12px;background:#1f1f27;border:1px solid #33333d;color:#fff;font-size:13.5px;box-shadow:0 14px 34px rgba(0,0,0,.5);transition:opacity .2s,transform .2s;pointer-events:none}
+.lb-toast.on{opacity:1;transform:translateX(-50%)}
+.lb-toast.err{border-color:rgba(239,68,68,.5)}
+@media (max-width:1100px){
+  .lb-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .lb-player-in{grid-template-columns:auto minmax(0,1fr)}
+  .lb-queue{grid-column:1/-1}
+  .lb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lb-card.span2{grid-column:1/-1}
+}
+@media (max-width:720px){
+  .lb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lb-player-in{grid-template-columns:1fr}
+  .lb-art{width:100%;height:auto;aspect-ratio:16/9}
+  .lb-grid{grid-template-columns:1fr}
+  .lb-card.span2,.lb-card.span3{grid-column:auto}
+  .lb-recent{grid-template-columns:1fr}
+  .lb-hero{padding:20px}
+}
+@media (prefers-reduced-motion:reduce){.lb-skel{animation:none}.lb-toast{transition:none}}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>window.__LB_CAN = { controls: {{ has_perm('music.player_controls')|tojson }} };</script>
+{% raw %}
 <script>
-    let refreshInterval;
-    let isRefreshing = false;
+(function () {
+  'use strict';
+  const S1 = '#9887ef';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = n => (n == null || isNaN(n)) ? '--' : Number(n).toLocaleString();
+  const CAN = window.__LB_CAN || {};
+  let STATUS = null, STATS = null, busy = false;
 
-    function formatDuration(ms) {
-        const seconds = Math.floor((ms / 1000) % 60);
-        const minutes = Math.floor((ms / (1000 * 60)) % 60);
-        const hours = Math.floor(ms / (1000 * 60 * 60));
-        
-        if (hours > 0) {
-            return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-        }
-        return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  function dur(ms) {
+    if (!ms || ms < 0 || ms > 864e5 * 2) return ms > 864e5 * 2 ? 'Live' : '0:00';
+    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+  }
+  function uptime(sec) {
+    if (!sec) return '--';
+    const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm';
+  }
+  function ago(iso) {
+    const t = Date.parse(iso); if (!t) return '';
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    if (s < 86400) return Math.round(s / 3600) + ' hr ago';
+    if (s < 86400 * 30) return Math.round(s / 86400) + ' day' + (Math.round(s / 86400) === 1 ? '' : 's') + ' ago';
+    return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function src(uri) {
+    const u = String(uri || '');
+    if (/youtube\.com|youtu\.be/.test(u)) return ['yt', 'fa-brands fa-youtube', 'YouTube'];
+    if (/spotify\.com/.test(u)) return ['sp', 'fa-brands fa-spotify', 'Spotify'];
+    if (/soundcloud\.com/.test(u)) return ['sc', 'fa-brands fa-soundcloud', 'SoundCloud'];
+    return ['ot', 'fas fa-music', 'Other'];
+  }
+  function thumb(item) {
+    if (item.artworkUrl) return item.artworkUrl;
+    const m = String(item.uri || '').match(/(?:v=|youtu\.be\/)([\w-]{11})/);
+    return m ? 'https://i.ytimg.com/vi/' + m[1] + '/mqdefault.jpg' : '';
+  }
+  const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
+
+  // ---------- toast + tooltip ----------
+  let toastT = null;
+  function toast(msg, err) {
+    const t = $('#lb-toast'); t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
+  }
+  const tip = $('#lb-tip');
+  function showTip(x, y, head, value, name) {
+    tip.textContent = '';
+    const h = document.createElement('div'); h.className = 'h'; h.textContent = head; tip.appendChild(h);
+    const r = document.createElement('div'); r.className = 'r';
+    r.appendChild(document.createElement('i'));
+    const b = document.createElement('b'); b.textContent = value; r.appendChild(b);
+    const s = document.createElement('span'); s.textContent = name; r.appendChild(s);
+    tip.appendChild(r); tip.hidden = false;
+    const w = tip.offsetWidth, hh = tip.offsetHeight;
+    let left = x + 14, top = y - hh - 12;
+    if (left + w > window.innerWidth - 8) left = x - w - 14;
+    if (top < 8) top = y + 16;
+    tip.style.left = Math.max(8, left) + 'px'; tip.style.top = top + 'px';
+  }
+  const hideTip = () => { tip.hidden = true; };
+
+  // ---------- column chart ----------
+  function niceMax(v) { if (v <= 4) return Math.max(1, Math.ceil(v)); const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+  function svgAdd(p, tag, attrs, text) { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; p.appendChild(e); return e; }
+  const rtop = (x, y, w, h, r) => { r = Math.min(r, w / 2, h); return 'M' + x + ',' + (y + h) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z'; };
+  function columns(host, items, unit, emptyText) {
+    if (!items.some(i => i.v > 0)) { host.innerHTML = '<div class="lb-empty"><i class="fas fa-chart-simple"></i>' + esc(emptyText) + '</div>'; return; }
+    host.innerHTML = '';
+    const W = Math.max(240, host.clientWidth), H = parseInt(getComputedStyle(host).getPropertyValue('--h')) || 200;
+    const L = 30, R = 6, T = 14, B = 22, pw = W - L - R, ph = H - T - B;
+    const max = niceMax(Math.max.apply(null, items.map(i => i.v)));
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W); svg.setAttribute('height', H);
+    svg.setAttribute('class', 'lb-svg'); svg.setAttribute('role', 'img'); svg.setAttribute('tabindex', '0');
+    svg.setAttribute('aria-label', items.map(i => i.long + ': ' + i.v).join(', '));
+    const step = max <= 4 ? 1 : max / 4;
+    for (let v = 0; v <= max + 1e-9; v += step) {
+      const y = T + ph - v / max * ph;
+      svgAdd(svg, 'line', { x1: L, x2: W - R, y1: y, y2: y, stroke: v === 0 ? 'var(--base)' : 'var(--grid)', 'shape-rendering': 'crispEdges' });
+      svgAdd(svg, 'text', { x: L - 7, y: y + 4, 'text-anchor': 'end' }, fmt(Math.round(v)));
     }
-
-    function formatUptime(seconds) {
-        const days = Math.floor(seconds / 86400);
-        const hours = Math.floor((seconds % 86400) / 3600);
-        const minutes = Math.floor((seconds % 3600) / 60);
-        
-        if (days > 0) {
-            return `${days}d ${hours}h`;
-        }
-        if (hours > 0) {
-            return `${hours}h ${minutes}m`;
-        }
-        return `${minutes}m`;
-    }
-
-    async function refreshMusicData() {
-        if (isRefreshing) return;
-        isRefreshing = true;
-        
-        const refreshBtn = document.querySelector('.refresh-btn');
-        if (refreshBtn) refreshBtn.classList.add('spinning');
-        
-        try {
-            const response = await fetch('/api/music/status');
-            const data = await response.json();
-            
-            if (data.error) {
-                showOfflineState(data.error);
-                return;
-            }
-            
-            updateStatus(data);
-            renderPlayers(data.players || []);
-            loadTopTracks();
-            loadRecentActivity();
-        } catch (error) {
-            console.error('Failed to fetch music status:', error);
-            showOfflineState('Unable to connect to music bot');
-        } finally {
-            isRefreshing = false;
-            if (refreshBtn) refreshBtn.classList.remove('spinning');
-        }
-    }
-
-    function updateStatus(data) {
-        const statusBadge = document.getElementById('music-bot-status');
-        const statusText = document.getElementById('music-status-text');
-        
-        if (data.status === 'online') {
-            statusBadge.className = 'status-badge-large online';
-            statusText.textContent = 'Online';
-        } else {
-            statusBadge.className = 'status-badge-large offline';
-            statusText.textContent = 'Offline';
-        }
-        
-        document.getElementById('stat-guilds').textContent = data.guilds || 0;
-        document.getElementById('stat-players').textContent = data.activePlayers || 0;
-        document.getElementById('stat-uptime').textContent = data.uptime ? formatUptime(data.uptime) : '-';
-        document.getElementById('stat-tracks').textContent = data.tracksToday || 0;
-        document.getElementById('stat-listeners').textContent = data.totalListeners || 0;
-    }
-
-    function showOfflineState(message) {
-        const statusBadge = document.getElementById('music-bot-status');
-        const statusText = document.getElementById('music-status-text');
-        
-        statusBadge.className = 'status-badge-large offline';
-        statusText.textContent = 'Offline';
-        
-        document.getElementById('stat-guilds').textContent = '-';
-        document.getElementById('stat-players').textContent = '-';
-        document.getElementById('stat-uptime').textContent = '-';
-        document.getElementById('stat-tracks').textContent = '-';
-        document.getElementById('stat-listeners').textContent = '-';
-        
-        const container = document.getElementById('players-container');
-        container.innerHTML = `
-            <div class="empty-state">
-                <div class="empty-state-icon">
-                    <i class="fas fa-exclamation-circle"></i>
-                </div>
-                <h3>Music Bot Offline</h3>
-                <p>${message}</p>
-            </div>
-        `;
-    }
-
-    function renderPlayers(players) {
-        const container = document.getElementById('players-container');
-        
-        if (players.length === 0) {
-            container.innerHTML = `
-                <div class="empty-state">
-                    <div class="empty-state-icon">
-                        <i class="fas fa-music"></i>
-                    </div>
-                    <h3>No Active Players</h3>
-                    <p>No music is currently playing in any server</p>
-                </div>
-            `;
-            return;
-        }
-        
-        container.innerHTML = players.map(player => {
-            const track = player.currentTrack;
-            const progress = track ? (player.position / track.duration) * 100 : 0;
-            const isPaused = player.paused;
-            
-            let queueHtml = '';
-            if (player.queue && player.queue.length > 0) {
-                queueHtml = `
-                    <div class="queue-preview">
-                        <div class="queue-preview-header">
-                            <h4><i class="fas fa-list"></i> Up Next</h4>
-                            <span class="queue-badge">${player.queueLength} tracks</span>
-                        </div>
-                        <div class="queue-list">
-                            ${player.queue.slice(0, 3).map((q, i) => `
-                                <div class="queue-track">
-                                    <div class="queue-track-num">${i + 1}</div>
-                                    <div class="queue-track-info">
-                                        <div class="queue-track-title">${q.title}</div>
-                                        <div class="queue-track-artist">${q.author || 'Unknown'}</div>
-                                    </div>
-                                    <div class="queue-track-duration">${formatDuration(q.duration)}</div>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                `;
-            }
-            
-            if (!track) {
-                return `
-                    <div class="player-card">
-                        <div class="track-artwork">
-                            <div class="no-artwork"><i class="fas fa-music"></i></div>
-                        </div>
-                        <div class="track-info">
-                            <div class="track-server"><i class="fas fa-server"></i> ${player.guildName}</div>
-                            <div class="track-title">No track playing</div>
-                            <div class="track-artist">Waiting for music...</div>
-                            <div class="track-meta">
-                                <div class="track-meta-item">
-                                    <i class="fas fa-headphones"></i> ${player.voiceChannel || 'Unknown'}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }
-            
-            return `
-                <div class="player-card">
-                    <div class="track-artwork">
-                        ${track.artworkUrl ? 
-                            `<img src="${track.artworkUrl}" alt="Artwork" onerror="this.parentElement.innerHTML='<div class=\\'no-artwork\\'><i class=\\'fas fa-music\\'></i></div>'">` :
-                            `<div class="no-artwork"><i class="fas fa-music"></i></div>`
-                        }
-                        <div class="playing-indicator ${isPaused ? 'paused' : ''}">
-                            <div class="bar"></div>
-                            <div class="bar"></div>
-                            <div class="bar"></div>
-                            <div class="bar"></div>
-                        </div>
-                    </div>
-                    <div class="track-info">
-                        <div class="track-server"><i class="fas fa-server"></i> ${player.guildName}</div>
-                        <div class="track-title">${track.title}</div>
-                        <div class="track-artist">${track.author}</div>
-                        <div class="track-meta">
-                            <div class="track-meta-item ${isPaused ? 'paused' : 'playing'}">
-                                <i class="fas ${isPaused ? 'fa-pause' : 'fa-play'}"></i> ${isPaused ? 'Paused' : 'Playing'}
-                            </div>
-                            <div class="track-meta-item">
-                                <i class="fas fa-headphones"></i> ${player.voiceChannel || 'Unknown'}
-                            </div>
-                            ${track.requester ? `
-                                <div class="track-meta-item">
-                                    <i class="fas fa-user"></i> ${track.requester.username}
-                                </div>
-                            ` : ''}
-                        </div>
-                        <div class="progress-section">
-                            <div class="progress-bar-wrapper">
-                                <div class="progress-bar-fill" style="width: ${progress}%"></div>
-                            </div>
-                            <div class="progress-times">
-                                <span>${formatDuration(player.position)}</span>
-                                <span>${formatDuration(track.duration)}</span>
-                            </div>
-                        </div>
-                        ${queueHtml}
-                    </div>
-                </div>
-            `;
-        }).join('');
-    }
-
-    async function loadTopTracks() {
-        try {
-            const response = await fetch('/api/music/top-tracks');
-            const data = await response.json();
-            
-            const container = document.getElementById('top-tracks-list');
-            if (!data.tracks || data.tracks.length === 0) {
-                container.innerHTML = `
-                    <div style="padding: 20px; text-align: center; color: var(--text-muted);">
-                        No tracks played yet
-                    </div>
-                `;
-                return;
-            }
-            
-            container.innerHTML = data.tracks.slice(0, 5).map((track, i) => {
-                const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'default';
-                return `
-                    <div class="top-track-item">
-                        <div class="top-track-rank ${rankClass}">${i + 1}</div>
-                        <div class="top-track-info">
-                            <div class="top-track-title">${track.title}</div>
-                            <div class="top-track-artist">${track.artist || 'Unknown'}</div>
-                        </div>
-                        <div class="top-track-plays">
-                            <i class="fas fa-play"></i> ${track.plays}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        } catch (error) {
-            console.log('Failed to load top tracks');
-        }
-    }
-
-    async function loadRecentActivity() {
-        try {
-            const response = await fetch('/api/music/recent-activity');
-            const data = await response.json();
-            
-            const container = document.getElementById('recent-activity-list');
-            if (!data.activities || data.activities.length === 0) {
-                container.innerHTML = `
-                    <div style="padding: 20px; text-align: center; color: var(--text-muted);">
-                        No recent activity
-                    </div>
-                `;
-                return;
-            }
-            
-            container.innerHTML = data.activities.slice(0, 10).map(activity => {
-                const iconMap = {
-                    'play': 'fa-play',
-                    'queue': 'fa-list',
-                    'skip': 'fa-forward',
-                    'stop': 'fa-stop'
-                };
-                return `
-                    <div class="activity-item">
-                        <div class="activity-icon ${activity.type}">
-                            <i class="fas ${iconMap[activity.type] || 'fa-music'}"></i>
-                        </div>
-                        <div class="activity-content">
-                            <div class="activity-text"><strong>${activity.user}</strong> ${activity.action}</div>
-                            <div class="activity-time">${activity.time}</div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        } catch (error) {
-            console.log('Failed to load recent activity');
-        }
-    }
-
-    async function sendMusicCommand(command) {
-        try {
-            const response = await fetch(`/api/music/command/${command}`, { method: 'POST' });
-            const data = await response.json();
-            
-            if (data.success) {
-                showToast(`Command '${command}' sent successfully`, 'success');
-                setTimeout(refreshMusicData, 1000);
-            } else {
-                showToast(data.error || 'Failed to send command', 'error');
-            }
-        } catch (error) {
-            showToast('Failed to send command', 'error');
-        }
-    }
-
-    // Initial load
-    document.addEventListener('DOMContentLoaded', () => {
-        refreshMusicData();
-        // Auto-refresh every 5 seconds
-        refreshInterval = setInterval(refreshMusicData, 5000);
+    const slot = pw / items.length, bw = Math.max(2, Math.min(24, slot * 0.62));
+    const every = Math.max(1, Math.ceil(items.length / Math.max(2, Math.floor(pw / 56))));
+    const hover = svgAdd(svg, 'rect', { x: 0, y: T, width: slot, height: ph, fill: 'rgba(255,255,255,.04)', rx: 4, visibility: 'hidden' });
+    let peak = 0; items.forEach((it, i) => { if (it.v > items[peak].v) peak = i; });
+    items.forEach((it, i) => {
+      const cx = L + slot * i + slot / 2;
+      if (it.v > 0) { const h = it.v / max * ph; svgAdd(svg, 'path', { d: rtop(cx - bw / 2, T + ph - h, bw, h, 4), fill: S1 }); }
+      if (i % every === 0) svgAdd(svg, 'text', { x: cx, y: H - 5, 'text-anchor': 'middle' }, it.short);
+      if (i === peak) svgAdd(svg, 'text', { x: cx, y: T + ph - it.v / max * ph - 5, 'text-anchor': 'middle', class: 'lbl' }, fmt(it.v));
     });
+    host.appendChild(svg);
+    let cur = -1;
+    const show = (i, x, y) => {
+      cur = i; hover.setAttribute('x', L + slot * i); hover.setAttribute('visibility', 'visible');
+      const r = svg.getBoundingClientRect();
+      showTip(x != null ? x : r.left + (L + slot * i + slot / 2) * r.width / W, y != null ? y : r.top + T, items[i].long, fmt(items[i].v), unit);
+    };
+    const off = () => { hover.setAttribute('visibility', 'hidden'); hideTip(); };
+    svg.addEventListener('pointermove', e => { const r = svg.getBoundingClientRect(); const i = Math.floor(((e.clientX - r.left) * W / r.width - L) / slot); if (i < 0 || i >= items.length) return off(); show(i, e.clientX, e.clientY); });
+    svg.addEventListener('pointerleave', off); svg.addEventListener('blur', off);
+    svg.addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); show(Math.max(0, Math.min(items.length - 1, (cur < 0 ? items.length : cur) + (e.key === 'ArrowRight' ? 1 : -1)))); });
+  }
 
-    // Clean up on page unload
-    window.addEventListener('beforeunload', () => {
-        if (refreshInterval) {
-            clearInterval(refreshInterval);
-        }
+  // ---------- hero, health, kpis ----------
+  function renderTop() {
+    const st = STATUS, online = st && st.status === 'online';
+    const bot = $('#lb-pill-bot'), node = $('#lb-pill-node'), up = $('#lb-pill-up');
+    bot.className = 'lb-pill ' + (online ? 'on' : 'off');
+    bot.innerHTML = '<i></i> ' + (online ? 'Bot online' : 'Bot offline');
+    const nodes = online && Array.isArray(st.lavalink) ? st.lavalink : [];
+    const nodeOk = nodes.some(n => n.connected);
+    node.className = 'lb-pill ' + (!online ? '' : nodeOk ? 'on' : 'off');
+    node.innerHTML = '<i></i> ' + (!online ? 'Music server unknown' : nodeOk ? 'Music server connected' : 'Music server down');
+    up.innerHTML = '<i class="fas fa-clock"></i> ' + (online ? 'Up ' + uptime(st.uptime) : 'Not running');
+
+    // Health banner
+    const hb = $('#lb-health');
+    let cls, icon, title, msg;
+    const h = (online && st.health) || {};
+    const lastErr = h.lastError, lastOk = h.lastOk;
+    const errNewer = lastErr && (!lastOk || Date.parse(lastErr.at) > Date.parse(lastOk.at));
+    if (!online) {
+      cls = 'bad'; icon = 'fa-plug-circle-xmark'; title = 'LionBeatsGG is offline';
+      msg = esc((st && st.error) || 'The music bot isn\'t running.') + ' It starts with the other LionByteGG services on this PC.';
+    } else if (!nodeOk) {
+      cls = 'bad'; icon = 'fa-server'; title = 'The music server (Lavalink) isn\'t connected';
+      msg = 'The bot is online but can\'t play anything until Lavalink is running again.';
+    } else if (errNewer && Date.now() - Date.parse(lastErr.at) < 864e5) {
+      cls = 'warn'; icon = 'fa-triangle-exclamation'; title = 'Songs are failing to play';
+      msg = esc(lastErr.reason || 'A song could not be loaded.') + ' Last failure: <em>' + esc(lastErr.title || 'a song') + '</em>, ' + esc(ago(lastErr.at)) + '.' +
+        (h.errorsLastHour ? ' ' + fmt(h.errorsLastHour) + ' failure' + (h.errorsLastHour === 1 ? '' : 's') + ' in the last hour.' : '');
+    } else if (lastOk) {
+      cls = 'ok'; icon = 'fa-circle-check'; title = 'Music is working';
+      msg = 'Last song that played fine: <em>' + esc(lastOk.title || 'a song') + '</em>, ' + esc(ago(lastOk.at)) + '.';
+    } else {
+      cls = 'idle'; icon = 'fa-circle-info'; title = 'Ready to play';
+      msg = 'No songs have been played since the bot last started, so there\'s nothing to report yet.';
+    }
+    hb.innerHTML = '<div class="lb-health ' + cls + '"><div class="ic"><i class="fas ' + icon + '"></i></div><div><b>' + title + '</b><div class="m">' + msg + '</div></div></div>';
+
+    // KPIs
+    const players = online ? (st.players || []) : [];
+    const listening = players.filter(p => p.playing && !p.paused).length;
+    const today = new Date().toISOString().slice(0, 10);
+    const daily = (STATS && STATS.dailyActivity) || {};
+    $('#lb-kpis').innerHTML = [
+      ['fa-play', 'Playing now', online ? fmt(listening) : '--'],
+      ['fa-list-ol', 'Songs in queues', online ? fmt(players.reduce((a, p) => a + (p.queueLength || 0), 0)) : '--'],
+      ['fa-calendar-day', 'Songs today', STATS ? fmt(daily[today] || 0) : '--'],
+      ['fa-chart-line', 'Songs all time', STATS ? fmt(STATS.totalPlays || 0) : '--'],
+      ['fa-server', 'Discord servers', online ? fmt(st.guilds) : '--'],
+    ].map(k => '<div class="lb-kpi"><div class="i"><i class="fas ' + k[0] + '"></i></div><div><div class="k">' + k[1] + '</div><div class="v">' + k[2] + '</div></div></div>').join('');
+  }
+
+  // ---------- players ----------
+  function renderPlayers() {
+    const host = $('#lb-players');
+    const st = STATUS, online = st && st.status === 'online';
+    const players = online ? (st.players || []) : [];
+    if (!players.length) {
+      host.innerHTML = '<div class="lb-idle"><div class="ic"><i class="fas fa-headphones"></i></div><div><h3>' + (online ? 'Nothing is playing right now' : 'The music bot is offline') +
+        '</h3><p>' + (online ? 'Join a voice channel in Discord and use <code>/play</code> with a song name, a YouTube link or a Spotify link. It shows up here as soon as it starts.' : 'Once LionBeatsGG is running again, whatever it plays will show up here.') + '</p></div></div>';
+      return;
+    }
+    host.innerHTML = '<div class="lb-players">' + players.map(p => {
+      const t = p.currentTrack, art = t ? safeUrl(thumb(t)) : '';
+      const s = t ? src(t.uri) : null;
+      const pct = t && t.duration ? Math.min(100, (p.position || 0) / t.duration * 100) : 0;
+      const ctl = CAN.controls;
+      return '<div class="lb-player" data-g="' + esc(p.guildId) + '">' +
+        (art ? '<div class="lb-player-bg" style="background-image:url(\'' + esc(art) + '\')"></div>' : '') +
+        '<div class="lb-player-in"><div class="lb-art" style="' + (art ? 'background-image:url(\'' + esc(art) + '\')' : '') + '">' + (art ? '' : '<i class="fas fa-music"></i>') + '</div>' +
+        '<div class="lb-np"><div class="where">' +
+          '<span class="lb-chip ' + (p.paused ? 'paused' : p.playing ? 'live' : '') + '"><i class="fas ' + (p.paused ? 'fa-pause' : p.playing ? 'fa-volume-high' : 'fa-stop') + '"></i>' + (p.paused ? 'Paused' : p.playing ? 'Playing' : 'Stopped') + '</span>' +
+          (p.voiceChannel ? '<span class="lb-chip"><i class="fas fa-headset"></i>' + esc(p.voiceChannel) + '</span>' : '') +
+          '<span class="lb-chip"><i class="fas fa-server"></i>' + esc(p.guildName) + '</span>' +
+          (s ? '<span class="lb-chip"><i class="' + s[1] + '"></i>' + s[2] + '</span>' : '') + '</div>' +
+          (t ? '<h3>' + (safeUrl(t.uri) ? '<a href="' + esc(t.uri) + '" target="_blank" rel="noopener noreferrer">' + esc(t.title) + '</a>' : esc(t.title)) + '</h3><div class="by">' + esc(t.author || '') + '</div>' +
+            (t.requester ? '<div class="req"><i class="fas fa-user"></i> Added by ' + esc(t.requester.username || 'someone') + '</div>' : '') +
+            '<div class="lb-prog"><div class="lb-bar"><span data-prog style="width:' + pct + '%"></span></div><div class="lb-times"><span data-pos>' + dur(p.position) + '</span><span>' + dur(t.duration) + '</span></div></div>'
+            : '<h3>Nothing playing</h3><div class="by">The queue is empty.</div>') +
+          (ctl ? '<div class="lb-ctls">' +
+            '<button class="lb-ctl big" data-act="' + (p.paused ? 'resume' : 'pause') + '" title="' + (p.paused ? 'Resume' : 'Pause') + '" aria-label="' + (p.paused ? 'Resume' : 'Pause') + '"' + (t ? '' : ' disabled') + '><i class="fas ' + (p.paused ? 'fa-play' : 'fa-pause') + '"></i></button>' +
+            '<button class="lb-ctl" data-act="skip" title="Skip" aria-label="Skip"' + (t ? '' : ' disabled') + '><i class="fas fa-forward-step"></i></button>' +
+            '<button class="lb-ctl red" data-act="stop" title="Stop and clear the queue" aria-label="Stop and clear the queue"><i class="fas fa-stop"></i></button>' +
+            '<label class="lb-vol"><i class="fas fa-volume-low"></i><input type="range" min="0" max="200" step="5" value="' + (p.volume || 0) + '" aria-label="Volume"><b>' + (p.volume || 0) + '%</b></label>' +
+            '</div>' : '') +
+        '</div>' +
+        '<div class="lb-queue"><h4><span>Up next · ' + fmt(p.queueLength || 0) + '</span>' +
+          (ctl && p.queueLength ? '<span class="lb-qtools"><button type="button" data-act="shuffle"><i class="fas fa-shuffle"></i> Shuffle</button><button type="button" data-act="clear">Clear</button></span>' : '') + '</h4>' +
+          ((p.queue || []).length ? '<ol>' + p.queue.map((q, i) => '<li><span class="n">' + (i + 1) + '</span><span class="t"><div title="' + esc(q.title) + '">' + esc(q.title) + '</div><small>' + esc(q.author || '') + '</small></span><span class="d">' + dur(q.duration) + '</span></li>').join('') +
+            (p.queueLength > p.queue.length ? '<li><span></span><span class="t"><small>+ ' + fmt(p.queueLength - p.queue.length) + ' more</small></span><span></span></li>' : '') + '</ol>'
+            : '<div class="qe">Nothing queued. Songs added with <b>/play</b> line up here.</div>') +
+        '</div></div></div>';
+    }).join('') + '</div>';
+
+    $$('.lb-player', host).forEach(card => {
+      const g = card.dataset.g;
+      $$('[data-act]', card).forEach(b => b.addEventListener('click', () => act(g, b.dataset.act, b)));
+      const r = $('input[type=range]', card);
+      if (r) {
+        r.addEventListener('input', () => { $('.lb-vol b', card).textContent = r.value + '%'; });
+        r.addEventListener('change', () => act(g, 'volume', r, { volume: +r.value }));
+      }
     });
+  }
+
+  function tick() {
+    if (!STATUS || STATUS.status !== 'online') return;
+    $$('.lb-player').forEach(card => {
+      const p = (STATUS.players || []).find(x => String(x.guildId) === card.dataset.g);
+      if (!p || !p.currentTrack || !p.playing || p.paused) return;
+      p.position = Math.min(p.currentTrack.duration || Infinity, (p.position || 0) + 1000);
+      const pr = $('[data-prog]', card), ps = $('[data-pos]', card);
+      if (pr && p.currentTrack.duration) pr.style.width = Math.min(100, p.position / p.currentTrack.duration * 100) + '%';
+      if (ps) ps.textContent = dur(p.position);
+    });
+  }
+
+  const ACT_WORDS = { pause: 'Paused', resume: 'Playing again', skip: 'Skipped', stop: 'Stopped and cleared the queue', shuffle: 'Queue shuffled', clear: 'Queue cleared', volume: 'Volume set' };
+  async function act(guildId, action, el, body) {
+    if (action === 'stop' && !confirm('Stop the music and clear the whole queue?')) return;
+    if (action === 'clear' && !confirm('Clear every song waiting in the queue?')) return;
+    if (el) el.disabled = true;
+    try {
+      const r = await fetch('/api/music/player/' + encodeURIComponent(guildId) + '/' + action, {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {})
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.success === false || d.error) throw new Error(d.error || d.message || 'That didn\'t work');
+      toast(action === 'volume' ? 'Volume set to ' + body.volume + '%' : ACT_WORDS[action] || 'Done');
+      setTimeout(() => load(false), 700);
+    } catch (e) {
+      toast(e.message || 'Something went wrong', true);
+    } finally { if (el) el.disabled = false; }
+  }
+
+  // ---------- stats + recent ----------
+  function rank(host, rows, emptyText) {
+    if (!rows.length) { host.innerHTML = '<div class="lb-empty"><i class="fas fa-ranking-star"></i>' + esc(emptyText) + '</div>'; return; }
+    const max = Math.max.apply(null, rows.map(r => r.v)) || 1;
+    host.innerHTML = '<div class="lb-rank">' + rows.map((r, i) => '<div><span class="r">' + (i + 1) + '</span><span class="nm"><div title="' + esc(r.name) + '">' + esc(r.name) + '</div>' +
+      (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span><span class="tr"><span class="bar" style="width:' + Math.max(3, r.v / max * 78) + '%"></span><span class="val">' + fmt(r.v) + '</span></span></div>').join('') + '</div>';
+  }
+  function renderStats() {
+    const s = STATS || {};
+    rank($('#lb-top'), (s.topSongs || []).slice(0, 8).map(x => ({ name: x.title || 'Unknown', sub: x.author, v: x.plays })), s.error ? 'Stats are unavailable while the bot is offline' : 'No songs played yet');
+    rank($('#lb-djs'), (s.topRequesters || []).slice(0, 8).map(x => ({ name: x.name || 'Unknown', v: x.plays })), s.error ? 'Stats are unavailable while the bot is offline' : 'No requests yet');
+    const daily = s.dailyActivity || {}, days = [];
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 864e5), key = d.toISOString().slice(0, 10);
+      days.push({ v: daily[key] || 0, short: MON[d.getUTCMonth()] + ' ' + d.getUTCDate(), long: MON[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear() });
+    }
+    columns($('#lb-daily'), days, 'songs', 'No songs played in the last 30 days');
+    const hourly = s.hourlyActivity || {}, hrs = [];
+    for (let h = 0; h < 24; h++) {
+      const lab = (h % 12 || 12) + (h < 12 ? 'a' : 'p');
+      hrs.push({ v: hourly[h] || hourly[String(h)] || 0, short: lab, long: (h % 12 || 12) + ':00 ' + (h < 12 ? 'AM' : 'PM') + ' – ' + ((h + 1) % 12 || 12) + ':00 ' + ((h + 1) % 24 < 12 ? 'AM' : 'PM') });
+    }
+    columns($('#lb-hours'), hrs, 'songs', 'No listening data yet');
+  }
+  function renderRecent(list, err) {
+    const host = $('#lb-recent');
+    if (!list.length) { host.innerHTML = '<div class="lb-empty"><i class="fas fa-clock-rotate-left"></i>' + (err ? 'History is unavailable while the bot is offline' : 'No songs played yet') + '</div>'; return; }
+    host.innerHTML = '<div class="lb-recent">' + list.slice(0, 12).map(x => {
+      const s = src(x.uri), th = safeUrl(thumb(x)), link = safeUrl(x.uri);
+      return '<' + (link ? 'a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer"' : 'div') + ' class="lb-rp"><span class="th" style="' + (th ? 'background-image:url(\'' + esc(th) + '\')' : '') + '">' + (th ? '' : '<i class="fas fa-music"></i>') +
+        '</span><span class="t"><div title="' + esc(x.title) + '">' + esc(x.title || 'Unknown') + '</div><small>' + esc(x.author || '') + (x.requesterName ? ' · added by ' + esc(x.requesterName) : '') + '</small><small>' + esc(ago(x.playedAt)) +
+        (x.duration ? ' · ' + dur(x.duration) : '') + '</small></span><i class="lb-src ' + s[0] + ' ' + s[1] + '" title="' + s[2] + '"></i></' + (link ? 'a' : 'div') + '>';
+    }).join('') + '</div>';
+  }
+
+  async function getJSON(u) { const r = await fetch(u, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } }); return r.json(); }
+  let again = false;
+  async function load(manual) {
+    if (busy) { if (manual) again = true; return; }
+    busy = true;
+    const btn = $('#lb-refresh'); if (manual) { btn.disabled = true; btn.querySelector('i').classList.add('fa-spin'); }
+    try {
+      const [st, stats, hist] = await Promise.all([
+        getJSON('/api/music/status').catch(() => ({ status: 'offline', error: 'Couldn\'t reach Nova.' })),
+        getJSON('/api/music/stats').catch(() => ({ error: 'x' })),
+        getJSON('/api/music/history?limit=12').catch(() => ({ history: [], error: 'x' })),
+      ]);
+      STATUS = st.error && !st.players ? Object.assign({ status: 'offline' }, st) : st;
+      STATS = stats;
+      renderTop(); renderPlayers(); renderStats(); renderRecent(hist.history || [], hist.error);
+    } finally {
+      busy = false; btn.disabled = false; btn.querySelector('i').classList.remove('fa-spin');
+      if (again) { again = false; load(true); }
+    }
+  }
+
+  $('#lb-refresh').addEventListener('click', () => load(true));
+  window.addEventListener('scroll', hideTip, { passive: true });
+  let rw = window.innerWidth, rt = null;
+  window.addEventListener('resize', () => { if (window.innerWidth === rw) return; rw = window.innerWidth; clearTimeout(rt); rt = setTimeout(renderStats, 150); });
+  load(false);
+  setInterval(() => { if (!document.hidden) load(false); }, 15000);
+  setInterval(tick, 1000);
+})();
 </script>
+{% endraw %}
 {% endblock %}
