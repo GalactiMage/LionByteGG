@@ -22,6 +22,7 @@ from .arena_kiosk import (
     load_arena_config, load_arena_signins, load_arena_state, save_arena_config, save_arena_state,
 )
 from .kiosk_power import kiosk_page_beat, kiosk_power_public
+from .kiosk_admin import kiosk_admin_note
 
 
 # -- Arena API — public kiosk endpoints (no login) -------------------------
@@ -183,6 +184,7 @@ def api_arena_kiosk_bypass_unlock():
         "signed_in_at": datetime.now().isoformat(timespec="seconds"),
     })
     log_activity("arena_kiosk_unlock", "arena", f"System Unlocked (BYPASS ADMIN): {name}")
+    kiosk_admin_note(kid, "unlock", f"Unlocked {name}")
     return jsonify({"success": True, "machine": name})
 
 
@@ -199,6 +201,8 @@ def api_arena_kiosk_bypass(kid):
         return jsonify({"success": False, "error": "Unknown kiosk"}), 404
     cfg["kiosks"][kid]["bypass"] = bool(data.get("value"))
     save_arena_config(cfg)
+    kiosk_admin_note(kid, "bypass_on" if data.get("value") else "bypass_off",
+                     "Turned the arena-hours bypass ON (kiosk stays open)" if data.get("value") else "Turned the arena-hours bypass off")
     kcfg = _arena_kiosk_cfg(cfg, kid)
     return jsonify({"success": True, "bypass": kcfg.get("bypass"), "open": _arena_is_open_now(cfg, kcfg)})
 

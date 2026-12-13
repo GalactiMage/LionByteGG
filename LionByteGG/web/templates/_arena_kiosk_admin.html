@@ -1,0 +1,364 @@
+{# Staff Admin Panel on a kiosk: look + extras (markup: _arena_kiosk_admin_markup.html).
+   Extras: live status chips, a clock, auto-lock after 2 minutes untouched, Reload screen,
+   Restart / Shut down this kiosk's PC (with a confirm step), toasts, and this kiosk's admin log.
+   The original buttons keep their own handlers in the kiosk page; this only adds to them. #}
+<style>
+  /* Pinned to the whole screen: on some kiosks the panel sits inside a zero-height box. */
+  #adminPanel { --ka-z:1; position:fixed; inset:0; padding:2.2vh 0; }
+  #adminPanel .ka-shell { flex-shrink:0; }
+  #adminPanel .ka-shell { position:relative; width:min(720px, 92vw); max-height:calc(95vh / var(--ka-z)); overflow:auto; overscroll-behavior:contain;
+    text-align:left; padding:26px 26px 22px; border-radius:26px; scrollbar-width:none;
+    background:linear-gradient(180deg, rgba(24,31,56,.94), rgba(11,15,28,.97)); border:1px solid rgba(207,185,145,.16);
+    box-shadow:0 40px 90px -30px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.02) inset, 0 1px 0 rgba(255,255,255,.06) inset; }
+  #adminPanel .ka-shell::-webkit-scrollbar { display:none; }
+  #adminPanel.show .ka-shell { animation:kaIn .5s cubic-bezier(.16,.8,.3,1) both; }
+  @keyframes kaIn { from { opacity:0; transform:translateY(14px) scale(.985); } }
+  #adminPanel .ka-shell::before { content:''; position:absolute; left:26px; right:26px; top:0; height:2px; border-radius:2px;
+    background:linear-gradient(90deg, transparent, rgba(232,213,168,.7), transparent); }
+
+  /* header */
+  #adminPanel .ka-head { display:flex; align-items:center; gap:16px; margin-bottom:16px; }
+  #adminPanel .ka-badge { width:58px; height:58px; border-radius:17px; flex:none; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(150deg, rgba(232,213,168,.22), rgba(207,185,145,.06)); border:1px solid rgba(232,213,168,.35);
+    box-shadow:0 10px 26px -10px rgba(207,185,145,.45); }
+  #adminPanel .ka-badge svg { width:28px; height:28px; fill:none; stroke:var(--gold-bright); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #adminPanel .ka-hgroup { flex:1; min-width:0; }
+  #adminPanel .ka-eyebrow { font:700 11px/1 'Inter', sans-serif; letter-spacing:.16em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+  #adminPanel .ka-hgroup h2 { font:700 27px/1.1 'Space Grotesk', 'Inter', sans-serif; letter-spacing:-.01em; margin:0; color:var(--text-primary); }
+  #adminPanel #adminRoomLine { margin:5px 0 0; font-size:14px; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #adminPanel .ka-head-r { display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex:none; }
+  #adminPanel .ka-clock { font:700 24px/1 'Space Grotesk', 'Inter', sans-serif; color:var(--text-primary); font-variant-numeric:tabular-nums; letter-spacing:.01em; }
+  #adminPanel .ka-timer { display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border-radius:999px; font:600 12px/1 'Inter', sans-serif;
+    color:var(--text-secondary); background:rgba(255,255,255,.04); border:1px solid var(--border-soft); font-variant-numeric:tabular-nums; transition:color .3s, background .3s, border-color .3s; }
+  #adminPanel .ka-timer svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+  #adminPanel .ka-timer.warn { color:#FDE9BE; background:rgba(251,191,36,.12); border-color:rgba(251,191,36,.5); }
+
+  /* status chips */
+  #adminPanel .ka-chips { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+  #adminPanel .ka-chip { display:inline-flex; align-items:center; gap:8px; padding:8px 13px; border-radius:999px; font:600 13px/1 'Inter', sans-serif;
+    color:var(--text-primary); background:rgba(255,255,255,.04); border:1px solid var(--border-soft); }
+  #adminPanel .ka-chip i { width:8px; height:8px; border-radius:50%; background:var(--text-muted); flex:none; }
+  #adminPanel .ka-chip.ok i { background:var(--success); box-shadow:0 0 0 4px rgba(52,211,153,.16); }
+  #adminPanel .ka-chip.bad i { background:var(--danger); box-shadow:0 0 0 4px rgba(232,119,107,.16); }
+  #adminPanel .ka-chip.gold { border-color:rgba(232,213,168,.4); background:rgba(207,185,145,.1); }
+  #adminPanel .ka-chip.gold i { background:var(--gold-bright); box-shadow:0 0 0 4px rgba(232,213,168,.16); }
+  #adminPanel .ka-chip.warn i { background:#FBBF24; box-shadow:0 0 0 4px rgba(251,191,36,.16); }
+  #adminPanel .admin-status-line { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); margin:0; }
+
+  /* cards */
+  #adminPanel .ka-body { display:flex; flex-direction:column; gap:12px; }
+  #adminPanel .ka-card { border-radius:18px; padding:14px 18px 6px; background:rgba(255,255,255,.025); border:1px solid var(--border-soft); }
+  #adminPanel .ka-card h3 { display:flex; align-items:center; gap:9px; margin:0 0 4px; font:700 12px/1 'Inter', sans-serif; letter-spacing:.13em;
+    text-transform:uppercase; color:var(--text-secondary); }
+  #adminPanel .ka-card h3 svg { width:16px; height:16px; fill:none; stroke:var(--gold); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  #adminPanel .admin-panel-body { max-width:none; width:100%; }
+  #adminPanel .admin-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 0; margin:0; min-height:68px;
+    background:none; border:0; border-radius:0; border-top:1px solid rgba(255,255,255,.05); }
+  #adminPanel .ka-card h3 + .admin-row, #adminPanel .admin-panel-body > .admin-row:first-child { border-top:0; }
+  #adminPanel .admin-row .label { font-size:16.5px; font-weight:600; color:var(--text-primary); }
+  #adminPanel .admin-row .desc { font-size:13.5px; color:var(--text-secondary); margin-top:3px; line-height:1.35; }
+  #adminPanel .admin-row .ghost-btn { height:46px; min-width:112px; padding:0 20px; font-size:14.5px; font-weight:600; border-radius:12px; flex:none; }
+  #adminPanel .toggle { width:60px; height:34px; flex:none; box-shadow:inset 0 0 0 1px rgba(255,255,255,.06); }
+  #adminPanel .toggle::after { top:4px; left:4px; width:26px; height:26px; box-shadow:0 2px 6px rgba(0,0,0,.35); }
+  #adminPanel .toggle.on { background:linear-gradient(135deg, var(--gold-bright), var(--gold)); }
+  #adminPanel .toggle.on::after { transform:translateX(26px); }
+  #adminPanel .toggle:focus-visible, #adminPanel button:focus-visible { outline:2px solid var(--gold-bright); outline-offset:3px; }
+
+  /* this-kiosk tiles */
+  #adminPanel .ka-tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; padding:8px 0 12px; }
+  #adminPanel .ka-tile { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; cursor:pointer; min-height:118px;
+    padding:14px 14px 13px; border-radius:15px; color:var(--text-primary); font-family:'Inter', sans-serif;
+    background:rgba(255,255,255,.035); border:1px solid var(--border); transition:background .15s, border-color .15s, transform .1s; }
+  #adminPanel .ka-tile:hover { background:rgba(255,255,255,.06); border-color:var(--border-strong); }
+  #adminPanel .ka-tile:active { transform:scale(.98); }
+  #adminPanel .ka-tile svg { width:24px; height:24px; fill:none; stroke:var(--gold-bright); stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; margin-bottom:6px; }
+  #adminPanel .ka-tile b { font-size:15px; font-weight:700; }
+  #adminPanel .ka-tile span { font-size:12.5px; color:var(--text-secondary); line-height:1.35; }
+  #adminPanel .ka-tile.ka-danger svg { stroke:var(--danger); }
+  #adminPanel .ka-tile.ka-danger:hover { border-color:rgba(232,119,107,.5); background:rgba(232,119,107,.07); }
+  #adminPanel .ka-tile[disabled] { opacity:.5; cursor:default; }
+
+  /* admin log */
+  #adminPanel .ka-link { margin-left:auto; background:none; border:0; padding:4px 2px; cursor:pointer; font:600 12.5px/1 'Inter', sans-serif;
+    letter-spacing:0; text-transform:none; color:var(--gold-bright); }
+  #adminPanel .ka-log { list-style:none; margin:6px 0 8px; padding:0; max-height:300px; overflow:auto; scrollbar-width:thin; }
+  #adminPanel .ka-log li { display:grid; grid-template-columns:30px 1fr auto; align-items:center; gap:12px; padding:10px 0; border-top:1px solid rgba(255,255,255,.05); }
+  #adminPanel .ka-log li:first-child { border-top:0; }
+  #adminPanel .ka-log .ic { width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.05); color:var(--text-secondary); }
+  #adminPanel .ka-log .ic svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  #adminPanel .ka-log .ic.gold { background:rgba(207,185,145,.13); color:var(--gold-bright); }
+  #adminPanel .ka-log .ic.green { background:rgba(52,211,153,.12); color:var(--success); }
+  #adminPanel .ka-log .ic.red { background:rgba(232,119,107,.13); color:var(--danger); }
+  #adminPanel .ka-log .ic.blue { background:rgba(96,165,250,.13); color:#93C5FD; }
+  #adminPanel .ka-log .tx { font-size:14px; color:var(--text-primary); line-height:1.3; min-width:0; }
+  #adminPanel .ka-log .tx small { display:block; font-size:12px; color:var(--text-muted); margin-top:2px; }
+  #adminPanel .ka-log time { font-size:12.5px; color:var(--text-secondary); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  #adminPanel .ka-log .ka-log-empty { display:block; padding:14px 0; font-size:13.5px; color:var(--text-muted); text-align:center; }
+
+  /* footer */
+  #adminPanel .admin-actions { display:flex; gap:12px; margin-top:16px; }
+  #adminPanel .admin-actions .ghost-btn { flex:1; height:58px; font-size:16px; font-weight:700; border-radius:15px; display:inline-flex; align-items:center; justify-content:center; gap:10px; }
+  #adminPanel .admin-actions .ghost-btn svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  #adminPanel .admin-actions .ka-done { flex:1.4; color:#1B1706; border-color:transparent; background:linear-gradient(135deg, var(--gold-bright), var(--gold));
+    box-shadow:0 12px 30px -12px rgba(207,185,145,.6); }
+  #adminPanel .admin-actions .ka-done:active { filter:brightness(.95); }
+
+  /* confirm sheet + toast */
+  #adminPanel > .ka-confirm { zoom:1; position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:24px;
+    background:rgba(3,5,12,.72); backdrop-filter:blur(6px); opacity:0; pointer-events:none; transition:opacity .2s; }
+  #adminPanel > .ka-confirm.show { opacity:1; pointer-events:auto; }
+  #adminPanel .ka-sheet { width:min(470px, 100%); text-align:center; padding:28px 26px 22px; border-radius:24px; background:linear-gradient(180deg, #1A2140, #0F1428);
+    border:1px solid var(--border); box-shadow:0 40px 80px -20px rgba(0,0,0,.8); transform:translateY(10px) scale(.98); transition:transform .25s cubic-bezier(.2,.9,.3,1.1); }
+  #adminPanel > .ka-confirm.show .ka-sheet { transform:none; }
+  #adminPanel .ka-sheet-ic { width:64px; height:64px; margin:0 auto 14px; border-radius:20px; display:flex; align-items:center; justify-content:center; background:rgba(207,185,145,.12); color:var(--gold-bright); }
+  #adminPanel .ka-sheet-ic.red { background:rgba(232,119,107,.14); color:var(--danger); }
+  #adminPanel .ka-sheet-ic svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  #adminPanel .ka-sheet h3 { font:700 23px/1.2 'Space Grotesk', 'Inter', sans-serif; margin:0 0 8px; color:var(--text-primary); }
+  #adminPanel .ka-sheet p { font-size:15px; line-height:1.5; color:var(--text-secondary); margin:0; }
+  #adminPanel .ka-sheet .ka-sheet-err { color:#FCA5A5; font-size:14px; margin-top:12px; min-height:0; }
+  #adminPanel .ka-sheet .ka-sheet-err:empty { display:none; }
+  #adminPanel .ka-sheet-btns { display:flex; gap:10px; margin-top:22px; }
+  #adminPanel .ka-sheet-btns .ghost-btn { flex:1; height:54px; font-size:15.5px; font-weight:700; border-radius:14px; }
+  #adminPanel #kaConfirmYes { color:#1B1706; border-color:transparent; background:linear-gradient(135deg, var(--gold-bright), var(--gold)); }
+  #adminPanel #kaConfirmYes.red { color:#fff; background:linear-gradient(135deg, #EF8A7E, #D9574A); }
+  #adminPanel #kaConfirmYes[disabled] { opacity:.6; }
+  #adminPanel > .ka-toast { zoom:1; position:fixed; left:50%; bottom:5vh; z-index:31; transform:translate(-50%, 20px); opacity:0; pointer-events:none;
+    display:flex; align-items:center; gap:10px; padding:14px 20px; border-radius:14px; font:600 15px/1.2 'Inter', sans-serif; color:var(--text-primary);
+    background:rgba(17,24,44,.96); border:1px solid rgba(52,211,153,.4); box-shadow:0 18px 40px -12px rgba(0,0,0,.7); transition:opacity .25s, transform .3s cubic-bezier(.2,.9,.3,1.2); }
+  #adminPanel > .ka-toast.show { opacity:1; transform:translate(-50%, 0); }
+  #adminPanel > .ka-toast svg { width:18px; height:18px; fill:none; stroke:var(--success); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  #adminPanel > .ka-toast.err { border-color:rgba(232,119,107,.5); }
+  #adminPanel > .ka-toast.err svg { stroke:var(--danger); }
+
+  @media (max-width:620px) { #adminPanel .ka-tiles { grid-template-columns:1fr; } #adminPanel .ka-tile { min-height:0; } }
+  /* Full-size portrait kiosk: _arena_kiosk_look.html zooms the panel 1.25x; keep the height in step. */
+  @media (orientation:portrait) and (min-width:1000px) and (min-height:1600px) {
+    #adminPanel { --ka-z:1.25; }
+    #adminPanel .ka-sheet, #adminPanel > .ka-toast { zoom:1.25; }
+  }
+  @media (prefers-reduced-motion:reduce) { #adminPanel .ka-shell, #adminPanel .ka-sheet, #adminPanel > .ka-toast { animation:none !important; transition:none !important; } }
+</style>
+<script>
+/* Kiosk Admin Panel extras. Talks to /api/arena/kiosk/<id>/admin/* with the staff passcode
+   the panel was opened with (window._arenaPin), like the other admin actions. */
+(function () {
+  const $ = id => document.getElementById(id);
+  const panel = $('adminPanel');
+  if (!panel || !panel.querySelector('.ka-shell')) return;
+  const IDLE_SECONDS = 120;
+  const kid = () => KIOSK_CONFIG.id;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  let netOk = null;
+  async function post(path, body) {
+    let r;
+    try { r = await fetch('/api/arena/kiosk/' + encodeURIComponent(kid()) + '/admin/' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ pin: window._arenaPin || '' }, body || {})) });
+    } catch (e) { netOk = false; throw e; }
+    netOk = r.status < 500;
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok && d.success === undefined) d.success = false;
+    return d;
+  }
+  function note(action) { return post('note', { action }).catch(() => {}).then(() => loadLog()); }
+
+  // ---- toast ----
+  function toast(msg, isErr) {
+    const t = $('kaToast'); $('kaToastTxt').textContent = msg;
+    t.classList.toggle('err', !!isErr); t.classList.add('show');
+    clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  // ---- clock, status chips ----
+  function clockTxt(d) { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  function chips() {
+    const out = [];
+    let open = null; try { open = isArenaOpenNow(); } catch (e) {}
+    let bypass = false; try { bypass = isBypassActive(); } catch (e) {}
+    if (open !== null) out.push(['Arena ' + (open ? 'open' : 'closed'), open ? 'ok' : 'bad']);
+    if (bypass) out.push(['Bypass on', 'gold']);
+    let tries = 0; try { tries = getAttempts() || 0; } catch (e) {}
+    if (tries > 0) out.push([tries + ' failed sign-in attempt' + (tries === 1 ? '' : 's'), 'warn']);
+    const kp = $('kpRow'), kpl = $('kpRowL');
+    if (kp && kp.style.display !== 'none' && kpl && kpl.textContent) out.push([kpl.textContent, 'gold']);
+    const down = navigator.onLine === false || netOk === false;
+    out.push([down ? 'Can\'t reach Nova' : 'Connected to Nova', down ? 'bad' : 'ok']);
+    $('kaChips').innerHTML = out.map(c => '<span class="ka-chip ' + c[1] + '"><i></i>' + esc(c[0]) + '</span>').join('');
+  }
+
+  // ---- admin log ----
+  const ICONS = {
+    door: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
+    power: '<path d="M12 2v10"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>',
+    restart: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+    eraser: '<path d="M20 20H9l-6-6 9-9 9 9-5 5"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
+  };
+  const LOOK = {
+    opened: ['door', ''], closed: ['door', ''], auto_closed: ['lock', ''], cleared_attempts: ['eraser', 'blue'],
+    reloaded: ['restart', 'blue'], released: ['door', 'red'], bypass_on: ['clock', 'gold'], bypass_off: ['clock', ''],
+    unlock: ['unlock', 'green'], pc_restart: ['restart', 'red'], pc_shutdown: ['power', 'red'], pc_cancel: ['power', ''],
+    keep_on: ['moon', 'gold'], keep_on_off: ['moon', '']
+  };
+  function when(iso) {
+    const t = new Date(iso); if (isNaN(t)) return '';
+    const s = (Date.now() - t.getTime()) / 1000;
+    if (s < 45) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    const today = new Date(); const y = new Date(today); y.setDate(today.getDate() - 1);
+    if (t.toDateString() === today.toDateString()) return clockTxt(t);
+    if (t.toDateString() === y.toDateString()) return 'Yesterday ' + clockTxt(t);
+    return t.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + clockTxt(t);
+  }
+  let logLimit = 8, logBusy = false, logAgain = false;
+  async function loadLog() {
+    if (!window._arenaPin) return;
+    if (logBusy) { logAgain = true; return; }   // a tap while loading still counts
+    logBusy = true;
+    try {
+      const d = await post('log', { limit: logLimit });
+      const ul = $('kaLog');
+      if (!d.success) { ul.innerHTML = '<li class="ka-log-empty">' + esc(d.error || 'Could not load the log.') + '</li>'; return; }
+      const rows = d.entries || [];
+      ul.innerHTML = rows.length ? rows.map(e => {
+        const lk = LOOK[e.action] || ['door', ''];
+        return '<li><span class="ic ' + lk[1] + '"><svg viewBox="0 0 24 24">' + ICONS[lk[0]] + '</svg></span>' +
+          '<span class="tx">' + esc(e.text) + '<small>' + esc(e.who || '') + '</small></span>' +
+          '<time datetime="' + esc(e.at) + '" title="' + esc(new Date(e.at).toLocaleString()) + '">' + esc(when(e.at)) + '</time></li>';
+      }).join('') : '<li class="ka-log-empty">Nothing yet. Admin actions on this kiosk show up here.</li>';
+      $('kaLogMore').style.display = rows.length < logLimit && logLimit === 8 ? 'none' : '';
+      $('kaLogMore').textContent = logLimit === 8 ? 'Show more' : 'Show less';
+    } catch (e) {
+      $('kaLog').innerHTML = '<li class="ka-log-empty">Could not load the log (no connection).</li>';
+    } finally { logBusy = false; if (logAgain) { logAgain = false; loadLog(); } }
+  }
+  $('kaLogMore').addEventListener('click', () => { logLimit = logLimit === 8 ? 40 : 8; loadLog(); });
+
+  // ---- auto-lock when nobody touches it ----
+  let inSession = false, lastTouch = Date.now(), tick = null;
+  function bump() { lastTouch = Date.now(); paintTimer(); }
+  function paintTimer() {
+    const left = Math.max(0, IDLE_SECONDS - Math.floor((Date.now() - lastTouch) / 1000));
+    $('kaTimerTxt').textContent = 'Locks in ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    $('kaTimer').classList.toggle('warn', left <= 20);
+    return left;
+  }
+  function everySecond() {
+    $('kaClock').textContent = clockTxt(new Date());
+    if (!inSession) return;
+    if (paintTimer() <= 0) {
+      inSession = false;
+      post('note', { action: 'auto_closed' }).catch(() => {});
+      closeConfirm();
+      $('adminExitBtn').click();
+    }
+  }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { if (inSession) bump(); }, true));
+
+  function sessionStart() {
+    inSession = true; bump(); logLimit = 8;
+    if (!tick) tick = setInterval(everySecond, 1000);
+    everySecond();
+    note('opened');
+  }
+  function sessionEnd() { inSession = false; closeConfirm(); }
+  function onShow() { chips(); loadLog(); everySecond(); }
+
+  // The kiosk page marks the body "admin-open" while the panel (or its floor map) is up.
+  let wasShown = false;
+  new MutationObserver(() => {
+    const on = document.body.classList.contains('admin-open');
+    if (on && !inSession) sessionStart();
+    else if (!on && inSession) sessionEnd();
+    const shown = panel.classList.contains('show');
+    if (shown && !wasShown) onShow();
+    wasShown = shown;
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => {
+    const shown = panel.classList.contains('show');
+    if (shown && !wasShown) onShow();
+    wasShown = shown;
+  }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+
+  // ---- toggles: confirm in words + refresh the log after the kiosk page saved it ----
+  let toggleClickAt = {};
+  panel.addEventListener('click', e => {
+    const t = e.target.closest('#bypassToggle, #kpToggle');
+    if (t) toggleClickAt[t.id] = Date.now();
+  }, true);
+  new MutationObserver(muts => {
+    for (const m of muts) {
+      const el = m.target;
+      if (!(el.id === 'bypassToggle' || el.id === 'kpToggle')) continue;
+      if (Date.now() - (toggleClickAt[el.id] || 0) > 4000) continue;
+      toggleClickAt[el.id] = 0;
+      const on = el.classList.contains('on');
+      toast(el.id === 'bypassToggle' ? (on ? 'Bypass on: this kiosk stays open' : 'Bypass off: normal arena hours')
+        : (on ? 'This kiosk stays on tonight' : 'This kiosk turns off at its usual time'));
+      setTimeout(() => { chips(); loadLog(); }, 400);
+    }
+  }).observe(panel, { attributes: true, attributeFilter: ['class'], subtree: true });
+  panel.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.toggle')) { e.preventDefault(); e.target.click(); }
+    if (e.key === 'Escape' && $('kaConfirm').classList.contains('show')) { e.preventDefault(); closeConfirm(); }
+  });
+
+  $('clearAttemptsBtn').addEventListener('click', () => { toast('Failed sign-in attempts cleared'); note('cleared_attempts'); setTimeout(chips, 50); });
+  $('releaseKioskBtn').addEventListener('click', () => { post('note', { action: 'released' }).catch(() => {}); }, true);
+
+  // ---- this kiosk: reload / restart / shut down ----
+  $('kaReloadBtn').addEventListener('click', async () => {
+    $('kaReloadBtn').disabled = true;
+    await Promise.race([post('note', { action: 'reloaded' }).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+    // The kiosk's own "Reloading..." screen: it also lifts the leave-page guard, so no browser prompt.
+    if (typeof showReloading === 'function') showReloading();
+    else { window._allowReload = true; location.reload(); }
+  });
+  const SHEET = {
+    restart: { title: 'Restart this kiosk PC?', yes: 'Restart', red: false, icon: ICONS.restart,
+      text: n => n + ' shows a 15-second countdown, then restarts. Nobody can sign in here for about 2 minutes.' },
+    shutdown: { title: 'Shut down this kiosk PC?', yes: 'Shut down', red: true, icon: ICONS.power,
+      text: n => n + ' shows a 15-second countdown, then turns off. Someone has to press its power button to turn it back on.' }
+  };
+  let sheetDo = null;
+  function openConfirm(what) {
+    const s = SHEET[what]; sheetDo = what;
+    $('kaConfirmTitle').textContent = s.title;
+    $('kaConfirmText').textContent = s.text(KIOSK_CONFIG.label || 'This kiosk');
+    $('kaConfirmErr').textContent = '';
+    $('kaConfirmIc').className = 'ka-sheet-ic' + (s.red ? ' red' : '');
+    $('kaConfirmIc').innerHTML = '<svg viewBox="0 0 24 24">' + s.icon + '</svg>';
+    const y = $('kaConfirmYes'); y.textContent = s.yes; y.className = 'ghost-btn' + (s.red ? ' red' : ''); y.disabled = false; y.style.display = '';
+    $('kaConfirmNo').textContent = 'Cancel';
+    $('kaConfirm').classList.add('show'); $('kaConfirm').setAttribute('aria-hidden', 'false');
+    setTimeout(() => $('kaConfirmNo').focus(), 50);
+  }
+  function closeConfirm() { $('kaConfirm').classList.remove('show'); $('kaConfirm').setAttribute('aria-hidden', 'true'); sheetDo = null; }
+  $('kaRestartBtn').addEventListener('click', () => openConfirm('restart'));
+  $('kaShutdownBtn').addEventListener('click', () => openConfirm('shutdown'));
+  $('kaConfirmNo').addEventListener('click', closeConfirm);
+  $('kaConfirm').addEventListener('click', e => { if (e.target === $('kaConfirm')) closeConfirm(); });
+  $('kaConfirmYes').addEventListener('click', async () => {
+    if (!sheetDo) return;
+    const what = sheetDo, y = $('kaConfirmYes');
+    y.disabled = true; y.textContent = 'Sending…';
+    let d = {};
+    try { d = await post('pc', { do: what }); } catch (e) { d = { success: false, error: 'No connection to Nova.' }; }
+    if (d.success) {
+      closeConfirm();
+      toast(what === 'restart' ? 'Restart sent. The countdown starts in a moment.' : 'Shut down sent. The countdown starts in a moment.');
+      loadLog();
+    } else {
+      $('kaConfirmErr').textContent = d.error || 'That did not work.';
+      y.style.display = 'none'; $('kaConfirmNo').textContent = 'Close';
+    }
+  });
+
+  setInterval(() => { if (panel.classList.contains('show')) chips(); }, 5000);
+  window.addEventListener('online', chips); window.addEventListener('offline', chips);
+})();
+</script>

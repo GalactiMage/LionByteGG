@@ -23,6 +23,7 @@ from .arena_kiosk import (
     save_arena_config,
 )
 from .arena_pages import _arena_normalize_kid
+from .kiosk_admin import kiosk_admin_note
 
 WARN_SECONDS = 60            # length of the full-screen countdown
 LATE_SECONDS = 30 * 60       # a shutdown missed by more than this (PC asleep) waits for the next day
@@ -229,6 +230,7 @@ def api_arena_kiosk_pc(kid):
         _orders[k] = {"id": secrets.token_hex(6), "do": do, "until": time.time() + ORDER_SECONDS}
         sent.append(label)
         log_activity("kiosk_pc", "arena", f"{_ORDER_WORDS[do][1]} sent to {label}")
+        kiosk_admin_note(k, "pc_" + do, ("Restarted" if do == "restart" else "Shut down") + " the kiosk PC from Nova Settings")
     if not sent:
         return jsonify({"success": False, "error": "It's too late to call it off." if do == "cancel"
                         else "None of the kiosk PCs can be reached right now." if every else problems[0]}), 409
@@ -254,5 +256,6 @@ def api_arena_kiosk_power_skip(kid):
     cfg["kiosks"][kid]["power_skip"] = t.date().isoformat() if keep_on else ""
     save_arena_config(cfg)
     label = _arena_kiosk_cfg(cfg, kid).get("label") or kid
+    kiosk_admin_note(kid, "keep_on" if keep_on else "keep_on_off", "Kept this kiosk on tonight" if keep_on else "Let this kiosk turn off at its usual time")
     log_activity("kiosk_power_skip", "arena", f"{label}: {'staying on' if keep_on else 'turning off as usual'} {t.strftime('%A')} ({_fmt_hhmm(t.strftime('%H:%M'))} shutdown{' skipped' if keep_on else ''})")
     return jsonify({"success": True, "power": kiosk_power_public(cfg, kid)})

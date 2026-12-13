@@ -1,0 +1,112 @@
+{# The staff Admin Panel on a kiosk (opened with the staff passcode). Shared by every kiosk.
+   Keeps the element ids the kiosk page and other partials use: adminRoomLine, bypassToggle,
+   clearAttemptsBtn, unlockSystemBtn (kiosks with a floor map: set ka_unlock), adminStatusLine,
+   releaseKioskBtn, adminExitBtn, and .admin-panel-body (the "Keep it on tonight" row goes there).
+   Look and behaviour: _arena_kiosk_admin.html. #}
+    <div class="overlay" id="adminPanel" role="dialog" aria-modal="true" aria-labelledby="kaTitle">
+      <div class="ka-shell">
+        <header class="ka-head">
+          <div class="ka-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="10" r="2.5"/><path d="M12 12.5v4.5"/></svg>
+          </div>
+          <div class="ka-hgroup">
+            <div class="ka-eyebrow">Staff only</div>
+            <h2 id="kaTitle">Admin Panel</h2>
+            <p id="adminRoomLine">Kiosk · Room</p>
+          </div>
+          <div class="ka-head-r">
+            <div class="ka-clock" id="kaClock">--:--</div>
+            <div class="ka-timer" id="kaTimer" title="The Admin Panel locks itself when nobody touches it">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+              <span id="kaTimerTxt">Locks in 2:00</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="ka-chips" id="kaChips" aria-live="polite"></div>
+        <p class="admin-status-line" id="adminStatusLine">Arena status: —</p>
+
+        <div class="ka-body">
+          <section class="ka-card">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Arena hours</h3>
+            <div class="admin-panel-body">
+              <div class="admin-row">
+                <div>
+                  <div class="label">Bypass arena hours</div>
+                  <div class="desc">Keep this kiosk open even when the arena is closed</div>
+                </div>
+                <div class="toggle" id="bypassToggle" role="switch" tabindex="0" aria-label="Bypass arena hours"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="ka-card">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Sign-in{% if ka_unlock %} &amp; stations{% endif %}</h3>
+            <div class="admin-row">
+              <div>
+                <div class="label">Clear failed attempts</div>
+                <div class="desc">Resets the sign-in lockout counter</div>
+              </div>
+              <button type="button" class="ghost-btn" id="clearAttemptsBtn">Clear</button>
+            </div>
+            {% if ka_unlock %}
+            <div class="admin-row">
+              <div>
+                <div class="label">Unlock a station</div>
+                <div class="desc">Open the floor map and unlock any PC</div>
+              </div>
+              <button type="button" class="ghost-btn accent-btn" id="unlockSystemBtn">Open map</button>
+            </div>
+            {% endif %}
+          </section>
+
+          <section class="ka-card">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>This kiosk</h3>
+            <div class="ka-tiles">
+              <button type="button" class="ka-tile" id="kaReloadBtn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                <b>Reload screen</b><span>Fixes a frozen or odd-looking screen</span>
+              </button>
+              <button type="button" class="ka-tile" id="kaRestartBtn" data-do="restart">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 0 15.36 6.36"/><path d="M21 12A9 9 0 0 0 5.64 5.64"/><path d="M3 4v5h5M21 20v-5h-5"/></svg>
+                <b>Restart PC</b><span>Turns the kiosk PC off and on again</span>
+              </button>
+              <button type="button" class="ka-tile ka-danger" id="kaShutdownBtn" data-do="shutdown">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg>
+                <b>Shut down PC</b><span>Turns the kiosk PC off</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="ka-card ka-logcard">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Admin log
+              <button type="button" class="ka-link" id="kaLogMore">Show more</button>
+            </h3>
+            <ol class="ka-log" id="kaLog"><li class="ka-log-empty">Loading…</li></ol>
+          </section>
+        </div>
+
+        <footer class="admin-actions">
+          <button type="button" class="ghost-btn danger-btn" id="releaseKioskBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Release kiosk
+          </button>
+          <button type="button" class="ghost-btn ka-done" id="adminExitBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Done
+          </button>
+        </footer>
+      </div>
+
+      <div class="ka-confirm" id="kaConfirm" aria-hidden="true">
+        <div class="ka-sheet" role="alertdialog" aria-labelledby="kaConfirmTitle" aria-describedby="kaConfirmText">
+          <div class="ka-sheet-ic" id="kaConfirmIc"></div>
+          <h3 id="kaConfirmTitle">Are you sure?</h3>
+          <p id="kaConfirmText"></p>
+          <p class="ka-sheet-err" id="kaConfirmErr"></p>
+          <div class="ka-sheet-btns">
+            <button type="button" class="ghost-btn" id="kaConfirmNo">Cancel</button>
+            <button type="button" class="ghost-btn" id="kaConfirmYes">Yes</button>
+          </div>
+        </div>
+      </div>
+      <div class="ka-toast" id="kaToast" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span id="kaToastTxt"></span></div>
+    </div>

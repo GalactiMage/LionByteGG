@@ -1155,38 +1155,7 @@
     </div>
 
     <!-- ADMIN PANEL -->
-    <div class="overlay" id="adminPanel">
-      <div class="icon-ring neutral" style="margin-bottom:12px; width:70px; height:70px;">
-        <div class="icon-circle neutral" style="width:52px; height:52px;">
-          <svg viewBox="0 0 24 24" style="width:24px; height:24px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="10" r="2.5"/><path d="M12 12.5v4.5"/></svg>
-        </div>
-      </div>
-      <h2 style="font-size:clamp(22px,3vw,26px); margin-bottom:4px;">Admin Panel</h2>
-      <p class="closed-sub" style="margin-bottom:22px;" id="adminRoomLine">Kiosk 1 · Main Room</p>
-
-      <div class="admin-panel-body">
-        <div class="admin-row">
-          <div>
-            <div class="label">Bypass arena hours</div>
-            <div class="desc">Force the kiosk open right now</div>
-          </div>
-          <div class="toggle" id="bypassToggle"></div>
-        </div>
-        <div class="admin-row">
-          <div>
-            <div class="label">Clear failed attempts</div>
-            <div class="desc">Resets the sign-in lockout counter</div>
-          </div>
-          <button type="button" class="ghost-btn" id="clearAttemptsBtn" style="height:38px; padding:0 16px; font-size:13px;">Clear</button>
-        </div>
-      </div>
-
-      <p class="admin-status-line" id="adminStatusLine">Arena status: —</p>
-      <div class="admin-actions">
-        <button type="button" class="ghost-btn danger-btn" id="releaseKioskBtn">Release Kiosk</button>
-        <button type="button" class="ghost-btn" id="adminExitBtn">Done</button>
-      </div>
-    </div>
+    {% include '_arena_kiosk_admin_markup.html' %}
 
   </div>
 
@@ -2261,6 +2230,7 @@
 {% include '_arena_kiosk_attract.html' %}
 {% include '_arena_kiosk_milestone.html' %}
 {% include '_arena_kiosk_power.html' %}
+{% include '_arena_kiosk_admin.html' %}
 {% include '_arena_kiosk_look.html' %}
 <script>
   // 30 s of no touches on any screen past the start screen -> back to the start.
