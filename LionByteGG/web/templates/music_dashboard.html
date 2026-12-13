@@ -377,7 +377,10 @@
       const fixed = yt.lastFix && Date.now() - Date.parse(yt.lastFix.at) < 7 * 864e5 ? ' Last automatic fix: ' + esc(ago(yt.lastFix.at)) + '.' : '';
       msg += '<div class="yt"><i class="fab fa-youtube"></i> <span>YouTube auto-fix: ' + esc(yt.message || '') +
         (yt.lastCheck ? ' Checked ' + esc(ago(yt.lastCheck)) + '.' : '') + fixed + '</span></div>';
-      if ((yt.status === 'fixing' || yt.status === 'waiting') && cls !== 'bad') { cls = 'warn'; }
+      if (['fixing', 'waiting', 'blocked', 'broken'].includes(yt.status) && cls !== 'bad') {
+        if (cls === 'ok' || cls === 'idle') { title = 'YouTube songs may not play'; icon = 'fa-triangle-exclamation'; }
+        cls = 'warn';
+      }
     }
     hb.innerHTML = '<div class="lb-health ' + cls + '"><div class="ic"><i class="fas ' + icon + '"></i></div><div><b>' + title + '</b><div class="m">' + msg + '</div></div></div>';
 

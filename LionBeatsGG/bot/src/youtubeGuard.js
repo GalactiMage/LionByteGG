@@ -136,7 +136,11 @@ export function createYoutubeGuard(opts) {
                     const evs = events[gid] || [];
                     const ex = evs.find(e => e.type === 'TrackExceptionEvent');
                     const p = (await req('GET', `/v4/sessions/${sid}/players/${gid}`)).body;
-                    if (ex) res.why = String(ex.exception?.message || 'playback error').split(/\r?\n/)[0].trim().slice(0, 160);
+                    if (ex) {
+                        res.why = String(ex.exception?.message || 'playback error').split(/\r?\n/)[0].trim().slice(0, 160);
+                        // Why each YouTube client failed ("Client [WEB] failed: ..."), to tell a block from a bug.
+                        res.clients = String(ex.exception?.cause || '').split(/\r?\n/).filter(l => /failed:/.test(l)).map(l => l.trim().slice(0, 140)).slice(0, 12);
+                    }
                     else if (!evs.some(e => e.type === 'TrackStartEvent')) res.why = 'never started';
                     else if (!(p && p.track)) res.why = 'stopped right away';
                     else res.ok = true;
@@ -289,6 +293,13 @@ export function createYoutubeGuard(opts) {
             state.lastProbe = { at: state.lastCheck, reason, ...p };
             if (p.ok) { setStatus('ok', `YouTube is working (${p.good} of ${p.total} test songs played).`); return state; }
             if (!p.reachable) { setStatus('lavalink-down', 'Could not talk to the music server to check YouTube.'); return state; }
+            if (isIpBlock(p)) {
+                // YouTube is refusing this PC's internet address. A newer add-on can't fix that, so
+                // don't restart the music server for nothing; just keep checking.
+                if (state.status !== 'blocked') event('YouTube is blocking this PC\'s internet address ("not a bot" / "requires login"). A newer add-on can\'t fix that; checking again every few hours.');
+                setStatus('blocked', 'YouTube is blocking this PC\'s internet address, so most songs won\'t play. This usually lifts on its own; the auto-fix keeps checking.');
+                return state;
+            }
             event(`YouTube test failed (${p.good} of ${p.total} played, reason: ${reason}). Starting the auto-fix.`);
             await heal(run0.version);
             return state;
@@ -297,6 +308,19 @@ export function createYoutubeGuard(opts) {
             event('Auto-fix problem: ' + e.message);
             return state;
         } finally { busy = false; }
+    }
+
+    // Every failed song was refused with "not a bot" / "requires login" (and no add-on bug like a
+    // broken cipher): that's YouTube blocking the IP address, not something an update fixes.
+    function isIpBlock(p) {
+        const failed = (p.results || []).filter(r => !r.ok);
+        if (!failed.length) return false;
+        const BLOCK = /not a bot|requires login|sign in to confirm|LOGIN_REQUIRED/i;
+        const BUG = /sig function|cipher|signature|n function|decipher|script/i;
+        return failed.every(r => {
+            const lines = r.clients || [];
+            return lines.length > 0 && lines.some(l => BLOCK.test(l)) && !lines.some(l => BUG.test(l));
+        });
     }
 
     async function tryDir(dir, label) {
