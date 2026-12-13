@@ -15,6 +15,7 @@ const BOT_SETTINGS_FILE = path.join(__dirname, '..', 'data', 'bot-settings.json'
 const STATS_FILE = path.join(__dirname, '..', 'data', 'music-stats.json');
 
 const { LavalinkManager } = require('lavalink-client');
+import { createYoutubeGuard } from './youtubeGuard.js';
 
 const client = new Client({
     intents: [
@@ -545,6 +546,20 @@ client.lavalink = new LavalinkManager({
     queueOptions: { maxPreviousTracks: 25 }
 });
 
+// YouTube auto-fix: keeps the Lavalink YouTube add-on up to date on its own (see youtubeGuard.js).
+// Only for a Lavalink on this PC. Set YOUTUBE_AUTOFIX=false in bot/.env to turn it off.
+const youtubeGuard = (process.env.YOUTUBE_AUTOFIX !== 'false' && /^(127\.0\.0\.1|localhost)$/i.test(CONFIG.lavalinkHost))
+    ? createYoutubeGuard({
+        lavalinkDir: path.join(__dirname, '..', '..', 'lavalink'),
+        host: CONFIG.lavalinkHost,
+        port: CONFIG.lavalinkPort,
+        password: CONFIG.lavalinkPassword,
+        stopFlag: path.join(__dirname, '..', '..', '..', 'LionByteGG', 'data', '.services_stopped'),
+        // Lavalink is only restarted while nobody is playing or paused on a song.
+        isIdle: () => ![...client.lavalink.players.values()].some(p => p.queue?.current && (p.playing || p.paused))
+    })
+    : null;
+
 // Handle Lavalink errors to prevent crashes
 client.lavalink.nodeManager.on('error', (node, error) => {
     console.error(`Lavalink node error on ${node.options.id}:`, error.message || error);
@@ -709,6 +724,7 @@ client.once('clientReady', async () => {
 
     // Initialize Lavalink
     client.lavalink.init({ ...client.user });
+    if (youtubeGuard) youtubeGuard.start();
 
     // Register slash commands per-guild (instant) for every server the bot is in,
     // and remove the old global copies that caused duplicate commands.
@@ -794,7 +810,8 @@ client.once('clientReady', async () => {
                 health: {
                     lastOk: musicHealth.lastOk,
                     lastError: musicHealth.lastError,
-                    errorsLastHour: musicHealth.errors.filter(t => Date.now() - t < 3600000).length
+                    errorsLastHour: musicHealth.errors.filter(t => Date.now() - t < 3600000).length,
+                    youtube: youtubeGuard ? youtubeGuard.status() : null
                 },
                 lavalink: [...client.lavalink.nodeManager.nodes.values()].map(n => ({
                     id: n.options.id,
@@ -3354,11 +3371,11 @@ client.lavalink.on('trackError', async (player, track, payload) => {
     const errText = payload?.exception?.message || payload?.message || 'Unknown error';
     console.error(`Track error for "${track?.info?.title}": ${errText.split('\n')[0]}`);
     noteTrackError(track, errText);
-    // YouTube flags server/campus IPs as bots. Explain the fix once every 30 min instead of spamming stack traces.
+    // Repeated YouTube failures make the auto-fix check (and if needed update) the YouTube add-on.
+    if (youtubeGuard) youtubeGuard.reportPlaybackError(errText);
     if (/not a bot|requires login|All clients failed/i.test(errText) && Date.now() - _ytBlockWarnedAt > 30 * 60 * 1000) {
         _ytBlockWarnedAt = Date.now();
-        console.error('⚠️  YouTube is blocking this server\'s IP. Link a YouTube account to Lavalink:');
-        console.error('    see LionBeatsGG/lavalink/YOUTUBE_LOGIN.md (one-time, ~2 minutes).');
+        console.error('⚠️  YouTube refused to play a song. The YouTube auto-fix will check and update the add-on if needed.');
     }
     const panelData = musicPanels.get(player.guildId);
     if (panelData) {

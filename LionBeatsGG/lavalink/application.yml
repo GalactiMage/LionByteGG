@@ -1,9 +1,15 @@
 # LionBeatsGG Lavalink config.
 # Secrets (Lavalink password, Spotify keys) live in application-secrets.yml (gitignored),
 # which is imported below. See application-secrets.example.yml for the format.
+#
+# youtube-guard.yml (also gitignored) is written by the LionBeatsGG YouTube auto-fix
+# (bot/src/youtubeGuard.js). It picks the folder of add-ons Lavalink loads, so a newer
+# YouTube add-on can be swapped in (and back out) without touching this file.
 spring:
   config:
-    import: "optional:file:./application-secrets.yml"
+    import:
+      - "optional:file:./application-secrets.yml"
+      - "optional:file:./youtube-guard.yml"
 
 server:
   port: 2333
@@ -41,18 +47,18 @@ plugins:
     # clients, so several fallbacks keep playback working when one breaks.
     clients:
       - MUSIC
-      - TV                 # most reliable once a YouTube account is linked (see YOUTUBE_LOGIN.md)
+      - TV
       - TVHTML5_SIMPLY
       - ANDROID_VR
       - WEB
       - MWEB
       - WEBEMBEDDED
       - IOS
-    # YouTube flags server/campus IPs as bots. Linking a (spare) Google account via
-    # OAuth gets past that. The refreshToken goes in application-secrets.yml.
-    # Run youtube-login.bat once to link an account - see YOUTUBE_LOGIN.md.
+    # No Google account is linked. With OAuth on but no account, Lavalink only filled its
+    # log with "oauth2 token fetch: 400" errors. Playback works without it; the YouTube
+    # auto-fix keeps the add-on current. (To link an account anyway, see YOUTUBE_LOGIN.md.)
     oauth:
-      enabled: true
+      enabled: false
   lavasrc:
     providers:
       - "ytsearch:\"%ISRC%\""

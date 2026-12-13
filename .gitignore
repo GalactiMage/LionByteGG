@@ -161,3 +161,7 @@ node_modules/
 **/lavalink/application-secrets.yml
 **/lavalink/logs/
 **/lavalink/plugins_backup/
+# LionBeatsGG YouTube auto-fix (written by the bot at run time)
+**/lavalink/plugin-sets/
+**/lavalink/youtube-guard.yml
+**/lavalink/youtube-guard-state.json*

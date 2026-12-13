@@ -93,6 +93,7 @@
 .lb-health b{color:#fff;display:block;font-size:14px;margin-bottom:2px}
 .lb-health .m{color:var(--ink2)}
 .lb-health .m em{font-style:normal;color:var(--ink)}
+.lb-health .m .yt{margin-top:6px;font-size:12.5px;color:var(--ink2);display:flex;gap:7px;align-items:baseline}.lb-health .m .yt i{color:#f87171}
 .lb-health.ok{border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.06)}.lb-health.ok .ic{background:rgba(34,197,94,.15);color:#4ade80}
 .lb-health.warn{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.07)}.lb-health.warn .ic{background:rgba(245,158,11,.16);color:#fbbf24}
 .lb-health.bad{border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.07)}.lb-health.bad .ic{background:rgba(239,68,68,.16);color:#f87171}
@@ -369,6 +370,14 @@
     } else {
       cls = 'idle'; icon = 'fa-circle-info'; title = 'Ready to play';
       msg = 'No songs have been played since the bot last started, so there\'s nothing to report yet.';
+    }
+    // YouTube auto-fix (keeps the YouTube add-on up to date by itself)
+    const yt = online && nodeOk && h.youtube;
+    if (yt && yt.status && yt.status !== 'unknown') {
+      const fixed = yt.lastFix && Date.now() - Date.parse(yt.lastFix.at) < 7 * 864e5 ? ' Last automatic fix: ' + esc(ago(yt.lastFix.at)) + '.' : '';
+      msg += '<div class="yt"><i class="fab fa-youtube"></i> <span>YouTube auto-fix: ' + esc(yt.message || '') +
+        (yt.lastCheck ? ' Checked ' + esc(ago(yt.lastCheck)) + '.' : '') + fixed + '</span></div>';
+      if ((yt.status === 'fixing' || yt.status === 'waiting') && cls !== 'bad') { cls = 'warn'; }
     }
     hb.innerHTML = '<div class="lb-health ' + cls + '"><div class="ic"><i class="fas ' + icon + '"></i></div><div><b>' + title + '</b><div class="m">' + msg + '</div></div></div>';
 
