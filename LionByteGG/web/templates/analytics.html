@@ -1,568 +1,1007 @@
 {% extends "base.html" %}
 {% block title %}Analytics{% endblock %}
-{% block page_title %}Analytics Dashboard{% endblock %}
-
-{% block extra_head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-{% endblock %}
+{% block page_title %}Analytics{% endblock %}
 
 {% block content %}
-<div class="content-wrapper">
-    <!-- Summary Cards -->
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-icon" style="background: var(--gradient-1);">
-                <i class="fas fa-users"></i>
-            </div>
-            <div class="stat-info">
-                <h3 id="total-members">--</h3>
-                <p>Total Members</p>
+<div class="an" id="an">
+    <section class="an-hero">
+        <div class="an-hero-l">
+            <div class="an-hero-ic"><i class="fas fa-chart-pie"></i></div>
+            <div>
+                <h1>Server Analytics</h1>
+                <p>How the PNW Esports Discord is growing, who's in it, and what staff are handling.</p>
             </div>
         </div>
-        <div class="stat-card">
-            <div class="stat-icon" style="background: var(--gradient-3);">
-                <i class="fas fa-user"></i>
-            </div>
-            <div class="stat-info">
-                <h3 id="human-members">--</h3>
-                <p>Human Members</p>
-            </div>
+        <div class="an-hero-r">
+            <span class="an-bot" id="an-bot"><i></i> Checking LionByteGG…</span>
+            <button class="an-btn" id="an-refresh" type="button"><i class="fas fa-rotate"></i> Refresh</button>
         </div>
-        <div class="stat-card">
-            <div class="stat-icon" style="background: var(--gradient-2);">
-                <i class="fas fa-robot"></i>
-            </div>
-            <div class="stat-info">
-                <h3 id="bot-members">--</h3>
-                <p>Bots</p>
-            </div>
+    </section>
+
+    <div class="an-filters">
+        <div class="an-seg" id="an-range" role="radiogroup" aria-label="Time range">
+            <button type="button" role="radio" data-r="7d">7 days</button>
+            <button type="button" role="radio" data-r="30d">30 days</button>
+            <button type="button" role="radio" data-r="90d">90 days</button>
+            <button type="button" role="radio" data-r="12m">12 months</button>
+            <button type="button" role="radio" data-r="all">All time</button>
         </div>
-        <div class="stat-card">
-            <div class="stat-icon" style="background: var(--gradient-4);">
-                <i class="fas fa-user-clock"></i>
-            </div>
-            <div class="stat-info">
-                <h3 id="guest-count">--</h3>
-                <p>Active Guests</p>
-            </div>
-        </div>
+        <span class="an-range-note" id="an-range-note"></span>
+        <span class="an-updated" id="an-updated"></span>
     </div>
 
-    <!-- Charts Row -->
-    <div class="row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px;">
-        <!-- Moderation Stats -->
-        <div class="card">
-            <div class="card-header">
-                <h2><i class="fas fa-shield-alt"></i> Moderation Statistics</h2>
-            </div>
-            <div class="card-body">
-                <div class="chart-container" style="display: flex; flex-direction: column; gap: 20px;">
-                    <div class="stat-bar">
-                        <div class="stat-bar-label">
-                            <span>Violations</span>
-                            <span id="violation-count">0</span>
-                        </div>
-                        <div class="progress-bar">
-                            <div class="progress-fill warning" id="violation-bar" style="width: 0%;"></div>
-                        </div>
-                    </div>
-                    <div class="stat-bar">
-                        <div class="stat-bar-label">
-                            <span>Kicks</span>
-                            <span id="kick-count">0</span>
-                        </div>
-                        <div class="progress-bar">
-                            <div class="progress-fill danger" id="kick-bar" style="width: 0%;"></div>
-                        </div>
-                    </div>
-                    <div class="stat-bar">
-                        <div class="stat-bar-label">
-                            <span>Bans</span>
-                            <span id="ban-count">0</span>
-                        </div>
-                        <div class="progress-bar">
-                            <div class="progress-fill critical" id="ban-bar" style="width: 0%;"></div>
-                        </div>
-                    </div>
-                    <div class="stat-summary" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border);">
-                        <p><strong id="users-with-records">0</strong> users have moderation records</p>
-                    </div>
+    <div id="an-alerts"></div>
+
+    <div class="an-root" id="an-root">
+        <!-- Top: hero + KPIs -->
+        <div class="an-top">
+            <section class="an-card an-herocard" data-card="growth">
+                <header>
+                    <div><h3>Members</h3><p id="an-growth-sub">People in the server (not counting bots)</p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-hero-fig">
+                    <div class="an-big" id="an-members-big">--</div>
+                    <div class="an-delta" id="an-members-delta"></div>
                 </div>
-            </div>
+                <div class="an-body" style="--h:190px"></div>
+                <div class="an-tablebox" hidden></div>
+                <p class="an-foot">Counts people still in the server by the day they joined. People who left aren't included.</p>
+            </section>
+            <div class="an-kpis" id="an-kpis"></div>
+        </div>
+        <div class="an-kpis small" id="an-kpis2"></div>
+
+        <!-- Members -->
+        <h2 class="an-h2"><i class="fas fa-user-group"></i> Members</h2>
+        <div class="an-grid g3">
+            <section class="an-card span2" data-card="joins">
+                <header>
+                    <div><h3>New members</h3><p>People who joined in each <span data-unit>day</span></p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body" style="--h:220px"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="status">
+                <header>
+                    <div><h3>Who's online</h3><p>Members by Discord status</p></div>
+                    <div class="an-tools"><span class="an-live"><i></i>Right now</span><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="groups">
+                <header>
+                    <div><h3>Who's here</h3><p>Members with each main role</p></div>
+                    <div class="an-tools"><span class="an-live"><i></i>Right now</span><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="tenure">
+                <header>
+                    <div><h3>Time in the server</h3><p>How long current members have been here</p></div>
+                    <div class="an-tools"><span class="an-live"><i></i>Right now</span><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="games">
+                <header>
+                    <div><h3>Game interest</h3><p>Members who picked each game role</p></div>
+                    <div class="an-tools"><span class="an-live"><i></i>Right now</span><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
         </div>
 
-        <!-- Varsity Stats -->
-        <div class="card">
-            <div class="card-header">
-                <h2><i class="fas fa-trophy"></i> Varsity Registrations</h2>
-            </div>
-            <div class="card-body">
-                <div style="display: flex; align-items: center; gap: 24px;">
-                    <div style="width: 200px; height: 200px; flex-shrink: 0;">
-                        <canvas id="varsity-chart"></canvas>
-                    </div>
-                    <div style="flex: 1;">
-                        <div class="chart-legend-item" style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
-                            <div style="width: 12px; height: 12px; border-radius: 3px; background: #f59e0b;"></div>
-                            <span style="flex: 1; color: var(--text-secondary);">Pending</span>
-                            <strong id="varsity-pending" style="font-size: 18px; color: var(--warning);">0</strong>
-                        </div>
-                        <div class="chart-legend-item" style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
-                            <div style="width: 12px; height: 12px; border-radius: 3px; background: #10b981;"></div>
-                            <span style="flex: 1; color: var(--text-secondary);">Approved</span>
-                            <strong id="varsity-approved" style="font-size: 18px; color: var(--success);">0</strong>
-                        </div>
-                        <div class="chart-legend-item" style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
-                            <div style="width: 12px; height: 12px; border-radius: 3px; background: #ef4444;"></div>
-                            <span style="flex: 1; color: var(--text-secondary);">Denied</span>
-                            <strong id="varsity-denied" style="font-size: 18px; color: var(--danger);">0</strong>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <!-- Teams -->
+        <h2 class="an-h2"><i class="fas fa-trophy"></i> Teams</h2>
+        <div class="an-grid g3">
+            <section class="an-card span2" data-card="teams">
+                <header>
+                    <div><h3>Team sizes</h3><p>Players with each Varsity and JV role</p></div>
+                    <div class="an-tools"><span class="an-live"><i></i>Right now</span><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="vstatus">
+                <header>
+                    <div><h3>Varsity sign-ups</h3><p>Registration forms sent in, by result</p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card span2" data-card="vtime">
+                <header>
+                    <div><h3>Sign-ups over time</h3><p>Registration forms sent in each <span data-unit>day</span>, by team type</p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body" style="--h:220px"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="vgame">
+                <header>
+                    <div><h3>Sign-ups by game</h3><p>The main game on each form</p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="vyear">
+                <header>
+                    <div><h3>Year in school</h3><p>From the registration forms</p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card span2" data-card="vfacts">
+                <header>
+                    <div><h3>How sign-ups went</h3><p>Form type and how fast staff reviewed them</p></div>
+                </header>
+                <div class="an-body"></div>
+            </section>
         </div>
-    </div>
 
-    <!-- Members Breakdown Chart -->
-    <div class="card" style="margin-bottom: 24px;">
-        <div class="card-header">
-            <h2><i class="fas fa-chart-bar"></i> Member Composition</h2>
+        <!-- Moderation -->
+        <h2 class="an-h2"><i class="fas fa-shield-halved"></i> Moderation</h2>
+        <div class="an-grid g3">
+            <section class="an-card span2" data-card="modtime">
+                <header>
+                    <div><h3>Moderation over time</h3><p>Actions in each <span data-unit>day</span>, by type</p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body" style="--h:220px"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="modtype">
+                <header>
+                    <div><h3>By type</h3><p>Every action in this period</p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="mods">
+                <header>
+                    <div><h3>Who took action</h3><p>Staff and AutoMod, most active first</p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card span2" data-card="modfacts">
+                <header>
+                    <div><h3>Moderation at a glance</h3><p>For this period, unless it says otherwise</p></div>
+                </header>
+                <div class="an-body"></div>
+            </section>
         </div>
-        <div class="card-body">
-            <div style="height: 280px;">
-                <canvas id="members-chart"></canvas>
-            </div>
-        </div>
-    </div>
 
-    <!-- Top Roles -->
-    <div class="card">
-        <div class="card-header">
-            <h2><i class="fas fa-tags"></i> Top Roles by Members</h2>
+        <!-- Tickets -->
+        <h2 class="an-h2"><i class="fas fa-ticket"></i> Support tickets</h2>
+        <div class="an-grid g3">
+            <section class="an-card span2" data-card="ttime">
+                <header>
+                    <div><h3>Tickets opened</h3><p>New tickets in each <span data-unit>day</span></p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body" style="--h:200px"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
+            <section class="an-card" data-card="ttype">
+                <header>
+                    <div><h3>What they're about</h3><p>Tickets by type</p></div>
+                    <div class="an-tools"><button class="an-tbtn" type="button" data-table title="Show as a table" aria-label="Show as a table"><i class="fas fa-table-list"></i></button></div>
+                </header>
+                <div class="an-body"></div>
+                <div class="an-tablebox" hidden></div>
+            </section>
         </div>
-        <div class="card-body">
-            <div id="roles-list" class="roles-grid">
-                <div class="loading-spinner">
-                    <i class="fas fa-spinner fa-spin"></i> Loading roles...
+
+        <!-- Roles -->
+        <h2 class="an-h2"><i class="fas fa-tags"></i> Roles</h2>
+        <section class="an-card" data-card="roles">
+            <header>
+                <div><h3>Every role</h3><p>Members with each role, biggest first</p></div>
+                <div class="an-tools">
+                    <span class="an-live"><i></i>Right now</span>
+                    <label class="an-search"><i class="fas fa-magnifying-glass"></i><input id="an-role-q" type="search" placeholder="Find a role" aria-label="Find a role"></label>
                 </div>
-            </div>
-        </div>
+            </header>
+            <div class="an-body"></div>
+        </section>
+
+        <div class="an-server" id="an-server"></div>
     </div>
 </div>
 
+<div class="an-tip" id="an-tip" role="tooltip" hidden></div>
+
 <style>
-    .stats-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 24px;
-        margin-bottom: 24px;
-    }
-
-    .stat-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 24px;
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        transition: all 0.3s;
-    }
-
-    .stat-card:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-lg);
-    }
-
-    .stat-icon {
-        width: 64px;
-        height: 64px;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 24px;
-        color: white;
-    }
-
-    .stat-info h3 {
-        font-size: 32px;
-        font-weight: 700;
-        margin-bottom: 4px;
-    }
-
-    .stat-info p {
-        color: var(--text-secondary);
-        font-size: 14px;
-    }
-
-    .card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        overflow: hidden;
-    }
-
-    .card-header {
-        padding: 20px 24px;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .card-header h2 {
-        font-size: 18px;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .card-header h2 i {
-        color: var(--primary-light);
-    }
-
-    .card-body {
-        padding: 24px;
-    }
-
-    .stat-bar {
-        margin-bottom: 8px;
-    }
-
-    .stat-bar-label {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 8px;
-        font-size: 14px;
-    }
-
-    .progress-bar {
-        height: 10px;
-        background: var(--background-secondary);
-        border-radius: 5px;
-        overflow: hidden;
-    }
-
-    .progress-fill {
-        height: 100%;
-        border-radius: 5px;
-        transition: width 0.5s ease;
-    }
-
-    .progress-fill.warning {
-        background: var(--warning);
-    }
-
-    .progress-fill.danger {
-        background: var(--danger);
-    }
-
-    .progress-fill.critical {
-        background: #dc2626;
-    }
-
-    .varsity-stats {
-        display: flex;
-        gap: 24px;
-        justify-content: center;
-    }
-
-    .varsity-stat {
-        text-align: center;
-        padding: 30px;
-        border-radius: 12px;
-        flex: 1;
-    }
-
-    .varsity-stat.pending {
-        background: rgba(245, 158, 11, 0.1);
-        border: 1px solid rgba(245, 158, 11, 0.3);
-    }
-
-    .varsity-stat.approved {
-        background: rgba(16, 185, 129, 0.1);
-        border: 1px solid rgba(16, 185, 129, 0.3);
-    }
-
-    .varsity-stat.denied {
-        background: rgba(239, 68, 68, 0.1);
-        border: 1px solid rgba(239, 68, 68, 0.3);
-    }
-
-    .varsity-stat-number {
-        font-size: 48px;
-        font-weight: 700;
-    }
-
-    .varsity-stat.pending .varsity-stat-number {
-        color: var(--warning);
-    }
-
-    .varsity-stat.approved .varsity-stat-number {
-        color: var(--success);
-    }
-
-    .varsity-stat.denied .varsity-stat-number {
-        color: var(--danger);
-    }
-
-    .varsity-stat-label {
-        color: var(--text-secondary);
-        font-size: 14px;
-        margin-top: 8px;
-    }
-
-    .roles-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-        gap: 16px;
-    }
-
-    .role-card {
-        background: var(--background-secondary);
-        padding: 16px;
-        border-radius: 10px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        transition: all 0.2s;
-    }
-
-    .role-card:hover {
-        background: var(--surface-hover);
-    }
-
-    .role-color {
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-    }
-
-    .role-info {
-        flex: 1;
-    }
-
-    .role-name {
-        font-weight: 500;
-        font-size: 14px;
-    }
-
-    .role-count {
-        color: var(--text-secondary);
-        font-size: 13px;
-    }
-
-    .loading-spinner {
-        text-align: center;
-        padding: 40px;
-        color: var(--text-secondary);
-    }
-
-    .loading-spinner i {
-        margin-right: 8px;
-    }
-
-    @media (max-width: 768px) {
-        .row {
-            grid-template-columns: 1fr !important;
-        }
-    }
+.an{--card:#131317;--card2:#18181d;--ln:#24242b;--ln2:#2f2f38;--ink:#ededf0;--ink2:#a0a0ab;--ink3:#6b6b76;--grid:#22222a;--base:#3a3a44;--acc:#9887ef;
+  --up:#53c556;--down:#f2877f;max-width:1320px;margin:0 auto;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.an *{box-sizing:border-box}
+.an-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding:22px 24px;border-radius:18px;border:1px solid rgba(152,135,239,.25);
+  background:radial-gradient(700px 220px at 0% 0%,rgba(124,108,242,.2),transparent 70%),linear-gradient(135deg,#16161d,#101015);margin-bottom:14px}
+.an-hero-l{display:flex;gap:16px;align-items:center;min-width:0}
+.an-hero-ic{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;background:linear-gradient(135deg,#a99ff7,#7c6cf2);box-shadow:0 8px 24px rgba(124,108,242,.35);flex-shrink:0}
+.an-hero h1{margin:0;font-size:22px;color:#fff;letter-spacing:-.2px}
+.an-hero p{margin:4px 0 0;color:var(--ink2);font-size:13.5px}
+.an-hero-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.an-bot{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--ln2);font-size:12.5px;color:#c4c4cc;background:rgba(255,255,255,.03)}
+.an-bot i{width:8px;height:8px;border-radius:50%;background:#6b6b76}
+.an-bot.on i{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+.an-bot.off{border-color:rgba(239,68,68,.4);color:#fca5a5}.an-bot.off i{background:#ef4444}
+.an-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:10px;border:1px solid var(--ln2);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.an-btn:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
+.an-btn:disabled{opacity:.6;cursor:default}
+.an-filters{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.an-seg{display:inline-flex;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--ln);gap:2px}
+.an-seg button{white-space:nowrap;flex-shrink:0;border:0;background:transparent;color:var(--ink2);font:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:9px;cursor:pointer;transition:background .15s,color .15s}
+.an-seg button:hover{background:rgba(255,255,255,.05);color:var(--ink)}
+.an-seg button[aria-checked="true"]{background:linear-gradient(135deg,#8b7cf6,#7c6cf2);color:#fff;box-shadow:0 4px 14px rgba(124,108,242,.3)}
+.an-seg button:focus-visible,.an-tbtn:focus-visible,.an-btn:focus-visible,.an-svg:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.an-range-note{color:var(--ink2);font-size:13px}
+.an-updated{margin-left:auto;color:var(--ink3);font-size:12.5px}
+.an-alert{display:flex;gap:12px;padding:13px 16px;border-radius:12px;margin-bottom:14px;border:1px solid rgba(245,158,11,.4);background:rgba(245,158,11,.08);color:#fde68a;font-size:13.5px;line-height:1.5}
+.an-alert>i{margin-top:3px;color:#f59e0b}
+.an-root{transition:opacity .2s}
+.an-root.busy{opacity:.55}
+.an-top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.an-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.an-kpis.small{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:8px}
+.an-kpi{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0;position:relative;overflow:hidden}
+.an-kpi .k{display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:12.5px;font-weight:600}
+.an-kpi .k i{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:rgba(152,135,239,.12);color:#b9aef7;font-size:12px}
+.an-kpi .v{font-size:30px;font-weight:700;color:#fff;letter-spacing:-.5px;line-height:1.1}
+.an-kpis.small .an-kpi{padding:13px 16px;flex-direction:row;align-items:center;gap:14px}
+.an-kpis.small .an-kpi .v{font-size:22px}
+.an-kpis.small .an-kpi .k i{width:34px;height:34px;border-radius:10px;font-size:14px}
+.an-kpi .s{color:var(--ink2);font-size:12.5px;line-height:1.4}
+.an-kpi .row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.an-spark{flex-shrink:0}
+.an-delta{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.an-delta.up{color:var(--up)}.an-delta.down{color:var(--down)}
+.an-thin{display:flex;gap:2px;height:8px;margin-top:4px}
+.an-thin span{border-radius:4px;min-width:0}
+.an-h2{display:flex;align-items:center;gap:10px;margin:26px 2px 12px;font-size:15px;font-weight:700;color:#fff;letter-spacing:.1px}
+.an-h2 i{color:#b9aef7;font-size:14px}
+.an-grid{display:grid;gap:14px}
+.an-grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.an-card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:16px 18px;min-width:0;display:flex;flex-direction:column}
+.an-card.span2{grid-column:span 2}
+.an-card.span3{grid-column:1/-1}
+.an-card[hidden]{display:none}
+.an-card>header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.an-card h3{margin:0;font-size:14.5px;font-weight:700;color:#fff}
+.an-card header p{margin:3px 0 0;color:var(--ink2);font-size:12.5px}
+.an-tools{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.an-tbtn{width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink3);cursor:pointer;transition:background .15s,color .15s}
+.an-tbtn:hover{background:rgba(255,255,255,.06);color:var(--ink)}
+.an-tbtn.on{background:rgba(152,135,239,.14);color:#c9c0fa;border-color:rgba(152,135,239,.3)}
+.an-live{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--ink2);padding:3px 9px;border-radius:999px;border:1px solid var(--ln2)}
+.an-live i{width:6px;height:6px;border-radius:50%;background:#0aac23}
+.an-body{min-height:var(--h,auto);position:relative}
+.an-foot{margin:10px 0 0;color:var(--ink3);font-size:12px}
+.an-herocard .an-hero-fig{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:-2px 0 8px}
+.an-big{font-size:52px;font-weight:700;color:#fff;letter-spacing:-1.5px;line-height:1}
+.an-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:var(--h,140px);color:var(--ink3);font-size:13px;text-align:center}
+.an-empty i{font-size:22px;color:#3a3a44}
+.an-svg{display:block;width:100%;overflow:visible}
+.an-svg text{font-family:inherit;font-size:11px;fill:var(--ink2);font-variant-numeric:tabular-nums}
+.an-svg .lbl{fill:var(--ink);font-weight:600}
+.an-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px;font-size:12.5px;color:var(--ink2)}
+.an-legend span{display:inline-flex;align-items:center;gap:7px}
+.an-legend i{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+/* ranked bars */
+.an-hb{display:grid;gap:9px;grid-template-columns:fit-content(55%) minmax(0,1fr)}
+.an-hb-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;gap:12px;font-size:13px;border-radius:8px;padding:2px 4px;margin:0 -4px;transition:background .12s}
+.an-hb-row:hover,.an-hb-row:focus-visible{background:rgba(255,255,255,.035);outline:0}
+.an-hb-name{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink)}
+.an-hb-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.an-hb-name .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.an-hb-tr{display:flex;align-items:center;gap:8px;min-width:0}
+.an-hb-bar{height:10px;border-radius:0 4px 4px 0;display:flex;gap:2px;flex-shrink:0}
+.an-hb-bar span{height:100%;min-width:0}
+.an-hb-bar span:last-child{border-radius:0 4px 4px 0}
+.an-hb-val{color:var(--ink);font-weight:600;font-size:12.5px;white-space:nowrap}
+.an-hb-val small{color:var(--ink3);font-weight:500;margin-left:4px}
+.an-more{margin-top:10px;background:none;border:0;color:#b9aef7;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:4px 0}
+.an-more:hover{text-decoration:underline}
+/* tall segmented bar */
+.an-seg28{display:flex;gap:2px;height:28px;margin:4px 0 14px}
+.an-seg28 span{border-radius:4px;display:flex;align-items:center;padding:0 8px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;min-width:0;cursor:default;transition:filter .12s}
+.an-seg28 span:hover{filter:brightness(1.15)}
+.an-seg28 span.dk{color:#0b0b0b}
+.an-sl{display:grid;gap:8px}
+.an-sl div{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink)}
+.an-sl i.sw{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.an-sl .ic{color:var(--ink3);width:14px;text-align:center;font-size:12px}
+.an-sl b{margin-left:auto;font-weight:600}
+.an-sl small{color:var(--ink3);font-weight:500;margin-left:6px;min-width:38px;text-align:right}
+/* facts */
+.an-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.an-fact{background:var(--card2);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+.an-fact .k{color:var(--ink2);font-size:12px;font-weight:600}
+.an-fact .v{color:#fff;font-size:20px;font-weight:700;margin-top:4px}
+.an-fact .s{color:var(--ink3);font-size:12px;margin-top:3px;line-height:1.4}
+/* tables */
+.an-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.an-table th{text-align:left;color:var(--ink2);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--ln2);position:sticky;top:0;background:var(--card)}
+.an-table td{padding:6px 8px;border-bottom:1px solid var(--ln);color:var(--ink)}
+.an-table td.n,.an-table th.n{text-align:right;font-variant-numeric:tabular-nums}
+.an-tablebox{max-height:320px;overflow:auto}
+/* roles */
+.an-roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:4px 28px}
+.an-roles .an-hb-row{grid-template-columns:minmax(0,46%) minmax(0,1fr);grid-column:auto}
+.an-search{position:relative;display:inline-flex;align-items:center}
+.an-search i{position:absolute;left:10px;color:var(--ink3);font-size:12px}
+.an-search input{width:170px;background:#0b0b0f;border:1px solid var(--ln2);border-radius:9px;color:var(--ink);font:inherit;font-size:12.5px;padding:6px 10px 6px 28px;outline:0}
+.an-search input:focus{border-color:rgba(152,135,239,.6);box-shadow:0 0 0 3px rgba(152,135,239,.15)}
+/* server strip */
+.an-server{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:22px 0 8px}
+.an-server div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:11px 14px;display:flex;align-items:center;gap:10px;min-width:0}
+.an-server i{color:var(--ink3);width:16px;text-align:center}
+.an-server b{color:#fff;font-size:15px}
+.an-server span{color:var(--ink2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* tooltip */
+.an-tip{position:fixed;z-index:3000;pointer-events:none;min-width:140px;max-width:260px;background:#1c1c23;border:1px solid var(--ln2,#2f2f38);border-radius:10px;padding:9px 11px;box-shadow:0 12px 30px rgba(0,0,0,.5);font-family:Inter,system-ui,sans-serif}
+.an-tip .h{color:#a0a0ab;font-size:11.5px;font-weight:600;margin-bottom:6px}
+.an-tip .r{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:3px}
+.an-tip .r i{width:12px;height:2px;border-radius:2px;flex-shrink:0}
+.an-tip .r b{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.an-tip .r span{color:#a0a0ab}
+.an-skel{height:160px;border-radius:12px;background:linear-gradient(90deg,#131317,#1a1a20,#131317);background-size:200% 100%;animation:ansh 1.4s infinite}
+@keyframes ansh{to{background-position:-200% 0}}
+@media (max-width:1100px){
+  .an-top{grid-template-columns:1fr}
+  .an-kpis.small{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .an-grid.g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .an-server{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:720px){
+  .an-grid.g3,.an-kpis,.an-kpis.small{grid-template-columns:1fr}
+  .an-card.span2{grid-column:auto}
+  .an-server{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .an-updated{margin-left:0;width:100%}
+  .an-big{font-size:44px}
+  .an-seg{width:100%;overflow-x:auto}
+  .an-seg button{flex:1;padding:7px 9px;font-size:12.5px}
+}
+@media (prefers-reduced-motion:reduce){.an-root,.an-seg button{transition:none}.an-skel{animation:none}}
 </style>
+{% endblock %}
 
+{% block scripts %}
+{% raw %}
 <script>
-    // Chart.js global config for dark theme
-    Chart.defaults.color = '#9ca3af';
-    Chart.defaults.borderColor = 'rgba(55, 65, 81, 0.5)';
-    Chart.defaults.font.family = 'Inter, sans-serif';
+(function () {
+  'use strict';
+  // Validated (dark, on #131317) categorical order. Color follows the thing, never its rank.
+  const S = ['#9887ef', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#338ced', '#eb6263'];
+  const OTHER = '#5c5c68';
+  const STATUS = { online: '#0aac23', idle: '#fbb315', dnd: '#dc3c3d', offline: '#4b4b57' };
+  const MOD_COLOR = { 'Warning': S[0], 'Violation': S[1], 'AutoMod Flag': S[2], 'Timeout': S[3], 'Kick': S[4], 'Ban': S[5], 'Other': OTHER };
+  const PT_ORDER = ['Varsity', 'JV', 'Varsity sub', 'JV sub', 'Not set'];
+  const PT_COLOR = { 'Varsity': S[0], 'JV': S[1], 'Varsity sub': S[2], 'JV sub': S[3], 'Not set': OTHER };
+  const RANGES = { '7d': ['Last 7 days', 7], '30d': ['Last 30 days', 30], '90d': ['Last 90 days', 90], '12m': ['Last 12 months', 365], 'all': ['All time', 0] };
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-    let varsityChart, membersChart;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = n => (n == null || isNaN(n)) ? '--' : Number(n).toLocaleString();
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const card = k => $('[data-card="' + k + '"]');
 
-    function createCharts() {
-        // Varsity Doughnut Chart
-        const varCtx = document.getElementById('varsity-chart');
-        if (varCtx) {
-            varsityChart = new Chart(varCtx, {
-                type: 'doughnut',
-                data: {
-                    labels: ['Pending', 'Approved', 'Denied'],
-                    datasets: [{
-                        data: [0, 0, 0],
-                        backgroundColor: ['#f59e0b', '#10b981', '#ef4444'],
-                        borderColor: 'transparent',
-                        borderWidth: 0,
-                        hoverOffset: 6
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: true,
-                    cutout: '65%',
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: '#131a2e',
-                            titleColor: '#fff',
-                            bodyColor: '#9ca3af',
-                            borderColor: '#374151',
-                            borderWidth: 1,
-                            cornerRadius: 10,
-                            padding: 12
-                        }
-                    },
-                    animation: {
-                        animateRotate: true,
-                        duration: 800,
-                        easing: 'easeOutQuart'
-                    }
-                }
-            });
-        }
+  let DATA = null, RANGE = 'all', ROLES_OPEN = false;
+  try { RANGE = localStorage.getItem('nova-analytics-range') || '30d'; } catch (e) { RANGE = '30d'; }
+  if (!RANGES[RANGE]) RANGE = '30d';
 
-        // Members Bar Chart
-        const memCtx = document.getElementById('members-chart');
-        if (memCtx) {
-            membersChart = new Chart(memCtx, {
-                type: 'bar',
-                data: {
-                    labels: ['Humans', 'Bots', 'Guests'],
-                    datasets: [{
-                        label: 'Count',
-                        data: [0, 0, 0],
-                        backgroundColor: [
-                            'rgba(124, 58, 237, 0.8)',
-                            'rgba(245, 158, 11, 0.8)',
-                            'rgba(16, 185, 129, 0.8)'
-                        ],
-                        borderColor: [
-                            '#7c3aed',
-                            '#f59e0b',
-                            '#10b981'
-                        ],
-                        borderWidth: 2,
-                        borderRadius: 8,
-                        borderSkipped: false,
-                        barPercentage: 0.5
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: '#131a2e',
-                            titleColor: '#fff',
-                            bodyColor: '#9ca3af',
-                            borderColor: '#374151',
-                            borderWidth: 1,
-                            cornerRadius: 10,
-                            padding: 12
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            grid: {
-                                color: 'rgba(55, 65, 81, 0.3)',
-                                drawBorder: false
-                            },
-                            ticks: {
-                                padding: 8
-                            }
-                        },
-                        x: {
-                            grid: { display: false },
-                            ticks: {
-                                padding: 8
-                            }
-                        }
-                    },
-                    animation: {
-                        duration: 1000,
-                        easing: 'easeOutQuart'
-                    }
-                }
-            });
-        }
+  // ---------- dates (whole days, UTC math on campus-time date strings) ----------
+  const dnum = s => { const p = String(s).split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5); };
+  const dstr = n => new Date(n * 864e5).toISOString().slice(0, 10);
+  const dparts = n => { const d = new Date(n * 864e5); return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()]; };
+  const dlabel = (n, yr) => { const [y, m, d] = dparts(n); return MON[m] + ' ' + d + (yr ? ', ' + y : ''); };
+
+  function bounds(earliest) {
+    const today = dnum(DATA.today);
+    const days = RANGES[RANGE][1];
+    let start = days ? today - days + 1 : (earliest != null ? Math.min(earliest, today) : today - 29);
+    const len = today - start + 1;
+    return { start, end: today, prevStart: days ? start - len : null, prevEnd: days ? start - 1 : null };
+  }
+
+  function buckets(start, end) {
+    const span = end - start + 1;
+    const unit = span <= 31 ? 'day' : span <= 120 ? 'week' : span <= 1100 ? 'month' : 'quarter';
+    const out = [];
+    const multiYear = dparts(start)[0] !== dparts(end)[0];
+    if (unit === 'day' || unit === 'week') {
+      const step = unit === 'day' ? 1 : 7;
+      for (let f = start; f <= end; f += step) {
+        const t = Math.min(end, f + step - 1);
+        out.push({ from: f, to: t, short: dlabel(f), long: unit === 'day' ? dlabel(f, true) : dlabel(f) + ' – ' + dlabel(t, true) });
+      }
+    } else {
+      let [y, m] = dparts(start);
+      const mstep = unit === 'month' ? 1 : 3;
+      if (unit === 'quarter') m = m - (m % 3);
+      while (true) {
+        const f = Math.round(Date.UTC(y, m, 1) / 864e5);
+        if (f > end) break;
+        const nm = m + mstep, ny = y + Math.floor(nm / 12), nmm = nm % 12;
+        const t = Math.round(Date.UTC(ny, nmm, 1) / 864e5) - 1;
+        const yy = "'" + String(y).slice(2);
+        const short = unit === 'month' ? MON[m] + (multiYear ? ' ' + yy : '') : 'Q' + (m / 3 + 1) + ' ' + yy;
+        const long = unit === 'month' ? MON[m] + ' ' + y : 'Q' + (m / 3 + 1) + ' ' + y + ' (' + MON[m] + '–' + MON[(m + 2) % 12] + ')';
+        out.push({ from: Math.max(f, start), to: Math.min(t, end), short, long });
+        y = ny; m = nmm;
+      }
     }
+    out.unit = unit;
+    return out;
+  }
+  function bucketIndex(bs, n) {
+    if (n < bs[0].from || n > bs[bs.length - 1].to) return -1;
+    let lo = 0, hi = bs.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (bs[mid].from <= n) lo = mid; else hi = mid - 1; }
+    return lo;
+  }
+  const inRange = (b, d) => d != null && dnum(d) >= b.start && dnum(d) <= b.end;
+  const inPrev = (b, d) => b.prevStart != null && d != null && dnum(d) >= b.prevStart && dnum(d) <= b.prevEnd;
+  const earliestOf = arr => { let m = null; arr.forEach(d => { if (d) { const n = dnum(d); if (m == null || n < m) m = n; } }); return m; };
 
-    async function loadAnalytics() {
-        try {
-            const response = await fetch('/api/analytics');
-            const data = await response.json();
-            
-            // Update member stats
-            document.getElementById('total-members').textContent = data.members.total.toLocaleString();
-            document.getElementById('human-members').textContent = data.members.humans.toLocaleString();
-            document.getElementById('bot-members').textContent = data.members.bots.toLocaleString();
-            document.getElementById('guest-count').textContent = data.members.guests.toLocaleString();
-            
-            // Update moderation stats (progress bars)
-            const maxMod = Math.max(data.moderation.total_violations, data.moderation.total_kicks, data.moderation.total_bans, 1);
-            document.getElementById('violation-count').textContent = data.moderation.total_violations;
-            document.getElementById('kick-count').textContent = data.moderation.total_kicks;
-            document.getElementById('ban-count').textContent = data.moderation.total_bans;
-            document.getElementById('violation-bar').style.width = (data.moderation.total_violations / maxMod * 100) + '%';
-            document.getElementById('kick-bar').style.width = (data.moderation.total_kicks / maxMod * 100) + '%';
-            document.getElementById('ban-bar').style.width = (data.moderation.total_bans / maxMod * 100) + '%';
-            document.getElementById('users-with-records').textContent = data.moderation.users_with_records;
-            
-            // Update varsity chart
-            document.getElementById('varsity-pending').textContent = data.varsity.pending;
-            document.getElementById('varsity-approved').textContent = data.varsity.approved;
-            document.getElementById('varsity-denied').textContent = data.varsity.denied;
+  function hoursText(h) {
+    if (h == null) return '--';
+    if (h < 1) return Math.max(1, Math.round(h * 60)) + ' min';
+    if (h < 48) return (Math.round(h * 10) / 10) + ' hrs';
+    return (Math.round(h / 24 * 10) / 10) + ' days';
+  }
+  const median = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
-            if (varsityChart) {
-                varsityChart.data.datasets[0].data = [
-                    data.varsity.pending,
-                    data.varsity.approved,
-                    data.varsity.denied
-                ];
-                varsityChart.update('active');
-            }
-
-            // Update members bar chart
-            if (membersChart) {
-                membersChart.data.datasets[0].data = [
-                    data.members.humans,
-                    data.members.bots,
-                    data.members.guests
-                ];
-                membersChart.update('active');
-            }
-            
-            // Update roles
-            const rolesContainer = document.getElementById('roles-list');
-            if (data.roles.top_roles.length > 0) {
-                rolesContainer.innerHTML = data.roles.top_roles.map(role => `
-                    <div class="role-card">
-                        <div class="role-color" style="background: var(--primary);"></div>
-                        <div class="role-info">
-                            <div class="role-name">${escapeHtml(role.name)}</div>
-                            <div class="role-count">${role.count} members</div>
-                        </div>
-                    </div>
-                `).join('');
-            } else {
-                rolesContainer.innerHTML = '<p style="color: var(--text-secondary);">No role data available</p>';
-            }
-        } catch (error) {
-            console.error('Error loading analytics:', error);
-        }
-    }
-
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    }
-
-    // Initialize charts and load data
-    document.addEventListener('DOMContentLoaded', function() {
-        createCharts();
-        loadAnalytics();
+  // ---------- tooltip ----------
+  const tip = $('#an-tip');
+  function showTip(x, y, head, rows) {
+    tip.textContent = '';
+    const h = document.createElement('div'); h.className = 'h'; h.textContent = head; tip.appendChild(h);
+    rows.forEach(r => {
+      const d = document.createElement('div'); d.className = 'r';
+      const i = document.createElement('i'); i.style.background = r.color || '#a0a0ab'; d.appendChild(i);
+      const b = document.createElement('b'); b.textContent = r.value; d.appendChild(b);
+      const s = document.createElement('span'); s.textContent = r.name; d.appendChild(s);
+      tip.appendChild(d);
     });
-    
-    // Refresh every 60 seconds
-    setInterval(loadAnalytics, 60000);
+    tip.hidden = false;
+    const w = tip.offsetWidth, hh = tip.offsetHeight;
+    let left = x + 14, top = y - hh - 12;
+    if (left + w > window.innerWidth - 8) left = x - w - 14;
+    if (top < 8) top = y + 16;
+    tip.style.left = Math.max(8, left) + 'px'; tip.style.top = top + 'px';
+  }
+  const hideTip = () => { tip.hidden = true; };
+  function tipAtEl(el, head, rows) { const r = el.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top + 8, head, rows); }
+
+  // ---------- helpers ----------
+  function niceMax(v) {
+    if (v <= 4) return Math.max(1, Math.ceil(v));
+    const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+    const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+    return step * p;
+  }
+  function ticks(min, max, count) {
+    const raw = (max - min) / count;
+    const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+    const st = [1, 2, 2.5, 5, 10].map(s => s * p).find(s => s >= raw) || raw;
+    const step = Math.max(1, st);
+    const out = []; for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(Math.round(v));
+    return out;
+  }
+  const svgEl = (w, h, label) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 ' + w + ' ' + h); s.setAttribute('width', w); s.setAttribute('height', h);
+    s.setAttribute('class', 'an-svg'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label); s.setAttribute('tabindex', '0');
+    return s;
+  };
+  const add = (p, tag, attrs, text) => {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    p.appendChild(e); return e;
+  };
+  const rtop = (x, y, w, h, r) => { r = Math.min(r, w / 2, h); return 'M' + x + ',' + (y + h) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z'; };
+  function empty(host, text, icon) {
+    host.innerHTML = '<div class="an-empty"><i class="fas ' + (icon || 'fa-chart-simple') + '"></i>' + esc(text) + '</div>';
+  }
+  function legend(items) {
+    return '<div class="an-legend">' + items.map(i => '<span><i style="background:' + i.color + '"></i>' + esc(i.name) + '</span>').join('') + '</div>';
+  }
+  function setTable(k, cols, rows) {
+    const box = card(k) && $('.an-tablebox', card(k));
+    if (!box) return;
+    box.innerHTML = '<table class="an-table"><thead><tr>' + cols.map((c, i) => '<th' + (i ? ' class="n"' : '') + '>' + esc(c) + '</th>').join('') +
+      '</tr></thead><tbody>' + (rows.length ? rows.map(r => '<tr>' + r.map((v, i) => '<td' + (i ? ' class="n"' : '') + '>' + esc(v) + '</td>').join('') + '</tr>').join('')
+        : '<tr><td colspan="' + cols.length + '">Nothing to show</td></tr>') + '</tbody></table>';
+  }
+  function xLabelEvery(n, w) { const fit = Math.max(2, Math.floor(w / 64)); return Math.max(1, Math.ceil(n / fit)); }
+
+  // ---------- column chart (stacked when there are several series) ----------
+  function columns(host, bs, series, opts) {
+    opts = opts || {};
+    const total = bs.map((_, i) => series.reduce((a, s) => a + s.values[i], 0));
+    if (!total.some(v => v > 0)) { empty(host, opts.empty || 'Nothing in this period'); return; }
+    host.innerHTML = series.length > 1 ? legend(series.filter(s => s.values.some(v => v > 0))) : '';
+    const W = Math.max(260, host.clientWidth), H = parseInt(getComputedStyle(host).getPropertyValue('--h')) || 220;
+    const PH = H - (series.length > 1 ? 30 : 0);
+    const L = 34, R = 8, T = 14, B = 24, pw = W - L - R, ph = PH - T - B;
+    const max = niceMax(Math.max.apply(null, total));
+    const svg = svgEl(W, PH, opts.label || 'Column chart');
+    ticks(0, max, 4).forEach(v => {
+      const y = T + ph - v / max * ph;
+      add(svg, 'line', { x1: L, x2: W - R, y1: y, y2: y, stroke: v === 0 ? 'var(--base)' : 'var(--grid)', 'stroke-width': 1, 'shape-rendering': 'crispEdges' });
+      add(svg, 'text', { x: L - 8, y: y + 4, 'text-anchor': 'end' }, fmt(v));
+    });
+    const slot = pw / bs.length, bw = Math.max(2, Math.min(24, slot * 0.62));
+    const every = xLabelEvery(bs.length, pw);
+    const hover = add(svg, 'rect', { x: 0, y: T, width: slot, height: ph, fill: 'rgba(255,255,255,.04)', rx: 4, visibility: 'hidden' });
+    let peak = 0; total.forEach((v, i) => { if (v > total[peak]) peak = i; });
+    bs.forEach((b, i) => {
+      const cx = L + slot * i + slot / 2, x = cx - bw / 2;
+      let y0 = T + ph;
+      const segs = series.map(s => ({ s, v: s.values[i] })).filter(o => o.v > 0);
+      segs.forEach((o, j) => {
+        const h = o.v / max * ph, top = j === segs.length - 1;
+        const gap = top ? 0 : Math.min(2, h / 2);
+        const y = y0 - h;
+        if (top) add(svg, 'path', { d: rtop(x, y, bw, h, 4), fill: o.s.color });
+        else add(svg, 'rect', { x, y: y + gap, width: bw, height: Math.max(0.5, h - gap), fill: o.s.color });
+        y0 = y;
+      });
+      if (i % every === 0) add(svg, 'text', { x: cx, y: PH - 6, 'text-anchor': 'middle' }, b.short);
+      if (i === peak && total[i] > 0) add(svg, 'text', { x: cx, y: T + ph - total[i] / max * ph - 5, 'text-anchor': 'middle', class: 'lbl' }, fmt(total[i]));
+    });
+    host.appendChild(svg);
+    const rowsFor = i => {
+      const rows = series.length > 1 ? series.filter(s => s.values[i] > 0).map(s => ({ name: s.name, value: fmt(s.values[i]), color: s.color })) : [];
+      rows.unshift({ name: series.length > 1 ? 'Total' : (opts.unitName || series[0].name), value: fmt(total[i]), color: series.length > 1 ? 'transparent' : series[0].color });
+      return rows;
+    };
+    let cur = -1;
+    const show = (i, cx, cy) => {
+      cur = i; hover.setAttribute('x', L + slot * i); hover.setAttribute('visibility', 'visible');
+      const r = svg.getBoundingClientRect();
+      showTip(cx != null ? cx : r.left + (L + slot * i + slot / 2) * r.width / W, cy != null ? cy : r.top + T, bs[i].long, rowsFor(i));
+    };
+    svg.addEventListener('pointermove', e => {
+      const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width - L;
+      const i = Math.floor(x / slot);
+      if (i < 0 || i >= bs.length) { hover.setAttribute('visibility', 'hidden'); hideTip(); return; }
+      show(i, e.clientX, e.clientY);
+    });
+    svg.addEventListener('pointerleave', () => { hover.setAttribute('visibility', 'hidden'); hideTip(); });
+    svg.addEventListener('blur', () => { hover.setAttribute('visibility', 'hidden'); hideTip(); });
+    svg.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      show(Math.max(0, Math.min(bs.length - 1, (cur < 0 ? bs.length : cur) + (e.key === 'ArrowRight' ? 1 : -1))));
+    });
+  }
+
+  // ---------- line + area (member count) ----------
+  function area(host, pts, opts) {
+    opts = opts || {};
+    host.innerHTML = '';
+    if (!pts.length) { empty(host, 'No data yet'); return; }
+    const W = Math.max(260, host.clientWidth), H = parseInt(getComputedStyle(host).getPropertyValue('--h')) || 190;
+    const L = 40, R = 46, T = 12, B = 24, pw = W - L - R, ph = H - T - B;
+    const vals = pts.map(p => p.v);
+    let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    const pad = Math.max(2, Math.round((hi - lo) * 0.15));
+    lo = Math.max(0, lo - pad); hi = hi + pad;
+    const tk = ticks(lo, hi, 3); lo = Math.min(lo, tk[0]); hi = Math.max(hi, tk[tk.length - 1]);
+    const X = i => L + (pts.length === 1 ? pw / 2 : i / (pts.length - 1) * pw);
+    const Y = v => T + ph - (v - lo) / (hi - lo || 1) * ph;
+    const svg = svgEl(W, H, opts.label || 'Line chart');
+    const id = 'g' + Math.random().toString(36).slice(2, 8);
+    const defs = add(svg, 'defs', {});
+    const lg = add(defs, 'linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+    add(lg, 'stop', { offset: '0%', 'stop-color': S[0], 'stop-opacity': 0.22 });
+    add(lg, 'stop', { offset: '100%', 'stop-color': S[0], 'stop-opacity': 0.02 });
+    tk.forEach(v => {
+      const y = Y(v);
+      add(svg, 'line', { x1: L, x2: L + pw, y1: y, y2: y, stroke: 'var(--grid)', 'stroke-width': 1, 'shape-rendering': 'crispEdges' });
+      add(svg, 'text', { x: L - 8, y: y + 4, 'text-anchor': 'end' }, fmt(v));
+    });
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(p.v).toFixed(1)).join('');
+    add(svg, 'path', { d: line + 'L' + X(pts.length - 1) + ',' + (T + ph) + 'L' + X(0) + ',' + (T + ph) + 'Z', fill: 'url(#' + id + ')' });
+    add(svg, 'path', { d: line, fill: 'none', stroke: S[0], 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+    const every = xLabelEvery(pts.length, pw);
+    pts.forEach((p, i) => { if (i % every === 0) add(svg, 'text', { x: X(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : 'middle' }, p.short); });
+    const li = pts.length - 1;
+    add(svg, 'circle', { cx: X(li), cy: Y(pts[li].v), r: 4, fill: S[0], stroke: 'var(--card)', 'stroke-width': 2 });
+    add(svg, 'text', { x: X(li) + 8, y: Y(pts[li].v) + 4, class: 'lbl' }, fmt(pts[li].v));
+    const cross = add(svg, 'line', { x1: 0, x2: 0, y1: T, y2: T + ph, stroke: 'var(--ink3)', 'stroke-width': 1, visibility: 'hidden' });
+    const dot = add(svg, 'circle', { r: 4, fill: S[0], stroke: 'var(--card)', 'stroke-width': 2, visibility: 'hidden' });
+    host.appendChild(svg);
+    let cur = -1;
+    const show = (i, cx, cy) => {
+      cur = i;
+      cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+      dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(pts[i].v)); dot.setAttribute('visibility', 'visible');
+      const r = svg.getBoundingClientRect();
+      const rows = [{ name: 'members', value: fmt(pts[i].v), color: S[0] }];
+      if (pts[i].add) rows.push({ name: 'joined', value: '+' + fmt(pts[i].add), color: 'transparent' });
+      showTip(cx != null ? cx : r.left + X(i) * r.width / W, cy != null ? cy : r.top + Y(pts[i].v) * r.height / H, pts[i].long, rows);
+    };
+    const off = () => { cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); hideTip(); };
+    svg.addEventListener('pointermove', e => {
+      const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width;
+      const i = pts.length === 1 ? 0 : Math.round((x - L) / pw * (pts.length - 1));
+      show(Math.max(0, Math.min(li, i)), e.clientX, e.clientY);
+    });
+    svg.addEventListener('pointerleave', off); svg.addEventListener('blur', off);
+    svg.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); show(Math.max(0, Math.min(li, (cur < 0 ? li + 1 : cur) + (e.key === 'ArrowRight' ? 1 : -1))));
+    });
+  }
+
+  function spark(values, up) {
+    if (!values.length || !values.some(v => v > 0)) return '';
+    const w = 104, h = 36, max = Math.max.apply(null, values) || 1;
+    const X = i => values.length === 1 ? w / 2 : 2 + i / (values.length - 1) * (w - 6);
+    const Y = v => h - 3 - v / max * (h - 8);
+    const d = values.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join('');
+    const li = values.length - 1;
+    return '<svg class="an-spark" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><path d="' + d +
+      '" fill="none" stroke="#5c5c68" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="' + X(li) + '" cy="' + Y(values[li]) +
+      '" r="3" fill="' + S[0] + '" stroke="#131317" stroke-width="1.5"/></svg>';
+  }
+
+  // ---------- ranked horizontal bars (HTML) ----------
+  function hbars(host, rows, opts) {
+    opts = opts || {};
+    rows = rows.filter(r => opts.keepZero || r.value > 0 || (r.parts && r.parts.some(p => p.v > 0)));
+    if (!rows.length) { empty(host, opts.empty || 'Nothing in this period'); return; }
+    const limit = opts.limit && rows.length > opts.limit && !host._all ? opts.limit : rows.length;
+    const max = Math.max.apply(null, rows.map(r => r.value)) || 1;
+    const total = opts.total != null ? opts.total : rows.reduce((a, r) => a + r.value, 0);
+    let html = opts.legend ? legend(opts.legend) : '';
+    html += '<div class="an-hb" role="list">';
+    rows.slice(0, limit).forEach((r, i) => {
+      const w = Math.max(r.value > 0 ? 1.5 : 0, r.value / max * 72);
+      const parts = r.parts ? r.parts.filter(p => p.v > 0).map(p => '<span style="flex:' + p.v + ';background:' + p.color + '"></span>').join('')
+        : '<span style="flex:1;background:' + (r.color || S[0]) + '"></span>';
+      html += '<div class="an-hb-row" role="listitem" tabindex="0" data-i="' + i + '"><div class="an-hb-name">' +
+        (r.dot !== undefined ? '<i class="dot" style="background:' + (r.dot || '#99aab5') + '"></i>' : '') +
+        '<span title="' + esc(r.name) + '">' + esc(r.name) + '</span></div><div class="an-hb-tr"><div class="an-hb-bar" style="width:' + w + '%">' + parts +
+        '</div><span class="an-hb-val">' + fmt(r.value) + (opts.share && total ? '<small>' + pct(r.value, total) + '%</small>' : '') + '</span></div></div>';
+    });
+    html += '</div>';
+    if (limit < rows.length || host._all) html += '<button type="button" class="an-more">' + (host._all ? 'Show fewer' : 'Show all ' + rows.length) + '</button>';
+    host.innerHTML = html;
+    const more = $('.an-more', host);
+    if (more) more.onclick = () => { host._all = !host._all; hbars(host, rows, opts); };
+    $$('.an-hb-row', host).forEach(el => {
+      const r = rows[+el.dataset.i];
+      const tipRows = () => r.parts ? r.parts.map(p => ({ name: p.name, value: fmt(p.v), color: p.color }))
+        : [{ name: opts.unit || 'members', value: fmt(r.value) + (total ? ' (' + pct(r.value, total) + '%)' : ''), color: r.color || S[0] }];
+      el.addEventListener('pointermove', e => showTip(e.clientX, e.clientY, r.name, tipRows()));
+      el.addEventListener('pointerleave', hideTip);
+      el.addEventListener('focus', () => tipAtEl(el, r.name, tipRows()));
+      el.addEventListener('blur', hideTip);
+    });
+  }
+
+  // ---------- tall segmented bar + legend ----------
+  function segbar(host, parts, opts) {
+    opts = opts || {};
+    const total = parts.reduce((a, p) => a + p.v, 0);
+    if (!total) { empty(host, opts.empty || 'Nothing in this period'); return; }
+    const W = host.clientWidth || 300;
+    let html = '<div class="an-seg28" role="img" aria-label="' + esc(parts.map(p => p.name + ' ' + p.v).join(', ')) + '">';
+    parts.forEach((p, i) => {
+      if (!p.v) return;
+      const share = pct(p.v, total), px = p.v / total * W;
+      const txt = share + '%';
+      html += '<span data-i="' + i + '" class="' + (p.dark ? 'dk' : '') + '" style="flex:' + p.v + ';background:' + p.color + '">' + (px > txt.length * 8 + 16 ? txt : '') + '</span>';
+    });
+    html += '</div><div class="an-sl">' + parts.map(p => '<div><i class="sw" style="background:' + p.color + '"></i>' +
+      (p.icon ? '<i class="fas ' + p.icon + ' ic"></i>' : '') + '<span>' + esc(p.name) + '</span><b>' + fmt(p.v) + '</b><small>' + pct(p.v, total) + '%</small></div>').join('') + '</div>';
+    host.innerHTML = html;
+    $$('.an-seg28 span', host).forEach(el => {
+      const p = parts[+el.dataset.i];
+      el.addEventListener('pointermove', e => showTip(e.clientX, e.clientY, p.name, [{ name: 'of ' + fmt(total), value: fmt(p.v) + ' (' + pct(p.v, total) + '%)', color: p.color }]));
+      el.addEventListener('pointerleave', hideTip);
+    });
+  }
+
+  function lastNote(what, items) {
+    const ds = items.map(i => i.d).filter(Boolean);
+    const base = 'No ' + what + ' in the ' + RANGES[RANGE][0].toLowerCase() + '.';
+    if (!ds.length) return 'No ' + what + ' yet.';
+    return base + ' The most recent was ' + dlabel(dnum(ds.reduce((a, b) => a > b ? a : b)), true) + '.';
+  }
+
+  function facts(host, list) {
+    host.innerHTML = '<div class="an-facts">' + list.map(f => '<div class="an-fact"><div class="k">' + esc(f.k) + '</div><div class="v">' + esc(f.v) +
+      '</div>' + (f.s ? '<div class="s">' + esc(f.s) + '</div>' : '') + '</div>').join('') + '</div>';
+  }
+
+  function delta(now, prev, upIsGood, words) {
+    if (prev == null) return '';
+    const d = now - prev;
+    if (d === 0) return '<span class="an-delta"><i class="fas fa-minus"></i> Same as the ' + words + ' before</span>';
+    const good = (d > 0) === upIsGood;
+    return '<span class="an-delta ' + (good ? 'up' : 'down') + '"><i class="fas fa-arrow-' + (d > 0 ? 'up' : 'down') + '"></i> ' + (d > 0 ? '+' : '') + fmt(d) +
+      ' vs the ' + words + ' before</span>';
+  }
+
+  // ---------- render everything ----------
+  function render() {
+    if (!DATA) return;
+    hideTip();
+    const D = DATA, M = D.members;
+    const label = RANGES[RANGE][0];
+    const prevWords = RANGE === '12m' ? '12 months' : RANGES[RANGE][1] + ' days';
+    $$('#an-range button').forEach(b => b.setAttribute('aria-checked', b.dataset.r === RANGE ? 'true' : 'false'));
+    $('#an-range-note').textContent = RANGE === 'all' ? 'Showing everything on record' : 'Showing the ' + label.toLowerCase() + (RANGE !== 'all' ? ', compared with the ' + prevWords + ' before' : '');
+
+    // Members over time
+    const joinNums = M.joins.map(dnum).sort((a, b) => a - b);
+    const mb = bounds(joinNums.length ? joinNums[0] : null);
+    const mbs = buckets(mb.start, mb.end);
+    $$('[data-unit]').forEach(e => { e.textContent = mbs.unit; });
+    const joinsPer = mbs.map(() => 0);
+    let before = 0;
+    joinNums.forEach(n => { if (n < mb.start) before++; else { const i = bucketIndex(mbs, n); if (i >= 0) joinsPer[i]++; } });
+    const pts = []; let run = before;
+    mbs.forEach((b, i) => { run += joinsPer[i]; pts.push({ v: run, add: joinsPer[i], short: b.short, long: mbs.unit === 'day' ? b.long : 'End of ' + b.long.replace(/ \(.*\)$/, '') }); });
+    const joinsNow = joinsPer.reduce((a, v) => a + v, 0);
+    const joinsPrev = mb.prevStart != null ? joinNums.filter(n => n >= mb.prevStart && n <= mb.prevEnd).length : null;
+    $('#an-members-big').textContent = fmt(M.humans);
+    $('#an-members-delta').innerHTML = (joinsNow ? '<span class="an-delta up"><i class="fas fa-arrow-up"></i> ' + fmt(joinsNow) + ' joined ' + (RANGE === 'all' ? 'since the server started' : 'in the ' + label.toLowerCase()) + '</span>'
+      : '<span class="an-delta"><i class="fas fa-minus"></i> No one new ' + (RANGE === 'all' ? 'yet' : 'in the ' + label.toLowerCase()) + '</span>');
+    $('#an-growth-sub').textContent = 'People in the server, not counting ' + fmt(M.bots) + ' bot' + (M.bots === 1 ? '' : 's');
+    area($('.an-body', card('growth')), pts, { label: 'Members over time, now ' + M.humans });
+    setTable('growth', ['Period', 'Joined', 'Members at end'], pts.map(p => [p.long, fmt(p.add), fmt(p.v)]));
+    columns($('.an-body', card('joins')), mbs, [{ name: 'joined', color: S[0], values: joinsPer }], { label: 'New members per ' + mbs.unit, empty: lastNote('new members', M.joins.map(d => ({ d }))), unitName: 'joined' });
+    setTable('joins', ['Period', 'Joined'], mbs.map((b, i) => [b.long, fmt(joinsPer[i])]));
+
+    // Moderation data
+    const MI = D.moderation.items;
+    const modB = bounds(earliestOf(MI.map(i => i.d)));
+    const modNow = MI.filter(i => inRange(modB, i.d));
+    const modPrev = modB.prevStart != null ? MI.filter(i => inPrev(modB, i.d)).length : null;
+    // Varsity data
+    const VI = D.varsity.items;
+    const vB = bounds(earliestOf(VI.map(i => i.d)));
+    const vNow = VI.filter(i => inRange(vB, i.d));
+    const vPrev = vB.prevStart != null ? VI.filter(i => inPrev(vB, i.d)).length : null;
+    // Tickets
+    const TI = D.tickets.items;
+    const tB = bounds(earliestOf(TI.map(i => i.d)));
+    const tNow = TI.filter(i => inRange(tB, i.d));
+    const tPrev = tB.prevStart != null ? TI.filter(i => inPrev(tB, i.d)).length : null;
+
+    // KPI tiles
+    const st = M.status, onlineNow = st.online + st.idle + st.dnd;
+    const sparkOf = (items, b) => { const bs = buckets(b.start, b.end), v = bs.map(() => 0); items.forEach(i => { if (i.d) { const x = bucketIndex(bs, dnum(i.d)); if (x >= 0) v[x]++; } }); return v; };
+    const thin = ['online', 'idle', 'dnd', 'offline'].map(s => st[s] ? '<span style="flex:' + st[s] + ';background:' + STATUS[s] + '"></span>' : '').join('');
+    $('#an-kpis').innerHTML = [
+      { k: 'Online now', ic: 'fa-signal', v: fmt(onlineNow), s: pct(onlineNow, M.humans) + '% of members are on Discord', extra: '<div class="an-thin" title="Online, idle, do not disturb, offline">' + thin + '</div>' },
+      { k: 'New members', ic: 'fa-user-plus', v: fmt(joinsNow), s: delta(joinsNow, joinsPrev, true, prevWords) || label, sp: spark(joinsPer) },
+      { k: 'Moderation actions', ic: 'fa-gavel', v: fmt(modNow.length), s: delta(modNow.length, modPrev, false, prevWords) || label, sp: spark(sparkOf(MI, modB)) },
+      { k: 'Varsity sign-ups', ic: 'fa-trophy', v: fmt(vNow.length), s: fmt(D.varsity.waiting) + ' form' + (D.varsity.waiting === 1 ? '' : 's') + ' still waiting on students', sp: spark(sparkOf(VI, vB)) },
+    ].map(t => '<div class="an-kpi"><div class="k"><i class="fas ' + t.ic + '"></i>' + esc(t.k) + '</div><div class="row"><div class="v">' + t.v + '</div>' + (t.sp || '') +
+      '</div><div class="s">' + t.s + '</div>' + (t.extra || '') + '</div>').join('');
+
+    const closedH = tNow.filter(t => t.h != null).map(t => t.h);
+    const SV = D.server;
+    $('#an-kpis2').innerHTML = [
+      { k: 'Support tickets', ic: 'fa-ticket', v: fmt(tNow.length), s: (D.tickets.open ? fmt(D.tickets.open) + ' open now · ' : '') + (closedH.length ? 'usually closed in ' + hoursText(median(closedH)) : label) },
+      { k: 'In voice now', ic: 'fa-headset', v: fmt(SV.voice_users), s: SV.voice_channels ? fmt(SV.voice_channels) + ' voice channel' + (SV.voice_channels === 1 ? '' : 's') + ' in use' : 'No one is in a team voice channel' },
+      { k: 'Guests', ic: 'fa-id-badge', v: fmt(M.guest_role), s: 'Members with the Guest role' },
+      { k: 'Brand-new accounts', ic: 'fa-user-clock', v: fmt(M.new_accounts), s: 'Joined within 30 days of making their Discord account' },
+    ].map(t => '<div class="an-kpi"><div class="k"><i class="fas ' + t.ic + '"></i></div><div style="min-width:0"><div class="k" style="margin-bottom:2px">' + esc(t.k) +
+      '</div><div class="v">' + t.v + '</div><div class="s">' + esc(t.s) + '</div></div></div>').join('');
+
+    // Status
+    segbar($('.an-body', card('status')), [
+      { name: 'Online', v: st.online, color: STATUS.online, icon: 'fa-circle' },
+      { name: 'Idle', v: st.idle, color: STATUS.idle, icon: 'fa-moon', dark: true },
+      { name: 'Do not disturb', v: st.dnd, color: STATUS.dnd, icon: 'fa-circle-minus' },
+      { name: 'Offline', v: st.offline, color: STATUS.offline, icon: 'fa-circle-dot' },
+    ], { empty: 'LionByteGG has not shared member status yet' });
+    setTable('status', ['Status', 'Members', 'Share'], [['Online', st.online], ['Idle', st.idle], ['Do not disturb', st.dnd], ['Offline', st.offline]].map(r => [r[0], fmt(r[1]), pct(r[1], M.humans) + '%']));
+
+    // Groups
+    hbars($('.an-body', card('groups')), M.groups.map(g => ({ name: g.name, value: g.count, dot: g.color })), { total: M.humans, share: true, empty: 'No role data yet' });
+    setTable('groups', ['Role', 'Members', 'Share'], M.groups.map(g => [g.name, fmt(g.count), pct(g.count, M.humans) + '%']));
+
+    // Tenure (snapshot)
+    const today = dnum(D.today);
+    const TEN = [['Under 1 month', 0, 30], ['1–6 months', 30, 182], ['6–12 months', 182, 365], ['1–2 years', 365, 730], ['2–4 years', 730, 1461], ['4+ years', 1461, 1e9]];
+    const ten = TEN.map(t => ({ name: t[0], value: joinNums.filter(n => today - n >= t[1] && today - n < t[2]).length }));
+    hbars($('.an-body', card('tenure')), ten, { total: joinNums.length, share: true, keepZero: true });
+    setTable('tenure', ['Time in server', 'Members'], ten.map(t => [t.name, fmt(t.value)]));
+
+    // Games
+    hbars($('.an-body', card('games')), D.games.map(g => ({ name: g.name, value: g.count, dot: g.color })), { total: M.humans, share: true, empty: 'No game roles found' });
+    setTable('games', ['Game', 'Members'], D.games.map(g => [g.name, fmt(g.count)]));
+
+    // Teams
+    const tRows = D.teams.map(t => ({ name: t.game, value: t.varsity + t.jv, parts: [{ name: 'Varsity', v: t.varsity, color: S[0] }, { name: 'JV', v: t.jv, color: S[1] }] }));
+    hbars($('.an-body', card('teams')), tRows, { legend: [{ name: 'Varsity', color: S[0] }, { name: 'JV', color: S[1] }], empty: 'No team roles found', unit: 'players' });
+    setTable('teams', ['Game', 'Varsity', 'JV', 'Total'], D.teams.map(t => [t.game, fmt(t.varsity), fmt(t.jv), fmt(t.varsity + t.jv)]));
+
+    // Varsity status
+    const vs = { approved: 0, pending: 0, denied: 0 }; vNow.forEach(i => { vs[i.st] = (vs[i.st] || 0) + 1; });
+    segbar($('.an-body', card('vstatus')), [
+      { name: 'Approved', v: vs.approved, color: STATUS.online, icon: 'fa-check' },
+      { name: 'Waiting for review', v: vs.pending, color: STATUS.idle, icon: 'fa-hourglass-half', dark: true },
+      { name: 'Denied', v: vs.denied, color: STATUS.dnd, icon: 'fa-xmark' },
+    ], { empty: lastNote('sign-ups', VI) });
+    const vNone = !vNow.length && RANGE !== 'all';
+    ['vtime', 'vgame', 'vyear'].forEach(k2 => { card(k2).hidden = vNone; });
+    card('vfacts').classList.toggle('span3', vNone);
+    setTable('vstatus', ['Result', 'Forms'], [['Approved', vs.approved], ['Waiting for review', vs.pending], ['Denied', vs.denied]].map(r => [r[0], fmt(r[1])]));
+
+    // Varsity over time, by player type
+    const vbs = buckets(vB.start, vB.end);
+    const vSeries = PT_ORDER.map(name => ({ name, color: PT_COLOR[name], values: vbs.map(() => 0) }));
+    vNow.forEach(i => { const x = bucketIndex(vbs, dnum(i.d)); const s = vSeries[Math.max(0, PT_ORDER.indexOf(i.pt))]; if (x >= 0 && s) s.values[x]++; });
+    const vUsed = vSeries.filter(s => s.values.some(v => v > 0));
+    columns($('.an-body', card('vtime')), vbs, vUsed.length ? vUsed : [vSeries[0]], { label: 'Varsity sign-ups over time', empty: lastNote('sign-ups', VI) });
+    card('vtime').querySelectorAll('[data-unit]').forEach(e => { e.textContent = vbs.unit; });
+    setTable('vtime', ['Period'].concat(vUsed.map(s => s.name), ['Total']), vbs.map((b, x) => [b.long].concat(vUsed.map(s => fmt(s.values[x])), [fmt(vUsed.reduce((a, s) => a + s.values[x], 0))])));
+
+    const countBy = (arr, key) => { const m = {}; arr.forEach(i => { m[i[key]] = (m[i[key]] || 0) + 1; }); return Object.keys(m).map(k => ({ name: k, value: m[k] })).sort((a, b) => b.value - a.value); };
+    const vg = countBy(vNow, 'g');
+    hbars($('.an-body', card('vgame')), vg, { total: vNow.length, share: true, unit: 'forms', empty: lastNote('sign-ups', VI), limit: 8 });
+    setTable('vgame', ['Game', 'Forms'], vg.map(r => [r.name, fmt(r.value)]));
+    const YORDER = ['Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate', 'Other', 'Not given'];
+    const vy = countBy(vNow, 'y').sort((a, b) => { const ia = YORDER.indexOf(a.name), ib = YORDER.indexOf(b.name); return (ia < 0 ? 50 : ia) - (ib < 0 ? 50 : ib); });
+    hbars($('.an-body', card('vyear')), vy, { total: vNow.length, share: true, unit: 'forms', empty: lastNote('sign-ups', VI) });
+    setTable('vyear', ['Year', 'Forms'], vy.map(r => [r.name, fmt(r.value)]));
+    const web = vNow.filter(i => i.src === 'Website').length;
+    const rev = vNow.filter(i => i.rh != null).map(i => i.rh);
+    facts($('.an-body', card('vfacts')), [
+      { k: 'Website form', v: fmt(web), s: vNow.length ? pct(web, vNow.length) + '% of sign-ups in this period' : 'No sign-ups in this period' },
+      { k: 'Discord form', v: fmt(vNow.length - web), s: vNow.length ? pct(vNow.length - web, vNow.length) + '% of sign-ups' : '' },
+      { k: 'Usual review time', v: hoursText(median(rev)), s: rev.length ? 'Middle time from sign-up to approve or deny' : 'Nothing reviewed in this period' },
+      { k: 'Waiting on students', v: fmt(D.varsity.waiting), s: 'Forms sent out but not filled in yet (right now)' },
+    ]);
+
+    // Moderation over time
+    const mbs2 = buckets(modB.start, modB.end);
+    const types = D.moderation.types;
+    const mSeries = types.map(t => ({ name: t, color: MOD_COLOR[t] || OTHER, values: mbs2.map(() => 0) }));
+    modNow.forEach(i => { const x = bucketIndex(mbs2, dnum(i.d)); const s = mSeries[types.indexOf(i.t)]; if (x >= 0 && s) s.values[x]++; });
+    const mUsed = mSeries.filter(s => s.values.some(v => v > 0));
+    columns($('.an-body', card('modtime')), mbs2, mUsed.length ? mUsed : [mSeries[0]], { label: 'Moderation actions over time', empty: lastNote('moderation actions', MI) });
+    card('modtime').querySelectorAll('[data-unit]').forEach(e => { e.textContent = mbs2.unit; });
+    setTable('modtime', ['Period'].concat(mUsed.map(s => s.name), ['Total']), mbs2.map((b, x) => [b.long].concat(mUsed.map(s => fmt(s.values[x])), [fmt(mUsed.reduce((a, s) => a + s.values[x], 0))])));
+    const byType = types.map(t => ({ name: t, value: modNow.filter(i => i.t === t).length, dot: MOD_COLOR[t] || OTHER }));
+    hbars($('.an-body', card('modtype')), byType, { total: modNow.length, share: true, unit: 'actions', empty: lastNote('moderation actions', MI) });
+    setTable('modtype', ['Type', 'Actions'], byType.filter(r => r.value).map(r => [r.name, fmt(r.value)]));
+    const byMod = countBy(modNow, 'm');
+    hbars($('.an-body', card('mods')), byMod, { total: modNow.length, share: true, unit: 'actions', empty: lastNote('moderation actions', MI), limit: 6 });
+    setTable('mods', ['Who', 'Actions'], byMod.map(r => [r.name, fmt(r.value)]));
+    const auto = modNow.filter(i => /automod/i.test(i.m) || i.t === 'AutoMod Flag').length;
+    facts($('.an-body', card('modfacts')), [
+      { k: 'Caught by AutoMod', v: modNow.length ? pct(auto, modNow.length) + '%' : '--', s: fmt(auto) + ' of ' + fmt(modNow.length) + ' actions were automatic' },
+      { k: 'By staff', v: fmt(modNow.length - auto), s: 'Warnings, kicks and more done by a person' },
+      { k: 'People with a record', v: fmt(D.moderation.users_with_records), s: 'All time' },
+      { k: 'Repeat cases', v: fmt(D.moderation.repeat_users), s: 'People with 2 or more records, all time' },
+    ]);
+
+    // Tickets
+    const tbs = buckets(tB.start, tB.end);
+    const tVals = tbs.map(() => 0); tNow.forEach(i => { const x = bucketIndex(tbs, dnum(i.d)); if (x >= 0) tVals[x]++; });
+    columns($('.an-body', card('ttime')), tbs, [{ name: 'tickets', color: S[0], values: tVals }], { label: 'Tickets opened over time', empty: lastNote('tickets', TI), unitName: 'tickets' });
+    card('ttime').querySelectorAll('[data-unit]').forEach(e => { e.textContent = tbs.unit; });
+    setTable('ttime', ['Period', 'Tickets'], tbs.map((b, x) => [b.long, fmt(tVals[x])]));
+    const tt = countBy(tNow, 't').map(r => {
+      const hs = tNow.filter(i => i.t === r.name && i.h != null).map(i => i.h);
+      return Object.assign(r, { med: median(hs) });
+    });
+    hbars($('.an-body', card('ttype')), tt, { total: tNow.length, share: true, unit: 'tickets', empty: lastNote('tickets', TI) });
+    setTable('ttype', ['Type', 'Tickets', 'Usual time to close'], tt.map(r => [r.name, fmt(r.value), hoursText(r.med)]));
+
+    renderRoles();
+
+    // Server strip
+    $('#an-server').innerHTML = [
+      ['fa-hashtag', SV.channels, 'channels'], ['fa-tags', SV.roles, 'roles'], ['fa-face-smile', SV.emojis, 'custom emojis'],
+      ['fa-hand-pointer', SV.reaction_roles, 'reaction roles'], ['fa-robot', M.bots, 'bots'],
+      ['fa-wifi', SV.latency_ms != null ? SV.latency_ms + ' ms' : '--', 'bot ping'],
+    ].map(r => '<div><i class="fas ' + r[0] + '"></i><b>' + (typeof r[1] === 'number' ? fmt(r[1]) : esc(r[1])) + '</b><span>' + r[2] + '</span></div>').join('');
+
+    // Bot + updated
+    const bot = $('#an-bot');
+    bot.className = 'an-bot ' + (SV.bot_online ? 'on' : 'off');
+    bot.innerHTML = '<i></i> ' + (SV.bot_online ? 'LionByteGG online' : 'LionByteGG offline');
+    $('#an-alerts').innerHTML = SV.bot_online ? '' : '<div class="an-alert"><i class="fas fa-triangle-exclamation"></i><div>LionByteGG hasn\'t checked in for a few minutes, so online counts and roles might be out of date. Everything else is still accurate.</div></div>';
+    updatedText();
+  }
+
+  function renderRoles() {
+    const host = $('.an-body', card('roles'));
+    const q = ($('#an-role-q').value || '').trim().toLowerCase();
+    const rows = DATA.roles.all.filter(r => !q || r.name.toLowerCase().includes(q)).map(r => ({ name: r.name, value: r.count, dot: r.color }));
+    if (!rows.length) { empty(host, q ? 'No role matches "' + q + '"' : 'No role data yet', 'fa-tags'); return; }
+    const max = Math.max.apply(null, rows.map(r => r.value)) || 1;
+    const show = ROLES_OPEN || q ? rows : rows.slice(0, 18);
+    host.innerHTML = '<div class="an-roles">' + show.map(r => '<div class="an-hb-row"><div class="an-hb-name"><i class="dot" style="background:' + (r.dot || '#99aab5') +
+      '"></i><span title="' + esc(r.name) + '">' + esc(r.name) + '</span></div><div class="an-hb-tr"><div class="an-hb-bar" style="width:' + Math.max(r.value ? 1.5 : 0, r.value / max * 70) +
+      '%"><span style="flex:1;background:' + S[0] + '"></span></div><span class="an-hb-val">' + fmt(r.value) + '<small>' + pct(r.value, DATA.members.humans) + '%</small></span></div></div>').join('') + '</div>' +
+      (!q && rows.length > 18 ? '<button type="button" class="an-more">' + (ROLES_OPEN ? 'Show fewer' : 'Show all ' + rows.length + ' roles') + '</button>' : '');
+    const more = $('.an-more', host);
+    if (more) more.onclick = () => { ROLES_OPEN = !ROLES_OPEN; renderRoles(); };
+  }
+
+  function updatedText() {
+    const t = DATA && (DATA.server.updated_at || DATA.generated_at);
+    if (!t) return;
+    const s = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000));
+    $('#an-updated').textContent = 'Discord data from ' + (s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : new Date(t).toLocaleString());
+  }
+
+  async function load(manual) {
+    const root = $('#an-root'), btn = $('#an-refresh');
+    if (DATA) root.classList.add('busy');
+    if (manual) { btn.disabled = true; btn.querySelector('i').classList.add('fa-spin'); }
+    try {
+      const r = await fetch('/api/analytics', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      DATA = await r.json();
+      render();
+    } catch (e) {
+      console.error('Analytics load failed', e);
+      if (!DATA) $('#an-alerts').innerHTML = '<div class="an-alert"><i class="fas fa-triangle-exclamation"></i><div>Couldn\'t load analytics. Try Refresh in a moment.</div></div>';
+    } finally {
+      root.classList.remove('busy');
+      btn.disabled = false; btn.querySelector('i').classList.remove('fa-spin');
+    }
+  }
+
+  // ---------- wiring ----------
+  $$('#an-range button').forEach(b => b.addEventListener('click', () => {
+    RANGE = b.dataset.r; try { localStorage.setItem('nova-analytics-range', RANGE); } catch (e) {}
+    render();
+  }));
+  $('#an-range').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const keys = Object.keys(RANGES), i = keys.indexOf(RANGE) + (e.key === 'ArrowRight' ? 1 : -1);
+    if (i < 0 || i >= keys.length) return;
+    RANGE = keys[i]; try { localStorage.setItem('nova-analytics-range', RANGE); } catch (x) {}
+    render(); $('#an-range button[data-r="' + RANGE + '"]').focus();
+  });
+  $$('[data-table]').forEach(b => b.addEventListener('click', () => {
+    const c = b.closest('.an-card'), on = !b.classList.contains('on');
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.title = on ? 'Show as a chart' : 'Show as a table';
+    $('.an-body', c).hidden = on; $('.an-tablebox', c).hidden = !on;
+    const fig = $('.an-hero-fig', c); if (fig) fig.hidden = false;
+  }));
+  $('#an-role-q').addEventListener('input', () => DATA && renderRoles());
+  $('#an-refresh').addEventListener('click', () => load(true));
+  let rt = null, lastW = window.innerWidth;
+  window.addEventListener('resize', () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(rt); rt = setTimeout(render, 150); });
+  window.addEventListener('scroll', hideTip, { passive: true });
+  setInterval(() => { if (!document.hidden) load(false); }, 60000);
+  setInterval(() => { if (DATA) updatedText(); }, 30000);
+
+  $$('.an-body').forEach(b => { if (!b.children.length) b.innerHTML = '<div class="an-skel"></div>'; });
+  load(false);
+})();
 </script>
+{% endraw %}
 {% endblock %}

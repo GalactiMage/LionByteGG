@@ -518,64 +518,9 @@ def api_search():
 @app.route('/api/analytics')
 @api_auth_required
 def api_analytics():
-    """Get analytics data for the analytics dashboard"""
-    # User records stats
-    user_records = load_user_records()
-    total_violations = sum(len([r for r in records if r.get("type") in ("Warning", "Violation")]) 
-                         for records in user_records.values())
-    total_kicks = sum(len([r for r in records if r.get("type") == "Kick"]) 
-                      for records in user_records.values())
-    total_bans = sum(len([r for r in records if r.get("type") == "Ban"]) 
-                     for records in user_records.values())
-    
-    # Guest stats
-    guest_times = load_guest_times()
-    
-    # Members stats from cache
-    members = load_json_file(MEMBERS_CACHE_FILE, [])
-    
-    # Varsity stats
-    varsity_stats = {"pending": 0, "approved": 0, "denied": 0}
-    if os.path.exists(VARSITY_REG_DIR):
-        for fname in os.listdir(VARSITY_REG_DIR):
-            if fname.endswith("_varsity.json"):
-                try:
-                    data = load_json_file(os.path.join(VARSITY_REG_DIR, fname), [])
-                    if isinstance(data, list):
-                        for reg in data:
-                            status = reg.get("status", "Pending").lower()
-                            if status == "pending":
-                                varsity_stats["pending"] += 1
-                            elif status == "approved":
-                                varsity_stats["approved"] += 1
-                            elif status == "denied":
-                                varsity_stats["denied"] += 1
-                except:
-                    pass
-    
-    # Get roles data from cache
-    roles_data = load_json_file(ROLES_CACHE_FILE, [])
-    top_roles = sorted(roles_data, key=lambda x: x.get('member_count', 0), reverse=True)[:10]
-    top_roles_formatted = [{"name": r.get("name", "Unknown"), "count": r.get("member_count", 0)} for r in top_roles]
-    
-    return jsonify({
-        "members": {
-            "total": len(members),
-            "humans": len([m for m in members if not m.get('bot', False)]),
-            "bots": len([m for m in members if m.get('bot', False)]),
-            "guests": len(guest_times)
-        },
-        "moderation": {
-            "total_violations": total_violations,
-            "total_kicks": total_kicks,
-            "total_bans": total_bans,
-            "users_with_records": len(user_records)
-        },
-        "varsity": varsity_stats,
-        "roles": {
-            "top_roles": top_roles_formatted
-        }
-    })
+    """Get analytics data for the analytics dashboard (built in nova/analytics_api.py)."""
+    from .analytics_api import build_analytics
+    return jsonify(build_analytics())
 
 @app.route('/api/commands')
 @api_auth_required
