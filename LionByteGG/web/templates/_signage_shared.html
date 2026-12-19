@@ -1,6 +1,7 @@
 {# Shared by every signage design (default / Halloween / Christmas):
    - animated weather icons (sun, moon, partly cloudy, clouds, fog, rain, snow, storm)
    - the Proud Sponsors bar rotates through pages when there are more sponsors than fit
+   - burn-in protection: the picture creeps a pixel at a time
    - video slides (muted, play to the end or for the slide's seconds)
    Everything animates with transform/opacity only, so the Samsung TVs stay smooth.
    Include before the page's main script tag. #}
@@ -96,6 +97,30 @@
         els[spPage].classList.add('on');
       }, Math.max(4, Number(seconds) || 8) * 1000);
     }
+  };
+
+  // ── Burn-in protection ──
+  // The logo, clock and PC counts sit in one spot all day. The whole picture steps 1 pixel every 45 s along
+  // a path covering 13 x 9 positions (about 90 minutes), then back again: too small to notice, but bright
+  // edges never rest on the same pixels. Whole pixels only, so text stays sharp. Worked out from the clock,
+  // so a reload carries on from the same place.
+  const PX = 6, PY = 4, STEP_MS = 45000, PATH = [];
+  for (let y = -PY; y <= PY; y++) for (let i = -PX; i <= PX; i++) PATH.push([(y + PY) % 2 ? -i : i, y]);
+  window.sigPixelShift = function (on, now) {
+    if (!on) return [0, 0];
+    const n = PATH.length - 1, i = Math.floor((now == null ? Date.now() : now) / STEP_MS) % (2 * n);
+    return PATH[i <= n ? i : 2 * n - i];
+  };
+
+  // ── One card sweeps at a time ──
+  // The Hours, Weather and Events cards each take turns with other screens. Returns 0 when a card may sweep
+  // now (and books the slot), or how many milliseconds to wait for the one that is sweeping.
+  let sweepFree = 0;
+  window.sigSweepWait = function () {
+    const t = Date.now();
+    if (t < sweepFree) return sweepFree - t + 20;
+    sweepFree = t + 4000;
+    return 0;
   };
 
   // ── Video slides ──

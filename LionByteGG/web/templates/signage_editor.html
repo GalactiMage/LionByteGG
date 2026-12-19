@@ -177,6 +177,7 @@
             <button class="se-tab" type="button" data-pane="ticker"><i class="fas fa-newspaper"></i> Ticker &amp; Sponsors</button>
             <button class="se-tab" type="button" data-pane="radio"><i class="fas fa-music"></i> Radio</button>
             <button class="se-tab" type="button" data-pane="info"><i class="fas fa-cloud-sun"></i> Weather &amp; Events</button>
+            <button class="se-tab" type="button" data-pane="leaderboard"><i class="fas fa-trophy"></i> Leaderboard</button>
             <button class="se-tab" type="button" data-pane="closing"><i class="fas fa-door-closed"></i> Closing</button>
             <button class="se-tab" type="button" data-pane="media"><i class="fas fa-photo-film"></i> Media</button>
         </div>
@@ -261,6 +262,11 @@
                 <div class="se-toggles" id="se-tog-sections"></div>
             </div>
             <div class="se-card">
+                <h3><i class="fas fa-shield-halved"></i> Screen care</h3>
+                <div class="se-toggles" id="se-tog-care"></div>
+                <div class="se-hint" style="margin-top:10px;">Moves the whole picture 1 pixel every 45 seconds so the logo, clock and numbers don't leave a ghost image on the TVs. You won't see it happen, and it's off in this preview.</div>
+            </div>
+            <div class="se-card">
                 <h3><i class="fas fa-heading"></i> Section titles</h3>
                 <div class="se-row" id="se-labels"></div>
             </div>
@@ -300,6 +306,14 @@
         <!-- WEATHER & EVENTS -->
         <div class="se-pane" data-pane="info">
             <div class="se-card">
+                <h3><i class="fas fa-hourglass-half"></i> Arena Hours extras</h3>
+                <div class="se-toggles" id="se-tog-hours" style="margin-bottom:12px;"></div>
+                <div class="se-field"><label>Arena Hours stays up for</label><div class="se-range"><input type="range" min="8" max="120" data-path="hours_extra.hours_seconds" data-type="int"><span class="v" data-show="hours_extra.hours_seconds" data-suffix=" s"></span></div></div>
+                <div class="se-field"><label>Countdown stays up for</label><div class="se-range"><input type="range" min="8" max="60" data-path="hours_extra.countdown_seconds" data-type="int"><span class="v" data-show="hours_extra.countdown_seconds" data-suffix=" s"></span></div></div>
+                <div class="se-field"><label>How to check in stays up for</label><div class="se-range"><input type="range" min="8" max="60" data-path="hours_extra.steps_seconds" data-type="int"><span class="v" data-show="hours_extra.steps_seconds" data-suffix=" s"></span></div></div>
+                <div class="se-hint">These take turns with the Arena Hours card and follow the hours set in Arena Manager. How to check in hides itself once the kiosks stop new PC sign-ins before closing.</div>
+            </div>
+            <div class="se-card">
                 <h3><i class="fas fa-cloud-sun"></i> Weather</h3>
                 <div class="se-field"><label>Card title</label><input type="text" maxlength="40" data-path="labels.weather"></div>
                 <div class="se-row">
@@ -307,6 +321,14 @@
                     <div class="se-field"><label>Longitude</label><input type="number" step="0.0001" min="-180" max="180" data-path="weather_lon" data-type="float"></div>
                 </div>
                 <button class="se-btn sm" type="button" data-edit onclick="seWeatherPNW()"><i class="fas fa-location-dot"></i> Use PNW Hammond campus</button>
+            </div>
+            <div class="se-card">
+                <h3><i class="fas fa-qrcode"></i> QR Codes</h3>
+                <div class="se-toggles" id="se-tog-qr" style="margin-bottom:12px;"></div>
+                <div class="se-field"><label>Discord invite link</label><input type="text" maxlength="120" data-path="qr.discord_url" placeholder="https://discord.gg/yourcode"></div>
+                <div class="se-field"><label>Each code stays up for</label><div class="se-range"><input type="range" min="8" max="60" data-path="qr.seconds" data-type="int"><span class="v" data-show="qr.seconds" data-suffix=" s"></span></div></div>
+                <div class="se-field"><label>Weather stays up for</label><div class="se-range"><input type="range" min="8" max="120" data-path="qr.weather_seconds" data-type="int"><span class="v" data-show="qr.weather_seconds" data-suffix=" s"></span></div></div>
+                <div class="se-hint">Takes turns with the Weather card. The Discord code shows once a link is filled in: in Discord, make an invite with <b>Expire after: Never</b> and <b>Max uses: No limit</b>. The booking code hides itself while online booking is off.</div>
             </div>
             <div class="se-card">
                 <h3><i class="fab fa-discord"></i> Upcoming Events</h3>
@@ -320,6 +342,38 @@
                 <div class="se-field" id="se-ev-max"><label>Events to show</label><div class="se-range"><input type="range" min="1" max="8" data-path="events_max" data-type="int"><span class="v" data-show="events_max"></span></div></div>
                 <div class="se-hint">Updates within seconds of an event being created, edited, started or deleted in the PNW Esports Discord (full re-sync every 2 minutes as a backup). Times are shown in Central time.</div>
             </div>
+        </div>
+
+        <!-- LEADERBOARD -->
+        <div class="se-pane" data-pane="leaderboard">
+            <div class="se-card">
+                <h3><i class="fas fa-trophy"></i> Leaderboards</h3>
+                <div class="se-toggles" id="se-lb-togs" style="margin-bottom:12px;"></div>
+                <div class="se-row">
+                    <div class="se-field"><label>Count visits and sessions from</label>
+                        <select class="se-in" data-path="leaderboard.period">
+                            <option value="month">This month</option>
+                            <option value="semester">This semester</option>
+                            <option value="all">All time</option>
+                        </select></div>
+                    <div class="se-field"><label>Names on the TVs</label>
+                        <select class="se-in" data-path="leaderboard.names">
+                            <option value="first_initial">First name + last initial (Alex R.)</option>
+                            <option value="first">First name only (Alex)</option>
+                        </select></div>
+                </div>
+                <div class="se-field"><label>Students on each board</label><div class="se-range"><input type="range" min="3" max="12" step="3" data-path="leaderboard.size" data-type="int"><span class="v" data-show="leaderboard.size"></span></div></div>
+                <div class="se-field"><label>Each board stays up for</label><div class="se-range"><input type="range" min="8" max="60" data-path="leaderboard.seconds" data-type="int"><span class="v" data-show="leaderboard.seconds" data-suffix=" s"></span></div></div>
+                <div class="se-field"><label>Upcoming Events stays up for</label><div class="se-range"><input type="range" min="8" max="120" data-path="leaderboard.events_seconds" data-type="int"><span class="v" data-show="leaderboard.events_seconds" data-suffix=" s"></span></div></div>
+                <div class="se-hint">Takes turns with Upcoming Events on the TVs. Several sign-ins on one day count as one visit, and PCs left logged in overnight don't count as sessions. Suspended and banned students never appear. A board shows once it has at least 3 students.<br><br><b>Most popular games</b> shows the top 5 games from GGLeap. Nova asks GGLeap once a day (from 7 AM) and keeps a copy with the cover art, so the TVs never use up GGLeap requests.</div>
+            </div>
+            {% if can_edit %}
+            <div class="se-card">
+                <h3><i class="fas fa-user-slash"></i> Hide a Student</h3>
+                <div class="se-hint" style="margin-bottom:10px;">If a student doesn't want to be on the TVs, hide them here. It applies within a minute, with no need to publish.</div>
+                <div id="se-lb-people"><div class="se-hint">Loading…</div></div>
+            </div>
+            {% endif %}
         </div>
 
         <!-- CLOSING -->
@@ -421,7 +475,7 @@
     const STAT_TOGGLES = [['stat_available', 'fa-circle-check', 'Available'], ['stat_in_use', 'fa-user', 'In Use'], ['stat_reserved', 'fa-bookmark', 'Reserved'],
         ['stat_offline', 'fa-power-off', 'Offline'], ['stat_consoles', 'fa-gamepad', 'Consoles'], ['stat_total', 'fa-desktop', 'Total PCs'], ['clock', 'fa-clock', 'Clock & date']];
     const SECTION_TOGGLES = [['hours', 'fa-calendar-days', 'Arena hours'], ['weather', 'fa-cloud-sun', 'Weather'], ['radio', 'fa-music', 'Arena Radio'],
-        ['events', 'fa-calendar-check', 'Upcoming events'], ['sponsors', 'fa-handshake', 'Sponsors bar'], ['ticker', 'fa-newspaper', 'News ticker']];
+        ['events', 'fa-calendar-check', 'Upcoming events'], ['leaderboard', 'fa-trophy', 'Leaderboard'], ['qr', 'fa-qrcode', 'QR codes'], ['sponsors', 'fa-handshake', 'Sponsors bar'], ['ticker', 'fa-newspaper', 'News ticker']];
     const LABELS = [['hours', 'Hours card'], ['radio', 'Radio card'], ['sponsors', 'Sponsors bar'], ['ticker', 'Ticker badge'], ['powered', '"Powered by" name']];
 
     let saved = null, draft = null, frameReady = false, media = [];
@@ -467,12 +521,17 @@
         document.querySelectorAll('.se-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === b.dataset.pane));
         try { localStorage.setItem('signageEditorTab', b.dataset.pane); } catch (err) {}
         if (b.dataset.pane === 'media') renderMedia();
+        if (b.dataset.pane === 'leaderboard') { loadBoard(); post({ type: 'signage-board', key: 'visits' }); }
     });
 
     // ── static toggle/label builders ──
     const tog = (path, icon, label) => `<label class="se-tog"><span><i class="fas ${icon}"></i>${esc(label)}</span><span class="se-switch"><input type="checkbox" data-path="${path}"><span></span></span></label>`;
     $('se-tog-stats').innerHTML = STAT_TOGGLES.map(([k, i, l]) => tog('show.' + k, i, l)).join('');
     $('se-tog-sections').innerHTML = SECTION_TOGGLES.map(([k, i, l]) => tog('show.' + k, i, l)).join('');
+    $('se-tog-hours').innerHTML = tog('hours_extra.countdown', 'fa-hourglass-half', 'Closing countdown') + tog('hours_extra.steps', 'fa-list-check', 'How to check in');
+    $('se-tog-qr').innerHTML = tog('show.qr', 'fa-qrcode', 'Show QR codes') + tog('qr.booking', 'fa-desktop', 'Book a PC') + tog('qr.discord', 'fa-comments', 'Join our Discord');
+    $('se-tog-care').innerHTML = tog('burn_in', 'fa-shield-halved', 'Burn-in protection');
+    $('se-lb-togs').innerHTML = tog('show.leaderboard', 'fa-trophy', 'Show the leaderboard') + tog('leaderboard.visits', 'fa-door-open', 'Most visits') + tog('leaderboard.sessions', 'fa-clock', 'Longest sessions') + tog('leaderboard.games', 'fa-gamepad', 'Most popular games');
     $('se-labels').innerHTML = LABELS.map(([k, l]) => `<div class="se-field"><label>${esc(l)}</label><input type="text" maxlength="40" data-path="labels.${k}"></div>`).join('');
     $('se-presets').innerHTML = PRESETS.map(([n, t], i) => `<button class="se-swatch" type="button" data-edit data-preset="${i}"><b style="background:${t.accent}"></b>${esc(n)}</button>`).join('');
     $('se-presets').addEventListener('click', e => {
@@ -758,6 +817,36 @@
         const d = await r.json().catch(() => ({}));
         if (d.success) { showToast('Image deleted', 'success'); loadMedia(); } else showToast(d.error || 'Delete failed', 'error');
     });
+    // ── leaderboard: who is on it, and hiding someone ──
+    async function loadBoard() {
+        const box = $('se-lb-people'); if (!box) return;
+        try {
+            const period = getPath(draft || {}, 'leaderboard.period') || '';
+            const d = await (await fetch('/api/arena/signage/leaderboard?period=' + encodeURIComponent(period))).json();
+            if (!d.success) throw 0;
+            const people = new Map();
+            const hm = s => { const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+            d.boards.visits.forEach((r, i) => people.set(r.id, { name: r.name, info: [`#${i + 1} visits (${r.value})`] }));
+            d.boards.sessions.forEach((r, i) => { const p = people.get(r.id) || { name: r.name, info: [] }; p.info.push(`#${i + 1} session (${hm(r.value)})`); people.set(r.id, p); });
+            const line = (id, name, info, hidden) => `<div class="se-screen"><div style="min-width:0;flex:1;"><div class="nm">${esc(name)}</div><div class="meta">${esc(info)}</div></div>
+                <button class="se-btn xs" type="button" data-lb="${esc(id)}" data-hide="${hidden ? 0 : 1}"><i class="fas ${hidden ? 'fa-eye' : 'fa-eye-slash'}"></i> ${hidden ? 'Show again' : 'Hide'}</button></div>`;
+            box.innerHTML = (d.hidden.map(h => line(h.id, h.name, 'Hidden from the TVs', true)).join('')
+                + [...people].map(([id, p]) => line(id, p.name, p.info.join(' · '), false)).join('')) || '<div class="se-hint">Nobody has signed in during this period yet.</div>';
+        } catch (e) { box.innerHTML = '<div class="se-hint">Couldn\'t load the leaderboard. Open this tab again to retry.</div>'; }
+    }
+    if ($('se-lb-people')) $('se-lb-people').addEventListener('click', async e => {
+        const b = e.target.closest('[data-lb]'); if (!b) return;
+        b.disabled = true;
+        const hide = b.dataset.hide === '1';
+        try {
+            const d = await (await fetch('/api/arena/signage/leaderboard/hide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.lb, hidden: hide }) })).json();
+            if (!d.success) throw new Error(d.error || '');
+            showToast(hide ? 'Hidden from the TV leaderboard' : 'Back on the TV leaderboard', 'success');
+            loadBoard();
+        } catch (err) { b.disabled = false; showToast(err.message || 'Could not update the leaderboard', 'error'); }
+    });
+    document.querySelector('[data-path="leaderboard.period"]').addEventListener('change', () => setTimeout(loadBoard, 0));
+
     async function loadMedia() {
         try { const d = await (await fetch('/api/arena/signage/media')).json(); if (d.success) { media = d.media; renderMedia(); } } catch (e) {}
     }
@@ -785,6 +874,8 @@
     function collect() {
         const c = JSON.parse(JSON.stringify(draft));
         c.radio_video = ytId(c.radio_video);
+        const inv = String((c.qr || {}).discord_url || '').trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([A-Za-z0-9-]{2,40})\/?$/i);
+        if (c.qr) c.qr.discord_url = inv ? 'https://discord.gg/' + inv[1] : '';
         return c;
     }
     function isDirty() { return !!saved && JSON.stringify(canon(collect())) !== JSON.stringify(canon(saved)); }
@@ -806,6 +897,7 @@
     window.sePublish = async function () {
         const content = collect();
         const missing = content.slides.findIndex(s => !String(s.h || '').trim());
+        if ((getPath(draft, 'qr.discord_url') || '').trim() && !content.qr.discord_url) { showToast('That Discord link should look like https://discord.gg/yourcode', 'warning'); document.querySelector('.se-tab[data-pane="info"]').click(); return; }
         if (missing >= 0) { showToast(`Slide ${missing + 1} needs a headline`, 'warning'); document.querySelector('.se-tab[data-pane="slides"]').click(); return; }
         if (!content.slides.length) { showToast('Add at least one slide', 'warning'); return; }
         const btn = $('se-publish');

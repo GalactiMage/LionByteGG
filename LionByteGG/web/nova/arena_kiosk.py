@@ -89,6 +89,7 @@ DEFAULT_ARENA_CONFIG = {
         "template": "default",
         "fx_sounds": True,
         "fx_volume": 35,
+        "burn_in": True,        # burn-in protection: the picture moves 1 px every 45 s
         "fx_quality": "auto",   # holiday effects: auto | high | lite | off
         "ticker": "Welcome Students & Staff to the PNW Esports Arena · Use the Kiosk at the front door to check in · Hail Purdue!",
         "sponsors": ["ASUS", "LOGITECH G", "HYPERX", "DELL", "MAXNOMIC", "RAZER", "GRAVITY GAMING"],
@@ -99,7 +100,14 @@ DEFAULT_ARENA_CONFIG = {
         "theme": {"accent": "#CEB888", "bg": "#000000", "card": "#0F0F0F"},
         "show": {"stat_available": True, "stat_in_use": True, "stat_reserved": True, "stat_consoles": True,
                  "stat_offline": True, "stat_total": True, "clock": True, "hours": True, "weather": True,
-                 "radio": True, "events": True, "sponsors": True, "ticker": True},
+                 "radio": True, "events": True, "leaderboard": True, "qr": True, "sponsors": True, "ticker": True},
+        # Takes turns with Upcoming Events on the TVs. names: first_initial ("Alex R.") | first ("Alex")
+        "leaderboard": {"visits": True, "sessions": True, "games": True, "period": "semester", "names": "first_initial",
+                        "size": 9, "seconds": 18, "events_seconds": 20},
+        # QR codes that take turns with the Weather card. The Discord one shows once its invite link is filled in.
+        "qr": {"booking": True, "discord": True, "discord_url": "", "seconds": 15, "weather_seconds": 25},
+        # Screens that take turns with the Arena Hours card: closing countdown and how to check in.
+        "hours_extra": {"countdown": True, "steps": True, "hours_seconds": 25, "countdown_seconds": 14, "steps_seconds": 16},
         "labels": {"hours": "Arena Hours", "weather": "Weather · Hammond, IN", "radio": "Arena Radio",
                    "events": "Upcoming Events", "sponsors": "Proud Sponsors", "ticker": "PNW Esports News",
                    "powered": "Lionbyte Services"},

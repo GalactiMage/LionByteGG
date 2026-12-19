@@ -136,6 +136,38 @@ def get_ggleap_games_jwt():
         print(f"[GGLEAP_GAMES] JWT error: {e}")
         return None
 
+def _ggleap_enabled_apps(count_kind="signage-games"):
+    """One read of the games and apps this center has turned on (GET /apps/get-enabled-apps-summary),
+    signed in with the Games key. Returns (apps, error). Paced through the app-wide gate like every
+    other call; a 401 signs in again once. Read-only: it never changes anything in GGLeap."""
+    if _ggleap_is_paused():
+        return [], "GGLeap paused"
+    import requests
+    if not ggleap_games_jwt_token or time.time() >= ggleap_games_jwt_expires_at:
+        get_ggleap_games_jwt()
+    r = None
+    for attempt in range(2):
+        if not ggleap_games_jwt_token:
+            return [], "Couldn't sign in to the GGLeap Games API"
+        _ggleap_throttle_write()
+        _ggleap_count(count_kind)
+        try:
+            r = requests.get(f"{GGLEAP_BASE_URL}/apps/get-enabled-apps-summary", timeout=20,
+                             headers={"Accept": "application/json", "Authorization": f"Bearer {ggleap_games_jwt_token}"})
+        except requests.RequestException as e:
+            return [], f"Couldn't reach GGLeap: {e}"
+        if r.status_code == 401 and attempt == 0:
+            get_ggleap_games_jwt()
+            continue
+        break
+    if r.status_code != 200:
+        return [], f"GGLeap answered {r.status_code}"
+    try:
+        apps = (r.json() or {}).get("Apps") or []
+    except ValueError:
+        return [], "GGLeap's answer wasn't readable"
+    return [a for a in apps if isinstance(a, dict)], None
+
 # -- GGLeap API key management (from Nova, no more editing .env by hand) ----
 def _env_file_read_lines():
     try:

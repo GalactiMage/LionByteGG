@@ -313,7 +313,7 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
         <div class="w-grid">
           <div class="wt"><div class="wv" id="wh">--°</div><div class="wl">High</div></div>
           <div class="wt"><div class="wv" id="wlo">--°</div><div class="wl">Low</div></div>
-          <div class="wt"><div class="wv" id="wu">--</div><div class="wl">Humidity</div></div>
+          <div class="wt"><div class="wv" id="wfl">--°</div><div class="wl">Feels Like</div></div>
           <div class="wt"><div class="wv" id="ww">--</div><div class="wl">Wind</div></div>
         </div>
       </div>
@@ -383,6 +383,9 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 </div>
 
 {% include '_signage_shared.html' %}
+{% include '_signage_leaderboard.html' %}
+{% include '_signage_qr.html' %}
+{% include '_signage_hours.html' %}
 <script>
 /* ══════════════════════════════════════════════════════════════
    LIVE DATA — everything below comes from Nova (/api/signage/data):
@@ -484,9 +487,9 @@ function applyConfig(c) {
   document.querySelectorAll('.h-stat[data-stat]').forEach(el => el.classList.toggle('off', !shown(el.dataset.stat)));
   const vis = (id, on) => document.getElementById(id).classList.toggle('is-hidden', !on);
   vis('hdrClock', shown('clock'));
-  vis('hours-card', shown('hours')); vis('weather-card', shown('weather'));
-  vis('lofi-card', shown('radio')); vis('events-card', shown('events'));
-  const left = shown('hours') || shown('weather'), right = shown('radio') || shown('events');
+  vis('hours-card', shown('hours')); vis('weather-card', shown('weather') || shown('qr'));
+  vis('lofi-card', shown('radio')); vis('events-card', shown('events') || shown('leaderboard'));
+  const left = shown('hours') || shown('weather') || shown('qr'), right = shown('radio') || shown('events') || shown('leaderboard');
   vis('colLeft', left); vis('colRight', right);
   document.getElementById('main').style.gridTemplateColumns = [left ? '360px' : '', '1fr', right ? '420px' : ''].filter(Boolean).join(' ');
   vis('sponsors', shown('sponsors')); vis('ftr', shown('ticker'));
@@ -528,7 +531,7 @@ function renderWeather(w) {
   if (window.sigSetWeatherIcon) sigSetWeatherIcon(document.getElementById('wsvg'), w.icon); else document.getElementById('wsvg').innerHTML = WSVG[w.icon] || WSVG.cloud;
   setText('wt', w.tempF + '°F'); setText('wc', w.cond);
   setText('wh', w.high + '°'); setText('wlo', w.low + '°');
-  setText('wu', w.humid); setText('ww', w.wind);
+  setText('wfl', w.feels == null ? '--°' : w.feels + '°'); setText('ww', w.wind);
 }
 
 /* ─── UPCOMING EVENTS — "scroll" mode shows every event, gliding through them when
@@ -653,81 +656,7 @@ function buildTicker() {
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (tkText != null) buildTicker(); });
 window.addEventListener('resize', () => { clearTimeout(tkResizeT); tkResizeT = setTimeout(buildTicker, 300); });
 
-/* ─── ARENA RADIO — YouTube IFrame API so it autoplays and loops forever.
-   Browsers may block *unmuted* autoplay without a user gesture; if that happens
-   the stream starts muted and the first key press / tap on the TV turns sound on. ─── */
-let radioId = null, ytPlayer = null, ytReady = false, ytLoadAt = 0;
-function loadYT() {
-  // Retry the API script if a TV came up before its network was ready.
-  const old = document.getElementById('yt-api');
-  if (old && Date.now() - ytLoadAt < 20000) return;
-  if (old) old.remove();
-  ytLoadAt = Date.now();
-  const s = document.createElement('script');
-  s.id = 'yt-api'; s.src = 'https://www.youtube.com/iframe_api';
-  document.head.appendChild(s);
-}
-window.onYouTubeIframeAPIReady = () => { ytReady = true; if (radioId) createPlayer(radioId); };
-function createPlayer(id) {
-  if (!document.getElementById('radio-frame')) {
-    const d = document.createElement('div'); d.id = 'radio-frame';
-    document.querySelector('.yt-wrap').prepend(d);
-  }
-  ytPlayer = new YT.Player('radio-frame', {
-    videoId: id,
-    playerVars: { autoplay: 1, controls: 0, modestbranding: 1, rel: 0, loop: 1, playlist: id, playsinline: 1, iv_load_policy: 3, disablekb: 1, origin: location.origin },
-    events: {
-      onReady: e => {
-        e.target.setVolume(RADIO_VOL);
-        if (PREVIEW) e.target.mute(); else e.target.unMute();
-        e.target.playVideo();
-        setTimeout(checkAudio, 3000);
-      },
-      onStateChange: e => {
-        if (e.data === YT.PlayerState.ENDED) e.target.playVideo();
-        if (e.data === YT.PlayerState.PLAYING) checkAudio();
-      },
-      // Stream hiccup / temporarily unavailable — rebuild the player shortly.
-      onError: () => setTimeout(() => { if (radioId === id) { try { ytPlayer.destroy(); } catch (err) {} ytPlayer = null; createPlayer(id); } }, 15000)
-    }
-  });
-}
-function checkAudio() {
-  if (!ytPlayer || !ytPlayer.getPlayerState) return;
-  const st = ytPlayer.getPlayerState();
-  // Not playing (blocked unmuted autoplay, paused, cued, ended) → fall back to muted autoplay.
-  if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { ytPlayer.mute(); ytPlayer.playVideo(); }
-  document.getElementById('radio-muted').classList.toggle('on', !PREVIEW && ytPlayer.isMuted());
-}
-function unlockAudio() {
-  if (PREVIEW || !ytPlayer || !ytPlayer.unMute) return;
-  ytPlayer.unMute(); ytPlayer.setVolume(RADIO_VOL); ytPlayer.playVideo();
-  setTimeout(checkAudio, 600);
-}
-['keydown', 'pointerdown', 'touchstart'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
-// Check often right after the page (re)loads so the radio starts quickly, then settle down.
-let _audioChecks = 0;
-(function audioWatch() { checkAudio(); setTimeout(audioWatch, ++_audioChecks < 24 ? 5000 : 20000); })();
-setInterval(() => { if (radioId && !ytReady) loadYT(); }, 20000);   // API never loaded — try again
-
-function renderRadio(c) {
-  const id = shown('radio') && SAFE_YT.test(c.radio_video || '') ? c.radio_video : '';
-  if (id !== radioId) {   // only rebuild on change so the stream never restarts mid-song
-    radioId = id;
-    if (!id) {
-      if (ytPlayer && ytPlayer.destroy) { ytPlayer.destroy(); ytPlayer = null; }
-      document.getElementById('radio-muted').classList.remove('on');
-    } else if (ytPlayer && ytPlayer.loadVideoById) {
-      ytPlayer.loadVideoById(id);
-    } else if (ytReady) {
-      createPlayer(id);
-    } else {
-      loadYT();
-    }
-  }
-  setText('radio-label', id ? (c.radio_label || '—') : 'Radio off');
-}
-
+{% include '_signage_radio.js' %}
 /* ─── SLIDESHOW ─── */
 let slides = [], sIdx = 0, sTimer = null, slideSig = '', vidWait = null;
 function buildSlideshow(list) {
@@ -806,8 +735,14 @@ function render(d) {
   applyConfig(d.content);
   renderStats(d.pcs || {});
   renderHours(d);
+  if (window.sigHours) sigHours({ cfg: CFG.hours_extra, hoursOn: shown('hours'), hours: HOURS, canPlay: !!d.open && !d.closing_soon, now: nowMs, fmt, dateStr });
   renderWeather(d.weather);
+  if (window.sigQr) sigQr({ on: shown('qr'), cfg: CFG.qr, weatherOn: shown('weather'), booking: d.booking_link });
   renderEvents(d.events);
+  if (window.sigLeaderboard) sigLeaderboard(d.leaderboard, {
+    on: shown('leaderboard'), cfg: CFG.leaderboard, eventsOn: shown('events'), eventCount: (d.events || []).length,
+    onEvents: on => { if (evAnim) on ? evAnim.play() : evAnim.pause();  }
+  });
   renderSponsors(d.content.sponsors);
   renderTicker(d);
   renderRadio(d.content);
@@ -815,7 +750,8 @@ function render(d) {
   tick();
 }
 function load() {
-  const q = PREVIEW ? '&preview=1'
+  const lbd = (DRAFT && DRAFT.leaderboard) || {};
+  const q = PREVIEW ? '&preview=1' + (lbd.period ? '&lb_period=' + encodeURIComponent(lbd.period) : '') + (lbd.names ? '&lb_names=' + encodeURIComponent(lbd.names) : '')
     : `&screen=${encodeURIComponent(SCREEN_ID)}${SCREEN_NAME ? '&name=' + encodeURIComponent(SCREEN_NAME) : ''}`;
   const x = new XMLHttpRequest();
   x.open('GET', API + '?_=' + Date.now() + q, true);
@@ -827,6 +763,7 @@ function load() {
 window.addEventListener('message', e => {
   if (!PREVIEW || e.origin !== location.origin || !e.data) return;
   if (e.data.type === 'signage-goto') { const i = Number(e.data.index); if (i >= 0 && i < slides.length && i !== sIdx) { gotoSlide(i); scheduleSlide(); } return; }
+  if (e.data.type === 'signage-board') { if (window.sigShowBoard) sigShowBoard(e.data.key); return; }
   if (e.data.type === 'signage-overlay') {
     if (e.data.id && document.getElementById(e.data.id)) { ovManual = true; showOverlay(e.data.id, 0, false); }
     else hideOverlay();
@@ -891,9 +828,11 @@ function tick() {
 function fitScreen() {
   const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
   document.body.style.transformOrigin = '0 0';
-  document.body.style.transform = s > 0 && Math.abs(s - 1) > 0.01 ? `scale(${s})` : '';
+  const [dx, dy] = window.sigPixelShift ? sigPixelShift(!PREVIEW && !!CFG && CFG.burn_in !== false) : [0, 0];
+  document.body.style.transform = (dx || dy ? `translate(${dx}px, ${dy}px) ` : '') + (s > 0 && Math.abs(s - 1) > 0.01 ? `scale(${s})` : '');
 }
 window.addEventListener('resize', fitScreen);
+setInterval(fitScreen, 5000);   // burn-in protection: moves 1 px every 45 s (see _signage_shared.html)
 
 /* ══════════════════════════════════════════════════════════════
    MANUAL CLOSING TRIGGERS & 3X LOUD AUDIO  (Alt+3 / Alt+1 / Alt+C)
@@ -964,8 +903,6 @@ function setPoll(sec) {
   const ms = Math.max(3, Math.min(10, Number(sec) || 5)) * 1000;
   if (ms !== pollMs) { pollMs = ms; clearInterval(pollTimer); pollTimer = setInterval(load, pollMs); }
 }
-// Full reload every 6h so a TV left on for days picks up design updates.
-if (!PREVIEW) setTimeout(() => location.reload(), 6 * 3600 * 1000);
 </script>
 </body>
 </html>

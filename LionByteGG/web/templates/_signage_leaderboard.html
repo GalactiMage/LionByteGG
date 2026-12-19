@@ -1,0 +1,273 @@
+{# Student leaderboard, shared by every signage design. It takes turns with Upcoming Events inside the
+   same card: three gold stripes sweep across, and the next board is there when they leave.
+   Everything animates with transform/opacity only, so the Samsung TVs stay smooth.
+   Uses the page's own colours (--gold, --card, ...). Include before the page's main script tag. #}
+<style>
+  #events-card { position: relative; }
+  .lb-face { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 4; display: none; flex-direction: column; background: var(--card); }
+  .lb-face.on { display: flex; }
+  .lb-face .ch { position: relative; }
+  .lb-title { display: inline-flex; align-items: center; gap: 10px; color: var(--gold); }
+  .lb-title svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .lb-when { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--sub); text-transform: uppercase; white-space: nowrap; }
+  .lb-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 20px 10px; overflow: hidden; }
+
+  /* podium */
+  .lb-pod { height: 158px; flex-shrink: 0; display: flex; align-items: flex-end; justify-content: center; gap: 10px; position: relative; }
+  .lb-p { width: 33.3%; min-width: 0; text-align: center; position: relative; animation: lbRise .75s cubic-bezier(.2, 1.25, .4, 1) both; }
+  .lb-p.p3 { animation-delay: .15s; } .lb-p.p2 { animation-delay: .4s; } .lb-p.p1 { animation-delay: .7s; }
+  .lb-av { position: relative; width: 44px; height: 44px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 800; color: #14100a; background: var(--m); border: 2px solid rgba(255,255,255,.35); }
+  .p1 .lb-av { width: 54px; height: 54px; font-size: 19px; }
+  .lb-crown { position: absolute; left: 50%; top: -19px; width: 28px; height: 22px; margin-left: -14px; animation: lbCrown .7s cubic-bezier(.3, 1.6, .5, 1) 1.35s both; }
+  .lb-halo { position: absolute; left: 50%; top: 27px; width: 108px; height: 108px; margin: -54px 0 0 -54px; opacity: .5; animation: lbSpin 14s linear infinite; }
+  .lb-n { margin-top: 4px; font-size: 14px; font-weight: 700; color: #fff; line-height: 18px; height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lb-v { font-size: 12.5px; font-weight: 700; color: var(--gold); line-height: 17px; height: 17px; white-space: nowrap; }
+  .lb-step { margin-top: 3px; border-radius: 6px 6px 0 0; font-weight: 900; color: #14100a; background: var(--m); display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  .p1 .lb-step { height: 38px; font-size: 21px; } .p2 .lb-step { height: 27px; font-size: 16px; } .p3 .lb-step { height: 19px; font-size: 13px; }
+  .lb-step::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent);
+    transform: translateX(-120%) skewX(-18deg); animation: lbShine 4.5s ease-in-out 1.6s infinite; }
+  .lb-g { --m: linear-gradient(160deg, #ffe9a8, #e8b93c 55%, #b98518); }
+  .lb-s { --m: linear-gradient(160deg, #ffffff, #c3cbd6 55%, #8d97a5); }
+  .lb-b { --m: linear-gradient(160deg, #f7cfa6, #cd7f3f 55%, #96552a); }
+  .lb-bit { position: absolute; left: 50%; top: 48px; width: 7px; height: 7px; margin-left: -3px; border-radius: 2px; opacity: 0; animation: lbBit 1.15s ease-out 1.25s both; }
+
+  /* everyone else, a page at a time */
+  .lb-list { flex: 1; min-height: 0; position: relative; margin-top: 8px; }
+  .lb-page { position: absolute; left: 0; right: 0; top: 0; }
+  .lb-page.out { animation: lbPageOut .35s ease-in both; }
+  .lb-r { height: var(--lb-row, 40px); display: flex; align-items: center; border-bottom: 1px solid var(--border); animation: lbRow .5s cubic-bezier(.2, .9, .3, 1) both; }
+  .lb-r:last-child { border-bottom: none; }
+  .lb-k { width: 34px; flex-shrink: 0; font-size: 15px; font-weight: 800; color: var(--gold); }
+  .lb-mid { flex: 1; min-width: 0; }
+  .lb-rn { font-size: 15px; font-weight: 700; color: #fff; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lb-bar { height: 4px; margin-top: 3px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .lb-bar i { display: block; height: 100%; border-radius: 4px; background: var(--gold); transform-origin: 0 50%; animation: lbGrow .9s cubic-bezier(.2, .8, .2, 1) both; }
+  .lb-rv { width: 92px; flex-shrink: 0; text-align: right; font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; }
+
+  /* most popular games: #1 big with its cover, #2-#5 underneath */
+  .gm-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 18px 10px; position: relative; overflow: hidden; }
+  .gm-art { position: absolute; left: 0; top: 0; right: 0; height: 210px; background-size: cover; background-position: center; opacity: .3; transform-origin: 60% 40%; animation: gmPan 18s ease-out both; }
+  .gm-art::after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: linear-gradient(180deg, rgba(0,0,0,.15), var(--card) 92%); }
+  .gm-hero { position: relative; height: 146px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; }
+  .gm-cov, .gm-mini { position: relative; flex-shrink: 0; overflow: hidden; background: linear-gradient(160deg, #3a2f1b, #17130c); }
+  .gm-cov { width: 92px; height: 138px; border-radius: 8px; box-shadow: 0 10px 26px rgba(0,0,0,.6), 0 0 0 2px var(--gold); animation: gmDeal .85s cubic-bezier(.2, 1.15, .4, 1) .1s both; }
+  .gm-cov::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent);
+    transform: translateX(-120%) skewX(-18deg); animation: lbShine 5s ease-in-out 1.4s infinite; }
+  .gm-cov img, .gm-mini img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+  .gm-ini { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-weight: 900; color: var(--gold); }
+  .gm-cov .gm-ini { font-size: 28px; } .gm-mini .gm-ini { font-size: 11px; }
+  .gm-info { flex: 1; min-width: 0; }
+  .gm-no { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 11px 0 8px; border-radius: 12px; font-size: 11.5px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase;
+    color: #14100a; background: linear-gradient(160deg, #ffe9a8, #e8b93c 55%, #b98518); animation: gmPop .55s cubic-bezier(.3, 1.6, .5, 1) .75s both; }
+  .gm-no svg { width: 16px; height: 13px; }
+  .gm-name { margin-top: 9px; font-size: 22px; font-weight: 800; line-height: 26px; max-height: 52px; color: #fff; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    text-shadow: 0 2px 10px rgba(0,0,0,.6); animation: gmUp .55s ease-out .55s both; }
+  .gm-tags { margin-top: 9px; height: 22px; overflow: hidden; white-space: nowrap; animation: gmUp .55s ease-out .9s both; }
+  .gm-tag { display: inline-block; margin-right: 6px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--gold); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); background: rgba(0,0,0,.35); }
+  .gm-list { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 6px; position: relative; }
+  .gm-r { flex: 1; min-height: 0; max-height: 64px; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--border); animation: lbRow .5s cubic-bezier(.2, .9, .3, 1) both; }
+  .gm-k { width: 28px; flex-shrink: 0; font-size: 16px; font-weight: 900; color: var(--gold); }
+  .gm-mini { width: 25px; height: 36px; max-height: calc(100% - 6px); border-radius: 4px; box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
+  /* a shorter card (some designs): a smaller #1 leaves the others room */
+  .gm-tight .gm-hero { height: 112px; gap: 14px; } .gm-tight .gm-cov { width: 70px; height: 105px; } .gm-tight .gm-cov .gm-ini { font-size: 22px; }
+  .gm-tight .gm-name { margin-top: 6px; font-size: 19px; line-height: 23px; max-height: 46px; } .gm-tight .gm-tags { margin-top: 6px; }
+  .gm-tight .gm-art { height: 165px; } .gm-tight .gm-mini { width: 22px; height: 32px; }
+  .gm-rn { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gm-rt { flex-shrink: 0; max-width: 38%; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* the sweep between boards */
+  .lb-wipe { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 5; overflow: hidden; pointer-events: none; display: none; }
+  .lb-wipe.in, .lb-wipe.out { display: block; }
+  .lb-wipe b { position: absolute; top: 0; bottom: 0; left: -25%; width: 150%; transform: translateX(-125%) skewX(-14deg); will-change: transform; }
+  .lb-wipe b:nth-child(1) { background: var(--gold); opacity: .35; }
+  .lb-wipe b:nth-child(2) { background: var(--gold); }
+  .lb-wipe b:nth-child(3) { background: linear-gradient(120deg, #17130c, #2c2415); border-right: 3px solid var(--gold); border-left: 3px solid var(--gold); }
+  .lb-wipe.in b { animation: lbIn .5s cubic-bezier(.5, 0, .2, 1) both; }
+  .lb-wipe.in b:nth-child(2) { animation-delay: .09s; } .lb-wipe.in b:nth-child(3) { animation-delay: .18s; }
+  .lb-wipe.out b { animation: lbOut .5s cubic-bezier(.6, 0, .3, 1) both; }
+  .lb-wipe.out b:nth-child(2) { animation-delay: .09s; } .lb-wipe.out b:nth-child(1) { animation-delay: .18s; }
+  .lb-mark { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; color: var(--gold); opacity: 0; }
+  .lb-wipe.in .lb-mark { animation: lbMarkIn .5s cubic-bezier(.3, 1.6, .5, 1) .3s both; }
+  .lb-wipe.out .lb-mark { animation: lbMarkOut .25s ease-in both; }
+
+  @keyframes gmDeal { from { transform: perspective(700px) translateX(-60px) rotateY(-80deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes gmPan { from { transform: scale(1.22) translateX(-4%); } to { transform: scale(1.04); } }
+  @keyframes gmPop { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes gmUp { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes lbIn { from { transform: translateX(-125%) skewX(-14deg); } to { transform: translateX(0) skewX(-14deg); } }
+  @keyframes lbOut { from { transform: translateX(0) skewX(-14deg); } to { transform: translateX(125%) skewX(-14deg); } }
+  @keyframes lbMarkIn { from { transform: scale(0) rotate(-35deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes lbMarkOut { from { transform: none; opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+  @keyframes lbRise { from { transform: translateY(110%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes lbCrown { from { transform: translateY(-34px) rotate(-30deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes lbSpin { to { transform: rotate(360deg); } }
+  @keyframes lbShine { 0%, 55% { transform: translateX(-120%) skewX(-18deg); } 85%, 100% { transform: translateX(330%) skewX(-18deg); } }
+  @keyframes lbBit { 0% { transform: none; opacity: 0; } 12% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(260deg); opacity: 0; } }
+  @keyframes lbRow { from { transform: translateX(46px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes lbGrow { from { transform: scaleX(0); } to { transform: none; } }
+  @keyframes lbPageOut { from { transform: none; opacity: 1; } to { transform: translateX(-46px); opacity: 0; } }
+  /* Holiday effects turned off in the editor: keep the sweep, drop the never-ending bits. */
+  .fx-off .lb-halo, .fx-off .lb-step::after, .fx-off .lb-bit, .fx-off .gm-cov::after { display: none; }
+  .fx-off .gm-art { animation: none; }
+</style>
+<script>
+(function () {
+  const CUP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v2h3.2c.4 0 .8.4.8.8 0 3.6-1.9 6-5 6.5A6 6 0 0 1 13 15.4V18h2.5c.8 0 1.5.7 1.5 1.5V21H7v-1.500c0-.8.7-1.500 1.500-1.500H11v-2.600a6 6 0 0 1-4-3.100c-3.100-.5-5-2.900-5-6.500 0-.4.4-.8.8-.8H6V3zm0 4H4c.2 1.500.9 2.600 2.100 3.100A9 9 0 0 1 6 9V7zm12 0v2c0 .4 0 .8-.1 1.100C19.100 9.600 19.800 8.500 20 7h-2z"/></svg>';
+  const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.500" r="8"/><path d="M12 9v4.500l3 2M9.500 2.500h5"/></svg>';
+  const CROWN = '<svg class="lb-crown" viewBox="0 0 28 22" aria-hidden="true"><path d="M3 19 1 5.500l7 5L14 1l6 9.500 7-5L25 19z" fill="#ffd45c" stroke="#a8730d" stroke-width="1.200" stroke-linejoin="round"/><circle cx="14" cy="14" r="2" fill="#d6453d"/></svg>';
+  const HALO = '<svg class="lb-halo" viewBox="0 0 108 108" aria-hidden="true">' + [0, 45, 90, 135, 180, 225, 270, 315].map(a =>
+    '<path d="M54 54 47 2h14z" fill="#ffd45c" opacity=".28" transform="rotate(' + a + ' 54 54)"/>').join('') + '</svg>';
+  const PAD = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.500 6h9c3 0 4.800 2.100 5.300 5.400l.9 5.700c.3 2-1 3.400-2.700 3.400-1.200 0-2-.6-2.700-1.700L16 16.500H8l-1.300 2.300c-.7 1.100-1.500 1.700-2.700 1.700-1.700 0-3-1.400-2.700-3.400l.9-5.700C2.700 8.100 4.500 6 7.500 6zM7 9v1.500H5.500v1.500H7v1.500h1.500V12H10v-1.500H8.500V9H7zm9.300.2a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200zm-2.200 2.300a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200z"/></svg>';
+  const CROWN_S = '<svg viewBox="0 0 28 22" aria-hidden="true"><path d="M3 19 1 5.500l7 5L14 1l6 9.500 7-5L25 19z" fill="#14100a"/></svg>';
+  const KIND = { visits: { title: 'Most Visits', icon: CUP }, sessions: { title: 'Longest Sessions', icon: CLOCK }, games: { title: 'Most Popular Games', icon: PAD } };
+  const MEDAL = { 1: 'lb-g', 2: 'lb-s', 3: 'lb-b' };
+  const ROW_MIN = 36, ROW_MAX = 44, MIN_ROWS = 3;
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  let data = null, cfg = {}, eventsOn = true, eventCount = 0, onEvents = null;
+  let face = 'events', timer = null, pageT = null, swapT = null, busy = false, card = null, el = null, wipe = null, sigNow = '';
+
+  function val(kind, v) {
+    if (kind === 'visits') return v + (v === 1 ? ' visit' : ' visits');
+    const m = Math.floor(v / 60), h = Math.floor(m / 60);
+    return h ? h + 'h ' + String(m % 60).padStart(2, '0') + 'm' : m + 'm';
+  }
+  const initials = n => n.split(' ').map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+
+  function setup() {
+    if (el) return true;
+    card = document.getElementById('events-card');
+    if (!card) return false;
+    el = document.createElement('div'); el.className = 'lb-face';
+    wipe = document.createElement('div'); wipe.className = 'lb-wipe';
+    wipe.innerHTML = '<b></b><b></b><b></b><div class="lb-mark">' + CUP + '</div>';
+    card.appendChild(el); card.appendChild(wipe);
+    return true;
+  }
+  const board = k => ((data && data.boards) || []).find(b => b.key === k && cfg[k] !== false && b.rows.length >= MIN_ROWS);
+  function faces() {
+    const f = ['visits', 'sessions', 'games'].filter(board);
+    if (eventsOn || !f.length) f.unshift('events');
+    return f;
+  }
+  function seconds(f) {
+    if (f !== 'events') return Number(cfg.seconds) || 18;
+    const s = Number(cfg.events_seconds) || 20;
+    return eventCount ? s : Math.min(s, 8);      // nothing coming up: don't dwell on an empty list
+  }
+
+  // Numbers race up from zero as the board appears.
+  function countUp(kind) {
+    const items = [].slice.call(el.querySelectorAll('[data-v]')), t0 = performance.now();
+    (function step(t) {
+      const p = Math.min(1, Math.max(0, (t - t0 - 500) / 1300)), e = 1 - Math.pow(1 - p, 3);
+      items.forEach(i => { i.textContent = val(kind, Math.round(i.dataset.v * e)); });
+      if (p < 1 && items[0] && items[0].isConnected) requestAnimationFrame(step);
+    })(t0);
+  }
+  function rowHtml(r, kind, top, i) {
+    const d = (.12 * i).toFixed(2);
+    return '<div class="lb-r" style="animation-delay:' + d + 's"><div class="lb-k">#' + r.rank + '</div><div class="lb-mid"><div class="lb-rn">' + E(r.name) +
+      '</div><div class="lb-bar"><i style="width:' + Math.max(4, Math.round(r.value / top * 100)) + '%;animation-delay:' + (+d + .2).toFixed(2) + 's"></i></div></div><div class="lb-rv">' +
+      val(kind, r.value) + '</div></div>';
+  }
+  const PIC = /^\/signage\/games\/[a-f0-9]{20}\.jpg$/;
+  function cover(r, cls) {
+    return '<div class="' + cls + '"><span class="gm-ini">' + E(initials(r.name)) + '</span>' +
+      (PIC.test(r.cover || '') ? '<img src="' + r.cover + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>';
+  }
+  function drawGames(b) {
+    const rows = b.rows.slice(0, 5), g = rows[0];
+    el.innerHTML = '<div class="ch"><span class="ch-label lb-title">' + PAD + 'Most Popular Games</span><span class="lb-when">' + E(b.label || '') + '</span></div>' +
+      '<div class="gm-body">' + (PIC.test(g.art || '') ? '<div class="gm-art" style="background-image:url(' + g.art + ')"></div>' : '') +
+      '<div class="gm-hero">' + cover(g, 'gm-cov') + '<div class="gm-info"><span class="gm-no">' + CROWN_S + '#1 Most Played</span><div class="gm-name">' + E(g.name) +
+      '</div><div class="gm-tags">' + (g.tags || []).map(t => '<span class="gm-tag">' + E(t) + '</span>').join('') + '</div></div></div>' +
+      '<div class="gm-list">' + rows.slice(1).map((r, i) => '<div class="gm-r" style="animation-delay:' + (1 + .16 * i).toFixed(2) + 's"><div class="gm-k">#' + r.rank + '</div>' +
+        cover(r, 'gm-mini') + '<div class="gm-rn">' + E(r.name) + '</div><div class="gm-rt">' + E((r.tags || [])[0] || '') + '</div></div>').join('') + '</div></div>';
+    const list = el.querySelector('.gm-list');
+    if (rows.length > 1 && list.clientHeight / (rows.length - 1) < 42) el.querySelector('.gm-body').classList.add('gm-tight');
+  }
+  function draw(kind) {
+    const b = board(kind), K = KIND[kind];
+    if (!b) return;
+    if (kind === 'games') { clearTimeout(pageT); drawGames(b); return; }
+    const rows = b.rows.slice(0, Number(cfg.size) || 9), top = Math.max(1, rows[0].value), rest = rows.slice(3);
+    const bits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => {
+      const a = i / 12 * Math.PI * 2;
+      return '<span class="lb-bit" style="--x:' + Math.round(Math.cos(a) * 92) + 'px;--y:' + Math.round(Math.sin(a) * 58) + 'px;background:' + ['#ffd45c', '#fff', 'var(--gold)'][i % 3] + '"></span>';
+    }).join('');
+    const pod = [1, 0, 2].map(i => {
+      const r = rows[i], n = i + 1;
+      return '<div class="lb-p p' + n + ' ' + (MEDAL[r.rank] || 'lb-b') + '">' + (i === 0 ? HALO + CROWN : '') + '<div class="lb-av">' + E(initials(r.name)) + '</div><div class="lb-n">' + E(r.name) +
+        '</div><div class="lb-v" data-v="' + r.value + '">' + val(kind, 0) + '</div><div class="lb-step">' + r.rank + '</div></div>';
+    }).join('');
+    el.innerHTML = '<div class="ch"><span class="ch-label lb-title">' + K.icon + K.title + '</span><span class="lb-when">' + E(data.label) + '</span></div>' +
+      '<div class="lb-body"><div class="lb-pod">' + pod + bits + '</div><div class="lb-list"></div></div>';
+    countUp(kind);
+    clearTimeout(pageT);
+    if (!rest.length) return;
+    const list = el.querySelector('.lb-list');
+    requestAnimationFrame(() => {
+      const per = Math.max(1, Math.floor((list.clientHeight + 2) / ROW_MIN)), pages = [];
+      el.style.setProperty('--lb-row', Math.min(ROW_MAX, Math.floor(list.clientHeight / Math.min(per, rest.length))) + 'px');
+      for (let i = 0; i < rest.length; i += per) pages.push(rest.slice(i, i + per));
+      const each = Math.max(4, seconds(kind) / pages.length) * 1000;
+      const page = (n, first) => {
+        const add = () => { list.innerHTML = '<div class="lb-page">' + pages[n].map((r, i) => rowHtml(r, kind, top, i + (first ? 8 : 0))).join('') + '</div>'; };
+        const old = list.firstElementChild;
+        if (old) { old.className = 'lb-page out'; setTimeout(() => { if (list.isConnected) add(); }, 340); } else add();
+        if (pages.length > 1) pageT = setTimeout(() => { if (list.isConnected) page((n + 1) % pages.length); }, each);
+      };
+      page(0, true);
+    });
+  }
+  function put(next) {
+    face = next;
+    el.classList.toggle('on', next !== 'events');
+    if (next === 'events') { el.innerHTML = ''; clearTimeout(pageT); } else draw(next);
+    if (onEvents) onEvents(next === 'events');       // the events list only scrolls while it can be seen
+  }
+  function go(next) {
+    clearTimeout(timer);
+    if (busy) return;
+    const wait = window.sigSweepWait ? sigSweepWait() : 0;     // another card is sweeping: go after it
+    if (wait) { timer = setTimeout(() => go(next), wait); return; }
+    busy = true;
+    wipe.querySelector('.lb-mark').innerHTML = (KIND[next] || KIND.visits).icon;
+    wipe.className = 'lb-wipe in';
+    swapT = setTimeout(() => {                       // stripes cover the card: swap what's underneath
+      put(next);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        wipe.className = 'lb-wipe out';
+        setTimeout(() => { wipe.className = 'lb-wipe'; busy = false; plan(); }, 760);
+      }));
+    }, 980);
+  }
+  function plan() {
+    clearTimeout(timer);
+    const f = faces();
+    if (f.length < 2 && f[0] === face) return;
+    timer = setTimeout(() => {
+      const now = faces(), i = now.indexOf(face), next = now[(i + 1) % now.length];
+      if (next !== face) go(next); else plan();
+    }, f.indexOf(face) < 0 ? 0 : seconds(face) * 1000);
+  }
+
+  /* Called on every data load. opts: {on, cfg, eventsOn, eventCount, onEvents} */
+  window.sigLeaderboard = function (lb, opts) {
+    if (!setup()) return;
+    data = opts.on ? lb : null; cfg = opts.cfg || {}; eventsOn = opts.eventsOn; eventCount = opts.eventCount; onEvents = opts.onEvents;
+    const only = faces().length === 1 && faces()[0];   // a board that never takes turns redraws when its numbers change
+    const sig = JSON.stringify([faces(), cfg, eventsOn, !!eventCount, data && data.label, only && board(only)]);
+    const changed = sig !== sigNow, f = faces();
+    if (!changed) return;                            // new numbers are picked up the next time a board comes round
+    sigNow = sig;
+    if (busy) return;
+    if (f.indexOf(face) < 0) put(f[0]);
+    else if (face !== 'events') draw(face);
+    plan();
+  };
+  window.sigShowBoard = function (k) { if (el && !busy && k !== face && faces().indexOf(k) >= 0) go(k); };   // editor preview
+})();
+</script>

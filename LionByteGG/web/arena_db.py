@@ -1617,6 +1617,53 @@ def get_session_time_summary(email):
     return {"count": r["c"] if r else 0, "total_seconds": r["s"] if r else 0}
 
 
+def names_for_hashes(hashes):
+    """Latest sign-in name for each email hash: {hash: name}."""
+    out = {}
+    with get_db() as conn:
+        for h in hashes:
+            r = conn.execute("SELECT name_enc FROM signins WHERE email_hash=? AND name_enc <> '' "
+                             "ORDER BY signed_in_at DESC LIMIT 1", (h,)).fetchone()
+            if r:
+                out[h] = tidy_name(_dec(r[0]))
+    return out
+
+
+def leaderboard_rows(kind, since_day="", limit=12, skip=()):
+    """Top students since a day (YYYY-MM-DD, "" = all time), best first: [{"hash", "name", "value"}].
+      visits   = different days they signed in (several sign-ins on one day are one visit)
+      sessions = their single longest PC session, in seconds. Sessions that ran past midnight are left
+                 out: the arena closes every night, so those are PCs nobody logged out of.
+    Suspended and banned students never appear, nor does anyone in `skip` (email hashes)."""
+    if kind == "visits":
+        sql = """SELECT email_hash AS h, COUNT(DISTINCT day) AS v, COUNT(*) AS t FROM signins
+                 WHERE email_hash <> '' AND day >= ? GROUP BY email_hash ORDER BY v DESC, t DESC, h"""
+    else:
+        sql = """SELECT student_hash AS h, MAX(seconds) AS v, COUNT(*) AS t FROM session_times
+                 WHERE student_hash <> '' AND started_at >= ? AND substr(started_at,1,10) = substr(ended_at,1,10)
+                 GROUP BY student_hash HAVING v >= 60 ORDER BY v DESC, t DESC, h"""
+    out = []
+    with _susp_conn() as conn:
+        blocked = set(skip or ())
+        blocked |= {r[0] for r in conn.execute("SELECT email_hash FROM suspensions WHERE lifted_at IS NULL")}
+        blocked |= {r[0] for r in conn.execute("SELECT email_hash FROM watchlist WHERE mode='ban'")}
+        for r in conn.execute(sql, (since_day or "",)).fetchall():
+            if r["h"] in blocked:
+                continue
+            n = conn.execute("SELECT name_enc FROM signins WHERE email_hash=? AND name_enc <> '' "
+                             "ORDER BY signed_in_at DESC LIMIT 1", (r["h"],)).fetchone()
+            if not n and kind != "visits":
+                n = conn.execute("SELECT student_name_enc FROM session_times WHERE student_hash=? AND student_name_enc <> '' "
+                                 "ORDER BY started_at DESC LIMIT 1", (r["h"],)).fetchone()
+            name = tidy_name(_dec(n[0])) if n else ""
+            if not name or "@" in name:
+                continue
+            out.append({"hash": r["h"], "name": name, "value": int(r["v"] or 0)})
+            if len(out) >= limit:
+                break
+    return out
+
+
 def purge_old_session_times(days):
     """Delete session-time rows older than `days` to protect storage. Returns the
     number of rows removed. days<=0 disables purging (keeps everything)."""

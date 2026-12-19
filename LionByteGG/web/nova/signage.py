@@ -4,17 +4,20 @@ Part of Nova (see app.py). Moved here verbatim from the old single app.py."""
 
 from datetime import datetime, timedelta, timezone
 from flask import jsonify, make_response, render_template, request, send_from_directory, session
+import hashlib
 import os
 import re
 import requests
+import threading
 import time
 import uuid
 
+import arena_db
 from equipment_db import get_all_items
 
 from .core import (
     api_perm_required, app, DATA_DIR, has_perm, load_json_file, logger, login_required,
-    page_permission_required,
+    page_permission_required, log_activity, save_json_file,
 )
 from .ggleap import _pc_poll_seconds, _pc_snapshot
 from .arena_kiosk import (
@@ -35,6 +38,8 @@ _SIGNAGE_VIDEO_RE = re.compile(r"^(https://[^\s\"'()<>\\]{1,500}\.(mp4|webm)(\?[
 _SIGNAGE_URL_RE = re.compile(r"^(https://[^\s\"'()<>\\]{1,500}|/signage/media/[a-f0-9]{32}\.(png|jpg))$")
 _SIGNAGE_YT_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
 _SIGNAGE_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+_SIGNAGE_DISCORD_RE = re.compile(r"^(?:https?://)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/invite)/([A-Za-z0-9-]{2,40})/?$", re.IGNORECASE)
+LEADERBOARD_PERIODS = ("month", "semester", "all")
 
 
 def _signage_safe_headline(text):
@@ -110,11 +115,23 @@ def _clean_signage_cfg(raw):
     overlays = sub("overlays", lambda k, v, dv: bool(v) if k == "auto" else (
         _sg_num(v, 0, 120, dv) if k == "closed_minutes" else (
             _sg_num(v, 10, 900, dv) if k == "warn_seconds" else _clean_str(v, 120))))
+    leaderboard = sub("leaderboard", lambda k, v, dv: bool(v) if isinstance(dv, bool) else (
+        (v if v in LEADERBOARD_PERIODS else dv) if k == "period" else (
+            (v if v in ("first_initial", "first") else dv) if k == "names" else (
+                _sg_num(v, 3, 12, dv) if k == "size" else _sg_num(v, 8, 120, dv)))))
+    hours_extra = sub("hours_extra", lambda k, v, dv: bool(v) if isinstance(dv, bool) else _sg_num(v, 8, 120, dv))
+
+    def discord_url(v):
+        m = _SIGNAGE_DISCORD_RE.match(_clean_str(v, 120))
+        return f"https://discord.gg/{m.group(1)}" if m else ""
+    qr = sub("qr", lambda k, v, dv: bool(v) if isinstance(dv, bool) else (
+        discord_url(v) if k == "discord_url" else _sg_num(v, 8, 120, dv)))
     return {
         "template": raw.get("template") if raw.get("template") in SIGNAGE_TEMPLATES else "default",
         "fx_sounds": bool(raw.get("fx_sounds", True)),
         "fx_volume": _sg_num(raw.get("fx_volume"), 0, 100, default["fx_volume"]),
         "fx_quality": raw.get("fx_quality") if raw.get("fx_quality") in ("auto", "high", "lite", "off") else "auto",
+        "burn_in": bool(raw.get("burn_in", True)),
         "ticker": _clean_str(raw.get("ticker"), 600),
         "sponsors": sponsors,
         "radio_video": video if _SIGNAGE_YT_RE.match(video) else "",
@@ -122,6 +139,7 @@ def _clean_signage_cfg(raw):
         "radio_volume": _sg_num(raw.get("radio_volume"), 0, 100, default["radio_volume"]),
         "slides": slides if slides else default["slides"],
         "brand": brand, "theme": theme, "show": show, "labels": labels, "overlays": overlays,
+        "leaderboard": leaderboard, "qr": qr, "hours_extra": hours_extra,
         "slide_seconds": _sg_num(raw.get("slide_seconds"), 4, 120, default["slide_seconds"]),
         "slide_dim": _sg_num(raw.get("slide_dim"), 0, 90, default["slide_dim"]),
         "ticker_speed": _sg_num(raw.get("ticker_speed"), 15, 300, default["ticker_speed"]),
@@ -186,6 +204,20 @@ def _nws_observation(lat, lon):
             "icon": _nws_icon(code, night) if code else None}
 
 
+def _feels_like(temp, wind, humid):
+    """What it feels like outside (°F), using the National Weather Service formulas: wind chill when
+    it's cold and windy, heat index when it's hot, otherwise just the temperature."""
+    t, v, h = float(temp), float(wind or 0), float(humid or 0)
+    if t <= 50 and v >= 3:
+        p = v ** 0.16
+        return round(min(t, 35.74 + 0.6215 * t - 35.75 * p + 0.4275 * t * p))
+    if t >= 80 and h >= 40:
+        hi = (-42.379 + 2.04901523 * t + 10.14333127 * h - 0.22475541 * t * h - 0.00683783 * t * t
+              - 0.05481717 * h * h + 0.00122874 * t * t * h + 0.00085282 * t * h * h - 0.00000199 * t * t * h * h)
+        return round(max(t, hi))
+    return round(t)
+
+
 def _signage_weather(lat=41.5834, lon=-87.5):
     """Weather from Open-Meteo (free, no API key). Cached 10 min per location on
     the server so any number of TVs polling never multiplies the outbound calls."""
@@ -230,6 +262,7 @@ def _signage_weather(lat=41.5834, lon=-87.5):
         data = {
             "tempF": temp, "cond": cond, "icon": icon,
             "high": max(high, temp), "low": min(low, temp),   # never "43° now, high 38°"
+            "feels": _feels_like(temp, wind, humid),
             "humid": f"{humid}%",
             "wind": f"{wind} mph",
             "source": source,
@@ -323,8 +356,295 @@ def _signage_events(limit=8):
     return out[:limit], data.get("fetched_at")
 
 
+# -- Student leaderboard (takes turns with Upcoming Events on the TVs) --
+# The TVs' feed is public, so it only ever gets a short name, a rank and a number: never an email,
+# a full last name, a PC or a date.
+LEADERBOARD_HIDDEN_FILE = os.path.join(DATA_DIR, "signage_leaderboard_hidden.json")   # email hashes staff took off the board
+_leaderboard_cache = {}   # (period, kind) -> {"at", "rows"}
+
+
+def _leaderboard_period(period, now=None):
+    """(first day "YYYY-MM-DD", label) for the chosen period."""
+    now = now or datetime.now()
+    if period == "month":
+        return now.strftime("%Y-%m-01"), now.strftime("%B %Y")
+    if period == "semester":
+        name, month = ("Spring", 1) if now.month <= 5 else (("Summer", 6) if now.month <= 7 else ("Fall", 8))
+        return f"{now.year}-{month:02d}-01", f"{name} {now.year}"
+    return "", "All time"
+
+
+def _leaderboard_hidden():
+    v = load_json_file(LEADERBOARD_HIDDEN_FILE, [])
+    return {h for h in v if isinstance(h, str)} if isinstance(v, list) else set()
+
+
+def _leaderboard_rows(period, kind):
+    """Top 12, worked out at most every 5 minutes no matter how many TVs are polling."""
+    since, _ = _leaderboard_period(period)
+    c = _leaderboard_cache.get((period, kind))
+    if not c or c["since"] != since or time.time() - c["at"] > 300:
+        c = {"at": time.time(), "since": since, "rows": c["rows"] if c and c["since"] == since else []}
+        try:
+            c["rows"] = arena_db.leaderboard_rows(kind, since, 12, _leaderboard_hidden())
+        except Exception as e:
+            logger.warning(f"[SIGNAGE] leaderboard failed: {e}")
+        _leaderboard_cache[(period, kind)] = c
+    return c["rows"]
+
+
+def _short_name(name, style):
+    """'Alex Rivera Jr' -> 'Alex R.' (or just 'Alex')."""
+    words = [w for w in name.split() if w]
+    while len(words) > 2 and words[-1].strip(".").lower() in ("jr", "sr", "ii", "iii", "iv"):
+        words.pop()
+    first = words[0][:14]
+    return first if style == "first" or len(words) < 2 else f"{first} {words[-1][0].upper()}."
+
+
+def _signage_leaderboard(sig):
+    """The boards for the TVs, or None when the leaderboard is switched off."""
+    lb = dict(sig["leaderboard"])
+    on = sig["show"].get("leaderboard")
+    if request.args.get("preview") and has_perm("arena.signage"):
+        # The editor previews changes before they're published.
+        on, lb["visits"], lb["sessions"], lb["games"], lb["size"] = True, True, True, True, 12
+        if request.args.get("lb_period") in LEADERBOARD_PERIODS:
+            lb["period"] = request.args["lb_period"]
+        if request.args.get("lb_names") in ("first_initial", "first"):
+            lb["names"] = request.args["lb_names"]
+    if not on:
+        return None
+    boards = []
+    for kind in ("visits", "sessions"):
+        if not lb[kind]:
+            continue
+        rows, rank, prev = [], 0, None
+        for i, r in enumerate(_leaderboard_rows(lb["period"], kind)[:lb["size"]], 1):
+            shown = r["value"] if kind == "visits" else r["value"] // 60
+            if shown != prev:                      # a tie shares the same rank
+                rank, prev = i, shown
+            rows.append({"rank": rank, "name": _short_name(r["name"], lb["names"]), "value": r["value"]})
+        boards.append({"key": kind, "rows": rows})
+    if lb["games"]:
+        _signage_games_kick()
+        boards.append(_signage_games_board())
+    return {"label": _leaderboard_period(lb["period"])[1], "boards": boards}
+
+
+# -- Most popular games (one more board in the same rotation) --
+# GGLeap is asked at most once a day (plus its sign-in), never once per TV: the top 5 and their cover art are
+# kept on this PC, and every TV is served from that copy. Tries again later in the day if GGLeap was down.
+SIGNAGE_GAMES_FILE = os.path.join(DATA_DIR, "signage_games.json")
+SIGNAGE_GAMES_DIR = os.path.join(DATA_DIR, "signage_games")
+_SIGNAGE_GAME_IMG_RE = re.compile(r"^[a-f0-9]{20}\.jpg$")
+GAMES_TOP = 5
+GAMES_REFRESH_HOUR = 7                   # the day's look happens from 7 AM, before the arena opens
+GAMES_TRIES_PER_DAY = 3
+GAMES_RETRY_SECONDS = 2 * 3600
+_games_lock = threading.Lock()
+_games_running = False
+_games_mem = {"mtime": None, "st": {}}
+_GAME_TAGS = [("FPS", "FPS"), ("MOBA", "MOBA"), ("BattleRoyale", "Battle Royale"), ("Shooter", "Shooter"), ("RPG", "RPG"),
+              ("Racing", "Racing"), ("Sports", "Sports"), ("Strategy", "Strategy"), ("Sandbox", "Sandbox"),
+              ("Simulation", "Simulation"), ("MassivelyMultiplayer", "MMO"), ("Action", "Action"),
+              ("Adventure", "Adventure"), ("OpenWorld", "Open World"), ("Coop", "Co-op"), ("PvP", "PvP"),
+              ("Casual", "Casual"), ("FreeToPlay", "Free to Play"), ("Multiplayer", "Multiplayer")]
+
+
+def _games_state():
+    """The saved top 5, re-read only when the file changes."""
+    try:
+        mtime = os.path.getmtime(SIGNAGE_GAMES_FILE)
+    except OSError:
+        return {}
+    if mtime != _games_mem["mtime"]:
+        v = load_json_file(SIGNAGE_GAMES_FILE, {})
+        _games_mem.update(mtime=mtime, st=v if isinstance(v, dict) else {})
+    return _games_mem["st"]
+
+
+def _games_due(st, now):
+    today = now.strftime("%Y-%m-%d")
+    if st.get("day") == today or (now.hour < GAMES_REFRESH_HOUR and st.get("games")):
+        return False
+    tries = int(st.get("tries") or 0) if st.get("try_day") == today else 0
+    if tries >= GAMES_TRIES_PER_DAY:
+        return False
+    return not tries or time.time() - float(st.get("tried_at") or 0) >= GAMES_RETRY_SECONDS
+
+
+def _game_tags(tags):
+    have = {t for t in (tags or []) if isinstance(t, str)}
+    if "FPS" in have:
+        have.discard("Shooter")
+    return [label for key, label in _GAME_TAGS if key in have][:2]
+
+
+def _game_image(url, size):
+    """Keep a small JPEG of one of GGLeap's game pictures on this PC. Returns its file name, or ""."""
+    if not isinstance(url, str) or not url.startswith("https://") or len(url) > 600:
+        return ""
+    name = hashlib.sha1(f"{url}|{size[0]}x{size[1]}".encode()).hexdigest()[:20] + ".jpg"
+    path = os.path.join(SIGNAGE_GAMES_DIR, name)
+    if os.path.exists(path):
+        return name                          # already saved: no download at all
+    try:
+        import io
+        from PIL import Image, ImageOps
+        if "api.ggleap.com" in url.lower():
+            from .ggleap import _ggleap_count
+            _ggleap_count("signage-games-art")
+        with requests.get(url, timeout=20, stream=True) as r:
+            r.raise_for_status()
+            data = r.raw.read(8 * 1024 * 1024 + 1, decode_content=True)
+        if len(data) > 8 * 1024 * 1024:
+            return ""
+        img = Image.open(io.BytesIO(data))
+        if img.width * img.height > 40_000_000:
+            return ""
+        img = ImageOps.fit(img.convert("RGB"), size, Image.LANCZOS)
+        os.makedirs(SIGNAGE_GAMES_DIR, exist_ok=True)
+        img.save(path + ".tmp", "JPEG", quality=84)
+        os.replace(path + ".tmp", path)
+        return name
+    except Exception as e:
+        logger.warning(f"[SIGNAGE] couldn't save a game picture: {e}")
+        return ""
+
+
+def _games_refresh():
+    """Ask GGLeap for the center's games once and keep the 5 best ranked. Runs on its own thread."""
+    global _games_running
+    try:
+        today = datetime.now().strftime("%Y-%m-%d")
+        st = dict(_games_state())
+        st["tries"] = (int(st.get("tries") or 0) if st.get("try_day") == today else 0) + 1
+        st.update(try_day=today, tried_at=time.time())
+        save_json_file(SIGNAGE_GAMES_FILE, st)        # noted first, so a restart can't ask twice
+        from .ggleap import _ggleap_enabled_apps
+        apps, err = _ggleap_enabled_apps("signage-games")
+        if err:
+            st["error"] = err
+            save_json_file(SIGNAGE_GAMES_FILE, st)
+            logger.warning(f"[SIGNAGE] most popular games: {err} (try {st['tries']} of {GAMES_TRIES_PER_DAY} today)")
+            return
+        ranked = sorted((a for a in apps if a.get("AppType") == "Game" and a.get("IsEnabled") is not False
+                         and not a.get("MainApplicationUuid") and type(a.get("Rank")) is int
+                         and 0 < a["Rank"] < 2147483647 and _clean_str(a.get("Name"), 60)),
+                        key=lambda a: a["Rank"])
+        games, seen = [], set()
+        for a in ranked:
+            name = _clean_str(a.get("Name"), 60)
+            if name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            games.append({"name": name, "rank": a["Rank"], "tags": _game_tags(a.get("Tags")),
+                          "cover": _game_image(a.get("Image600x900"), (240, 360)),
+                          "art": "" if games else _game_image(a.get("ImageBackground"), (640, 360))})
+            if len(games) == GAMES_TOP:
+                break
+        st.update(day=today, games=games, error="", fetched_at=datetime.now().isoformat(timespec="seconds"))
+        save_json_file(SIGNAGE_GAMES_FILE, st)
+        keep = {g[k] for g in games for k in ("cover", "art") if g.get(k)}
+        for f in (os.listdir(SIGNAGE_GAMES_DIR) if os.path.isdir(SIGNAGE_GAMES_DIR) else []):
+            if _SIGNAGE_GAME_IMG_RE.match(f) and f not in keep:
+                try:
+                    os.remove(os.path.join(SIGNAGE_GAMES_DIR, f))
+                except OSError:
+                    pass
+        logger.info(f"[SIGNAGE] most popular games updated: {', '.join(g['name'] for g in games) or 'none are ranked yet'}")
+    except Exception as e:
+        logger.warning(f"[SIGNAGE] most popular games failed: {e}")
+    finally:
+        _games_running = False
+
+
+def _signage_games_kick():
+    """Start the day's look at GGLeap in the background if it's due. Cheap enough to call on every TV poll."""
+    global _games_running
+    if _games_running or not _games_due(_games_state(), datetime.now()):
+        return
+    with _games_lock:
+        if _games_running:
+            return
+        from .ggleap import _ggleap_is_paused
+        if _ggleap_is_paused():
+            return
+        _games_running = True
+    threading.Thread(target=_games_refresh, daemon=True, name="signage-games").start()
+
+
+def _signage_games_board():
+    rows = [{"rank": i, "name": g.get("name", ""), "tags": g.get("tags") or [],
+             "cover": f"/signage/games/{g['cover']}" if g.get("cover") else "",
+             "art": f"/signage/games/{g['art']}" if g.get("art") else ""}
+            for i, g in enumerate(_games_state().get("games") or [], 1)]
+    return {"key": "games", "label": "Updated daily", "rows": rows[:GAMES_TOP]}
+
+
+@app.route('/signage/games/<name>')
+def signage_game_image(name):
+    if not _SIGNAGE_GAME_IMG_RE.match(name or ""):
+        return ("Not found", 404)
+    resp = send_from_directory(SIGNAGE_GAMES_DIR, name, max_age=86400)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+# -- QR codes (take turns with the Weather card) --
+def _signage_booking_link(cfg):
+    """The booking address to show under its QR code, or "" while online booking is switched off."""
+    from .bookings import _booking_cfg
+    try:
+        return f"{SIGNAGE_PUBLIC_URL}/booking".split("://", 1)[-1] if _booking_cfg(cfg)["enabled"] else ""
+    except Exception as e:
+        logger.warning(f"[SIGNAGE] booking link: {e}")
+        return ""
+
+
+@app.route('/signage/qr/<kind>.svg')
+def signage_qr(kind):
+    """Public: the TVs' QR codes. Only ever the booking site or a discord.gg invite, never any other address."""
+    import qrcode
+    import qrcode.image.svg as _qsvg
+    from io import BytesIO
+    code = request.args.get("code", "")
+    if kind == "booking":
+        url = f"{SIGNAGE_PUBLIC_URL}/booking"
+    elif kind == "discord" and re.match(r"^[A-Za-z0-9-]{2,40}$", code):
+        url = f"https://discord.gg/{code}"
+    else:
+        return ("Not found", 404)
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=10, border=3)
+    qr.add_data(url)
+    qr.make(fit=True)
+    buf = BytesIO()
+    qr.make_image(image_factory=_qsvg.SvgPathFillImage).save(buf)
+    resp = make_response(buf.getvalue())
+    resp.headers["Content-Type"] = "image/svg+xml"
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
 # Signage page designs. Each is its own template file, so a seasonal design can never break the default one.
 SIGNAGE_TEMPLATES = {"default": "signage.html", "halloween": "signage_halloween.html", "christmas": "signage_christmas.html"}
+
+
+def _signage_page_version():
+    """Changes whenever a signage page file changes, so TVs know a new design is out.
+    Worked out once: the running server also keeps the templates it started with."""
+    global _signage_page_ver
+    if not _signage_page_ver:
+        h = hashlib.sha256()
+        for name in sorted([*SIGNAGE_TEMPLATES.values(), "_signage_shared.html", "_signage_radio.js", "_signage_leaderboard.html", "_signage_qr.html", "_signage_hours.html"]):
+            with open(os.path.join(app.root_path, app.template_folder, name), "rb") as f:
+                h.update(f.read())
+        _signage_page_ver = h.hexdigest()[:12]
+    return _signage_page_ver
+
+
+_signage_page_ver = None
 
 
 @app.route('/signage')
@@ -334,7 +654,7 @@ def arena_signage():
     tpl = request.args.get("template")
     if tpl not in SIGNAGE_TEMPLATES:
         tpl = _clean_signage_cfg(load_arena_config().get("signage") or DEFAULT_ARENA_CONFIG["signage"])["template"]
-    resp = make_response(render_template(SIGNAGE_TEMPLATES[tpl]))
+    resp = make_response(render_template(SIGNAGE_TEMPLATES[tpl], page_version=_signage_page_version()))
     resp.headers["Cache-Control"] = "no-store"   # a refreshed TV always gets the latest page
     return resp
 
@@ -350,13 +670,21 @@ def _signage_hours_ms(cfg):
     if entry.get("open", True):
         open_ms = int((day0 + timedelta(hours=_parse_hhmm(entry.get("start"), 0.0))).timestamp() * 1000)
         close_ms = int((day0 + timedelta(hours=_parse_hhmm(entry.get("end"), 24.0))).timestamp() * 1000)
-    return {"open": open_ms, "close": close_ms, "master_open": bool(cfg.get("open", True)),
+    next_open = None                       # the next time the schedule opens, up to a week ahead
+    for n in range(8):
+        day = day0 + timedelta(days=n)
+        e, _ = _arena_today_entry(cfg, day)
+        at = day + timedelta(hours=_parse_hhmm(e.get("start"), 0.0))
+        if e.get("open", True) and at > now:
+            next_open = int(at.timestamp() * 1000)
+            break
+    return {"open": open_ms, "close": close_ms, "next_open": next_open, "master_open": bool(cfg.get("open", True)),
             "is_open": _arena_is_open_now(cfg)}
 
 
 @app.route('/api/signage/data')
 def api_signage_data():
-    """Public, read-only feed for the signage TVs — no PII, served from caches
+    """Public, read-only feed for the signage TVs — no PII beyond the leaderboard's short names, served from caches
     (GGLeap status cache + the bot's Discord events cache), so polling it costs
     no extra GGLeap or Discord API calls."""
     reload_now = _signage_note_screen()
@@ -382,12 +710,15 @@ def api_signage_data():
                 "total": total, "consoles": _signage_consoles_available()},
         "reload_token": int(cfg.get("signage_reload_token") or 0),
         "reload_now": reload_now,
+        "page_version": _signage_page_version(),
         "poll_seconds": _pc_poll_seconds(),
         "hours_ms": _signage_hours_ms(cfg),
         "server_ms": int(time.time() * 1000),
         "pcs_stale": snap["stale"],
         "announcement": {"enabled": ann["enabled"], "text": ann["text"], "color": ann["color"]},
         "events": events,
+        "leaderboard": _signage_leaderboard(sig),   # also the day's top 5 games, from a saved copy
+        "booking_link": _signage_booking_link(cfg),
         "events_updated": fetched_at,
         "weather": _signage_weather(sig["weather_lat"], sig["weather_lon"]),
         "content": sig,
@@ -471,6 +802,44 @@ def api_arena_signage_reload_screen(sid):
     if sid not in _signage_screens:
         return jsonify({"success": False, "error": "That screen isn't connected."}), 404
     _signage_screen_reload.add(sid)
+    return jsonify({"success": True})
+
+
+@app.route('/api/arena/signage/leaderboard')
+@api_perm_required('arena.signage')
+def api_arena_signage_leaderboard():
+    """Who is on the board right now, and who staff have hidden (Signage Editor)."""
+    sig = _clean_signage_cfg(load_arena_config().get("signage") or DEFAULT_ARENA_CONFIG["signage"])
+    period = request.args.get("period")
+    if period not in LEADERBOARD_PERIODS:
+        period = sig["leaderboard"]["period"]
+    hidden = _leaderboard_hidden()
+    names = arena_db.names_for_hashes(hidden)
+    resp = jsonify({
+        "success": True, "label": _leaderboard_period(period)[1],
+        "boards": {k: [{"id": r["hash"], "name": r["name"], "value": r["value"]} for r in _leaderboard_rows(period, k)]
+                   for k in ("visits", "sessions")},
+        "hidden": sorted(({"id": h, "name": names.get(h) or "Unknown student"} for h in hidden), key=lambda x: x["name"].lower()),
+    })
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route('/api/arena/signage/leaderboard/hide', methods=['POST'])
+@api_perm_required('arena.signage')
+def api_arena_signage_leaderboard_hide():
+    """Take a student off the TV leaderboard, or put them back. Applies right away."""
+    data = request.get_json(silent=True) or {}
+    sid = str(data.get("id") or "")
+    if not re.match(r"^[a-f0-9]{64}$", sid):
+        return jsonify({"success": False, "error": "Unknown student."}), 400
+    hidden = _leaderboard_hidden()
+    (hidden.add if data.get("hidden") else hidden.discard)(sid)
+    save_json_file(LEADERBOARD_HIDDEN_FILE, sorted(hidden))
+    _leaderboard_cache.clear()
+    name = arena_db.names_for_hashes([sid]).get(sid) or "a student"
+    log_activity(action="signage_leaderboard", category="settings", success=True, target_name=name,
+                 details=f"{_signage_actor()} {'hid' if data.get('hidden') else 'un-hid'} {name} on the TV leaderboard")
     return jsonify({"success": True})
 
 

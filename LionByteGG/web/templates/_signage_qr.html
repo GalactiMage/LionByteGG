@@ -1,0 +1,151 @@
+{# QR codes that take turns with the Weather card: Book a PC, then Join our Discord. Shared by every
+   signage design. The gold stripes sweep across (same as the leaderboard), then the code builds itself
+   from tiles. Animates transform/opacity only. Include after _signage_leaderboard.html, which has the
+   sweep's styles, and before the page's main script tag. #}
+<style>
+  #weather-card { position: relative; }
+  .qr-face { --qa: var(--gold); position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 4; display: none; flex-direction: column; background: var(--card); overflow: hidden; }
+  .qr-face.discord { --qa: #7C88FF; }
+  .qr-face.on { display: flex; }
+  .qr-title { display: inline-flex; align-items: center; gap: 10px; color: var(--qa); }
+  .qr-title svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .qr-scan { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--qa); }
+  .qr-scan::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--qa); animation: qrPulse 1.4s ease-in-out infinite; }
+  .qr-body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 18px 12px; position: relative; }
+  .qr-glow { position: absolute; left: 50%; top: 42%; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; background: radial-gradient(circle, var(--qa), transparent 62%); opacity: .16; animation: qrGlow 4s ease-in-out infinite alternate; }
+
+  .qr-box { position: relative; width: var(--q, 224px); height: var(--q, 224px); flex-shrink: 0; }
+  .qr-tile { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 14px; background: #fff; overflow: hidden; animation: qrPop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .qr-tile img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; animation: qrIn .2s linear 1.75s both; }
+  .qr-bit { position: absolute; width: 25%; height: 25%; background-size: 400% 400%; animation: qrBit .55s cubic-bezier(.2, 1.3, .4, 1) both; }
+  /* one pass of light while the code builds; it is gone before anyone scans */
+  .qr-line { position: absolute; left: 0; right: 0; top: 0; height: 34%; background: linear-gradient(transparent, var(--qa)); opacity: .55; animation: qrLine 1.5s ease-in-out .45s both; }
+  .qr-c { position: absolute; width: 30px; height: 30px; border: 4px solid var(--qa); animation: qrCorner 1.8s ease-in-out infinite alternate; }
+  .qr-c.a { left: -11px; top: -11px; border-right: 0; border-bottom: 0; border-radius: 12px 0 0 0; --x: -4px; --y: -4px; }
+  .qr-c.b { right: -11px; top: -11px; border-left: 0; border-bottom: 0; border-radius: 0 12px 0 0; --x: 4px; --y: -4px; }
+  .qr-c.c { left: -11px; bottom: -11px; border-right: 0; border-top: 0; border-radius: 0 0 0 12px; --x: -4px; --y: 4px; }
+  .qr-c.d { right: -11px; bottom: -11px; border-left: 0; border-top: 0; border-radius: 0 0 12px 0; --x: 4px; --y: 4px; }
+
+  .qr-txt { display: flex; align-items: center; gap: 12px; margin-top: 22px; position: relative; animation: qrUp .6s cubic-bezier(.2, .9, .3, 1) .7s both; }
+  .qr-phone { width: 34px; height: 44px; flex-shrink: 0; color: var(--qa); animation: qrPhone 2.4s ease-in-out infinite; }
+  .qr-h { font-size: 23px; font-weight: 800; color: #fff; line-height: 1.15; white-space: nowrap; }
+  .qr-s { font-size: 13.5px; font-weight: 600; color: var(--sub); margin-top: 3px; white-space: nowrap; }
+  .qr-u { margin-top: 12px; max-width: 100%; padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #fff; background: rgba(255,255,255,.06); border: 1px solid var(--qa);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; animation: qrUp .6s cubic-bezier(.2, .9, .3, 1) .9s both; }
+
+  @keyframes qrPulse { 50% { opacity: .25; transform: scale(.7); } }
+  @keyframes qrGlow { from { transform: scale(.85); } to { transform: scale(1.12); } }
+  @keyframes qrPop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes qrIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes qrBit { from { transform: scale(0) rotate(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes qrLine { 0% { transform: translateY(-100%); } 90% { opacity: .55; } 100% { transform: translateY(300%); opacity: 0; } }
+  @keyframes qrCorner { from { transform: none; } to { transform: translate(var(--x), var(--y)); } }
+  @keyframes qrUp { from { transform: translateY(26px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes qrPhone { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(7deg) translateY(-4px); } }
+  .fx-off .qr-glow, .fx-off .qr-c, .fx-off .qr-phone { animation: none; }
+</style>
+<script>
+(function () {
+  const PC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="4" width="19" height="12.500" rx="2"/><path d="M8.500 20.500h7M12 16.500v4M9 10.200l2.200 2.200 4-4.200"/></svg>';
+  const CHAT = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.300 5.300A16 16 0 0 0 15.300 4l-.5 1a14.500 14.500 0 0 0-5.600 0l-.5-1a16 16 0 0 0-4 1.300C2.100 9.100 1.400 12.800 1.700 16.400A16 16 0 0 0 6.600 19l1-1.700a10 10 0 0 1-1.600-.8l.4-.3a11.500 11.500 0 0 0 11.200 0l.4.3a10 10 0 0 1-1.600.8l1 1.700a16 16 0 0 0 4.900-2.600c.4-4.200-.7-7.800-3-11.100zM8.700 14.200c-1 0-1.800-.9-1.800-2s.8-2 1.800-2 1.800.9 1.800 2-.8 2-1.800 2zm6.600 0c-1 0-1.800-.9-1.800-2s.8-2 1.800-2 1.800.9 1.800 2-.8 2-1.800 2z"/></svg>';
+  const PHONE = '<svg class="qr-phone" viewBox="0 0 34 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.500" width="22" height="39" rx="5"/><path d="M14.500 36h5"/><path d="M12 17v-4h4M22 17v-4h-4M12 23v4h4M22 23v4h-4" stroke-width="2.200"/></svg>';
+  const FACES = {
+    booking: { title: 'Book a PC', icon: PC, h: 'Save your spot', s: 'Scan to book a PC online' },
+    discord: { title: 'Join our Discord', icon: CHAT, h: 'Join the crew', s: 'Scan for events and teams' }
+  };
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CODE = /^https:\/\/(?:discord\.gg|discord\.com\/invite)\/([A-Za-z0-9-]{2,40})$/;
+  let cfg = {}, on = false, weatherOn = true, booking = '', face = 'weather', timer = null, busy = false, el = null, wipe = null, sigNow = '';
+  const ready = {};         // image address -> loaded, so a code never sweeps in as a blank square
+
+  function setup() {
+    if (el) return true;
+    const card = document.getElementById('weather-card');
+    if (!card) return false;
+    el = document.createElement('div'); el.className = 'qr-face';
+    wipe = document.createElement('div'); wipe.className = 'lb-wipe';
+    wipe.innerHTML = '<b></b><b></b><b></b><div class="lb-mark"></div>';
+    card.appendChild(el); card.appendChild(wipe);
+    return true;
+  }
+  function link(k) {        // {src, text} or null
+    if (!on) return null;
+    if (k === 'booking') return booking && cfg.booking !== false ? { src: '/signage/qr/booking.svg', text: booking } : null;
+    const m = cfg.discord !== false && CODE.exec(cfg.discord_url || '');
+    return m ? { src: '/signage/qr/discord.svg?code=' + m[1], text: 'discord.gg/' + m[1] } : null;
+  }
+  function load(k) {
+    const l = link(k);
+    if (!l || ready[l.src]) return;
+    const i = new Image();
+    i.onload = () => { ready[l.src] = true; plan(); };
+    i.src = l.src;
+  }
+  function faces() {
+    const f = ['booking', 'discord'].filter(k => { const l = link(k); return l && ready[l.src]; });
+    if (weatherOn || !f.length) f.unshift('weather');
+    return f;
+  }
+  const seconds = f => Number(f === 'weather' ? cfg.weather_seconds : cfg.seconds) || (f === 'weather' ? 25 : 15);
+
+  function draw(k) {
+    const l = link(k), F = FACES[k];
+    if (!l) return;
+    let bits = '';
+    for (let i = 0; i < 16; i++) {
+      const x = i % 4, y = i >> 2;
+      bits += '<span class="qr-bit" style="left:' + x * 25 + '%;top:' + y * 25 + '%;background-image:url(&quot;' + E(l.src) + '&quot;);background-position:' + (x * 100 / 3).toFixed(3) + '% ' + (y * 100 / 3).toFixed(3) +
+        '%;animation-delay:' + (.35 + (x + y) * .11 + (i % 3) * .05).toFixed(2) + 's"></span>';
+    }
+    el.className = 'qr-face on ' + k;
+    el.innerHTML = '<div class="ch"><span class="ch-label qr-title">' + F.icon + F.title + '</span><span class="qr-scan">SCAN ME</span></div>' +
+      '<div class="qr-body"><div class="qr-glow"></div><div class="qr-box"><div class="qr-tile">' + bits + '<img alt="" src="' + E(l.src) + '"><div class="qr-line"></div></div>' +
+      '<i class="qr-c a"></i><i class="qr-c b"></i><i class="qr-c c"></i><i class="qr-c d"></i></div>' +
+      '<div class="qr-txt">' + PHONE + '<div><div class="qr-h">' + F.h + '</div><div class="qr-s">' + F.s + '</div></div></div><div class="qr-u">' + E(l.text) + '</div></div>';
+    // As big as the card allows: the bigger the code, the farther away a phone can read it.
+    const room = el.querySelector('.qr-body').clientHeight - 168;
+    el.style.setProperty('--q', Math.max(150, Math.min(264, room)) + 'px');
+  }
+  function put(k) { face = k; if (k === 'weather') { el.className = 'qr-face'; el.innerHTML = ''; } else draw(k); }
+  function go(k) {
+    clearTimeout(timer);
+    if (busy) return;
+    const wait = window.sigSweepWait ? sigSweepWait() : 0;     // another card is sweeping: go after it
+    if (wait) { timer = setTimeout(() => go(k), wait); return; }
+    busy = true;
+    wipe.querySelector('.lb-mark').innerHTML = k === 'booking' ? PC : k === 'discord' ? CHAT :
+      '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.500 19a5 5 0 0 1-.6-9.960 6.500 6.500 0 0 1 12.500 1.500A4.300 4.300 0 0 1 17.700 19z"/></svg>';
+    wipe.className = 'lb-wipe in';
+    setTimeout(() => {
+      put(k);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        wipe.className = 'lb-wipe out';
+        setTimeout(() => { wipe.className = 'lb-wipe'; busy = false; plan(); }, 760);
+      }));
+    }, 980);
+  }
+  function plan() {
+    clearTimeout(timer);
+    if (busy || !el) return;
+    const f = faces();
+    if (f.length < 2 && f[0] === face) return;
+    timer = setTimeout(() => {
+      const now = faces(), next = now[(now.indexOf(face) + 1) % now.length];
+      if (next !== face) go(next); else plan();
+    }, f.indexOf(face) < 0 ? 0 : seconds(face) * 1000);
+  }
+
+  /* Called on every data load. opts: {on, cfg, weatherOn, booking: "address to show" or ""} */
+  window.sigQr = function (opts) {
+    if (!setup()) return;
+    on = opts.on; cfg = opts.cfg || {}; weatherOn = opts.weatherOn; booking = opts.booking || '';
+    load('booking'); load('discord');
+    const sig = JSON.stringify([on, cfg, weatherOn, booking]);
+    if (sig === sigNow) return;
+    sigNow = sig;
+    if (busy) return;
+    if (face !== 'weather' && link(face)) draw(face);
+    plan();
+  };
+})();
+</script>
