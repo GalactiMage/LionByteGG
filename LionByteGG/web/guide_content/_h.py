@@ -1,11 +1,19 @@
 """Small HTML helpers so every Nova Guide page looks consistent.
-Classes (ng-*) are styled by static/js/nova_guide.js."""
+Classes (ng-*) are styled by static/js/nova_guide.js.
+
+Page ids must be unique across the whole guide (the page API looks a page up by its own id),
+and an id must never change once staff have left notes on it (notes are stored by id)."""
 
 
 def steps(*items, start=1):
     rows = "".join(f'<div class="ng-step"><div class="ng-step-n">{i}</div><div>{t}</div></div>'
                    for i, t in enumerate(items, start))
     return f'<div class="ng-steps">{rows}</div>'
+
+
+def lead(html):
+    """The short summary under a page's title."""
+    return f'<p class="ng-lead">{html}</p>'
 
 
 def tip(html, icon="fa-lightbulb"):
@@ -26,18 +34,31 @@ def link(path, text):
 
 
 def good(title, body, note=""):
-    return (f'<div class="ng-example ng-example-good"><b>✅ Good example</b><div>{body}</div>'
-            + (f'<div style="font-size:12.5px;color:var(--text-muted);margin-top:6px">{note}</div>' if note else "") + '</div>')
+    return ('<div class="ng-example ng-example-good"><b class="ng-ex-label"><i class="fas fa-check"></i> Good example</b>'
+            f'<div>{body}</div>' + (f'<div class="ng-ex-note">{note}</div>' if note else "") + '</div>')
 
 
 def bad(title, body, note=""):
-    return (f'<div class="ng-example ng-example-bad"><b>❌ Bad example</b><div>{body}</div>'
-            + (f'<div style="font-size:12.5px;color:var(--text-muted);margin-top:6px">{note}</div>' if note else "") + '</div>')
+    return ('<div class="ng-example ng-example-bad"><b class="ng-ex-label"><i class="fas fa-xmark"></i> Avoid</b>'
+            f'<div>{body}</div>' + (f'<div class="ng-ex-note">{note}</div>' if note else "") + '</div>')
 
 
 def legend(*pairs, cols=2):
     cells = "".join(f'<div>{a} {b}</div>' for a, b in pairs)
     return f'<div class="ng-legend" style="grid-template-columns:repeat({cols},1fr);">{cells}</div>'
+
+
+def table(head, *rows):
+    """A plain reference table. head: column titles; rows: tuples of cell HTML."""
+    th = "".join(f"<th>{h}</th>" for h in head)
+    body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+    return f'<div class="ng-table-wrap"><table class="ng-table"><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>'
+
+
+def related(*links):
+    """'Related pages' at the end of a page. links: (path, text) pairs."""
+    items = "".join(f'<li>{link(p, t)}</li>' for p, t in links)
+    return f'<div class="ng-related"><div class="ng-related-h">Related pages</div><ul>{items}</ul></div>'
 
 
 def page(pid, title, icon, html):

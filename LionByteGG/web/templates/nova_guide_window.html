@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0b0e">
+    <title>Nova Guide</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/LionByteGGLogo.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Geist:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* The Nova Guide on its own, in a second window beside Nova (the "New window"
+           button in the guide). Same colours as base.html; the guide script draws the rest. */
+        :root {
+            --primary: #7c6cf2; --primary-dark: #6a59e6; --primary-light: #a99ff7; --primary-rgb: 124, 108, 242;
+            --on-primary: #ffffff;
+            --background: #0b0b0e; --background-secondary: #111115; --background-tertiary: #16161b;
+            --surface: #131317; --surface-light: #18181d; --surface-hover: #1d1d23;
+            --text-primary: #ededf0; --text-secondary: #a0a0ab; --text-muted: #6b6b76;
+            --border: #24242b; --border-color: #24242b; --border-light: #2f2f38;
+            --success: #2fb67c; --danger: #e5534b; --warning: #e0a13a; --info: #4c8df6; --gold: #d4af37;
+            --radius-sm: 6px; --radius: 8px; --radius-lg: 10px;
+            --font-display: 'Geist', 'Inter', sans-serif;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; overflow: hidden; }
+        body { font-family: 'Inter', sans-serif; background: var(--background); color: var(--text-primary); }
+        .ngw-noscript { padding: 40px; color: var(--text-secondary); font-size: 14px; }
+    </style>
+</head>
+<body>
+    <noscript><p class="ngw-noscript">The Nova Guide needs JavaScript turned on.</p></noscript>
+    <script>window.NOVA_GUIDE_STANDALONE = true;</script>
+    <script src="{{ url_for('static', filename='js/nova_guide.js') }}?v={{ static_v('js/nova_guide.js') }}"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-from ._h import steps, tip, warn, fix, link, legend, page
+from ._h import steps, lead, tip, warn, fix, link, legend, table, related, page
 import os
 
 # Kept in LionByteGG/.env (never committed to git), so the password isn't stored in source.
@@ -118,9 +118,45 @@ game-library calls. Both are created on GGLeap's site.</p>
 <h3>2. Start it on the device</h3>
 <p>Follow {link("arena-staff/starting-a-kiosk", "Starting Up a Kiosk (Step-by-Step)")}: <b>Launch Kiosk → Select a Kiosk →
 Start Watchdog</b>, then open the downloaded file on the kiosk PC and click <b>Yes</b>. It sets itself up and restarts.</p>
+<h3>3. Set its power schedule</h3>
+<p>In the kiosk's row, under <b>This kiosk's PC</b>, turn on <b>Turn this PC off by itself</b> and pick the time and days. See
+{link("setup/setup-kiosk-power", "Kiosk PCs: Power Schedule, Restart &amp; Shut Down")}.</p>
 {tip("To retire a kiosk, remove it in Settings → Arena → Kiosks. Its sign-in history is kept.", "fa-trash-can")}
 """),
 
+    page("setup-kiosk-power", "Kiosk PCs: Power Schedule, Restart & Shut Down", "fa-power-off", f"""
+<h2>Kiosk PCs: Power Schedule, Restart &amp; Shut Down</h2>
+{lead("Each kiosk PC can turn itself off at a set time, and admins can restart or shut it down from Nova. "
+      "The kiosk's launcher on that PC does the work; Nova holds the settings.")}
+
+<h3>The power schedule</h3>
+{steps("Open <b>Settings → Arena → Kiosks</b> and find the kiosk.",
+       "Under <b>This kiosk's PC</b>, turn on <b>Turn this PC off by itself</b>.",
+       "Pick the time and the days. Both floor kiosks are set to <b>8:00 PM every day</b> right now.",
+       "Save. The launcher picks it up within seconds and keeps its own copy, so it still turns off on time if Nova is down.")}
+<p>What happens at that time:</p>
+<ul>
+  <li>The kiosk shows <b>Turns off at 8:00 PM</b> at the bottom of the screen (amber in the last 15 minutes).</li>
+  <li>For the last 60 seconds it shows a full-screen countdown, then <b>Good night</b>, and Windows shuts down.</li>
+  <li>If a student is in the middle of checking in, it waits for them to finish, then turns off.</li>
+  <li>If the PC was asleep and missed the time by more than 30 minutes, it waits until the next day instead of shutting down when it wakes.</li>
+  <li>Staff can stop it for one night with <b>Staff: keep it on tonight</b>, on the countdown or in the kiosk's Admin Panel. The kiosk then says <b>Staying on tonight</b>.</li>
+</ul>
+<p>To turn a kiosk back on, press the PC's power button. The kiosk opens by itself.</p>
+
+<h3>Restart and Shut down from Nova</h3>
+<ul>
+  <li>Each kiosk row has <b>Restart</b> and <b>Shut down</b>. The page also has <b>Restart all PCs</b> and <b>Shut down all PCs</b> (they skip the Demo Kiosk).</li>
+  <li>The kiosk shows <b>This kiosk is restarting</b> (or shutting down) and <b>Be right back</b> with a short countdown, then does it.</li>
+  <li>An order the PC doesn't pick up within a minute is dropped, so a PC that was off doesn't restart when someone turns it on later.</li>
+  <li>Staff at the kiosk can do the same from its Admin Panel: <b>Restart PC</b> and <b>Shut down PC</b>.</li>
+</ul>
+{table(("Nova says the kiosk…", "Meaning"),
+       ("<b>can't be reached</b>", "The PC is off, or its launcher isn't running. Turn it on."),
+       ("<b>still has the older launcher</b>", "On that PC, open Nova, click <b>Launch Kiosk</b>, and run the new launcher file."),
+       ("<b>is running on the Nova server</b>", "That kiosk page is open on the server itself, which Nova will never restart or shut down."))}
+{warn("Restart and Shut down act on the whole PC. Use them on kiosk PCs only. Nova refuses to send them to the server.", "fa-triangle-exclamation")}
+"""),
     page("setup-ggleap-bios", "GGLeap PC BIOS Requirements", "fa-microchip", f"""
 <h2>GGLeap PC BIOS Requirements</h2>
 <p>Every arena PC must have its BIOS set up exactly like this so it network-boots into GGLeap and stays controllable
@@ -180,7 +216,9 @@ Then confirm the PC appears in PC Manager and responds to lock/unlock.</p>
   <li><b>Staff passcode</b> (4–12 digits): staff type it on a kiosk to force-unlock a machine, bypass hours, clear failed attempts, or unlock a disabled kiosk for maintenance.</li>
   <li><b>Failed attempts before lockout</b>: wrong entries in a row before a kiosk locks and needs staff.</li>
 </ul>
-{tip("Everything the passcode does can also be done remotely: Settings → Arena → Kiosks (Unlock / Reload), Arena Manager, or the Master Terminal (<code>kiosk unlock all</code>).", "fa-wifi")}
+{tip("Everything the passcode does can also be done remotely: Settings → Arena → Kiosks (Unlock / Reload) or the Master Terminal (<code>kiosk unlock all</code>). "
+     "What staff see after entering it: " + link("arena-staff/kiosk-admin-panel", "The Kiosk Admin Panel") + ".", "fa-wifi")}
+<p>The arena hours also drive the TVs' closing countdown and closing screens, and the end of wellness checks for the day.</p>
 """),
 
     page("setup-announcement", "Setting Up the Kiosk Announcement Banner", "fa-bullhorn", f"""
@@ -193,6 +231,22 @@ Then confirm the PC appears in PC Manager and responds to lock/unlock.</p>
 {tip("In a hurry? Toggle it from the <b>Overview</b>, or type <code>announce Your message</code> (and <code>announce off</code>) in the Master Terminal.", "fa-bolt")}
 """),
 
+    page("setup-signage-tv", "Setting Up a New Signage TV", "fa-tv", f"""
+<h2>Setting Up a New Signage TV</h2>
+{lead("Any screen with a web browser can show the arena signage: a Smart TV's built-in browser, a PC or a stick PC. "
+      "The page updates itself, so once it's open you don't need to touch it again.")}
+{steps("In Nova, click <b>Launch Signage</b> (Arena Staff sidebar, under Launch). It shows the signage address and a <b>Copy URL</b> button. The address works from any network.",
+       "On the TV, open its built-in web browser and enter that address.",
+       "Optional: add <code>?name=North%20TV</code> to the end so it has a clear name in the Signage Editor's <b>Screens</b> list. "
+       "If it stutters, add <code>&amp;fx=lite</code> (or <code>?fx=lite</code> if it's the only option).",
+       "Make the browser full screen, and turn off the TV's own screen saver or eco dimming if it has one.",
+       "Press any button on the remote once so the TV allows sound for Arena Radio.",
+       "Check the TV appears as online under <b>Screens</b> in the Signage Editor.")}
+{tip("Set the TV's own on and off timer to the arena's opening and closing time so it isn't on all night. The north and south Samsung TVs are "
+     "already set up this way; see " + link("admins/signage-tv-displays", "Signage TV Displays") + ".", "fa-clock")}
+{warn("Screen care (burn-in protection) is on by default in the Signage Editor's Layout tab. Leave it on for every TV that shows the signage all day.", "fa-display")}
+{related(("admins/signage-editor", "The Signage Editor"), ("troubleshooting/signage-troubleshooting", "Troubleshooting the TVs"))}
+"""),
     page("setup-signin-protection", "Setting Up Sign-in Protection", "fa-user-shield", f"""
 <h2>Setting Up Sign-in Protection</h2>
 <p><b>Settings → Arena → Sign-in Protection</b> stops spam sign-ins, station hoarding and wrong names.</p>
@@ -210,13 +264,31 @@ Feed). Always add a reason. Recent sign-in flags appear right under the list, wi
 <p>What staff do when the name check stops someone: {link("arena-staff/name-check", "When a Visitor's Name Doesn't Match")}.</p>
 """),
 
+    page("setup-email", "Setting Up Email", "fa-envelope", f"""
+<h2>Setting Up Email</h2>
+{lead("Nova sends email through one Gmail account. Once that's working, choose who gets what in Settings.")}
+<h3>1. The sending account</h3>
+<p>The Gmail address and its app password live in the server's private <code>LionByteGG/.env</code> file (<code>EMAIL_USERNAME</code> and
+<code>EMAIL_PASSWORD</code>). They're never typed into Nova. Ask the person who runs the server if they need changing. The <b>Email account</b>
+card in Settings shows whether it's working.</p>
+<h3>2. Choose who gets what</h3>
+{steps("Open <b>Settings → Nova → Email &amp; Notifications</b>.",
+       "<b>Email account:</b> use the test box to send yourself an email. Check it arrives (and isn't in junk).",
+       "<b>Incident reports:</b> add the directors' addresses to <b>Director emails</b> (up to 25), and choose whether students named in a report are emailed.",
+       "<b>Weekly report:</b> turn on <b>Email the weekly arena report</b> if the directors want it (Mondays at 8 AM).",
+       "<b>Bookings:</b> turn confirmations and cancellations on or off.",
+       "<b>Links &amp; footer:</b> check the contact email (pnwesports@purdue.edu), the Discord invite and the footer note.",
+       "<b>Preview the emails</b> to see exactly what people will receive, then save.")}
+{warn("Test with a real Purdue address. Purdue's filter quietly drops some messages, so an email that reaches a Gmail inbox may still not reach a Purdue one.", "fa-filter")}
+{related(("admins/email-notifications", "Emails, the Delivery Log &amp; the Weekly Report"), ("troubleshooting/email-troubleshooting", "When Emails Don't Arrive"))}
+"""),
     page("setup-ggleap-sync", "Setting Up GGLeap Group Sync", "fa-arrows-rotate", f"""
 <h2>Setting Up GGLeap Group Sync</h2>
 {steps("Set up both API keys first: " + link("setup/setup-ggleap-keys", "Setting Up GGLeap API Keys") + ".",
        "Open <b>Settings → Nova → GGLeap &amp; Integrations → GGLeap Group Sync</b>.",
        "Enter the group names <b>exactly</b> as they appear in GGLeap: the Varsity/JV group (e.g. \"Esports\") and the fallback group (e.g. \"Default\").",
        "Optionally turn it on by default. You can still switch it per run.",
-       "Go to <b>Rosters → Sync Roles</b>, confirm the GGLeap switch (and optionally \"Remove if not on roster\"), and run it.",
+       "Go to <b>Team Manager → Sync Roles</b>, confirm the GGLeap switch (and optionally \"Remove if not on roster\"), and run it.",
        "Watch the progress line, then check <b>GGLeap Sync Issues</b> for anyone who needs a look.")}
 {warn("GGLeap allows a limited number of requests per minute, shared with kiosk locking. A full sync takes a few minutes, and Discord roles and GGLeap groups run as two separate processes. Let both finish before clicking <b>Done</b>.", "fa-hourglass-half")}
 """),
@@ -228,18 +300,25 @@ Feed). Always add a reason. Recent sign-in flags appear right under the list, wi
        "Open <b>Settings → LionByteGG → Games &amp; Team Roles → Team role mapping</b>.",
        "For each game, paste the <b>Varsity</b> and <b>JV</b> role IDs.",
        "Fill in the general <b>Esports Team</b> role (everyone on a roster), <b>Captain</b> and <b>Coach</b>.",
-       "Save, then run <b>Rosters → Sync Roles</b> to apply it.")}
+       "Save, then run <b>Team Manager → Sync Roles</b> to apply it.")}
 """),
 
     page("setup-varsity-pipeline", "Setting Up the Varsity Registration Pipeline", "fa-trophy", f"""
 <h2>The Varsity Registration Pipeline</h2>
-<ul>
-  <li>Send a recruit their registration link from <b>Rosters</b>. The bot DMs them a <b>Start Registration</b> button.</li>
-  <li>They answer a few short forms (game, contact, school, in-game details), then DM the bot a photo of their class schedule <b>within 3 minutes</b>.</li>
-  <li>Finished registrations land in the <b>Varsity</b> tab's pending queue.</li>
-  <li><b>Approve</b> adds them to the roster, ready for the next role sync (and GGLeap sync). <b>Deny</b> keeps a record only.</li>
-</ul>
-{tip("Send only one active link per person at a time. If someone says they finished but nothing is pending, they probably missed the 3-minute photo step, so send a fresh link.", "fa-link")}
+{lead("How a recruit goes from \"I want to try out\" to a player on a roster with the right Discord roles and after-hours access.")}
+{steps("In <b>Team Manager</b>, press <b>Start Varsity Registration</b> (or use the member window) and choose the <b>web form</b> (recommended) or the Discord form.",
+       "<b>Web form:</b> the bot DMs a private link. The recruit fills in a phone-friendly form with their game, contact, school and in-game details, and uploads a picture of their class schedule. "
+       "<b>Discord form:</b> the bot DMs a <b>Start Registration</b> button; after the forms they must DM the bot a photo of their schedule <b>within 3 minutes</b>.",
+       "Finished registrations land in <b>Varsity Registrations</b>.",
+       "<b>Approve</b> adds them to the roster, ready for the next role sync (and GGLeap sync). <b>Deny</b> keeps a record only.",
+       "Run <b>Team Manager → Sync Roles</b> so they get their Discord roles and Team Check-In access.")}
+{table(("Web form link rules", ""),
+       ("One person", "The link only works for the person it was sent to"),
+       ("Works once", "After they submit, the link is used up"),
+       ("Expires", "After 7 days"),
+       ("Newer link wins", "Sending a new link cancels the old one. Nova warns you before re-sending."),
+       ("DM blocked", "If the bot can't DM them, Nova gives you the link to share another way"))}
+{tip("If someone says they finished the Discord form but nothing is pending, they probably missed the 3-minute photo step. Send them the web form instead.", "fa-link")}
 """),
 
     page("setup-refresh-rate", "Setting Up PC Manager Refresh Speed", "fa-gauge-high", f"""
@@ -289,11 +368,18 @@ Feed). Always add a reason. Recent sign-in flags appear right under the list, wi
 
     page("setup-vc-system", "Setting Up the VC (Voice Channel) System", "fa-microphone", f"""
 <h2>The Voice Channel System</h2>
-<p>Joining a "generator" voice channel creates a personal temporary channel, which is cleaned up when it's empty.</p>
-{steps("Open <b>VC System</b> in the sidebar (needs <code>page.vc_system</code>), or Settings → LionByteGG → Bot &amp; Status → <b>Voice channel generators</b>.",
-       "Choose the generator channel(s).",
-       "Set the name pattern and category.",
+{lead("Joining a \"generator\" voice channel creates a personal voice channel for that member. It deletes itself when everyone leaves.")}
+{steps("Open <b>VC Generators</b> in the LionByteGG sidebar (needs <code>page.vc_system</code>; adding or removing generators needs <code>vc.generators</code>).",
+       "Add a generator: pick the voice channel people join and the category new channels go in. A <b>tryout</b> generator makes a Tryout VC that the owner can drag players into from a waiting room.",
        "Save and test: join the generator and check that you're moved into a new channel.")}
+<h3>The control panel</h3>
+<p>Every new channel gets a <b>Voice Channel Controls</b> panel in its chat. Only the channel's owner can use it; admins and staff can always help.</p>
+{table(("Button", "What it does"),
+       ("<b>Lock</b> / <b>Unlock</b>", "Locked: only admins and staff can join. The name gets <b>(LOCKED)</b> in front (Discord may take a few minutes to rename it)."),
+       ("<b>Limit</b>", "Sets the most people who can join (0 = no limit)"),
+       ("<b>Rename</b>", "Gives the channel a new name"),
+       ("<b>Transfer</b>", "Hands the controls to someone else in the channel"))}
+<p>Staff with <code>vc.manage</code> can also move or disconnect people and manage live channels from the VC Generators page.</p>
 """),
 
     page("setup-bot-presence", "Setting Up Bot Presence & Activity", "fa-robot", f"""

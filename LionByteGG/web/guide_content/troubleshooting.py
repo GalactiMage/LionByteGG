@@ -1,4 +1,4 @@
-from ._h import steps, tip, warn, fix, link, page
+from ._h import steps, lead, tip, warn, fix, link, related, page
 
 PAGES = [
     page("clock-in-troubleshooting", "Troubleshooting Clock-In", "fa-user-clock", f"""
@@ -10,7 +10,7 @@ PAGES = [
 {fix("\"…offered and picked up by another worker\" or \"…trade was approved\"", "Working as intended. They gave the shift away, so the worker who claimed it is the one who clocks in.", "fa-right-left")}
 {fix("A worker doesn't appear in Worker Accounts", "LionShift only knows workers who have the Student Worker role and have used the bot. Give them the role in Discord, have them open the LionShift panel once, then refresh the page.", "fa-user-slash")}
 {fix("The wrong shift is shown", "When there are several shifts in a day, Nova picks by time: the one in progress, or the next one starting within 45 minutes. The panel also lists their other shifts today.", "fa-shuffle")}
-{fix("A worker can't clock out: \"Finish your tasks to clock out\"", "Working as intended. They have unchecked tasks on My Shift. Open their row on <b>LionShift → Workers</b> to see which. If an assigned task doesn't apply any more, remove it (✕) in <b>Tasks → Assigned to workers</b>. Role tasks come from <b>Tasks → Role checklists</b>.", "fa-list-check")}
+{fix("A worker can't clock out: \"Finish your tasks to clock out\"", "Working as intended. They have unchecked tasks on My Shift. Open their row on <b>LionShift → Workers</b> to see which. If an assigned task doesn't apply any more, remove it in <b>Tasks → Assigned to workers</b>. Role tasks come from <b>Tasks → Role checklists</b>.", "fa-list-check")}
 {fix("A worker's tasks didn't show up", "Tasks appear after they clock in. If they clocked in on Discord, Nova picks it up the next time My Shift or LionShift loads. Check that their role has tasks in LionShift → Tasks → Role checklists for the right room.", "fa-clipboard-question")}
 {fix("\"You're still clocked in from…\"", "A clock-in was never closed. Have them clock out first (in WebClock too), then clock in for today. Check shift logs if hours need fixing.", "fa-clock-rotate-left")}
 {fix("Nova clock-ins don't show up in Discord", "The LionShift bot posts them from its queue. Make sure it's running (Master Terminal → <code>status</code>), and restart it after any LionShift update: <code>restart shift</code>.", "fab fa-discord")}
@@ -34,10 +34,41 @@ PAGES = [
 {fix("A bot shows offline", "Master Terminal → <code>restart bot</code> (or <code>shift</code>, <code>music</code>, <code>minecraft</code>). Services auto-restart after a crash, so a bot that stays down usually has an error. Run <code>errors</code> to see it.", "fa-circle-xmark")}
 {fix("Slash commands don't show up", "New commands can take up to an hour to appear after an update. Restarting doesn't speed it up.", "fa-terminal")}
 {fix("Online but not responding", "Check Discord latency (Overview or <code>health</code>). High latency is a Discord or network issue; normal latency means a restart should fix it.", "fa-hourglass")}
-{fix("Music doesn't play", "Lavalink isn't running or YouTube needs signing in again. <code>restart lavalink</code>, then see " + link("other-bots/lionbeatsgg", "LionBeatsGG") + ".", "fa-music")}
+{fix("Music doesn't play", "Open the <b>Music Dashboard</b>: its health line says what's wrong. <b>LionBeatsGG is offline</b> or <b>Music server down</b>: <code>restart music</code> or <code>restart lavalink</code>. "
+     "<b>YouTube songs may not play</b>: the YouTube auto-fix is already working on it; give it a few minutes. If it says YouTube has <b>blocked</b> this server's internet address, YouTube won't work from this PC for a while, "
+     "but Spotify and SoundCloud links still do. No Google account is needed. See " + link("other-bots/lionbeatsgg", "LionBeatsGG") + ".", "fa-music")}
+{fix("The bot did something nobody asked for", "Check <b>Activity Logs → Bot Events</b> on the LionByteGG side, and <code>activity</code> in the Master Terminal.", "fa-magnifying-glass")}
 {fix("Need to stop everything", "Settings → LionByteGG → Server Control. It's destructive; read " + link("admins/server-control", "Server Control") + " first.", "fa-power-off")}
 """),
 
+    page("signage-troubleshooting", "Troubleshooting the TVs", "fa-tv", f"""
+<h2>Troubleshooting the TVs</h2>
+{lead("Most TV problems are fixed by reloading the screen from the Signage Editor's <b>Screens</b> list, or by turning the TV off and on.")}
+{fix("A TV is frozen, blank or showing old content", "Signage Editor → <b>Screens</b> → reload that TV, or <b>Reload All</b>. If it isn't listed as online, the TV's browser isn't on the signage page: open it again from " + link("setup/setup-signage-tv", "Setting Up a New Signage TV") + ".", "fa-rotate")}
+{fix("A change in the editor isn't on the TVs", "It isn't published yet. Look for <b>UNPUBLISHED CHANGES</b> above the preview and press <b>Publish to TVs</b>.", "fa-upload")}
+{fix("A new feature isn't on the TVs after a Nova update", "Nova has to be restarted to load the update, then the TVs reloaded (<b>Reload All</b>).", "fa-code-branch")}
+{fix("No music", "Some TVs won't play sound until someone presses a key: press any button on the remote once. Check the TV isn't muted and the Radio tab has a YouTube link. The radio recovers by itself within seconds after a YouTube hiccup.", "fa-volume-xmark")}
+{fix("The animations stutter", "Set <b>Effects quality</b> to <b>Lite</b> (Brand &amp; Theme tab), or add <code>?fx=lite</code> (or <code>?fx=off</code>) to just that TV's address.", "fa-gauge")}
+{fix("The Discord QR code is missing", "There's no invite link in Weather &amp; Events → QR Codes. Paste one made with <b>Expire after: Never</b> and <b>Max uses: No limit</b>.", "fa-qrcode")}
+{fix("The Discord QR code stopped working", "The invite expired or hit its use limit. Make a new one with no expiry and no limit, paste it in, and publish.", "fab fa-discord")}
+{fix("The Book a PC QR code is missing", "Online booking is off. It comes back when booking is turned on again.", "fa-calendar-xmark")}
+{fix("A leaderboard isn't showing", "A board only appears with at least 3 students in the chosen period. Check its switch in the Leaderboard tab, and the period (this month starts empty on the 1st).", "fa-trophy")}
+{fix("Most Popular Games is old or missing", "Nova asks GGLeap once a day from 7 AM, with up to 3 tries. If GGLeap was down or paused, the board keeps the last list. It catches up the next day. Don't try to force it: every try uses GGLeap requests.", "fa-gamepad")}
+{fix("A student wants to be taken off the TV", "Leaderboard tab → <b>Hide a Student</b>. It applies within a minute, with no need to publish.", "fa-user-slash")}
+{fix("Events are missing or wrong", "Events come from the PNW Esports Discord's Events. Fix them in Discord; the TVs update within seconds (full re-sync every 2 minutes).", "fa-calendar")}
+{fix("The closing screens came on at the wrong time", "They follow today's hours in Settings → Arena → Hours, and the arena's Open/Closed switch. Closing early with the switch shows the Closed screen right away.", "fa-door-closed")}
+{fix("A ghost image is burning into a TV", "Make sure <b>Screen care</b> is on (Layout tab). It shifts the picture slightly every 45 seconds.", "fa-display")}
+"""),
+    page("email-troubleshooting", "When Emails Don't Arrive", "fa-envelope-circle-check", f"""
+<h2>When Emails Don't Arrive</h2>
+{lead("Start with the <b>Delivery log</b> in Settings → Nova → Email &amp; Notifications. It shows every email Nova sent, and any that failed.")}
+{fix("The delivery log says <b>sent</b>, but it never arrived", "Nova handed it over; the receiving side dropped it. Ask them to check junk or quarantine. Purdue Outlook quietly drops some messages, usually ones with alarming subjects (\"Urgent…\") together with a link to Nova. Keep subjects plain.", "fa-filter")}
+{fix("The delivery log says <b>failed</b>", "The sending account was refused. The Gmail app password in the server's <code>.env</code> may have been revoked. The person who runs the server needs to make a new app password; then use the test box on the Email account card.", "fa-circle-xmark")}
+{fix("Nothing is in the delivery log at all", "That email type is switched off. Check the switches on Incident reports, Weekly report and Bookings.", "fa-toggle-off")}
+{fix("Directors aren't getting incident reports", "Check <b>Email the directors</b> is on and their address is in <b>Director emails</b>. They also get the report in the Nova bell.", "fa-user-tie")}
+{fix("The weekly report didn't come on Monday", "It's off by default. Turn on <b>Email the weekly arena report</b>. It goes out Mondays at 8 AM to the director emails, so the server has to be running then.", "fa-chart-column")}
+{fix("A student replied to an email", "Replies aren't monitored. Every email tells students to write to pnwesports@purdue.edu instead.", "fa-reply")}
+"""),
     page("ggleap-sync-troubleshooting", "Troubleshooting GGLeap Sync & Rate Limits", "fa-arrows-rotate", f"""
 <h2>Troubleshooting GGLeap Sync &amp; Rate Limits</h2>
 {fix("\"Could not find GGLeap group\"", "The group name in Settings → Nova → GGLeap &amp; Integrations → GGLeap Group Sync doesn't exactly match GGLeap. Check for typos, extra spaces, or a renamed group.", "fa-circle-question")}
@@ -71,13 +102,15 @@ PAGES = [
 <h2>Known Gotchas &amp; Fixes</h2>
 <p>Real issues we've hit before, so they're recognized right away next time.</p>
 {fix("Login keeps bouncing back to the login page", "Two copies of Nova are fighting over port 5000. Nova now refuses to start a duplicate; if it happens, check <code>status</code> in the Master Terminal and keep only one running.", "fa-arrows-rotate")}
-{fix("A fix \"didn't work\" after a code change", "Nova doesn't hot-reload. Restart it, then hard-refresh the browser (Ctrl+F5). Bots need a restart after their code changes too.", "fa-rotate")}
+{fix("A fix \"didn't work\" after a code change", "Nova doesn't pick up changes while running. Restart it (when the arena is quiet), hard-refresh the browser (Ctrl+F5), and press <b>Reload All</b> for the TVs. Bots need a restart after their code changes too.", "fa-rotate")}
 {fix("Nova clock-ins stopped posting to Discord after an update", "The LionShift bot is running old code. <code>restart shift</code>.", "fab fa-discord")}
 {fix("A worker's clock-in follows an old schedule", "Drafts don't count. Make sure the new schedule was <b>published</b>.", "fa-calendar")}
 {fix("A multi-team coach is missing roles for one team", "A sync read only the old single-team field. Make sure their teams are all listed on the roster, then re-sync.", "fa-users")}
 {fix("PC screen locks won't engage with the switch on", "Flip the switch off and on again in Settings → Arena → PCs &amp; Play and save.", "fa-lock")}
 {fix("A CSV export looks garbled in Excel", "That's an encoding issue in Excel. Use Excel's Data → From Text/CSV and choose UTF-8 instead of double-clicking the file.", "fa-file-csv")}
+{fix("A kiosk won't restart or shut down from Settings", "Nova shows why next to the button: the PC is off or its launcher isn't running, or it still has the older launcher (run the new one from Launch Kiosk on that PC). See " + link("setup/setup-kiosk-power", "Kiosk PCs: Power Schedule") + ".", "fa-power-off")}
+{fix("A kiosk turned off during an evening event", "Its power schedule (8:00 PM). Next time, press <b>Keep it on tonight</b> in its Admin Panel before 8:00. For now, press the PC's power button.", "fa-moon")}
 {fix("Nova or the kiosks aren't reachable after a restart", "The server probably came back on Wi-Fi. The fixed IP only applies to wired Ethernet, so plug the cable back in.", "fa-ethernet")}
-{fix("Settings closed the arena by surprise", "Check Settings → Activity → Change History. It shows who changed what and from where (Settings, the terminal, or another page).", "fa-clock-rotate-left")}
+{fix("Settings closed the arena by surprise", "Check Settings → History → Change History. It shows who changed what and from where (Settings, the terminal, or another page).", "fa-clock-rotate-left")}
 """),
 ]

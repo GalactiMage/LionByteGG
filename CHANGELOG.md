@@ -53,6 +53,26 @@ Each system has its own section — update only what you need.
 
 ## Nova (Website / Dashboard)
 
+### [Unreleased] - 2026-12-16
+**Added**
+- Signage: an animated student leaderboard (Most Visits and Longest Sessions) takes turns with Upcoming Events. Settings and a "Hide a student" list are in Signage Editor > Leaderboard. Short names only; suspended and banned students never appear.
+- Signage: QR codes to book a PC and join the Discord take turns with the Weather card (Signage Editor > Weather & Events > QR Codes).
+- Signage: the Arena Hours card takes turns with a closing countdown and a 3-step "How to check in" guide. Only one card changes at a time.
+- Signage: a "Most Popular Games" board (top 5, with cover art) joins the leaderboard rotation. Nova asks GGLeap once a day from 7 AM (up to 3 tries if GGLeap is down) and keeps a copy, so the TVs add no GGLeap requests. Toggle in Signage Editor > Leaderboard.
+- Signage: burn-in protection moves the picture 1 pixel every 45 seconds (Signage Editor > Layout > Screen care).
+- Nova Guide: new pages for student workers: Your First Shift, A Shift Start to Finish, Handoff Notes, The Kiosk Admin Panel, When a Kiosk Asks for Help, Emailing a Student, The Arena TVs, and a glossary (Words You'll Hear Around the Arena).
+- Nova Guide: new admin pages: The Signage Editor, Server Analytics, Server Members & Moderation, The Ticket System, Team Manager & Varsity Sign-ups, Emails & the Weekly Report, and The Demo Kiosk. New setup pages: Kiosk PCs: Power Schedule, Setting Up a New Signage TV, and Setting Up Email. New troubleshooting pages: Troubleshooting the TVs and When Emails Don't Arrive.
+- Nova Guide: a New window button opens the guide in its own window (at /guide) on the page you're reading, so a new worker can keep it beside Nova and follow along. The window keeps its page on refresh, re-uses itself if pressed again, and opens Nova links in the main window.
+
+**Changed**
+- Signage: the weather card shows "Feels Like" (wind chill or heat index) instead of humidity.
+- Nova Guide: new look. A home page lists every page, long pages get an "On this page" list, every page has Previous/Next links, and tables and step lists are easier to read. On phones a Contents button opens the page list.
+- Nova Guide: search needs every word you type and puts title matches first. Press / to search, use the arrow keys and Enter in the results, and Esc to clear. A link to a page your account can't open now explains why instead of showing an error.
+- Nova Guide: every built-in page was checked against how Nova works today and corrected where it was out of date (wellness push-back and hold rules, permission groups, kiosk start-up and power, Team Manager, LionBeatsGG's YouTube auto-fix, bot command lists).
+
+**Fixed**
+- Signage: Arena Radio no longer mutes itself after a slow start or a YouTube hiccup, so nobody has to press OK to bring it back. It restarts with sound within seconds, and the 6-hour page reload no longer interrupts music that is playing.
+
 ### [26.12.9] - 2026-11-13 to 2026-12-07
 **Added**
 - Student workers (plus supervisors and directors) can email a student from their profile with the new `arena.email_students` permission. Emails sign off "Best regards," + the staff member's name. Email button next to File report, plus a mail icon next to the student's email.

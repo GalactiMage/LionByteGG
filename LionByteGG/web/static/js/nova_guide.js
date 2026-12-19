@@ -1,297 +1,318 @@
 /* ===========================================================
    NOVA GUIDE — in-app manual / help drawer
-   Self-contained module (mirrors the diagnostics panel pattern):
-   injects its own styles + DOM on first open, nothing needed in
-   base.html besides the header button and this script include.
+   Self-contained module: injects its own styles + DOM on first open.
+   base.html only needs the header button and this script include.
+
+   Keys while open: Esc closes (or clears the search first), "/" focuses
+   the search, arrow keys + Enter move through search results.
+
+   "New window" pops the guide out to /guide (templates/nova_guide_window.html),
+   which loads this same script in standalone mode: full window, no backdrop,
+   the address follows the open page, and Nova links open in the main window.
    =========================================================== */
 (function () {
     'use strict';
 
     var STYLE_ID = 'nova-guide-styles';
+    var WIDE_KEY = 'novaGuideWide';
+    var LAST_KEY = 'novaGuideLastPage';
+    var POPUP_NAME = 'novaGuideWindow';                 // one guide window, re-used
+    var STANDALONE = !!window.NOVA_GUIDE_STANDALONE;    // set by the /guide page
     var state = {
         tree: null,
         currentId: null,
         loading: false,
         searchTimer: null,
+        searchSeq: 0,
         isAdmin: false,
+        pendingId: null,
     };
 
     function injectStyles() {
         if (document.getElementById(STYLE_ID)) return;
         var css = `
-        #ng-backdrop{position:fixed;inset:0;background:rgba(5,8,14,.55);backdrop-filter:blur(2px);z-index:99990;display:none;opacity:0;transition:opacity .25s ease;}
+        /* ---- frame ---- */
+        #ng-backdrop{position:fixed;inset:0;background:rgba(4,4,7,.55);z-index:99990;display:none;opacity:0;transition:opacity .2s ease;}
         #ng-backdrop.show{display:block;opacity:1;}
-        #ng-drawer{position:fixed;top:0;right:0;height:100%;width:min(920px,94vw);background:var(--surface,#12141c);border-left:1px solid var(--border,rgba(255,255,255,.08));z-index:99991;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .28s cubic-bezier(.16,.8,.3,1);box-shadow:-18px 0 60px rgba(0,0,0,.5);}
+        #ng-drawer{--ng-acc:var(--primary,#7c6cf2);--ng-acc-rgb:var(--primary-rgb,124,108,242);
+            position:fixed;top:0;right:0;height:100%;width:min(980px,100vw);background:var(--background,#0b0b0e);
+            border-left:1px solid var(--border-light,#2f2f38);z-index:99991;display:flex;flex-direction:column;
+            transform:translateX(100%);transition:transform .24s cubic-bezier(.2,.8,.3,1),width .2s ease;box-shadow:-12px 0 40px rgba(0,0,0,.45);
+            color:var(--text-secondary,#a0a0ab);font-size:13.5px;}
         #ng-drawer.show{transform:translateX(0);}
-        .ng-head{display:flex;align-items:center;gap:12px;padding:16px 20px;background:linear-gradient(135deg,#4c1d95,#6d28d9 60%,#7c3aed);flex-shrink:0;}
-        .ng-head-ico{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;flex-shrink:0;}
-        .ng-head-txt{flex:1;min-width:0;}
-        .ng-head-txt h3{margin:0;color:#fff;font-size:15px;font-weight:800;letter-spacing:.3px;}
-        .ng-head-txt p{margin:2px 0 0;color:rgba(255,255,255,.65);font-size:11.5px;}
-        .ng-close{width:34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;transition:background .15s;}
-        .ng-close:hover{background:rgba(255,255,255,.2);}
-        .ng-search-wrap{padding:12px 16px;border-bottom:1px solid var(--border,rgba(255,255,255,.08));flex-shrink:0;}
-        .ng-search{position:relative;}
-        .ng-search input{width:100%;background:var(--surface-light,rgba(255,255,255,.05));border:1px solid var(--border,rgba(255,255,255,.1));border-radius:10px;padding:9px 14px 9px 34px;color:var(--text-primary,#fff);font-size:13.5px;font-family:inherit;}
-        .ng-search input:focus{outline:none;border-color:#a78bfa;}
-        .ng-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted,#888);font-size:12px;}
-        .ng-search-results{max-height:260px;overflow-y:auto;margin-top:8px;border:1px solid var(--border,rgba(255,255,255,.08));border-radius:10px;display:none;}
+        #ng-drawer.ng-wide{width:min(1320px,100vw);}
+        #ng-drawer *{box-sizing:border-box;}
+        #ng-drawer button{font-family:inherit;}
+        #ng-drawer.ng-standalone{width:100%;border-left:0;box-shadow:none;transform:none;transition:none;}
+        #ng-drawer.ng-standalone #ng-close-btn,#ng-drawer.ng-standalone #ng-wide-btn,#ng-drawer.ng-standalone #ng-pop-btn{display:none;}
+
+        /* ---- header ---- */
+        .ng-head{display:flex;align-items:center;gap:10px;height:54px;padding:0 12px 0 16px;border-bottom:1px solid var(--border,#24242b);flex-shrink:0;}
+        .ng-brand{display:flex;align-items:center;gap:9px;background:none;border:0;padding:4px 6px 4px 0;cursor:pointer;color:var(--text-primary,#ededf0);flex-shrink:0;border-radius:6px;}
+        .ng-brand i{font-size:14px;color:var(--ng-acc);}
+        .ng-brand span{font-family:var(--font-display,inherit);font-size:14.5px;font-weight:600;letter-spacing:-.01em;}
+        .ng-search{position:relative;flex:1;max-width:460px;margin-left:8px;}
+        .ng-search > i{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--text-muted,#6b6b76);font-size:12px;pointer-events:none;}
+        .ng-search input{width:100%;height:34px;padding:0 44px 0 32px;border-radius:7px;background:var(--surface,#131317);border:1px solid var(--border,#24242b);color:var(--text-primary,#ededf0);font-size:13px;font-family:inherit;}
+        .ng-search input::placeholder{color:var(--text-muted,#6b6b76);}
+        .ng-search input:focus{outline:none;border-color:rgba(var(--ng-acc-rgb),.6);}
+        .ng-search-key{position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none;}
+        .ng-head-btns{display:flex;align-items:center;gap:4px;margin-left:auto;flex-shrink:0;}
+        .ng-icon-btn{height:32px;min-width:32px;padding:0 9px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#a0a0ab);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:12.5px;}
+        .ng-icon-btn:hover{background:var(--surface-hover,#1d1d23);border-color:var(--border,#24242b);color:var(--text-primary,#ededf0);}
+        .ng-icon-btn:focus-visible,.ng-brand:focus-visible{outline:2px solid rgba(var(--ng-acc-rgb),.6);outline-offset:1px;}
+        #ng-toc-btn{display:none;}
+
+        /* ---- search results ---- */
+        .ng-search-results{position:absolute;top:calc(100% + 6px);left:0;width:max(100%,420px);max-width:calc(100vw - 24px);max-height:min(64vh,520px);overflow-y:auto;
+            background:var(--surface,#131317);border:1px solid var(--border-light,#2f2f38);border-radius:8px;box-shadow:0 16px 40px rgba(0,0,0,.5);display:none;z-index:5;padding:4px;}
         .ng-search-results.show{display:block;}
-        .ng-search-row{padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--border,rgba(255,255,255,.06));font-size:12.5px;}
-        .ng-search-row:last-child{border-bottom:none;}
-        .ng-search-row:hover{background:rgba(167,139,250,.1);}
-        .ng-search-row b{color:var(--text-primary,#fff);}
-        .ng-search-row .ngs-sec{color:#a78bfa;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;font-weight:700;}
-        .ng-search-row .ngs-snip{color:var(--text-muted,#888);display:block;margin-top:2px;}
-        .ng-body{flex:1;display:flex;min-height:0;}
-        .ng-tree{width:250px;flex-shrink:0;border-right:1px solid var(--border,rgba(255,255,255,.08));overflow-y:auto;padding:10px 8px;}
-        .ng-folder{margin-bottom:4px;}
-        .ng-folder-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--text-secondary,#aaa);user-select:none;transition:background .12s;}
-        .ng-folder-head:hover{background:rgba(255,255,255,.05);color:var(--text-primary,#fff);}
-        .ng-folder-head i.ng-chev{font-size:10px;transition:transform .15s;margin-left:auto;color:var(--text-muted,#777);}
-        .ng-folder.open .ng-folder-head i.ng-chev{transform:rotate(90deg);}
-        .ng-folder-pages{display:none;padding-left:14px;}
+        .ng-search-row{padding:9px 10px;border-radius:6px;cursor:pointer;}
+        .ng-search-row + .ng-search-row{margin-top:1px;}
+        .ng-search-row:hover,.ng-search-row.on{background:var(--surface-hover,#1d1d23);}
+        .ngs-title{display:flex;align-items:baseline;gap:8px;color:var(--text-primary,#ededf0);font-size:13px;font-weight:500;}
+        .ngs-sec{margin-left:auto;font-size:11px;color:var(--text-muted,#6b6b76);white-space:nowrap;flex-shrink:0;}
+        .ngs-snip{display:block;margin-top:3px;color:var(--text-muted,#8a8a95);font-size:12px;line-height:1.5;}
+        .ng-search-results mark{background:rgba(var(--ng-acc-rgb),.22);color:var(--text-primary,#ededf0);border-radius:2px;padding:0 1px;}
+        .ng-search-none{padding:14px 12px;color:var(--text-muted,#6b6b76);font-size:12.5px;}
+        .ng-search-foot{padding:7px 10px 5px;border-top:1px solid var(--border,#24242b);margin-top:4px;font-size:11px;color:var(--text-muted,#6b6b76);display:flex;gap:12px;}
+
+        /* ---- body ---- */
+        .ng-body{flex:1;display:flex;min-height:0;position:relative;}
+        .ng-tree{width:256px;flex-shrink:0;border-right:1px solid var(--border,#24242b);overflow-y:auto;padding:12px 8px 24px;background:var(--background,#0b0b0e);}
+        .ng-tree-toolbar{padding:0 4px 10px;}
+        .ng-folder{margin-bottom:2px;}
+        .ng-folder-head{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-primary,#ededf0);user-select:none;line-height:1.35;}
+        .ng-folder-head > i:first-child{color:var(--text-muted,#6b6b76);font-size:12px;width:14px;text-align:center;flex-shrink:0;}
+        .ng-folder-head:hover{background:var(--surface,#131317);}
+        .ng-folder-head .ng-chev{margin-left:auto;font-size:9px;color:var(--text-muted,#6b6b76);transition:transform .15s;flex-shrink:0;}
+        .ng-folder-actions + .ng-chev{margin-left:6px;}
+        .ng-folder.open .ng-folder-head .ng-chev{transform:rotate(90deg);}
+        .ng-folder-pages{display:none;margin:2px 0 8px 15px;padding-left:8px;border-left:1px solid var(--border,#24242b);}
         .ng-folder.open .ng-folder-pages{display:block;}
-        .ng-page-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--text-secondary,#999);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-        .ng-page-row i{width:14px;text-align:center;font-size:11px;color:#a78bfa;flex-shrink:0;}
-        .ng-page-row:hover{background:rgba(167,139,250,.08);color:var(--text-primary,#fff);}
-        .ng-page-row.active{background:rgba(167,139,250,.16);color:#c4b5fd;font-weight:700;}
-        .ng-content{flex:1;min-width:0;overflow-y:auto;padding:22px 26px 40px;}
-        .ng-content h2{font-size:19px;font-weight:800;margin:0 0 14px;color:var(--text-primary,#fff);}
-        .ng-content h3{font-size:14px;font-weight:800;margin:20px 0 8px;color:#c4b5fd;}
-        .ng-content p{font-size:13.5px;line-height:1.65;color:var(--text-secondary,#bbb);margin:0 0 12px;}
-        .ng-content ul,.ng-content ol{margin:0 0 14px;padding-left:20px;font-size:13.5px;line-height:1.75;color:var(--text-secondary,#bbb);}
+        .ng-page-row{position:relative;display:flex;align-items:flex-start;gap:8px;padding:5px 8px;border-radius:5px;cursor:pointer;font-size:12.5px;line-height:1.4;color:var(--text-secondary,#a0a0ab);}
+        .ng-page-row > i{width:13px;text-align:center;font-size:10.5px;margin-top:3px;color:var(--text-muted,#6b6b76);flex-shrink:0;}
+        .ng-page-row:hover{background:var(--surface,#131317);color:var(--text-primary,#ededf0);}
+        .ng-page-row.active{background:var(--surface-hover,#1d1d23);color:var(--text-primary,#ededf0);}
+        .ng-page-row.active > i{color:var(--ng-acc);}
+        .ng-page-row.active::before{content:'';position:absolute;left:-9px;top:4px;bottom:4px;width:2px;border-radius:1px;background:var(--ng-acc);}
+        .ng-note-count{margin-left:auto;font-size:10px;font-weight:600;color:var(--text-muted,#8a8a95);background:var(--surface-light,#18181d);border:1px solid var(--border,#24242b);border-radius:10px;padding:0 6px;line-height:16px;flex-shrink:0;}
+        .ng-content{flex:1;min-width:0;overflow-y:auto;scroll-behavior:smooth;}
+        .ng-page-inner{max-width:780px;padding:26px 40px 56px;animation:ngFade .18s ease;}
+        @keyframes ngFade{from{opacity:0;}to{opacity:1;}}
+        .ng-empty{color:var(--text-muted,#6b6b76);font-size:13px;text-align:center;padding:60px 20px;}
+
+        /* ---- page typography ---- */
+        .ng-crumb{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-muted,#6b6b76);margin-bottom:14px;}
+        .ng-crumb i{font-size:8px;}
+        .ng-crumb .ng-tag{margin-left:6px;}
+        .ng-tag{font-size:10.5px;font-weight:600;color:var(--text-secondary,#a0a0ab);background:var(--surface-light,#18181d);border:1px solid var(--border,#24242b);border-radius:4px;padding:1px 6px;}
+        .ng-content h2{font-family:var(--font-display,inherit);font-size:23px;line-height:1.25;font-weight:600;letter-spacing:-.02em;color:var(--text-primary,#ededf0);margin:0 0 10px;}
+        .ng-content h3{font-size:15px;font-weight:600;color:var(--text-primary,#ededf0);margin:30px 0 10px;padding-top:20px;border-top:1px solid var(--border,#24242b);scroll-margin-top:16px;}
+        .ng-content h4{font-size:13.5px;font-weight:600;color:var(--text-primary,#ededf0);margin:20px 0 8px;}
+        .ng-content p{font-size:13.5px;line-height:1.7;margin:0 0 12px;}
+        .ng-content ul,.ng-content ol{font-size:13.5px;line-height:1.7;margin:0 0 14px;padding-left:20px;}
         .ng-content li{margin-bottom:4px;}
-        .ng-content code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:5px;font-size:12px;}
-        .ng-content a[data-ng-link]{color:#a78bfa;cursor:pointer;text-decoration:underline dotted;}
-        .ng-empty{color:var(--text-muted,#777);font-size:13px;text-align:center;padding:60px 20px;}
-        .ng-callout{display:flex;gap:11px;align-items:flex-start;border-radius:11px;padding:12px 14px;margin:0 0 14px;font-size:12.5px;line-height:1.55;}
-        .ng-callout i{margin-top:2px;flex-shrink:0;}
-        .ng-callout-info{background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.25);color:var(--text-secondary,#bbb);}
-        .ng-callout-info i{color:#22d3ee;}
-        .ng-callout-warn{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);color:var(--text-secondary,#bbb);}
-        .ng-callout-warn i{color:#fbbf24;}
-        .ng-steps{display:flex;flex-direction:column;gap:10px;margin-bottom:16px;}
-        .ng-step{display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.025);border:1px solid var(--border,rgba(255,255,255,.07));border-radius:11px;padding:11px 13px;}
-        .ng-step-n{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-        .ng-step div:last-child{font-size:13px;color:var(--text-secondary,#bbb);line-height:1.55;}
-        .ng-legend{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px;}
-        .ng-legend > div{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary,#bbb);background:rgba(255,255,255,.025);border:1px solid var(--border,rgba(255,255,255,.06));border-radius:9px;padding:7px 10px;}
-        .ng-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0;}
-        .ng-fix{margin-bottom:10px;border:1px solid var(--border,rgba(255,255,255,.07));border-radius:11px;overflow:hidden;}
-        .ng-fix-problem{background:rgba(255,255,255,.04);padding:9px 13px;font-size:13px;font-weight:700;color:var(--text-primary,#eee);display:flex;gap:9px;align-items:center;}
-        .ng-fix-problem i{color:#fbbf24;width:14px;text-align:center;}
-        .ng-fix-answer{padding:9px 13px;font-size:12.5px;color:var(--text-secondary,#bbb);line-height:1.55;}
-        .ng-example{border-radius:11px;padding:12px 14px;margin-bottom:6px;font-size:12.5px;line-height:1.6;}
-        .ng-example-good{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.28);color:var(--text-secondary,#bbb);}
-        .ng-example-bad{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.28);color:var(--text-secondary,#bbb);}
-        .ng-mock{border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px;overflow:hidden;max-width:360px;margin:10px 0;box-shadow:0 14px 34px -18px rgba(0,0,0,.6);animation:ngMockIn .35s ease;}
-        @keyframes ngMockIn{ from{opacity:0;transform:translateY(6px) scale(.98);} to{opacity:1;transform:none;} }
-        .ng-mock-bar{background:rgba(255,255,255,.06);padding:8px 10px;display:flex;gap:6px;}
-        .ng-mock-bar span{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.18);}
-        .ng-mock-body{background:radial-gradient(circle at 50% 0%,rgba(6,182,212,.14),transparent 60%),#0d1420;padding:34px 20px;text-align:center;}
-        .ng-mock-ico{font-size:30px;color:#22d3ee;margin-bottom:10px;}
-        .ng-mock-title{font-size:16px;font-weight:800;color:#fff;}
-        .ng-mock-sub{font-size:12px;color:#8890a5;margin-top:4px;}
-        .ng-mock-btn{display:inline-block;margin-top:16px;background:linear-gradient(135deg,#06b6d4,#0891b2);color:#fff;font-weight:700;font-size:12.5px;padding:9px 22px;border-radius:9px;}
-        .ng-mock-caption{font-size:12.5px;color:var(--text-muted,#888);margin:8px 0 20px;padding-left:10px;border-left:2px solid rgba(167,139,250,.35);line-height:1.5;}
-        .ng-mock-loading{padding:44px 20px;}
-        .ng-mock-spinner{width:34px;height:34px;border-radius:50%;border:3px solid rgba(6,182,212,.2);border-top-color:#22d3ee;margin:0 auto 14px;animation:ngSpin .8s linear infinite;}
-        @keyframes ngSpin{ to{transform:rotate(360deg);} }
-        .ng-mock-steps{font-size:11px;color:#5f6b85;margin-top:14px;display:flex;flex-direction:column;gap:5px;}
-        .ng-mock-steps span{opacity:.5;}
-        .ng-mock-steps span.on{opacity:1;color:#22d3ee;}
-        .ng-mock-warn{border:1px solid rgba(251,191,36,.3);border-radius:14px;overflow:hidden;max-width:380px;margin:10px 0;background:#12141c;box-shadow:0 14px 34px -18px rgba(251,191,36,.25),0 14px 34px -20px rgba(0,0,0,.6);animation:ngMockIn .35s ease;}
-        .ng-mock-warn-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08);}
-        .ng-mock-warn-head i{color:#fbbf24;font-size:16px;}
-        .ng-mock-warn-head span{font-weight:800;font-size:13.5px;color:#fff;}
-        .ng-mock-warn-body{padding:14px 16px;font-size:12px;color:#9aa3b8;line-height:1.6;}
-        .ng-mock-warn-body b{color:#fca5a5;}
-        .ng-mock-warn-foot{display:flex;gap:8px;padding:12px 16px;border-top:1px solid rgba(255,255,255,.06);justify-content:flex-end;}
-        .ng-mock-warn-foot .ngw-btn{font-size:11.5px;font-weight:700;padding:7px 14px;border-radius:8px;}
-        .ng-mock-warn-foot .ngw-cancel{background:rgba(255,255,255,.06);color:#c7cbd6;}
-        .ng-mock-warn-foot .ngw-go{background:linear-gradient(135deg,#06b6d4,#0891b2);color:#fff;}
-        .ng-mock-picker{border:1px solid var(--border,rgba(255,255,255,.1));border-radius:16px;overflow:hidden;max-width:400px;margin:10px 0;background:radial-gradient(ellipse 120% 80% at 50% -10%,#131D3D 0,transparent 55%),linear-gradient(160deg,#0E1730 0%,#0B0E17 60%);box-shadow:0 14px 34px -18px rgba(0,0,0,.6);animation:ngMockIn .35s ease;}
-        .ng-mock-picker-head{padding:20px 20px 8px;text-align:center;}
-        .ng-mock-picker-eyebrow{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#CFB991;}
-        .ng-mock-picker-title{font-size:17px;font-weight:700;color:#F5F3EE;margin-top:4px;}
-        .ng-mock-picker-card{margin:12px 18px 18px;background:linear-gradient(165deg,#131D3D 0%,#101526 60%,#0B0E17 100%);border:2px solid #26304F;border-radius:14px;padding:16px;transition:border-color .15s ease;}
-        .ng-mock-picker-card:hover{border-color:#CFB991;}
-        .ng-mock-picker-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
-        .ng-mock-picker-ico{width:32px;height:32px;border-radius:9px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.3);display:flex;align-items:center;justify-content:center;color:#E8D5A8;font-size:13px;}
-        .ng-mock-picker-status{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;color:#34D399;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);}
-        .ng-mock-picker-name{font-size:15px;font-weight:700;color:#F5F3EE;}
-        .ng-mock-picker-room{font-size:11.5px;color:#A0A4B8;margin-top:1px;}
-        .ng-mock-picker-btn{margin-top:12px;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;color:#1B1706;padding:8px 13px;border-radius:9px;background:linear-gradient(135deg,#CFB991,#8A7B5C);}
-        .ng-notes{margin-top:26px;border-top:1px solid var(--border,rgba(255,255,255,.08));padding-top:18px;}
-        .ng-notes-head{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:var(--text-secondary,#aaa);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;}
-        .ng-note{background:rgba(255,255,255,.03);border:1px solid var(--border,rgba(255,255,255,.07));border-radius:11px;padding:11px 13px;margin-bottom:9px;}
-        .ng-note-top{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
-        .ng-note-av{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-        .ng-note-author{font-size:12px;font-weight:700;color:var(--text-primary,#eee);}
-        .ng-note-time{font-size:10.5px;color:var(--text-muted,#777);margin-left:auto;}
-        .ng-note-text{font-size:12.5px;color:var(--text-secondary,#bbb);line-height:1.55;white-space:pre-wrap;}
-        .ng-note-edited{font-size:10.5px;color:var(--text-muted,#777);font-style:italic;margin-top:4px;}
-        .ng-note-actions{display:flex;gap:6px;margin-top:8px;}
-        .ng-note-actions button{background:none;border:1px solid var(--border,rgba(255,255,255,.1));color:var(--text-muted,#999);font-size:11px;padding:4px 10px;border-radius:7px;cursor:pointer;}
-        .ng-note-actions button:hover{color:var(--text-primary,#fff);border-color:rgba(167,139,250,.5);}
-        .ng-note-add{display:flex;gap:8px;margin-top:10px;}
-        .ng-note-add textarea{flex:1;background:rgba(255,255,255,.04);border:1px solid var(--border,rgba(255,255,255,.1));border-radius:10px;padding:9px 12px;color:var(--text-primary,#fff);font-size:12.5px;font-family:inherit;resize:vertical;min-height:44px;}
-        .ng-note-add textarea:focus{outline:none;border-color:#a78bfa;}
-        .ng-note-add button{background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;border:none;border-radius:10px;padding:0 16px;font-size:12.5px;font-weight:700;cursor:pointer;flex-shrink:0;}
-        .ng-note-count{margin-left:auto;font-size:10px;font-weight:800;color:#a78bfa;background:rgba(167,139,250,.14);border-radius:20px;padding:1px 6px;flex-shrink:0;}
-        .ng-page-row{position:relative;}
-        .ng-crumb{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--text-muted,#888);text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;}
-        .ng-crumb i{font-size:9px;}
-        .ng-crumb .cur{color:#c4b5fd;}
-        .ng-toc{background:rgba(167,139,250,.05);border:1px solid rgba(167,139,250,.2);border-radius:12px;padding:12px 16px;margin-bottom:18px;}
-        .ng-toc-head{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#a78bfa;margin-bottom:8px;display:flex;align-items:center;gap:7px;}
-        .ng-toc ul{margin:0;padding-left:18px;}
-        .ng-toc a{font-size:12.5px;color:var(--text-secondary,#bbb);cursor:pointer;text-decoration:none;}
-        .ng-toc a:hover{color:#c4b5fd;text-decoration:underline;}
-        .ng-content{animation:none;}
-        .ng-page-inner{animation:ngFadeIn .2s ease;}
-        @keyframes ngFadeIn{ from{opacity:0;transform:translateY(4px);} to{opacity:1;transform:none;} }
-        @media (max-width:720px){ .ng-tree{width:0;display:none;} }
-        .ng-tree-toolbar{padding:2px 4px 10px;}
-        .ng-add-folder-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;background:rgba(167,139,250,.1);border:1px dashed rgba(167,139,250,.4);color:#c4b5fd;font-size:11.5px;font-weight:700;padding:8px;border-radius:9px;cursor:pointer;}
-        .ng-add-folder-btn:hover{background:rgba(167,139,250,.18);}
-        .ng-folder-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex-shrink:0;}
-        .ng-folder-actions i{font-size:10.5px;color:var(--text-muted,#888);padding:3px;border-radius:5px;}
-        .ng-folder-actions i:hover{color:#fff;background:rgba(255,255,255,.1);}
-        .ng-folder-head i.ng-chev{margin-left:0;}
-        .ng-inline-form{background:rgba(167,139,250,.06);border:1px solid rgba(167,139,250,.25);border-radius:10px;padding:10px;margin:6px 0;}
-        .ng-inline-form input[type=text],.ng-inline-form textarea{width:100%;box-sizing:border-box;background:rgba(255,255,255,.05);border:1px solid var(--border,rgba(255,255,255,.12));border-radius:8px;padding:7px 10px;color:var(--text-primary,#fff);font-size:12px;font-family:inherit;margin-bottom:7px;}
+        .ng-content li::marker{color:var(--text-muted,#6b6b76);}
+        .ng-content b,.ng-content strong{color:var(--text-primary,#ededf0);font-weight:600;}
+        .ng-content i.fas,.ng-content i.fab,.ng-content i.far{font-size:.92em;}
+        .ng-content code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;background:var(--surface-light,#18181d);border:1px solid var(--border,#24242b);padding:0 5px;border-radius:4px;color:var(--text-primary,#ededf0);white-space:nowrap;}
+        .ng-content kbd,.ng-search-key kbd{display:inline-block;min-width:20px;padding:0 6px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;line-height:18px;text-align:center;color:var(--text-primary,#ededf0);background:var(--surface-light,#18181d);border:1px solid var(--border-light,#2f2f38);border-bottom-width:2px;border-radius:4px;}
+        .ng-content a[data-ng-link],.ng-content a[href]{color:var(--text-primary,#ededf0);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(var(--ng-acc-rgb),.55);text-underline-offset:3px;text-decoration-thickness:1px;}
+        .ng-content a[data-ng-link]:hover,.ng-content a[href]:hover{text-decoration-color:var(--ng-acc);}
+        .ng-lead,.ng-content p.ng-lead{font-size:15px;line-height:1.6;color:var(--text-secondary,#a0a0ab);margin:0 0 22px;}
+        .ng-content p.ng-small,.ng-small{font-size:12.5px;color:var(--text-muted,#6b6b76);}
+        .ng-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex-shrink:0;vertical-align:-1px;}
+
+        /* ---- on this page ---- */
+        .ng-toc{margin:0 0 6px;padding:0 0 0 14px;border-left:2px solid var(--border,#24242b);}
+        .ng-toc-head{font-size:11.5px;font-weight:600;color:var(--text-muted,#6b6b76);margin-bottom:6px;}
+        .ng-toc ul{list-style:none;margin:0;padding:0;columns:2;column-gap:28px;}
+        .ng-toc li{margin:0 0 4px;break-inside:avoid;line-height:1.45;}
+        .ng-toc a{font-size:12.5px;color:var(--text-secondary,#a0a0ab);cursor:pointer;text-decoration:none;}
+        .ng-toc a:hover{color:var(--text-primary,#ededf0);}
+
+        /* ---- blocks ---- */
+        .ng-callout{display:flex;gap:11px;align-items:flex-start;margin:14px 0;padding:11px 14px;border-radius:6px;font-size:13px;line-height:1.6;color:var(--text-secondary,#a0a0ab);
+            background:rgba(var(--cl-rgb),.06);border:1px solid rgba(var(--cl-rgb),.16);border-left:3px solid rgb(var(--cl-rgb));}
+        .ng-callout > i{margin-top:3px;flex-shrink:0;color:rgb(var(--cl-rgb));font-size:13px;width:14px;text-align:center;}
+        .ng-callout > div{min-width:0;}
+        .ng-callout-info{--cl-rgb:76,141,246;}
+        .ng-callout-warn{--cl-rgb:224,161,58;}
+        .ng-steps{margin:6px 0 18px;counter-reset:ngstep;}
+        .ng-step{position:relative;display:flex;gap:14px;align-items:flex-start;padding:0 0 14px;}
+        .ng-step:last-child{padding-bottom:2px;}
+        .ng-step:not(:last-child)::before{content:'';position:absolute;left:11px;top:26px;bottom:3px;width:1px;background:var(--border-light,#2f2f38);}
+        .ng-step-n{width:23px;height:23px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;
+            color:var(--text-primary,#ededf0);background:var(--surface,#131317);border:1px solid var(--border-light,#2f2f38);}
+        .ng-step > div:last-child{flex:1;min-width:0;padding-top:2px;font-size:13.5px;line-height:1.65;color:var(--text-secondary,#a0a0ab);}
+        .ng-step ul{margin:6px 0 0;}
+        .ng-legend{display:grid;gap:0 24px;margin:6px 0 16px;}
+        .ng-legend > div{display:flex;align-items:baseline;gap:9px;padding:8px 0;border-bottom:1px solid var(--border,#24242b);font-size:13px;line-height:1.55;color:var(--text-secondary,#a0a0ab);}
+        .ng-legend > div > .ng-dot{align-self:center;}
+        .ng-table-wrap{margin:8px 0 18px;overflow-x:auto;border:1px solid var(--border,#24242b);border-radius:8px;}
+        .ng-table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.55;}
+        .ng-table th{text-align:left;font-size:11.5px;font-weight:600;color:var(--text-muted,#8a8a95);background:var(--surface,#131317);padding:8px 14px;border-bottom:1px solid var(--border,#24242b);white-space:nowrap;}
+        .ng-table td{padding:9px 14px;vertical-align:top;color:var(--text-secondary,#a0a0ab);border-top:1px solid var(--border,#24242b);}
+        .ng-table tr:first-child td{border-top:0;}
+        .ng-table td:first-child{color:var(--text-primary,#ededf0);min-width:140px;}
+        .ng-fix{margin:0 0 10px;border:1px solid var(--border,#24242b);border-radius:8px;background:var(--surface,#131317);}
+        .ng-fix-problem{display:flex;gap:10px;align-items:baseline;padding:10px 14px 0;font-size:13px;font-weight:600;color:var(--text-primary,#ededf0);line-height:1.5;}
+        .ng-fix-problem > i{color:var(--text-muted,#6b6b76);width:14px;text-align:center;flex-shrink:0;font-size:12px;}
+        .ng-fix-answer{padding:5px 14px 11px 38px;font-size:13px;line-height:1.6;color:var(--text-secondary,#a0a0ab);}
+        .ng-example{margin:10px 0 8px;padding:11px 14px;border-radius:6px;font-size:13px;line-height:1.6;color:var(--text-secondary,#a0a0ab);background:var(--surface,#131317);border:1px solid var(--border,#24242b);border-left:3px solid var(--ex,#2fb67c);}
+        .ng-example-good{--ex:var(--success,#2fb67c);}
+        .ng-example-bad{--ex:var(--danger,#e5534b);}
+        .ng-ex-label{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;margin-bottom:6px;color:var(--ex) !important;}
+        .ng-ex-note{margin-top:7px;font-size:12px;color:var(--text-muted,#8a8a95);}
+        .ng-related{margin-top:34px;padding-top:16px;border-top:1px solid var(--border,#24242b);}
+        .ng-related-h{font-size:12px;font-weight:600;color:var(--text-muted,#8a8a95);margin-bottom:8px;}
+        .ng-related ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 20px;}
+        .ng-related li{margin:0;font-size:13px;}
+        .ng-related a::before{content:'\\2192';display:inline-block;margin-right:7px;color:var(--text-muted,#6b6b76);text-decoration:none;}
+
+        /* ---- previous / next ---- */
+        .ng-pager{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:36px;}
+        .ng-pager a{display:block;padding:11px 14px;border:1px solid var(--border,#24242b);border-radius:8px;cursor:pointer;text-decoration:none !important;min-width:0;}
+        .ng-pager a:hover{border-color:var(--border-light,#2f2f38);background:var(--surface,#131317);}
+        .ng-pager .ng-pg-next{text-align:right;grid-column:2;}
+        .ng-pager small{display:block;font-size:11.5px;color:var(--text-muted,#6b6b76);margin-bottom:2px;}
+        .ng-pager span{display:block;font-size:13.5px;color:var(--text-primary,#ededf0);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+        /* ---- home ---- */
+        .ng-home h2{margin-bottom:8px;}
+        .ng-start{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 8px;}
+        .ng-start a{display:block;padding:12px 14px;border:1px solid var(--border,#24242b);border-radius:8px;background:var(--surface,#131317);cursor:pointer;text-decoration:none !important;}
+        .ng-start a:hover{border-color:var(--border-light,#2f2f38);background:var(--surface-hover,#1d1d23);}
+        .ng-start b{display:block;font-size:13.5px;margin-bottom:3px;}
+        .ng-start small{display:block;font-size:12px;line-height:1.45;color:var(--text-muted,#8a8a95);}
+        .ng-sec-block h3 i{color:var(--text-muted,#6b6b76);font-size:13px;margin-right:9px;width:14px;text-align:center;}
+        .ng-sec-block h3 .ng-sec-count{font-size:12px;font-weight:400;color:var(--text-muted,#6b6b76);margin-left:8px;}
+        .ng-sec-pages{list-style:none;padding:0 !important;margin:0 !important;columns:2;column-gap:28px;}
+        .ng-sec-pages li{break-inside:avoid;margin:0 0 5px !important;line-height:1.45;font-size:13px;}
+        .ng-sec-pages a{color:var(--text-secondary,#a0a0ab) !important;text-decoration:none !important;}
+        .ng-sec-pages a:hover{color:var(--text-primary,#ededf0) !important;text-decoration:underline !important;}
+
+        /* ---- staff notes ---- */
+        .ng-notes{margin-top:36px;border-top:1px solid var(--border,#24242b);padding-top:20px;}
+        .ng-notes-head{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--text-primary,#ededf0);margin-bottom:4px;}
+        .ng-notes-sub{font-size:12px;color:var(--text-muted,#6b6b76);margin:0 0 14px;}
+        .ng-notes-empty{font-size:12.5px;color:var(--text-muted,#6b6b76);margin-bottom:6px;}
+        .ng-note{background:var(--surface,#131317);border:1px solid var(--border,#24242b);border-radius:8px;padding:11px 14px;margin-bottom:8px;}
+        .ng-note-top{display:flex;align-items:center;gap:9px;margin-bottom:6px;}
+        .ng-note-av{width:24px;height:24px;border-radius:50%;background:var(--surface-light,#18181d);color:var(--text-secondary,#a0a0ab);border:1px solid var(--border-light,#2f2f38);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+        .ng-note-author{font-size:12.5px;font-weight:600;color:var(--text-primary,#ededf0);}
+        .ng-note-time{font-size:11px;color:var(--text-muted,#6b6b76);margin-left:auto;}
+        .ng-note-text{font-size:13px;color:var(--text-secondary,#a0a0ab);line-height:1.6;white-space:pre-wrap;word-wrap:break-word;}
+        .ng-note-edited{font-size:11px;color:var(--text-muted,#6b6b76);margin-top:4px;}
+        .ng-note-actions{display:flex;gap:4px;margin-top:8px;}
+        .ng-note-actions button{background:none;border:1px solid transparent;color:var(--text-muted,#8a8a95);font-size:11.5px;padding:3px 8px;border-radius:5px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;}
+        .ng-note-actions button:hover{color:var(--text-primary,#ededf0);border-color:var(--border,#24242b);background:var(--surface-light,#18181d);}
+        .ng-note-edit{width:100%;min-height:60px;background:var(--background,#0b0b0e);border:1px solid rgba(var(--ng-acc-rgb),.5);border-radius:6px;padding:8px 10px;color:var(--text-primary,#ededf0);font-size:13px;font-family:inherit;resize:vertical;}
+        .ng-note-add{display:flex;gap:8px;margin-top:12px;align-items:flex-end;}
+        .ng-note-add textarea{flex:1;background:var(--surface,#131317);border:1px solid var(--border-light,#2f2f38);border-radius:7px;padding:9px 12px;color:var(--text-primary,#ededf0);font-size:13px;font-family:inherit;resize:vertical;min-height:42px;}
+        .ng-note-add textarea:focus{outline:none;border-color:rgba(var(--ng-acc-rgb),.6);}
+        .ng-btn-primary,.ng-note-add button,.ng-form-save{background:var(--ng-acc);color:var(--on-primary,#fff);border:0;border-radius:7px;padding:0 16px;height:36px;font-size:12.5px;font-weight:600;cursor:pointer;flex-shrink:0;}
+        .ng-btn-primary:hover,.ng-note-add button:hover,.ng-form-save:hover{filter:brightness(1.08);}
+
+        /* ---- admin authoring ---- */
+        .ng-add-folder-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;background:transparent;border:1px dashed var(--border-light,#2f2f38);color:var(--text-secondary,#a0a0ab);font-size:12px;padding:7px;border-radius:6px;cursor:pointer;}
+        .ng-add-folder-btn:hover{background:var(--surface,#131317);color:var(--text-primary,#ededf0);}
+        .ng-folder-actions{display:flex;align-items:center;gap:2px;margin-left:auto;flex-shrink:0;}
+        .ng-folder-actions i{font-size:10.5px;color:var(--text-muted,#6b6b76);padding:4px;border-radius:4px;}
+        .ng-folder-actions i:hover{color:var(--text-primary,#ededf0);background:var(--surface-hover,#1d1d23);}
+        .ng-inline-form{background:var(--surface,#131317);border:1px solid var(--border-light,#2f2f38);border-radius:8px;padding:12px;margin:6px 0 10px;}
+        .ng-content > .ng-inline-form{margin:24px 40px;max-width:900px;}
+        .ng-inline-form input[type=text],.ng-inline-form textarea{width:100%;background:var(--background,#0b0b0e);border:1px solid var(--border,#24242b);border-radius:6px;padding:8px 10px;color:var(--text-primary,#ededf0);font-size:12.5px;font-family:inherit;margin-bottom:8px;}
+        .ng-inline-form input[type=text]:focus{outline:none;border-color:rgba(var(--ng-acc-rgb),.6);}
         .ng-inline-form textarea{min-height:90px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;resize:vertical;}
-        .ng-inline-form label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-secondary,#bbb);margin-bottom:8px;}
+        .ng-inline-form label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary,#a0a0ab);margin-bottom:10px;}
         .ng-inline-form .ng-form-row{display:flex;gap:8px;}
         .ng-inline-form .ng-form-actions{display:flex;gap:8px;justify-content:flex-end;}
-        .ng-inline-form button{border:none;border-radius:7px;padding:6px 13px;font-size:11.5px;font-weight:700;cursor:pointer;}
-        .ng-form-save{background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;}
-        .ng-form-cancel{background:none;border:1px solid var(--border,rgba(255,255,255,.15)) !important;color:var(--text-muted,#999);}
-        .ng-page-toolbar{display:flex;gap:8px;margin:-6px 0 16px;}
-        .ng-page-toolbar button{background:rgba(255,255,255,.06);border:1px solid var(--border,rgba(255,255,255,.12));color:var(--text-secondary,#bbb);font-size:11.5px;padding:5px 12px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:6px;}
-        .ng-page-toolbar button:hover{color:#fff;border-color:rgba(167,139,250,.5);}
-        .ng-page-toolbar button.ng-danger:hover{color:#f87171;border-color:rgba(248,113,113,.5);}
-        .ng-field-label{font-size:10.5px;font-weight:800;color:var(--text-muted,#888);text-transform:uppercase;letter-spacing:.5px;margin:4px 0 6px;}
-        .ng-icon-picker{display:flex;flex-wrap:wrap;gap:5px;max-height:96px;overflow-y:auto;background:rgba(255,255,255,.03);border:1px solid var(--border,rgba(255,255,255,.1));border-radius:8px;padding:8px;margin-bottom:8px;}
-        .ng-icon-picker i{width:25px;height:25px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:var(--text-secondary,#aaa);cursor:pointer;font-size:12px;flex-shrink:0;}
-        .ng-icon-picker i:hover{background:rgba(255,255,255,.08);color:#fff;}
-        .ng-icon-picker i.ng-icon-sel{background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;}
-        .ng-rte{border:1px solid var(--border,rgba(255,255,255,.12));border-radius:9px;overflow:hidden;margin-bottom:8px;}
-        .ng-rte-toolbar{display:flex;flex-wrap:wrap;gap:3px;padding:6px;background:rgba(255,255,255,.04);border-bottom:1px solid var(--border,rgba(255,255,255,.1));}
-        .ng-rte-toolbar button{background:none;border:1px solid transparent;color:var(--text-secondary,#aaa);font-size:11px;font-weight:800;width:25px;height:25px;border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-        .ng-rte-toolbar button:hover{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(167,139,250,.4);}
-        .ng-rte-toolbar button.ng-active{background:rgba(167,139,250,.25);color:#fff;border-color:rgba(167,139,250,.5);}
-        .ng-rte-sep{width:1px;background:var(--border,rgba(255,255,255,.14));margin:2px 3px;}
-        .ng-rte-canvas{min-height:180px;max-height:420px;overflow-y:auto;padding:12px 14px;background:rgba(255,255,255,.02);color:var(--text-primary,#eee);font-size:13px;line-height:1.6;}
+        .ng-inline-form .ng-form-save{height:30px;padding:0 14px;font-size:12px;}
+        .ng-form-cancel{background:none;border:1px solid var(--border-light,#2f2f38);color:var(--text-secondary,#a0a0ab);border-radius:7px;height:30px;padding:0 13px;font-size:12px;cursor:pointer;}
+        .ng-form-cancel:hover{color:var(--text-primary,#ededf0);}
+        .ng-page-toolbar{display:flex;gap:6px;margin:-4px 0 16px;}
+        .ng-page-toolbar button{background:var(--surface,#131317);border:1px solid var(--border,#24242b);color:var(--text-secondary,#a0a0ab);font-size:11.5px;padding:4px 10px;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:6px;}
+        .ng-page-toolbar button:hover{color:var(--text-primary,#ededf0);border-color:var(--border-light,#2f2f38);}
+        .ng-page-toolbar button.ng-danger:hover{color:var(--danger,#e5534b);border-color:rgba(229,83,75,.45);}
+        .ng-field-label{font-size:11px;font-weight:600;color:var(--text-muted,#8a8a95);margin:4px 0 6px;}
+        .ng-icon-picker{display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow-y:auto;background:var(--background,#0b0b0e);border:1px solid var(--border,#24242b);border-radius:6px;padding:7px;margin-bottom:10px;}
+        .ng-icon-picker i{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:5px;color:var(--text-secondary,#a0a0ab);cursor:pointer;font-size:12px;flex-shrink:0;}
+        .ng-icon-picker i:hover{background:var(--surface-hover,#1d1d23);color:var(--text-primary,#ededf0);}
+        .ng-icon-picker i.ng-icon-sel{background:var(--ng-acc);color:var(--on-primary,#fff);}
+        .ng-rte{border:1px solid var(--border,#24242b);border-radius:7px;overflow:hidden;margin-bottom:10px;background:var(--background,#0b0b0e);}
+        .ng-rte-toolbar{display:flex;flex-wrap:wrap;gap:2px;padding:5px;background:var(--surface-light,#18181d);border-bottom:1px solid var(--border,#24242b);}
+        .ng-rte-toolbar button{background:none;border:1px solid transparent;color:var(--text-secondary,#a0a0ab);font-size:11px;font-weight:600;width:26px;height:26px;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+        .ng-rte-toolbar button:hover{background:var(--surface-hover,#1d1d23);color:var(--text-primary,#ededf0);}
+        .ng-rte-toolbar button.ng-active{background:rgba(var(--ng-acc-rgb),.18);color:var(--text-primary,#ededf0);border-color:rgba(var(--ng-acc-rgb),.4);}
+        .ng-rte-sep{width:1px;background:var(--border-light,#2f2f38);margin:3px 4px;}
+        .ng-rte-canvas{min-height:200px;max-height:480px;overflow-y:auto;padding:14px 16px;color:var(--text-secondary,#a0a0ab);font-size:13px;line-height:1.65;}
         .ng-rte-canvas:focus{outline:none;}
-        .ng-rte-canvas h2{font-size:17px;margin:10px 0 8px;color:#fff;}
-        .ng-rte-canvas h3{font-size:13.5px;margin:14px 0 6px;color:#c4b5fd;}
+        .ng-rte-canvas h2{font-size:18px;margin:6px 0 8px;color:var(--text-primary,#ededf0);}
+        .ng-rte-canvas h3{font-size:14px;margin:16px 0 6px;color:var(--text-primary,#ededf0);}
         .ng-rte-canvas ul,.ng-rte-canvas ol{padding-left:20px;}
-        .ng-rte-canvas a{color:#a78bfa;}
-        .ng-rte-source{display:block;width:100%;box-sizing:border-box;min-height:180px;max-height:420px;background:rgba(255,255,255,.02);border:none;color:var(--text-primary,#eee);font-family:ui-monospace,Consolas,monospace;font-size:11.5px;padding:12px 14px;resize:vertical;margin:0;}
-        .ng-rte .ng-rte-source{min-height:180px;margin-bottom:0;}
+        .ng-rte-canvas a{color:var(--text-primary,#ededf0);text-decoration:underline;}
+        .ng-rte-source{display:block;width:100%;min-height:200px;max-height:480px;background:transparent;border:none;color:var(--text-primary,#ededf0);font-family:ui-monospace,Consolas,monospace;font-size:11.5px;padding:12px 14px;resize:vertical;margin:0;}
+        .ng-rte .ng-rte-source{margin-bottom:0;}
 
-        /* ---- Nova design system pass: calmer, smaller, accent used sparingly ---- */
-        #ng-backdrop{background:rgba(3,3,6,.6);backdrop-filter:blur(3px);}
-        #ng-drawer{width:min(880px,94vw);background:var(--background,#0b0b0e);border-left:1px solid var(--border-light,#2f2f38);box-shadow:-24px 0 70px rgba(0,0,0,.6);}
-        .ng-head{gap:11px;padding:12px 16px;background:radial-gradient(70% 160% at 0% 0%,rgba(var(--primary-rgb,124,108,242),.16),transparent 70%),var(--background,#0b0b0e);border-bottom:1px solid var(--border,#24242b);}
-        .ng-head-ico{width:30px;height:30px;border-radius:8px;font-size:13px;color:var(--primary-light,#a99ff7);background:rgba(var(--primary-rgb,124,108,242),.14);border:1px solid rgba(var(--primary-rgb,124,108,242),.3);}
-        .ng-head-txt h3{font-family:var(--font-display,Inter);font-size:14.5px;font-weight:600;letter-spacing:-.01em;color:var(--text-primary,#ededf0);}
-        .ng-head-txt p{font-size:11.5px;color:var(--text-muted,#6b6b76);}
-        .ng-close{width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#a0a0ab);font-size:13px;}
-        .ng-close:hover{background:var(--surface-hover,#1d1d23);border-color:var(--border,#24242b);color:var(--text-primary,#fff);}
-        .ng-search-wrap{padding:10px 14px;border-bottom-color:var(--border,#24242b);}
-        .ng-search input{height:34px;padding:0 12px 0 32px;border-radius:8px;background:var(--surface,#131317);border-color:var(--border,#24242b);font-size:13px;}
-        .ng-search input:focus{border-color:rgba(var(--primary-rgb,124,108,242),.65);box-shadow:0 0 0 3px rgba(var(--primary-rgb,124,108,242),.14);}
-        .ng-search-results{border-color:var(--border-light,#2f2f38);background:var(--surface,#131317);border-radius:8px;}
-        .ng-search-row:hover{background:rgba(255,255,255,.04);}
-        .ng-search-row .ngs-sec{color:var(--text-muted,#6b6b76);text-transform:none;letter-spacing:0;font-weight:500;font-size:11px;}
-        .ng-tree{width:232px;padding:10px 8px;border-right-color:var(--border,#24242b);}
-        .ng-folder-head{padding:6px 9px;border-radius:6px;font-size:12.5px;font-weight:600;color:var(--text-secondary,#a0a0ab);}
-        .ng-folder-head > i:first-child{color:var(--text-muted,#6b6b76);font-size:12px;width:14px;text-align:center;}
-        .ng-folder-head:hover{background:rgba(255,255,255,.04);}
-        .ng-folder-pages{padding-left:12px;margin-left:8px;border-left:1px solid var(--border,#24242b);}
-        .ng-page-row{padding:5px 9px;border-radius:6px;font-size:12.5px;color:var(--text-secondary,#a0a0ab);}
-        .ng-page-row i{color:var(--text-muted,#6b6b76);}
-        .ng-page-row:hover{background:rgba(255,255,255,.04);color:var(--text-primary,#ededf0);}
-        .ng-page-row.active{background:rgba(255,255,255,.07);color:var(--text-primary,#ededf0);font-weight:500;}
-        .ng-page-row.active i{color:var(--primary-light,#a99ff7);}
-        .ng-page-row.active::before{content:'';position:absolute;left:0;top:5px;bottom:5px;width:2px;border-radius:2px;background:var(--primary,#7c6cf2);box-shadow:0 0 8px rgba(var(--primary-rgb,124,108,242),.7);}
-        .ng-note-count{color:var(--text-secondary,#a0a0ab);background:rgba(255,255,255,.07);font-weight:600;}
-        .ng-content{padding:20px 28px 40px;}
-        .ng-page-inner{max-width:720px;}
-        .ng-crumb{font-size:11.5px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted,#6b6b76);}
-        .ng-crumb .cur{color:var(--text-secondary,#a0a0ab);}
-        .ng-content h2{font-family:var(--font-display,Inter);font-size:20px;font-weight:600;letter-spacing:-.02em;margin-bottom:12px;}
-        .ng-content h3{font-size:14px;font-weight:600;color:var(--text-primary,#ededf0);margin:22px 0 8px;}
-        .ng-content h4{font-size:13px;font-weight:600;color:var(--text-primary,#ededf0);margin:16px 0 6px;}
-        .ng-content p,.ng-content ul,.ng-content ol{font-size:13px;line-height:1.7;color:var(--text-secondary,#a0a0ab);}
-        .ng-content b,.ng-content strong{color:var(--text-primary,#ededf0);font-weight:600;}
-        .ng-content code{background:var(--surface-light,#18181d);border:1px solid var(--border,#24242b);padding:0 5px;border-radius:4px;font-size:11.5px;color:var(--text-primary,#ededf0);}
-        .ng-content a[data-ng-link]{color:var(--primary-light,#a99ff7);text-decoration:none;border-bottom:1px solid rgba(var(--primary-rgb,124,108,242),.35);}
-        .ng-callout{border-radius:8px;padding:11px 13px;font-size:12.5px;background:var(--surface,#131317);border:1px solid var(--border,#24242b);box-shadow:inset 2px 0 0 var(--cl,#4c8df6);}
-        .ng-callout-info{--cl:var(--primary,#7c6cf2);}.ng-callout-info i{color:var(--primary-light,#a99ff7);}
-        .ng-callout-warn{--cl:#e0a13a;background:var(--surface,#131317);border-color:var(--border,#24242b);}.ng-callout-warn i{color:#f0c06a;}
-        .ng-steps{gap:0;border:1px solid var(--border,#24242b);border-radius:10px;overflow:hidden;background:var(--surface,#131317);}
-        .ng-step{border:0;border-bottom:1px solid var(--border,#24242b);border-radius:0;background:transparent;padding:10px 13px;}
-        .ng-step:last-child{border-bottom:0;}
-        .ng-step-n{width:22px;height:22px;font-size:11.5px;font-weight:600;background:rgba(var(--primary-rgb,124,108,242),.16);color:var(--primary-light,#a99ff7);border:1px solid rgba(var(--primary-rgb,124,108,242),.35);}
-        .ng-legend > div{background:var(--surface,#131317);border-color:var(--border,#24242b);border-radius:7px;}
-        .ng-fix{border-color:var(--border,#24242b);border-radius:8px;}
-        .ng-fix-problem{background:var(--surface,#131317);font-weight:600;font-size:12.5px;}
-        .ng-fix-problem i{color:#f0c06a;}
-        .ng-example{border-radius:8px;}
-        .ng-toc{background:var(--surface,#131317);border-color:var(--border,#24242b);border-radius:8px;}
-        .ng-toc-head{color:var(--text-muted,#6b6b76);text-transform:none;letter-spacing:0;font-weight:500;font-size:11.5px;}
-        .ng-toc a:hover{color:var(--text-primary,#ededf0);}
-        .ng-notes{border-top-color:var(--border,#24242b);}
-        .ng-notes-head{text-transform:none;letter-spacing:0;font-weight:600;font-size:13px;color:var(--text-primary,#ededf0);}
-        .ng-note{background:var(--surface,#131317);border-color:var(--border,#24242b);border-radius:8px;}
-        .ng-note-av{border-radius:50%;background:var(--surface-light,#18181d);color:var(--text-secondary,#a0a0ab);border:1px solid var(--border-light,#2f2f38);font-weight:600;}
-        .ng-note-add textarea{background:var(--surface,#131317);border-color:var(--border-light,#2f2f38);border-radius:8px;}
-        .ng-note-add textarea:focus{border-color:rgba(var(--primary-rgb,124,108,242),.65);}
-        .ng-note-add button,.ng-form-save{background:var(--primary,#7c6cf2);color:var(--on-primary,#fff);border-radius:7px;font-weight:500;}
-        .ng-add-folder-btn{background:transparent;border-color:var(--border-light,#2f2f38);color:var(--text-secondary,#a0a0ab);font-weight:500;border-radius:7px;}
-        .ng-add-folder-btn:hover{background:rgba(255,255,255,.04);color:var(--text-primary,#ededf0);}
-        .ng-page-toolbar button{border-radius:7px;background:var(--surface-light,#18181d);}
-        .ng-step-n,.ng-note-av{flex-shrink:0;}
+        /* ---- kiosk screen illustrations (starting-a-kiosk page) ---- */
+        .ng-mock{border:1px solid var(--border-light,#2f2f38);border-radius:12px;overflow:hidden;max-width:360px;margin:12px 0 6px;}
+        .ng-mock-bar{background:rgba(255,255,255,.05);padding:8px 10px;display:flex;gap:6px;}
+        .ng-mock-bar span{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.16);}
+        .ng-mock-body{background:#0d1018;padding:34px 20px;text-align:center;}
+        .ng-mock-ico{font-size:28px !important;color:#cfb991;margin-bottom:10px;}
+        .ng-mock-title{font-size:16px;font-weight:700;color:#f5f3ee;}
+        .ng-mock-sub{font-size:12px;color:#8890a5;margin-top:4px;}
+        .ng-mock-btn{display:inline-block;margin-top:16px;background:#cfb991;color:#1b1706;font-weight:700;font-size:12.5px;padding:9px 22px;border-radius:8px;}
+        .ng-mock-caption,.ng-content p.ng-mock-caption{font-size:12px;color:var(--text-muted,#6b6b76);margin:0 0 18px;}
+        .ng-mock-loading{padding:40px 20px;text-align:center;background:#0d1018;}
+        .ng-mock-spinner{width:30px;height:30px;border-radius:50%;border:3px solid rgba(207,185,145,.18);border-top-color:#cfb991;margin:0 auto 14px;animation:ngSpin .9s linear infinite;}
+        @keyframes ngSpin{to{transform:rotate(360deg);}}
+        .ng-mock-steps{font-size:11px;color:#5f6b85;margin-top:14px;display:flex;flex-direction:column;gap:5px;}
+        .ng-mock-steps span{opacity:.55;}
+        .ng-mock-steps span.on{opacity:1;color:#cfb991;}
+        .ng-mock-warn{border:1px solid rgba(224,161,58,.35);border-radius:12px;overflow:hidden;max-width:380px;margin:12px 0 6px;background:#12141c;}
+        .ng-mock-warn-head{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid rgba(255,255,255,.07);}
+        .ng-mock-warn-head i{color:#e0a13a;font-size:15px;}
+        .ng-mock-warn-head span{font-weight:700;font-size:13.5px;color:#fff;}
+        .ng-mock-warn-body{padding:13px 16px;font-size:12px;color:#9aa3b8;line-height:1.6;}
+        .ng-mock-warn-body b{color:#f2b8b5 !important;}
+        .ng-mock-warn-foot{display:flex;gap:8px;padding:11px 16px;border-top:1px solid rgba(255,255,255,.06);justify-content:flex-end;}
+        .ng-mock-warn-foot .ngw-btn{font-size:11.5px;font-weight:700;padding:7px 14px;border-radius:7px;}
+        .ng-mock-warn-foot .ngw-cancel{background:rgba(255,255,255,.06);color:#c7cbd6;}
+        .ng-mock-warn-foot .ngw-go{background:#cfb991;color:#1b1706;}
+        .ng-mock-picker{border:1px solid var(--border-light,#2f2f38);border-radius:12px;overflow:hidden;max-width:400px;margin:12px 0 6px;background:#0e1424;}
+        .ng-mock-picker-head{padding:18px 20px 6px;text-align:center;}
+        .ng-mock-picker-eyebrow{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#cfb991;}
+        .ng-mock-picker-title{font-size:17px;font-weight:700;color:#f5f3ee;margin-top:4px;}
+        .ng-mock-picker-card{margin:12px 18px 18px;background:#121a30;border:2px solid #26304f;border-radius:12px;padding:15px;}
+        .ng-mock-picker-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+        .ng-mock-picker-ico{width:32px;height:32px;border-radius:8px;background:rgba(207,185,145,.12);border:1px solid rgba(207,185,145,.3);display:flex;align-items:center;justify-content:center;color:#e8d5a8;font-size:13px;}
+        .ng-mock-picker-status{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;color:#34d399;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.32);}
+        .ng-mock-picker-name{font-size:15px;font-weight:700;color:#f5f3ee;}
+        .ng-mock-picker-room{font-size:11.5px;color:#a0a4b8;margin-top:1px;}
+        .ng-mock-picker-btn{margin-top:12px;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;color:#1b1706;padding:8px 13px;border-radius:8px;background:#cfb991;}
 
-        /* ---- density: match the rest of Nova ---- */
-        #ng-drawer{width:min(780px,94vw);}
-        .ng-head{padding:10px 14px;}
-        .ng-head-ico{width:28px;height:28px;font-size:12px;}
-        .ng-head-txt h3{font-size:14px;}
-        .ng-head-txt p{font-size:11px;margin-top:0;}
-        .ng-search-wrap{padding:8px 12px;}
-        .ng-search input{height:32px;font-size:12.5px;}
-        .ng-tree{width:224px;padding:8px 6px;}
-        .ng-tree-toolbar{padding:2px 2px 8px;}
-        .ng-add-folder-btn{padding:6px;font-size:11.5px;}
-        .ng-folder-head{padding:5px 8px;font-size:12px;line-height:1.35;}
-        .ng-folder-pages{padding-left:8px;margin-left:10px;}
-        .ng-page-row{padding:4px 8px;font-size:12px;line-height:1.4;white-space:normal;align-items:flex-start;}
-        .ng-page-row i{font-size:10.5px;margin-top:3px;}
-        .ng-content{padding:16px 24px 36px;}
-        .ng-crumb{font-size:11px;margin-bottom:8px;}
-        .ng-page-toolbar{margin:-2px 0 12px;}
-        .ng-page-toolbar button{font-size:11px;padding:4px 10px;}
-        .ng-toc{padding:10px 14px;margin-bottom:14px;}
-        .ng-toc a{font-size:12px;}
-        .ng-content h2{font-size:18px;margin-bottom:10px;}
-        .ng-content h3{font-size:13px;margin:18px 0 6px;}
-        .ng-content p,.ng-content ul,.ng-content ol{font-size:12.5px;line-height:1.65;}
-        .ng-content li{margin-bottom:2px;}
-        .ng-callout{padding:9px 12px;font-size:12px;}
-        .ng-step{padding:8px 12px;}
-        .ng-step div:last-child{font-size:12.5px;}
-        .ng-step-n{width:20px;height:20px;font-size:11px;}
-        .ng-legend{gap:6px;}
-        .ng-legend > div{font-size:12px;padding:6px 9px;}
-        .ng-fix-problem,.ng-fix-answer{padding:8px 12px;font-size:12px;}
-        .ng-note{padding:9px 12px;}
-        .ng-note-text{font-size:12px;}
+        /* ---- narrow screens ---- */
+        @media (max-width:1100px){ .ng-page-inner{padding:22px 28px 48px;} }
+        @media (max-width:760px){
+            #ng-drawer,#ng-drawer.ng-wide{width:100vw;border-left:0;}
+            .ng-head{flex-wrap:wrap;height:auto;padding:8px 10px;row-gap:8px;}
+            .ng-search{order:3;flex-basis:100%;max-width:none;margin-left:0;}
+            .ng-search-key,#ng-wide-btn,#ng-pop-btn{display:none !important;}
+            #ng-toc-btn{display:inline-flex;}
+            .ng-tree{position:absolute;inset:0 auto 0 0;width:min(320px,88vw);z-index:4;display:none;box-shadow:12px 0 30px rgba(0,0,0,.5);}
+            #ng-drawer.ng-tree-open .ng-tree{display:block;}
+            .ng-page-inner{padding:18px 16px 40px;}
+            .ng-content > .ng-inline-form{margin:14px;}
+            .ng-toc ul,.ng-sec-pages{columns:1;}
+            .ng-pager{grid-template-columns:1fr;}
+            .ng-pager .ng-pg-next{grid-column:1;}
+            .ng-fix-answer{padding-left:14px;}
+            .ng-content h2{font-size:20px;}
+        }
+        @media (prefers-reduced-motion:reduce){ #ng-drawer,.ng-page-inner,.ng-content{transition:none;animation:none;scroll-behavior:auto;} }
         `;
         var style = document.createElement('style');
         style.id = STYLE_ID;
@@ -308,40 +329,186 @@
 
         var drawer = document.createElement('div');
         drawer.id = 'ng-drawer';
+        drawer.setAttribute('role', 'dialog');
+        drawer.setAttribute('aria-label', 'Nova Guide');
+        var wide = false;
+        try { wide = localStorage.getItem(WIDE_KEY) === '1'; } catch (e) { /* ignore */ }
+        if (wide && !STANDALONE) drawer.classList.add('ng-wide');
+        if (STANDALONE) drawer.classList.add('ng-standalone');
         drawer.innerHTML = `
             <div class="ng-head">
-                <div class="ng-head-ico"><i class="fas fa-book"></i></div>
-                <div class="ng-head-txt"><h3>Nova Guide</h3><p>Manual, how-tos, and staff notes</p></div>
-                <button class="ng-close" id="ng-close-btn" title="Close"><i class="fas fa-times"></i></button>
-            </div>
-            <div class="ng-search-wrap">
+                <button type="button" class="ng-brand" id="ng-home-btn" title="Guide home"><i class="fas fa-book"></i><span>Nova Guide</span></button>
                 <div class="ng-search">
                     <i class="fas fa-magnifying-glass"></i>
-                    <input type="text" id="ng-search-input" placeholder="Search the guide…" autocomplete="off">
+                    <input type="text" id="ng-search-input" placeholder="Search the guide" autocomplete="off" spellcheck="false" aria-label="Search the guide">
+                    <span class="ng-search-key"><kbd>/</kbd></span>
+                    <div class="ng-search-results" id="ng-search-results" role="listbox"></div>
                 </div>
-                <div class="ng-search-results" id="ng-search-results"></div>
+                <div class="ng-head-btns">
+                    <button type="button" class="ng-icon-btn" id="ng-toc-btn" title="Contents"><i class="fas fa-list"></i> Contents</button>
+                    <button type="button" class="ng-icon-btn" id="ng-pop-btn" title="Open the guide in its own window, to keep beside Nova"><i class="fas fa-up-right-from-square"></i> New window</button>
+                    <button type="button" class="ng-icon-btn" id="ng-wide-btn" title="${wide ? 'Narrower' : 'Wider'}"><i class="fas ${wide ? 'fa-compress' : 'fa-expand'}"></i></button>
+                    <button type="button" class="ng-icon-btn" id="ng-close-btn" title="Close (Esc)"><i class="fas fa-xmark"></i></button>
+                </div>
             </div>
             <div class="ng-body">
-                <div class="ng-tree" id="ng-tree"><div class="ng-empty">Loading…</div></div>
-                <div class="ng-content" id="ng-content"><div class="ng-empty"><i class="fas fa-book-open" style="font-size:30px;margin-bottom:10px;display:block;"></i>Pick a page from the folders on the left, or search above.</div></div>
+                <nav class="ng-tree" id="ng-tree" aria-label="Guide folders"><div class="ng-empty">Loading…</div></nav>
+                <div class="ng-content" id="ng-content"><div class="ng-empty">Loading…</div></div>
             </div>
         `;
         document.body.appendChild(drawer);
 
         document.getElementById('ng-close-btn').addEventListener('click', close);
+        document.getElementById('ng-home-btn').addEventListener('click', function () { renderHome(); toggleTree(false); });
+        document.getElementById('ng-toc-btn').addEventListener('click', function () { toggleTree(); });
+        document.getElementById('ng-wide-btn').addEventListener('click', toggleWide);
+        document.getElementById('ng-pop-btn').addEventListener('click', popOut);
+
         var searchInput = document.getElementById('ng-search-input');
         searchInput.addEventListener('input', function () {
             clearTimeout(state.searchTimer);
             var q = searchInput.value.trim();
-            if (q.length < 2) { document.getElementById('ng-search-results').classList.remove('show'); return; }
-            state.searchTimer = setTimeout(function () { runSearch(q); }, 250);
+            if (q.length < 2) { hideResults(); return; }
+            state.searchTimer = setTimeout(function () { runSearch(q); }, 200);
+        });
+        searchInput.addEventListener('keydown', onSearchKey);
+        searchInput.addEventListener('focus', function () {
+            var box = document.getElementById('ng-search-results');
+            if (searchInput.value.trim().length >= 2 && box.innerHTML) box.classList.add('show');
+        });
+        drawer.addEventListener('mousedown', function (e) {
+            if (!e.target.closest('.ng-search')) hideResults();
+            if (drawer.classList.contains('ng-tree-open') && !e.target.closest('.ng-tree') && !e.target.closest('#ng-toc-btn')) toggleTree(false);
         });
 
-        // Delegate clicks on in-content links like <a data-ng-link="section/page">
+        // In-page links like <a data-ng-link="section/page">
         document.getElementById('ng-content').addEventListener('click', function (e) {
             var a = e.target.closest && e.target.closest('[data-ng-link]');
-            if (a) { e.preventDefault(); openPage(a.getAttribute('data-ng-link')); }
+            if (a) { e.preventDefault(); openPage(a.getAttribute('data-ng-link')); return; }
+            if (STANDALONE) openLinkFromWindow(e);
         });
+        window.addEventListener('keydown', onKey, true);
+    }
+
+    function toggleWide() {
+        var d = document.getElementById('ng-drawer');
+        var on = !d.classList.contains('ng-wide');
+        d.classList.toggle('ng-wide', on);
+        try { localStorage.setItem(WIDE_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
+        var b = document.getElementById('ng-wide-btn');
+        b.title = on ? 'Narrower' : 'Wider';
+        b.innerHTML = '<i class="fas ' + (on ? 'fa-compress' : 'fa-expand') + '"></i>';
+    }
+
+    function guideUrl(id) {
+        return '/guide' + (id ? '?page=' + encodeURIComponent(id).replace(/%2F/g, '/') : '');
+    }
+
+    // "New window": the guide in its own browser window on the right of the screen, open on
+    // the same page, so a new worker can follow along beside Nova. Pressing it again re-uses
+    // that window instead of opening another one.
+    function popOut() {
+        var sw = screen.availWidth || 1280, sh = screen.availHeight || 800;
+        var w = Math.round(Math.min(1000, Math.max(600, sw * 0.42)));
+        var h = Math.max(500, sh - 40);
+        var left = (screen.availLeft || 0) + Math.max(0, sw - w);
+        var top = screen.availTop || 0;
+        var win = null;
+        try {
+            win = window.open(guideUrl(state.currentId), POPUP_NAME,
+                'popup=yes,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top);
+        } catch (e) { win = null; }
+        if (!win) {
+            alert('Your browser blocked the new window. Allow pop-ups for Nova (the icon at the right end of the address bar), then press New window again.');
+            return;
+        }
+        try { win.focus(); } catch (e) { /* ignore */ }
+        close();
+    }
+
+    // In the pop-out window: keep the address and the window title on the open page, so a
+    // refresh comes back to it.
+    function syncWindow(id, title) {
+        if (!STANDALONE) return;
+        try { history.replaceState(null, '', guideUrl(id)); } catch (e) { /* ignore */ }
+        document.title = title ? title + ' - Nova Guide' : 'Nova Guide';
+    }
+
+    // In the pop-out window, a link to a Nova page opens in the main Nova window (if it's
+    // still open) instead of replacing the guide. Other links open in a new tab.
+    function openLinkFromWindow(e) {
+        var link = e.target.closest && e.target.closest('a[href]');
+        if (!link || link.closest('.ng-rte')) return;
+        var raw = link.getAttribute('href') || '';
+        if (!raw || raw.charAt(0) === '#' || /^(mailto|tel):/i.test(raw)) return;
+        e.preventDefault();
+        var href = link.href;
+        var main = null;
+        try { main = window.opener && !window.opener.closed ? window.opener : null; } catch (x) { main = null; }
+        if (main && href.indexOf(location.origin + '/') === 0) {
+            try { main.location.href = href; main.focus(); return; } catch (x) { /* fall through to a tab */ }
+        }
+        window.open(href, '_blank', 'noopener');
+    }
+
+    function toggleTree(force) {
+        var d = document.getElementById('ng-drawer');
+        if (!d) return;
+        var on = typeof force === 'boolean' ? force : !d.classList.contains('ng-tree-open');
+        d.classList.toggle('ng-tree-open', on);
+    }
+
+    function isOpen() {
+        var d = document.getElementById('ng-drawer');
+        return !!(d && d.classList.contains('show'));
+    }
+
+    function hideResults() {
+        var box = document.getElementById('ng-search-results');
+        if (box) box.classList.remove('show');
+    }
+
+    // Keyboard handling while the guide is open. Runs in the capture phase so Nova's
+    // page shortcuts ("?", "G then …") don't fire behind the drawer.
+    function onKey(e) {
+        if (!isOpen()) return;
+        var t = e.target;
+        var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+        var search = document.getElementById('ng-search-input');
+        if (e.key === 'Escape') {
+            if (t === search && search.value) { search.value = ''; hideResults(); e.stopPropagation(); e.preventDefault(); return; }
+            var d = document.getElementById('ng-drawer');
+            if (d.classList.contains('ng-tree-open')) { toggleTree(false); e.stopPropagation(); return; }
+            // Don't throw away a half-written note or page edit.
+            if (typing && t !== search && (t.value || t.isContentEditable)) { t.blur(); e.stopPropagation(); return; }
+            if (document.querySelector('#ng-drawer .ng-rte')) { e.stopPropagation(); return; }
+            if (STANDALONE) return;                       // the window stays; close it like any window
+            e.stopPropagation(); e.preventDefault();
+            close();
+            return;
+        }
+        if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === '/') { e.preventDefault(); e.stopPropagation(); search.focus(); search.select(); return; }
+        if (e.key.length === 1) e.stopPropagation();   // keep single-key page shortcuts from firing behind the guide
+    }
+
+    function onSearchKey(e) {
+        var box = document.getElementById('ng-search-results');
+        var rows = Array.prototype.slice.call(box.querySelectorAll('.ng-search-row[data-id]'));
+        if (!rows.length) return;
+        var i = rows.findIndex(function (r) { return r.classList.contains('on'); });
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            box.classList.add('show');
+            if (i >= 0) rows[i].classList.remove('on');
+            i = e.key === 'ArrowDown' ? Math.min(rows.length - 1, i + 1) : Math.max(0, i - 1);
+            rows[i].classList.add('on');
+            rows[i].scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            openPage(rows[i >= 0 ? i : 0].getAttribute('data-id'));
+            e.target.blur();
+        }
     }
 
     function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
@@ -353,7 +520,30 @@
     function timeAgo(iso) {
         if (!iso) return '';
         var d = new Date(iso);
-        return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        return d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+    function highlight(text, terms) {
+        var out = esc(text);
+        terms.forEach(function (w) {
+            if (!w) return;
+            var re = new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+            out = out.replace(re, '<mark>$1</mark>');
+        });
+        return out;
+    }
+    function apiPath(id) { return '/api/nova-guide/page/' + id.split('/').map(encodeURIComponent).join('/'); }
+    function findPage(id) {
+        if (!state.tree) return null;
+        for (var s = 0; s < state.tree.length; s++) {
+            var sec = state.tree[s];
+            for (var p = 0; p < sec.pages.length; p++) if (sec.pages[p].id === id) return { sec: sec, page: sec.pages[p] };
+        }
+        return null;
+    }
+    function flatPages() {
+        var out = [];
+        (state.tree || []).forEach(function (sec) { sec.pages.forEach(function (p) { out.push({ sec: sec, page: p }); }); });
+        return out;
     }
 
     async function loadTree() {
@@ -363,29 +553,36 @@
             state.tree = data.sections || [];
             state.isAdmin = !!data.is_admin;
             renderTree();
+            var content = document.getElementById('ng-content');
+            if (!state.currentId && content && !content.querySelector('.ng-page-inner') && !content.querySelector('.ng-inline-form')) renderHome();
+            // A page opened before the tree arrived has no Previous / Next yet.
+            var notes = content && content.querySelector('.ng-page-inner > .ng-notes');
+            if (state.currentId && notes && !content.querySelector('.ng-pager')) notes.insertAdjacentHTML('beforebegin', pagerHtml(state.currentId));
         } catch (e) {
-            document.getElementById('ng-tree').innerHTML = '<div class="ng-empty">Failed to load.</div>';
+            document.getElementById('ng-tree').innerHTML = '<div class="ng-empty">Couldn\'t load the guide. Check your connection and open it again.</div>';
         }
     }
 
     function renderTree() {
         var el = document.getElementById('ng-tree');
         if (!state.tree || !state.tree.length) { el.innerHTML = '<div class="ng-empty">No sections available.</div>'; return; }
-        var toolbar = state.isAdmin ? '<div class="ng-tree-toolbar"><button class="ng-add-folder-btn" id="ng-add-folder-btn"><i class="fas fa-folder-plus"></i> New Folder</button></div>' : '';
+        var toolbar = state.isAdmin ? '<div class="ng-tree-toolbar"><button class="ng-add-folder-btn" id="ng-add-folder-btn"><i class="fas fa-folder-plus"></i> New folder</button></div>' : '';
+        var curFolder = state.currentId ? state.currentId.split('/')[0] : null;
         el.innerHTML = toolbar + state.tree.map(function (sec, i) {
             var pages = sec.pages.map(function (p) {
-                var count = p.note_count ? '<span class="ng-note-count">' + p.note_count + '</span>' : '';
-                return '<div class="ng-page-row" data-id="' + esc(p.id) + '"><i class="fas ' + esc(p.icon || 'fa-file') + '"></i>' + esc(p.title) + count + '</div>';
+                var count = p.note_count ? '<span class="ng-note-count" title="Staff notes">' + p.note_count + '</span>' : '';
+                return '<div class="ng-page-row" data-id="' + esc(p.id) + '" role="link" tabindex="0"><i class="fas ' + esc(p.icon || 'fa-file') + '"></i><span>' + esc(p.title) + '</span>' + count + '</div>';
             }).join('');
             var actions = '';
             if (state.isAdmin) {
                 actions = '<div class="ng-folder-actions">'
-                    + '<i class="fas fa-plus" title="Add a manual" data-add-page="' + esc(sec.id) + '"></i>'
+                    + '<i class="fas fa-plus" title="Add a page" data-add-page="' + esc(sec.id) + '"></i>'
                     + (sec.dynamic ? '<i class="fas fa-trash" title="Delete this folder" data-del-folder="' + esc(sec.id) + '"></i>' : '')
                     + '</div>';
             }
-            return '<div class="ng-folder' + (i === 0 ? ' open' : '') + '" data-folder="' + esc(sec.id) + '">'
-                + '<div class="ng-folder-head"><i class="fas ' + esc(sec.icon || 'fa-folder') + '"></i>' + esc(sec.title) + actions + '<i class="fas fa-chevron-right ng-chev"></i></div>'
+            var open = curFolder ? sec.id === curFolder : i === 0;
+            return '<div class="ng-folder' + (open ? ' open' : '') + '" data-folder="' + esc(sec.id) + '">'
+                + '<div class="ng-folder-head"><i class="fas ' + esc(sec.icon || 'fa-folder') + '"></i><span>' + esc(sec.title) + '</span>' + actions + '<i class="fas fa-chevron-right ng-chev"></i></div>'
                 + '<div class="ng-folder-pages">' + pages + '</div>'
                 + '</div>';
         }).join('');
@@ -394,6 +591,7 @@
         });
         el.querySelectorAll('.ng-page-row').forEach(function (r) {
             r.addEventListener('click', function () { openPage(r.getAttribute('data-id')); });
+            r.addEventListener('keydown', function (e) { if (e.key === 'Enter') openPage(r.getAttribute('data-id')); });
         });
         el.querySelectorAll('[data-add-page]').forEach(function (i) {
             i.addEventListener('click', function (e) {
@@ -409,80 +607,183 @@
         });
         var addFolderBtn = document.getElementById('ng-add-folder-btn');
         if (addFolderBtn) addFolderBtn.addEventListener('click', showAddFolderForm);
-        if (state.currentId) {
-            el.querySelectorAll('.ng-page-row').forEach(function (r) { r.classList.toggle('active', r.getAttribute('data-id') === state.currentId); });
-            var folderId = state.currentId.split('/')[0];
-            var folderEl = el.querySelector('.ng-folder[data-folder="' + folderId + '"]');
-            if (folderEl) folderEl.classList.add('open');
+        markActive();
+    }
+
+    function markActive() {
+        var el = document.getElementById('ng-tree');
+        if (!el) return;
+        var active = null;
+        el.querySelectorAll('.ng-page-row').forEach(function (r) {
+            var on = r.getAttribute('data-id') === state.currentId;
+            r.classList.toggle('active', on);
+            if (on) active = r;
+        });
+        if (active) {
+            var f = active.closest('.ng-folder');
+            if (f) f.classList.add('open');
+            var tr = el.getBoundingClientRect(), ar = active.getBoundingClientRect();
+            if (ar.top < tr.top || ar.bottom > tr.bottom) active.scrollIntoView({ block: 'center' });
         }
     }
 
     async function runSearch(q) {
         var box = document.getElementById('ng-search-results');
+        var seq = ++state.searchSeq;
         try {
             var res = await fetch('/api/nova-guide/search?q=' + encodeURIComponent(q));
             var data = await res.json();
+            if (seq !== state.searchSeq) return;          // a newer search is on its way
             var results = data.results || [];
-            if (!results.length) { box.innerHTML = '<div class="ng-search-row" style="cursor:default;color:var(--text-muted,#777);">No matches.</div>'; box.classList.add('show'); return; }
-            box.innerHTML = results.map(function (r) {
-                return '<div class="ng-search-row" data-id="' + esc(r.id) + '"><span class="ngs-sec">' + esc(r.section_title) + '</span><br><b>' + esc(r.title) + '</b><span class="ngs-snip">…' + esc(r.snippet) + '…</span></div>';
-            }).join('');
+            var terms = q.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1; });
+            if (!results.length) {
+                box.innerHTML = '<div class="ng-search-none">Nothing matches “' + esc(q) + '”. Try a shorter word, or a button name such as “Push back”.</div>';
+                box.classList.add('show');
+                return;
+            }
+            box.innerHTML = results.map(function (r, i) {
+                return '<div class="ng-search-row' + (i === 0 ? ' on' : '') + '" data-id="' + esc(r.id) + '" role="option">'
+                    + '<div class="ngs-title"><span>' + highlight(r.title, terms) + '</span><span class="ngs-sec">' + esc(r.section_title) + '</span></div>'
+                    + (r.snippet ? '<span class="ngs-snip">' + highlight(r.snippet, terms) + '</span>' : '')
+                    + '</div>';
+            }).join('') + '<div class="ng-search-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to clear</span></div>';
             box.querySelectorAll('.ng-search-row[data-id]').forEach(function (row) {
-                row.addEventListener('click', function () { openPage(row.getAttribute('data-id')); box.classList.remove('show'); });
+                row.addEventListener('click', function () { openPage(row.getAttribute('data-id')); });
             });
             box.classList.add('show');
-        } catch (e) { /* ignore */ }
+        } catch (e) { /* ignore: the next keystroke tries again */ }
     }
 
     async function openPage(id) {
+        if (!id) return;
         state.currentId = id;
-        try { localStorage.setItem('novaGuideLastPage', id); } catch (e) { /* ignore */ }
-        document.getElementById('ng-search-results').classList.remove('show');
-        document.getElementById('ng-search-input').value = '';
-        document.querySelectorAll('.ng-page-row').forEach(function (r) { r.classList.toggle('active', r.getAttribute('data-id') === id); });
+        syncWindow(id, null);
+        try { localStorage.setItem(LAST_KEY, id); } catch (e) { /* ignore */ }
+        hideResults();
+        var search = document.getElementById('ng-search-input');
+        if (search) search.value = '';
+        toggleTree(false);
+        markActive();
         var content = document.getElementById('ng-content');
-        content.innerHTML = '<div class="ng-empty">Loading…</div>';
+        if (!content.querySelector('.ng-page-inner')) content.innerHTML = '<div class="ng-empty">Loading…</div>';
         try {
-            var res = await fetch('/api/nova-guide/page/' + id.split('/').map(encodeURIComponent).join('/'));
+            var res = await fetch(apiPath(id));
             var data = await res.json();
-            if (!data.success) { content.innerHTML = '<div class="ng-empty">No access to this page, or it does not exist.</div>'; return; }
+            if (state.currentId !== id) return;           // another page was clicked meanwhile
+            if (!data.success) { renderMissing(id); return; }
             renderPage(data);
-        } catch (e) { content.innerHTML = '<div class="ng-empty">Failed to load this page.</div>'; }
+        } catch (e) {
+            content.innerHTML = '<div class="ng-empty">Couldn\'t load this page. Check your connection and try again.</div>';
+        }
+    }
+
+    function renderMissing(id) {
+        var content = document.getElementById('ng-content');
+        var folder = (id || '').split('/')[0];
+        // If this account can see the folder, the page itself was moved or removed.
+        var canSeeFolder = !!(state.tree && state.tree.some(function (s) { return s.id === folder; }));
+        var adminish = !canSeeFolder && ['admins', 'setup', 'troubleshooting'].indexOf(folder) >= 0;
+        try { if (localStorage.getItem(LAST_KEY) === id) localStorage.removeItem(LAST_KEY); } catch (e) { /* ignore */ }
+        state.currentId = null;
+        markActive();
+        content.innerHTML = '<div class="ng-page-inner"><h2>This page isn\'t available</h2>'
+            + '<p class="ng-lead">' + (adminish
+                ? 'It\'s in a part of the guide written for directors and admins, and your account can\'t open it.'
+                : 'It may have been moved or removed, or your account can\'t open it.')
+            + ' If you need it, ask your director.</p>'
+            + '<p><a data-ng-link="getting-started/welcome">Go to Welcome to Nova</a></p></div>';
+    }
+
+    function renderHome() {
+        state.currentId = null;
+        syncWindow(null, null);
+        markActive();
+        var content = document.getElementById('ng-content');
+        if (!content) return;
+        if (!state.tree) { content.innerHTML = '<div class="ng-empty">Loading…</div>'; return; }
+        var starts = [
+            ['arena-staff/first-shift', 'New to the team?', 'What you need before your first shift.'],
+            ['arena-staff/shift-routine', 'A shift, start to finish', 'Opening, during the shift, handover and closing.'],
+            ['getting-started/whats-new', 'What\'s new', 'Everything that changed recently.'],
+            ['admins/admin-overview', 'For admins', 'Where everything lives, and the limits to know.'],
+            ['getting-started/glossary', 'Words you\'ll hear', 'GGLeap, holds, tiers, standing and more.'],
+        ].filter(function (s) { return findPage(s[0]); }).slice(0, 4);
+        var startHtml = starts.length ? '<div class="ng-start">' + starts.map(function (s) {
+            return '<a data-ng-link="' + s[0] + '"><b>' + esc(s[1]) + '</b><small>' + esc(s[2]) + '</small></a>';
+        }).join('') + '</div>' : '';
+        var secs = state.tree.map(function (sec) {
+            if (!sec.pages.length) return '';
+            return '<div class="ng-sec-block"><h3><i class="fas ' + esc(sec.icon || 'fa-folder') + '"></i>' + esc(sec.title)
+                + '<span class="ng-sec-count">' + sec.pages.length + (sec.pages.length === 1 ? ' page' : ' pages') + '</span></h3>'
+                + '<ul class="ng-sec-pages">' + sec.pages.map(function (p) {
+                    return '<li><a data-ng-link="' + esc(p.id) + '">' + esc(p.title) + '</a></li>';
+                }).join('') + '</ul></div>';
+        }).join('');
+        content.innerHTML = '<div class="ng-page-inner ng-home"><h2>Nova Guide</h2>'
+            + '<p class="ng-lead">How to run the arena and the LionByte systems, written for the people who use them. Search with the box above '
+            + '(press <kbd>/</kbd>), or pick a page below.</p>'
+            + startHtml + secs + '</div>';
+        content.scrollTop = 0;
     }
 
     function buildToc(html) {
-        var matches = html.match(/<h3>(.*?)<\/h3>/g);
-        if (!matches || matches.length < 2) return { html: html, toc: '' };
+        var matches = html.match(/<h3[^>]*>(.*?)<\/h3>/g);
+        if (!matches || matches.length < 3) return { html: html, toc: '' };
         var items = [];
         var i = 0;
-        var withIds = html.replace(/<h3>(.*?)<\/h3>/g, function (full, text) {
+        var withIds = html.replace(/<h3([^>]*)>(.*?)<\/h3>/g, function (full, attrs, text) {
             var anchor = 'ng-h-' + (i++);
-            items.push('<li><a data-ng-jump="' + anchor + '">' + text + '</a></li>');
-            return '<h3 id="' + anchor + '">' + text + '</h3>';
+            items.push('<li><a data-ng-jump="' + anchor + '">' + text.replace(/<[^>]+>/g, '') + '</a></li>');
+            return '<h3' + attrs + ' id="' + anchor + '">' + text + '</h3>';
         });
-        var toc = '<div class="ng-toc"><div class="ng-toc-head"><i class="fas fa-list"></i> On this page</div><ul>' + items.join('') + '</ul></div>';
+        var toc = '<div class="ng-toc"><div class="ng-toc-head">On this page</div><ul>' + items.join('') + '</ul></div>';
         return { html: withIds, toc: toc };
+    }
+
+    // The lead paragraph sits right under the page title, before "On this page".
+    function splitIntro(html) {
+        var m = html.match(/^\s*(<h2[^>]*>[\s\S]*?<\/h2>)\s*(<p class="ng-lead">[\s\S]*?<\/p>)?/);
+        if (!m) return { head: '', body: html };
+        return { head: m[1] + (m[2] || ''), body: html.slice(m[0].length) };
+    }
+
+    function pagerHtml(id) {
+        var all = flatPages();
+        var i = all.findIndex(function (x) { return x.page.id === id; });
+        if (i < 0) return '';
+        var prev = i > 0 ? all[i - 1] : null, next = i < all.length - 1 ? all[i + 1] : null;
+        if (!prev && !next) return '';
+        function lbl(x, word) { return '<small>' + word + (x.sec.id !== all[i].sec.id ? ' · ' + esc(x.sec.title) : '') + '</small><span>' + esc(x.page.title) + '</span>'; }
+        return '<div class="ng-pager">'
+            + (prev ? '<a class="ng-pg-prev" data-ng-link="' + esc(prev.page.id) + '">' + lbl(prev, 'Previous') + '</a>' : '')
+            + (next ? '<a class="ng-pg-next" data-ng-link="' + esc(next.page.id) + '">' + lbl(next, 'Next') + '</a>' : '')
+            + '</div>';
     }
 
     function renderPage(data) {
         var content = document.getElementById('ng-content');
-        var notesHtml = (data.notes || []).map(noteHtml).join('') || '<div style="font-size:12.5px;color:var(--text-muted,#777);">No notes yet — be the first to leave one.</div>';
-        var overriddenTag = data.overridden ? ' <span class="ng-note-count" title="This built-in manual has admin edits">Edited</span>' : '';
-        var crumb = '<div class="ng-crumb">' + esc(data.section_title) + ' <i class="fas fa-chevron-right"></i> <span class="cur">' + esc(data.title) + '</span>' + overriddenTag + '</div>';
-        var processed = buildToc(data.content);
+        syncWindow(data.id, data.title);
+        var notesHtml = (data.notes || []).map(noteHtml).join('') || '<div class="ng-notes-empty">No notes yet.</div>';
+        var overriddenTag = data.overridden ? '<span class="ng-tag" title="An admin edited this built-in page">Edited</span>' : '';
+        var crumb = '<div class="ng-crumb">' + esc(data.section_title) + ' <i class="fas fa-chevron-right"></i> <span>' + esc(data.title) + '</span>' + overriddenTag + '</div>';
+        var parts = splitIntro(data.content || '');
+        var processed = buildToc(parts.body);
         var pageToolbar = '';
         if (state.isAdmin) {
             var delBtn = data.dynamic
-                ? '<button class="ng-danger" id="ng-page-delete"><i class="fas fa-trash"></i> Delete Manual</button>'
-                : (data.overridden ? '<button class="ng-danger" id="ng-page-delete"><i class="fas fa-rotate-left"></i> Reset to Default</button>' : '');
-            pageToolbar = '<div class="ng-page-toolbar"><button id="ng-page-edit"><i class="fas fa-pen"></i> Edit Manual</button>' + delBtn + '</div>';
+                ? '<button class="ng-danger" id="ng-page-delete"><i class="fas fa-trash"></i> Delete page</button>'
+                : (data.overridden ? '<button class="ng-danger" id="ng-page-delete"><i class="fas fa-rotate-left"></i> Reset to built-in</button>' : '');
+            pageToolbar = '<div class="ng-page-toolbar"><button id="ng-page-edit"><i class="fas fa-pen"></i> Edit page</button>' + delBtn + '</div>';
         }
-        content.innerHTML = '<div class="ng-page-inner">' + crumb + pageToolbar + processed.toc + processed.html
-            + '<div class="ng-notes">'
-            + '<div class="ng-notes-head"><i class="fas fa-note-sticky"></i> Staff Notes' + (data.notes && data.notes.length ? ' <span class="ng-note-count">' + data.notes.length + '</span>' : '') + '</div>'
+        var n = (data.notes || []).length;
+        content.innerHTML = '<article class="ng-page-inner">' + crumb + pageToolbar + parts.head + processed.toc + processed.html
+            + pagerHtml(data.id)
+            + '<section class="ng-notes">'
+            + '<div class="ng-notes-head">Staff notes' + (n ? ' <span class="ng-note-count">' + n + '</span>' : '') + '</div>'
+            + '<p class="ng-notes-sub">Tips from the team. Everyone who can see this page can read them.</p>'
             + '<div id="ng-notes-list">' + notesHtml + '</div>'
-            + '<div class="ng-note-add"><textarea id="ng-note-input" placeholder="Leave a tip or note for other staff…" maxlength="2000"></textarea><button id="ng-note-submit">Add</button></div>'
-            + '</div></div>';
+            + '<div class="ng-note-add"><textarea id="ng-note-input" placeholder="Add a tip or reminder for other staff" maxlength="2000"></textarea><button id="ng-note-submit">Add note</button></div>'
+            + '</section></article>';
         content.scrollTop = 0;
         content.querySelectorAll('[data-ng-jump]').forEach(function (a) {
             a.addEventListener('click', function (e) {
@@ -493,6 +794,9 @@
         });
         wireNoteActions(data.id);
         document.getElementById('ng-note-submit').addEventListener('click', function () { submitNote(data.id); });
+        document.getElementById('ng-note-input').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitNote(data.id); }
+        });
         if (state.isAdmin) {
             document.getElementById('ng-page-edit').addEventListener('click', function () { showEditPageForm(data); });
             var delEl = document.getElementById('ng-page-delete');
@@ -524,7 +828,7 @@
         var text = input.value.trim();
         if (!text) return;
         try {
-            var res = await fetch('/api/nova-guide/page/' + pageId.split('/').map(encodeURIComponent).join('/') + '/notes', {
+            var res = await fetch(apiPath(pageId) + '/notes', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text })
             });
             var data = await res.json();
@@ -537,7 +841,7 @@
         var current = textEl.textContent;
         var ta = document.createElement('textarea');
         ta.value = current;
-        ta.style.cssText = 'width:100%;min-height:50px;background:rgba(255,255,255,.05);border:1px solid #a78bfa;border-radius:8px;padding:8px 10px;color:#fff;font-size:12.5px;font-family:inherit;';
+        ta.className = 'ng-note-edit';
         textEl.replaceWith(ta);
         ta.focus();
         var actions = el.querySelector('.ng-note-actions');
@@ -598,7 +902,7 @@
     // blocks with no natural "blank line" to click into right after/between them.
     // These helpers guarantee one always exists while editing, and strip out any
     // that the user never actually typed into before saving.
-    var NG_BLOCK_CLASSES = ['ng-callout', 'ng-mock', 'ng-mock-picker', 'ng-steps', 'ng-fix', 'ng-example', 'ng-legend'];
+    var NG_BLOCK_CLASSES = ['ng-callout', 'ng-mock', 'ng-mock-picker', 'ng-mock-warn', 'ng-steps', 'ng-fix', 'ng-example', 'ng-legend', 'ng-table-wrap', 'ng-related'];
 
     function _ngIsSpecialBlock(el) {
         return !!(el && el.nodeType === 1 && NG_BLOCK_CLASSES.some(function (c) { return el.classList.contains(c); }));
@@ -858,10 +1162,7 @@
             var res = await fetch('/api/nova-guide/folders/' + encodeURIComponent(folderId), { method: 'DELETE' });
             var data = await res.json();
             if (data.success) {
-                if (state.currentId && state.currentId.split('/')[0] === folderId) {
-                    state.currentId = null;
-                    document.getElementById('ng-content').innerHTML = '<div class="ng-empty">Pick a page from the folders on the left, or search above.</div>';
-                }
+                if (state.currentId && state.currentId.split('/')[0] === folderId) renderHome();
                 loadTree();
             } else { alert(data.error || 'Could not delete folder.'); }
         } catch (e) { /* ignore */ }
@@ -911,8 +1212,7 @@
                 if (isReset) {
                     loadTree(); openPage(data.id);
                 } else {
-                    state.currentId = null;
-                    document.getElementById('ng-content').innerHTML = '<div class="ng-empty">Pick a page from the folders on the left, or search above.</div>';
+                    renderHome();
                     loadTree();
                 }
             } else { alert(resData.error || 'Could not delete page.'); }
@@ -922,24 +1222,35 @@
     function open() {
         injectStyles();
         buildDom();
-        document.getElementById('ng-backdrop').classList.add('show');
+        if (!STANDALONE) document.getElementById('ng-backdrop').classList.add('show');
         document.getElementById('ng-drawer').classList.add('show');
         if (!state.tree) {
-            loadTree();
             if (!state.currentId) {
                 var last = null;
-                try { last = localStorage.getItem('novaGuideLastPage'); } catch (e) { /* ignore */ }
-                if (last) openPage(last);
+                try { last = localStorage.getItem(LAST_KEY); } catch (e) { /* ignore */ }
+                if (last && !STANDALONE) openPage(last);    // the window opens on the page in its address
             }
+            loadTree();
         }
     }
 
     function close() {
         var d = document.getElementById('ng-drawer');
         var b = document.getElementById('ng-backdrop');
-        if (d) d.classList.remove('show');
+        if (d) { d.classList.remove('show'); d.classList.remove('ng-tree-open'); }
         if (b) b.classList.remove('show');
+        hideResults();
     }
 
-    window.novaGuide = { open: open, close: close, openPage: openPage };
+    window.novaGuide = { open: open, close: close, openPage: openPage, popOut: popOut, home: function () { open(); renderHome(); } };
+
+    // The /guide page: open straight away, on the page named in the address (or the home page).
+    if (STANDALONE) {
+        var startId = null;
+        try { startId = new URLSearchParams(location.search).get('page'); } catch (e) { /* ignore */ }
+        injectStyles();
+        buildDom();
+        if (startId) openPage(startId);
+        open();
+    }
 })();

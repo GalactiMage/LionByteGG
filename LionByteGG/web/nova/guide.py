@@ -2,11 +2,12 @@
 
 Part of Nova (see app.py). Moved here verbatim from the old single app.py."""
 
-from flask import jsonify, request, session
+from flask import jsonify, render_template, request, session
+import html as html_lib
 import os
 import re
 
-from .core import api_auth_required, app, DATA_DIR, has_perm, _is_full_access_user
+from .core import api_auth_required, app, DATA_DIR, has_perm, login_required, _is_full_access_user
 
 
 # ============ NOVA GUIDE (in-app manual / help drawer) ============
@@ -119,6 +120,14 @@ def _nova_guide_find_page(page_id):
                 return section, page
     return None, None
 
+@app.route('/guide')
+@login_required
+def nova_guide_window():
+    """The guide on its own page, opened by its "New window" button so a worker can keep
+    it beside Nova. /guide?page=<section/page> opens on that page. Same permission
+    filtering as the drawer: everything still goes through the /api/nova-guide routes."""
+    return render_template('nova_guide_window.html')
+
 @app.route('/api/nova-guide/tree')
 @api_auth_required
 def api_nova_guide_tree():
@@ -160,19 +169,34 @@ def api_nova_guide_search():
     q = (request.args.get('q') or '').strip().lower()
     if len(q) < 2:
         return jsonify({"success": True, "results": []})
+    # Every word has to appear somewhere on the page; title matches rank first.
+    words = [w for w in re.split(r'\s+', q) if w] or [q]
     results = []
     for section in _nova_guide_all_sections():
         if not _nova_guide_section_visible(section):
             continue
         for page in section["pages"]:
-            haystack = (page["title"] + " " + re.sub('<[^<]+?>', ' ', page["content"])).lower()
-            if q in haystack:
-                idx = haystack.find(q)
-                snippet = haystack[max(0, idx - 40):idx + 60].strip()
-                results.append({
-                    "id": f'{section["id"]}/{page["id"]}', "title": page["title"],
-                    "section_title": section["title"], "icon": page["icon"], "snippet": snippet,
-                })
+            text = html_lib.unescape(re.sub(r'\s+', ' ', re.sub('<[^<]+?>', ' ', page["content"]))).strip()
+            title = page["title"].lower()
+            low = text.lower()
+            if not all(w in title or w in low for w in words):
+                continue
+            score = (40 if q in title else 0) + sum(12 for w in words if w in title) \
+                + (8 if q in low else 0) + min(10, sum(low.count(w) for w in words))
+            idx = low.find(q)
+            if idx < 0:
+                idx = min((low.find(w) for w in words if w in low), default=-1)
+            snippet = ""
+            if idx >= 0:
+                a = max(0, idx - 50)
+                snippet = ("…" if a else "") + text[a:idx + 90].strip() + ("…" if idx + 90 < len(text) else "")
+            results.append({
+                "id": f'{section["id"]}/{page["id"]}', "title": page["title"],
+                "section_title": section["title"], "icon": page["icon"], "snippet": snippet, "_s": score,
+            })
+    results.sort(key=lambda r: -r["_s"])
+    for r in results:
+        r.pop("_s", None)
     return jsonify({"success": True, "results": results[:30]})
 
 @app.route('/api/nova-guide/page/<path:page_id>/notes', methods=['POST'])
