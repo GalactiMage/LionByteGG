@@ -27,6 +27,8 @@ BoilerCraftGG).</p>
   <li><b>Previous / Next</b> links at the bottom of each page walk you through a folder in order.</li>
   <li><b>New window</b> at the top opens the guide in its own window, on the page you're reading, so you can keep it
       beside Nova and follow along. Pressing it again uses the same window. (Not on phones.)</li>
+  <li><b>Show me</b> buttons point at the real button in Nova. From the guide's own window, they point in your main Nova window.</li>
+  <li><b>Watch</b> clips and pictures show the task being done. Videos only load when you press play; click a picture to see it full size.</li>
   <li><b>Staff notes</b> at the bottom of every page are for tips and reminders. Anyone who can see the page can read
       and add them, so keep them about the job.</li>
 </ul>
@@ -96,6 +98,10 @@ BoilerCraftGG).</p>
   <li><b>Easier to read.</b> Long pages start with an <b>On this page</b> list, every page ends with Previous and Next, and the
       guide's home page lists everything. Search now needs every word you type and shows title matches first.</li>
   <li><b>New window</b> opens the guide in its own window beside Nova, so you can follow the steps while you work.</li>
+  <li><b>Show me</b> buttons on the clock, check-in, PC Manager and wellness pages point at the real thing in Nova.</li>
+  <li><b>Pictures and short videos</b> can now sit on any page. Admins add them from the page itself.</li>
+  <li><b>Tidier for workers.</b> Student workers see Getting Started, Student Workers &amp; Arena Staff and Troubleshooting, and links
+      to pages they can't open show as plain text.</li>
 </ul>
 
 <h3>Late November 2026</h3>
@@ -134,7 +140,7 @@ BoilerCraftGG).</p>
   <li>The page you're on has an accent bar. Pages marked <b>ADMIN</b> are only shown to admins.</li>
 </ul>
 {table(("System", "What's in it"),
-       ("<b>Arena Staff</b>", "My Shift, Live Feed, PC Manager, Activity &amp; Logs, Bookings, Signage Editor, Students, Incident Reports, "
+       ("<b>Arena Staff</b>", "My Shift, Live Feed, PC Manager, Activity &amp; Logs, Bookings, Signage Editor (supervisors and admins), Students, Incident Reports, "
                               "Wellness Checks, Staff Log, Equipment, Launch Kiosk, Launch Signage"),
        ("<b>LionShift</b>", "Overview, Schedule, Workers, Tasks, Requests, Timesheets"),
        ("<b>LionByteGG</b>", "Dashboard, Analytics, Server Members, Guest Management, Varsity Registrations, Team Manager, "

@@ -44,6 +44,8 @@ PAGES = [
     page("signage-troubleshooting", "Troubleshooting the TVs", "fa-tv", f"""
 <h2>Troubleshooting the TVs</h2>
 {lead("Most TV problems are fixed by reloading the screen from the Signage Editor's <b>Screens</b> list, or by turning the TV off and on.")}
+{tip("<b>Student workers:</b> you can turn a TV off and on, press a button on the remote, and check the volume. Anything in the "
+     "Signage Editor (reloading, publishing, QR codes, leaderboards, effects) is for a supervisor or admin, so tell one what you see.", "fa-user-group")}
 {fix("A TV is frozen, blank or showing old content", "Signage Editor → <b>Screens</b> → reload that TV, or <b>Reload All</b>. If it isn't listed as online, the TV's browser isn't on the signage page: open it again from " + link("setup/setup-signage-tv", "Setting Up a New Signage TV") + ".", "fa-rotate")}
 {fix("A change in the editor isn't on the TVs", "It isn't published yet. Look for <b>UNPUBLISHED CHANGES</b> above the preview and press <b>Publish to TVs</b>.", "fa-upload")}
 {fix("A new feature isn't on the TVs after a Nova update", "Nova has to be restarted to load the update, then the TVs reloaded (<b>Reload All</b>).", "fa-code-branch")}

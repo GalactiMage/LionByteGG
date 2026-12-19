@@ -4,6 +4,7 @@ Part of Nova (see app.py). Moved here verbatim from the old single app.py."""
 
 from flask import jsonify, redirect, render_template, request, send_from_directory, session, url_for
 import os
+import re
 import threading
 import time
 
@@ -122,6 +123,19 @@ def validate_login():
                         "error": "Too many failed attempts. Please wait before trying again."}), 429
     return jsonify({"valid": False, "attempts_left": left, "error": "Invalid username or password"})
 
+def _after_login_target():
+    """Where to go after signing in, if a page sent the person here in the last 10 minutes.
+    Only the guide's own window (/guide) does this, and only a /guide address is accepted,
+    so nothing can use it to send someone to another site."""
+    item = session.pop('after_login', None)
+    try:
+        to, at = str(item.get('to') or ''), float(item.get('at') or 0)
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if time.time() - at > 600 or not re.fullmatch(r'/guide(\?page=[A-Za-z0-9/_.%-]{1,400})?', to):
+        return None
+    return to
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     # If already logged in, redirect to dashboard
@@ -162,7 +176,7 @@ def login():
                 target_name=user['display_name'],
                 success=True
             )
-            return redirect(url_for('smart_landing'))
+            return redirect(_after_login_target() or url_for('smart_landing'))
         left, lock = _login_register_failure(ip)
         # Log failed login attempt
         log_activity(

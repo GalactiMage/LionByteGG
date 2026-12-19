@@ -26,6 +26,8 @@
         searchSeq: 0,
         isAdmin: false,
         pendingId: null,
+        media: {},          // id -> picture/video on the open page
+        focusMedia: null,   // scroll to this one after the page re-renders
     };
 
     function injectStyles() {
@@ -295,6 +297,63 @@
         .ng-mock-picker-btn{margin-top:12px;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;color:#1b1706;padding:8px 13px;border-radius:8px;background:#cfb991;}
 
         /* ---- narrow screens ---- */
+
+        /* ---- pictures & videos ---- */
+        .ng-media-top:empty{display:none;}
+        .ng-fig{margin:12px 0 22px;max-width:720px;}
+        .ng-fig > button{display:block;width:100%;padding:0;border:1px solid var(--border,#24242b);border-radius:8px;overflow:hidden;background:var(--surface,#131317);cursor:pointer;position:relative;}
+        .ng-fig > button:hover{border-color:var(--border-light,#2f2f38);}
+        .ng-fig > button:focus-visible{outline:2px solid rgba(var(--ng-acc-rgb),.6);outline-offset:2px;}
+        .ng-fig > .ng-img-open{cursor:zoom-in;}
+        .ng-img-open img{display:block;width:100%;height:auto;max-height:440px;object-fit:contain;}
+        .ng-fig > .ng-vid-start{aspect-ratio:16/9;background:#050507;}
+        .ng-vid-start img{display:block;width:100%;height:100%;object-fit:contain;opacity:.8;}
+        .ng-vid-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;background:rgba(8,8,11,.78);border:1px solid rgba(255,255,255,.22);color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center;padding-left:3px;}
+        .ng-vid-start:hover .ng-vid-play{background:var(--ng-acc);border-color:transparent;}
+        .ng-vid-len{position:absolute;right:10px;bottom:10px;font-size:11.5px;font-weight:600;color:#fff;background:rgba(8,8,11,.75);padding:2px 7px;border-radius:5px;}
+        .ng-vid{display:block;width:100%;max-height:72vh;border-radius:8px;border:1px solid var(--border,#24242b);background:#000;}
+        .ng-fig figcaption{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--text-secondary,#a0a0ab);}
+        .ng-fig figcaption b{color:var(--text-primary,#ededf0);font-weight:600;}
+        .ng-fig-meta{font-size:11.5px;color:var(--text-muted,#6b6b76);}
+        .ng-fig-admin{margin-left:auto;display:flex;gap:12px;}
+        .ng-fig-admin button{background:none;border:0;padding:0;font-size:11.5px;color:var(--text-muted,#8a8a95);cursor:pointer;font-family:inherit;}
+        .ng-fig-admin button:hover{color:var(--text-primary,#ededf0);text-decoration:underline;}
+        .ng-fig-admin button.ng-danger:hover{color:var(--danger,#e5534b);}
+        #ng-lightbox{position:fixed;inset:0;z-index:99997;background:rgba(5,5,8,.9);display:flex;align-items:center;justify-content:center;padding:52px 32px 28px;cursor:zoom-out;}
+        #ng-lightbox figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:12px;max-width:100%;max-height:100%;}
+        #ng-lightbox img{max-width:100%;max-height:calc(100vh - 130px);border-radius:6px;background:#131317;cursor:default;}
+        #ng-lightbox figcaption{color:#d6d6dc;font:13px/1.5 Inter,sans-serif;text-align:center;max-width:720px;}
+        .ng-lb-close{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(20,20,24,.85);color:#fff;font-size:15px;cursor:pointer;}
+        .ng-lb-close:hover{background:rgba(40,40,46,.95);}
+        .ng-inline-form.ng-media-form{margin:0 0 20px;max-width:720px;}
+        .ng-mf-title{font-size:13px;font-weight:600;color:var(--text-primary,#ededf0);margin-bottom:10px;}
+        .ng-mf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:10px;}
+        .ng-mf-wide{grid-column:1/-1;}
+        .ng-inline-form .ng-mf-field{display:flex;flex-direction:column;align-items:stretch;gap:5px;margin:0;font-size:11.5px;font-weight:600;color:var(--text-muted,#8a8a95);}
+        .ng-mf-field input,.ng-mf-field select{height:34px;background:var(--background,#0b0b0e);border:1px solid var(--border,#24242b);border-radius:6px;padding:0 10px;color:var(--text-primary,#ededf0);font-size:12.5px;font-family:inherit;font-weight:400;color-scheme:dark;margin:0;}
+        .ng-mf-field input:focus,.ng-mf-field select:focus{outline:none;border-color:rgba(var(--ng-acc-rgb),.6);}
+        .ng-inline-form .ng-mf-drop{display:flex;align-items:center;gap:12px;margin:0;padding:12px 14px;border:1px dashed var(--border-light,#2f2f38);border-radius:8px;background:var(--background,#0b0b0e);cursor:pointer;}
+        .ng-mf-drop:hover{border-color:rgba(var(--ng-acc-rgb),.6);}
+        .ng-mf-drop i{font-size:18px;color:var(--text-muted,#6b6b76);}
+        .ng-mf-drop b{display:block;font-size:12.5px;color:var(--text-primary,#ededf0);font-weight:600;word-break:break-all;}
+        .ng-mf-drop small{display:block;font-size:11.5px;color:var(--text-muted,#6b6b76);margin-top:2px;}
+        .ng-mf-drop input{display:none;}
+        .ng-mf-rules{font-size:11.5px;line-height:1.55;color:var(--text-muted,#8a8a95);margin:0 0 10px;padding-left:10px;border-left:2px solid var(--border-light,#2f2f38);}
+        .ng-mf-bar{height:4px;border-radius:2px;background:var(--border,#24242b);overflow:hidden;margin:0 0 10px;}
+        .ng-mf-bar span{display:block;height:100%;width:0;background:var(--ng-acc);transition:width .15s linear;}
+        .ng-mf-err{font-size:12px;color:var(--danger-light,#f2877f);margin:0 0 10px;}
+        .ng-mf-status{font-size:12px;color:var(--text-muted,#8a8a95);margin-right:auto;align-self:center;}
+
+        /* ---- show me, and notes for a whole folder ---- */
+        .ng-showme{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;margin:0 0 0 6px;vertical-align:middle;border-radius:6px;border:1px solid rgba(var(--ng-acc-rgb),.45);background:rgba(var(--ng-acc-rgb),.1);color:var(--text-primary,#ededf0);font:600 11.5px Inter,sans-serif;cursor:pointer;white-space:nowrap;}
+        .ng-showme:hover{background:rgba(var(--ng-acc-rgb),.2);}
+        .ng-showme i{font-size:11px;color:var(--ng-acc);}
+        .ng-section-note{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.55;color:var(--text-secondary,#a0a0ab);background:var(--surface,#131317);border:1px solid var(--border,#24242b);border-radius:8px;padding:9px 12px;margin:0 0 18px;}
+        .ng-section-note i{color:var(--text-muted,#6b6b76);margin-top:3px;font-size:12px;}
+        #ng-spot{position:fixed;z-index:99995;border:2px solid var(--primary,#7c6cf2);border-radius:10px;box-shadow:0 0 0 100vmax rgba(4,4,7,.55);pointer-events:none;}
+        #ng-spot-tip{position:fixed;z-index:99996;max-width:320px;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border-radius:8px;background:var(--surface-light,#18181d);border:1px solid var(--border-light,#2f2f38);color:var(--text-primary,#ededf0);font:500 13px/1.45 Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.5);}
+        #ng-spot-tip button{flex-shrink:0;height:28px;padding:0 11px;border-radius:6px;border:0;background:var(--primary,#7c6cf2);color:#fff;font:600 12px Inter,sans-serif;cursor:pointer;}
+        .ng-toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:99996;max-width:min(460px,calc(100vw - 24px));padding:10px 14px;border-radius:8px;background:var(--surface-light,#18181d);border:1px solid var(--border-light,#2f2f38);color:var(--text-primary,#ededf0);font:500 13px/1.5 Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.5);}
         @media (max-width:1100px){ .ng-page-inner{padding:22px 28px 48px;} }
         @media (max-width:760px){
             #ng-drawer,#ng-drawer.ng-wide{width:100vw;border-left:0;}
@@ -311,6 +370,8 @@
             .ng-pager .ng-pg-next{grid-column:1;}
             .ng-fix-answer{padding-left:14px;}
             .ng-content h2{font-size:20px;}
+            .ng-mf-grid{grid-template-columns:1fr;}
+            #ng-lightbox{padding:52px 10px 16px;}
         }
         @media (prefers-reduced-motion:reduce){ #ng-drawer,.ng-page-inner,.ng-content{transition:none;animation:none;scroll-behavior:auto;} }
         `;
@@ -383,7 +444,19 @@
 
         // In-page links like <a data-ng-link="section/page">
         document.getElementById('ng-content').addEventListener('click', function (e) {
-            var a = e.target.closest && e.target.closest('[data-ng-link]');
+            var t = e.target;
+            if (!t.closest) return;
+            if (!t.closest('.ng-rte')) {
+                var hit = t.closest('.ng-showme');
+                if (hit) { e.preventDefault(); requestShowMe(hit.getAttribute('data-ng-show')); return; }
+                hit = t.closest('.ng-vid-start');
+                if (hit) { e.preventDefault(); playVideo(hit); return; }
+                hit = t.closest('.ng-img-open');
+                if (hit) { e.preventDefault(); openLightbox(mediaFor(hit)); return; }
+                hit = t.closest('[data-media-act]');
+                if (hit) { e.preventDefault(); mediaAction(hit.getAttribute('data-media-act'), mediaFor(hit)); return; }
+            }
+            var a = t.closest('[data-ng-link]');
             if (a) { e.preventDefault(); openPage(a.getAttribute('data-ng-link')); return; }
             if (STANDALONE) openLinkFromWindow(e);
         });
@@ -476,6 +549,7 @@
         var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
         var search = document.getElementById('ng-search-input');
         if (e.key === 'Escape') {
+            if (document.getElementById('ng-lightbox')) { closeLightbox(); e.stopPropagation(); e.preventDefault(); return; }
             if (t === search && search.value) { search.value = ''; hideResults(); e.stopPropagation(); e.preventDefault(); return; }
             var d = document.getElementById('ng-drawer');
             if (d.classList.contains('ng-tree-open')) { toggleTree(false); e.stopPropagation(); return; }
@@ -558,6 +632,7 @@
             // A page opened before the tree arrived has no Previous / Next yet.
             var notes = content && content.querySelector('.ng-page-inner > .ng-notes');
             if (state.currentId && notes && !content.querySelector('.ng-pager')) notes.insertAdjacentHTML('beforebegin', pagerHtml(state.currentId));
+            pruneLinks(content);
         } catch (e) {
             document.getElementById('ng-tree').innerHTML = '<div class="ng-empty">Couldn\'t load the guide. Check your connection and open it again.</div>';
         }
@@ -763,6 +838,10 @@
     function renderPage(data) {
         var content = document.getElementById('ng-content');
         syncWindow(data.id, data.title);
+        if (typeof data.is_admin === 'boolean') state.isAdmin = data.is_admin;
+        state.media = {};
+        (data.media || []).forEach(function (m) { state.media[m.id] = m; });
+        var note = data.section_note ? '<div class="ng-section-note"><i class="fas fa-circle-info"></i><span>' + esc(data.section_note) + '</span></div>' : '';
         var notesHtml = (data.notes || []).map(noteHtml).join('') || '<div class="ng-notes-empty">No notes yet.</div>';
         var overriddenTag = data.overridden ? '<span class="ng-tag" title="An admin edited this built-in page">Edited</span>' : '';
         var crumb = '<div class="ng-crumb">' + esc(data.section_title) + ' <i class="fas fa-chevron-right"></i> <span>' + esc(data.title) + '</span>' + overriddenTag + '</div>';
@@ -773,10 +852,12 @@
             var delBtn = data.dynamic
                 ? '<button class="ng-danger" id="ng-page-delete"><i class="fas fa-trash"></i> Delete page</button>'
                 : (data.overridden ? '<button class="ng-danger" id="ng-page-delete"><i class="fas fa-rotate-left"></i> Reset to built-in</button>' : '');
-            pageToolbar = '<div class="ng-page-toolbar"><button id="ng-page-edit"><i class="fas fa-pen"></i> Edit page</button>' + delBtn + '</div>';
+            pageToolbar = '<div class="ng-page-toolbar"><button id="ng-page-edit"><i class="fas fa-pen"></i> Edit page</button>'
+                + '<button id="ng-media-add"><i class="fas fa-photo-film"></i> Add picture or video</button>' + delBtn + '</div>';
         }
         var n = (data.notes || []).length;
-        content.innerHTML = '<article class="ng-page-inner">' + crumb + pageToolbar + parts.head + processed.toc + processed.html
+        content.innerHTML = '<article class="ng-page-inner">' + crumb + pageToolbar + note + parts.head
+            + '<div class="ng-media-top" id="ng-media-top"></div>' + processed.toc + processed.html
             + pagerHtml(data.id)
             + '<section class="ng-notes">'
             + '<div class="ng-notes-head">Staff notes' + (n ? ' <span class="ng-note-count">' + n + '</span>' : '') + '</div>'
@@ -785,6 +866,8 @@
             + '<div class="ng-note-add"><textarea id="ng-note-input" placeholder="Add a tip or reminder for other staff" maxlength="2000"></textarea><button id="ng-note-submit">Add note</button></div>'
             + '</section></article>';
         content.scrollTop = 0;
+        placeMedia(content.querySelector('.ng-page-inner'), data.media);
+        pruneLinks(content);
         content.querySelectorAll('[data-ng-jump]').forEach(function (a) {
             a.addEventListener('click', function (e) {
                 e.preventDefault();
@@ -799,9 +882,432 @@
         });
         if (state.isAdmin) {
             document.getElementById('ng-page-edit').addEventListener('click', function () { showEditPageForm(data); });
+            document.getElementById('ng-media-add').addEventListener('click', function () { showMediaForm('add', null); });
             var delEl = document.getElementById('ng-page-delete');
             if (delEl) delEl.addEventListener('click', function () { deletePage(data); });
         }
+        if (state.focusMedia) {
+            var fig = content.querySelector('.ng-fig[data-media-id="' + state.focusMedia + '"]');
+            state.focusMedia = null;
+            if (fig) fig.scrollIntoView({ block: 'center' });
+        }
+    }
+
+    // ---------- Pictures & videos ----------
+    // They're stored beside the page (not inside its text), each placed at the top of the
+    // page or under one of its headings. Videos don't load until someone presses play.
+
+    function normHead(s) { return (s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    function localDay() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+    function fmtLen(sec) { sec = Math.round(sec || 0); return Math.floor(sec / 60) + ':' + pad2(sec % 60); }
+    function fmtSize(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+    function fmtDay(d) {
+        var p = (d || '').split('-');
+        if (p.length !== 3) return '';
+        return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    function mediaFor(el) {
+        var fig = el && el.closest('.ng-fig');
+        return fig ? state.media[fig.getAttribute('data-media-id')] : null;
+    }
+
+    function mediaHtml(m) {
+        var meta = m.recorded_on ? 'Recorded ' + fmtDay(m.recorded_on) : '';
+        var admin = state.isAdmin ? '<span class="ng-fig-admin">'
+            + '<button type="button" data-media-act="edit">Edit</button>'
+            + '<button type="button" data-media-act="replace">Replace file</button>'
+            + '<button type="button" data-media-act="remove" class="ng-danger">Remove</button></span>' : '';
+        var cap = '<figcaption><span>' + (m.kind === 'video' ? '<b>Watch:</b> ' : '') + esc(m.caption) + '</span>'
+            + (meta ? '<span class="ng-fig-meta">' + esc(meta) + '</span>' : '') + admin + '</figcaption>';
+        var inner = m.kind === 'video'
+            ? '<button type="button" class="ng-vid-start" aria-label="Play video: ' + esc(m.caption) + '">'
+                + (m.poster_url ? '<img src="' + esc(m.poster_url) + '" alt="" loading="lazy">' : '')
+                + '<span class="ng-vid-play"><i class="fas fa-play"></i></span>'
+                + (m.duration ? '<span class="ng-vid-len">' + esc(fmtLen(m.duration)) + '</span>' : '') + '</button>'
+            : '<button type="button" class="ng-img-open" aria-label="Enlarge picture: ' + esc(m.caption) + '">'
+                + '<img src="' + esc(m.url) + '" alt="' + esc(m.caption) + '" loading="lazy"></button>';
+        return '<figure class="ng-fig ng-fig-' + esc(m.kind) + '" data-media-id="' + esc(m.id) + '">' + inner + cap + '</figure>';
+    }
+
+    function placeMedia(article, list) {
+        if (!article) return;
+        var top = article.querySelector('#ng-media-top');
+        var heads = Array.prototype.slice.call(article.querySelectorAll('h3'));
+        (list || []).forEach(function (m) {
+            var key = normHead(m.anchor);
+            var h = key ? heads.filter(function (x) { return normHead(x.textContent) === key; })[0] : null;
+            if (h) {
+                var after = h;   // under the heading, after anything already placed there
+                while (after.nextElementSibling && after.nextElementSibling.classList.contains('ng-fig')) after = after.nextElementSibling;
+                after.insertAdjacentHTML('afterend', mediaHtml(m));
+            } else if (top) {
+                top.insertAdjacentHTML('beforeend', mediaHtml(m));   // no heading (or it was renamed): top of the page
+            }
+        });
+    }
+
+    function playVideo(btn) {
+        var m = mediaFor(btn);
+        if (!m) return;
+        var v = document.createElement('video');
+        v.className = 'ng-vid';
+        v.controls = true;
+        v.playsInline = true;
+        v.preload = 'auto';
+        if (m.poster_url) v.poster = m.poster_url;
+        v.setAttribute('aria-label', m.caption);
+        v.src = m.url;
+        btn.replaceWith(v);
+        var p = v.play();
+        if (p && p.catch) p.catch(function () { /* the controls are there to press play */ });
+    }
+
+    function openLightbox(m) {
+        if (!m) return;
+        closeLightbox();
+        var box = document.createElement('div');
+        box.id = 'ng-lightbox';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-label', m.caption);
+        box.innerHTML = '<figure><img src="' + esc(m.url) + '" alt="' + esc(m.caption) + '"><figcaption>' + esc(m.caption) + '</figcaption></figure>'
+            + '<button type="button" class="ng-lb-close" title="Close (Esc)" aria-label="Close"><i class="fas fa-xmark"></i></button>';
+        box.addEventListener('click', function (e) {
+            if (e.target === box || e.target.closest('.ng-lb-close') || e.target.tagName === 'FIGURE') closeLightbox();
+        });
+        document.body.appendChild(box);
+        box.querySelector('.ng-lb-close').focus();
+    }
+    function closeLightbox() { var b = document.getElementById('ng-lightbox'); if (b) b.remove(); }
+
+    // Reads a video in the browser before it's uploaded: is it playable here (so staff can
+    // play it too), how long is it, and a still frame to show before anyone presses play.
+    function probeVideo(file) {
+        return new Promise(function (resolve) {
+            var url = URL.createObjectURL(file), v = document.createElement('video'), done = false, timer;
+            function finish(r) { if (done) return; done = true; clearTimeout(timer); URL.revokeObjectURL(url); resolve(r); }
+            timer = setTimeout(function () { finish({ ok: false }); }, 20000);
+            v.muted = true;
+            v.preload = 'auto';
+            v.playsInline = true;
+            v.onerror = function () { finish({ ok: false }); };
+            v.onloadedmetadata = function () {
+                var d = isFinite(v.duration) ? v.duration : null;
+                if (!v.videoWidth) { finish({ ok: false }); return; }
+                v.onseeked = function () {
+                    try {
+                        var w = Math.min(960, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth);
+                        var c = document.createElement('canvas');
+                        c.width = w; c.height = h;
+                        c.getContext('2d').drawImage(v, 0, 0, w, h);
+                        c.toBlob(function (b) { finish({ ok: true, duration: d, poster: b }); }, 'image/jpeg', 0.82);
+                    } catch (e) { finish({ ok: true, duration: d, poster: null }); }
+                };
+                v.currentTime = Math.min(1, (d || 4) / 4);
+            };
+            v.src = url;
+        });
+    }
+
+    // fetch() can't report upload progress, so uploads use XHR.
+    function sendForm(url, fd, onProgress) {
+        return new Promise(function (resolve) {
+            var x = new XMLHttpRequest();
+            x.open('POST', url);
+            x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+            x.onload = function () {
+                var d = null;
+                try { d = JSON.parse(x.responseText); } catch (e) { d = null; }
+                if (x.status === 413) d = { success: false, error: 'That file is too big for the server.' };
+                resolve(d || { success: false, error: 'Upload failed (' + x.status + ').' });
+            };
+            x.onerror = function () { resolve({ success: false, error: 'Upload failed. Check your connection.' }); };
+            x.send(fd);
+        });
+    }
+
+    // mode: 'add' (new), 'edit' (caption, place, date) or 'replace' (a new recording for the same spot)
+    function showMediaForm(mode, m) {
+        var article = document.querySelector('#ng-content .ng-page-inner');
+        if (!article || !state.currentId) return;
+        var old = article.querySelector('.ng-media-form');
+        if (old) old.remove();
+        var cur = m || {};
+        var today = localDay();
+        var heads = Array.prototype.slice.call(article.querySelectorAll('h3'))
+            .map(function (h) { return h.textContent.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+        var curKey = normHead(cur.anchor);
+        var opts = '<option value="">At the top of the page</option>' + heads.map(function (h) {
+            return '<option value="' + esc(h) + '"' + (normHead(h) === curKey ? ' selected' : '') + '>Under "' + esc(h) + '"</option>';
+        }).join('');
+        var fileRow = mode === 'edit' ? '' : '<label class="ng-mf-drop ng-mf-wide"><i class="fas fa-photo-film"></i><span>'
+            + '<b class="ng-mf-fname">Choose a file</b><small>Pictures: PNG, JPG, WebP or GIF, up to 10 MB. Videos: MP4 or WebM, up to 60 MB.</small></span>'
+            + '<input type="file" class="ng-mf-file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm"></label>';
+        var fields = mode === 'replace' ? '' :
+            '<label class="ng-mf-field ng-mf-wide">Caption<input type="text" class="ng-mf-caption" maxlength="160" '
+            + 'placeholder="What it shows, for example: Resolving a wellness check" value="' + esc(cur.caption || '') + '"></label>'
+            + '<label class="ng-mf-field">Where it goes<select class="ng-mf-anchor">' + opts + '</select></label>';
+        var dateField = '<label class="ng-mf-field">Recorded on<input type="date" class="ng-mf-date" value="'
+            + esc(mode === 'edit' ? (cur.recorded_on || today) : today) + '" max="' + today + '"></label>';
+        var title = mode === 'add' ? 'Add a picture or video' : mode === 'edit' ? 'Edit "' + esc(cur.caption) + '"' : 'Replace the file for "' + esc(cur.caption) + '"';
+        var form = document.createElement('div');
+        form.className = 'ng-inline-form ng-media-form';
+        form.innerHTML = '<div class="ng-mf-title">' + title + '</div>'
+            + '<div class="ng-mf-grid">' + fileRow + fields + dateField + '</div>'
+            + (mode === 'edit' ? '' : '<p class="ng-mf-rules">Record with the Demo Kiosk and test names only: no real students, and never the kiosk staff passcode. '
+                + 'One task per video, 10 to 40 seconds. Keep the written steps on the page too: search can\'t read a video.</p>')
+            + '<div class="ng-mf-bar" hidden><span></span></div><div class="ng-mf-err" hidden></div>'
+            + '<div class="ng-form-actions"><span class="ng-mf-status"></span><button type="button" class="ng-form-cancel">Cancel</button>'
+            + '<button type="button" class="ng-form-save">' + (mode === 'edit' ? 'Save' : 'Upload') + '</button></div>';
+        var fig = m ? article.querySelector('.ng-fig[data-media-id="' + esc(m.id) + '"]') : null;
+        var anchorEl = fig || article.querySelector('.ng-page-toolbar') || article.firstElementChild;
+        anchorEl.insertAdjacentElement('afterend', form);
+        var fileIn = form.querySelector('.ng-mf-file');
+        if (fileIn) fileIn.addEventListener('change', function () {
+            var f = fileIn.files[0];
+            form.querySelector('.ng-mf-fname').textContent = f ? f.name + ' (' + fmtSize(f.size) + ')' : 'Choose a file';
+        });
+        form.querySelector('.ng-form-cancel').addEventListener('click', function () { form.remove(); });
+        form.querySelector('.ng-form-save').addEventListener('click', function () { submitMediaForm(form, mode, m); });
+        form.scrollIntoView({ block: 'nearest' });
+    }
+
+    async function submitMediaForm(form, mode, m) {
+        var err = form.querySelector('.ng-mf-err'), bar = form.querySelector('.ng-mf-bar'),
+            status = form.querySelector('.ng-mf-status'), save = form.querySelector('.ng-form-save');
+        function fail(msg) { err.textContent = msg; err.hidden = false; bar.hidden = true; status.textContent = ''; save.disabled = false; }
+        err.hidden = true;
+        var capEl = form.querySelector('.ng-mf-caption'), caption = capEl ? capEl.value.trim() : '';
+        var anchorEl = form.querySelector('.ng-mf-anchor'), anchor = anchorEl ? anchorEl.value : '';
+        var day = form.querySelector('.ng-mf-date').value;
+        if (mode !== 'replace' && !caption) { fail('Add a caption that says what it shows.'); return; }
+        save.disabled = true;
+        if (mode === 'edit') {
+            try {
+                var res = await fetch('/api/nova-guide/media/' + encodeURIComponent(m.id), {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ caption: caption, anchor: anchor, recorded_on: day }),
+                });
+                var d = await res.json();
+                if (!d.success) { fail(d.error || 'Could not save.'); return; }
+            } catch (e) { fail('Could not save. Check your connection.'); return; }
+            state.focusMedia = m.id;
+            openPage(state.currentId);
+            return;
+        }
+        var fileIn = form.querySelector('.ng-mf-file'), file = fileIn && fileIn.files[0];
+        if (!file) { fail('Choose a file to upload.'); return; }
+        var isVideo = /^video\//.test(file.type) || /\.(mp4|webm)$/i.test(file.name);
+        var mb = isVideo ? 60 : 10;
+        if (file.size > mb * 1048576) { fail('That ' + (isVideo ? 'video' : 'picture') + ' is too big. The limit is ' + mb + ' MB.'); return; }
+        var fd = new FormData();
+        fd.append('file', file);
+        if (mode === 'add') { fd.append('caption', caption); fd.append('anchor', anchor); }
+        fd.append('recorded_on', day);
+        if (isVideo) {
+            status.textContent = 'Checking the video…';
+            var probe = await probeVideo(file);
+            if (!probe.ok) { fail('This browser can\'t play that video, so staff couldn\'t either. Save it as MP4 (H.264) and try again.'); return; }
+            if (probe.duration) fd.append('duration', String(probe.duration));
+            if (probe.poster) fd.append('poster', probe.poster, 'poster.jpg');
+        }
+        bar.hidden = false;
+        status.textContent = 'Uploading…';
+        var url = mode === 'add' ? apiPath(state.currentId) + '/media' : '/api/nova-guide/media/' + encodeURIComponent(m.id) + '/file';
+        var r = await sendForm(url, fd, function (p) {
+            bar.firstChild.style.width = Math.round(p * 100) + '%';
+            status.textContent = 'Uploading… ' + Math.round(p * 100) + '%';
+        });
+        if (!r || !r.success) { fail((r && r.error) || 'Upload failed.'); return; }
+        state.focusMedia = r.media && r.media.id;
+        openPage(state.currentId);
+    }
+
+    async function mediaAction(act, m) {
+        if (!m) return;
+        if (act === 'edit' || act === 'replace') { showMediaForm(act, m); return; }
+        if (act !== 'remove' || !confirm('Remove "' + m.caption + '" from this page? The file is deleted.')) return;
+        try {
+            var res = await fetch('/api/nova-guide/media/' + encodeURIComponent(m.id), { method: 'DELETE' });
+            var d = await res.json();
+            if (!d.success) { alert(d.error || 'Could not remove it.'); return; }
+        } catch (e) { alert('Could not remove it. Check your connection.'); return; }
+        openPage(state.currentId);
+    }
+
+    // ---------- Links to pages this account can't open ----------
+    // Built-in pages link across folders. Where the reader can't open the target (a student
+    // worker and an admin page, say), the link becomes plain text and drops out of "Related pages".
+    function pageVisible(id) {
+        if (!state.tree || !id) return true;
+        var hasFolder = id.indexOf('/') >= 0;
+        return flatPages().some(function (x) { return hasFolder ? x.page.id === id : x.page.id.split('/').pop() === id; });
+    }
+    function pruneLinks(root) {
+        if (!root || !state.tree) return;
+        root.querySelectorAll('a[data-ng-link]').forEach(function (a) {
+            if (a.closest('.ng-rte') || pageVisible(a.getAttribute('data-ng-link'))) return;
+            var li = a.closest('.ng-related li');
+            if (li) { li.remove(); return; }
+            dropHiddenLink(a);
+        });
+        root.querySelectorAll('.ng-related').forEach(function (r) { if (!r.querySelector('li')) r.remove(); });
+    }
+    // "See X." goes, a page name left at the end of a point goes, a table row that only
+    // pointed at hidden pages goes; anywhere else the words stay as plain text.
+    function dropHiddenLink(a) {
+        var cell = a.closest('td');
+        if (cell) {
+            var rest = cell.textContent;
+            cell.querySelectorAll('a[data-ng-link]').forEach(function (x) {
+                if (!pageVisible(x.getAttribute('data-ng-link'))) rest = rest.replace(x.textContent, '');
+            });
+            if (/^[\s,]*(and)?[\s,]*$/.test(rest) && cell.closest('tr')) { cell.closest('tr').remove(); return; }
+        }
+        var prev = a.previousSibling, next = a.nextSibling;
+        var pt = prev && prev.nodeType === 3 ? prev.nodeValue : null;
+        var nt = next && next.nodeType === 3 ? next.nodeValue : null;
+        var see = /[;,]?\s*(see|setup steps:)\s*$/i;
+        if (pt !== null && nt !== null && /^\s*\./.test(nt) && see.test(pt)) {
+            var before = pt.replace(see, '');
+            prev.nodeValue = before;
+            if (/[.!?:]\s*$/.test(before) || !before.trim()) next.nodeValue = nt.replace(/^\s*\./, '');
+            a.remove();
+            return;
+        }
+        var last = !next || (nt !== null && !nt.trim() && !next.nextSibling);
+        if (last && pt !== null && /[.!?)]\s*$/.test(pt) && /^(LI|P|DD)$/.test(a.parentElement.tagName)) {
+            prev.nodeValue = pt.replace(/\s+$/, '');
+            a.remove();
+            return;
+        }
+        var span = document.createElement('span');
+        while (a.firstChild) span.appendChild(a.firstChild);
+        a.replaceWith(span);
+    }
+
+    // ---------- "Show me" ----------
+    // A button on a guide page points at the real thing in Nova. paths: the Nova pages it's on
+    // (null = every page); go: the page to open when it isn't on screen; sel: what to point at.
+    var SHOW_ME = {
+        'clock': { paths: null, go: '/arena/my-shift', sel: '#webclock-btn',
+            say: 'This is the clock. Press it to clock in or out.' },
+        'checkin': { paths: ['/arena', '/arena/', '/arena/live'], go: '/arena/live', sel: 'button[onclick="openCheckin()"]',
+            say: 'Press Check In to check a visitor in yourself.' },
+        'attention': { paths: ['/arena/sessions'], go: '/arena/sessions', sel: '#pcm-filters button[onclick="pcSetFilter(\'attention\')"]',
+            say: 'Needs attention lists the stations to look at: unlocked, out of service, in Admin Mode, or with a wellness check due.' },
+        'wellness': { paths: ['/arena/wellness'], go: '/arena/wellness', sel: '.wc-col-active',
+            say: 'Checks that are due now show up here, most urgent first. Resolve each one on its card.' },
+    };
+    var SHOW_KEY = 'novaGuideShowMe';
+    var spot = null;
+
+    function onShowPage(spec, w) {
+        try { return !spec.paths || spec.paths.indexOf(w.location.pathname) >= 0; } catch (e) { return false; }
+    }
+    function setShowPending(key) {
+        try { localStorage.setItem(SHOW_KEY, JSON.stringify({ key: key, at: Date.now() })); } catch (e) { /* ignore */ }
+    }
+
+    // From a guide page: in the drawer, point in this window; in the guide's own window,
+    // point in the main Nova window (opening the right page there first if needed).
+    function requestShowMe(key) {
+        var spec = SHOW_ME[key];
+        if (!spec) return;
+        var target = window;
+        if (STANDALONE) {
+            target = null;
+            try { if (window.opener && !window.opener.closed && window.opener.location.host === location.host) target = window.opener; } catch (e) { target = null; }
+        } else {
+            close();
+        }
+        if (target && onShowPage(spec, target) && target.novaGuide && target.novaGuide.showMe) {
+            target.novaGuide.showMe(key, true);
+            try { target.focus(); } catch (e) { /* ignore */ }
+            return;
+        }
+        setShowPending(key);
+        if (target) {
+            target.location.href = spec.go;
+            try { target.focus(); } catch (e) { /* ignore */ }
+        } else {
+            window.open(spec.go, 'novaMainWindow');
+        }
+    }
+
+    function visibleMatch(sel) {
+        var list = document.querySelectorAll(sel);
+        for (var i = 0; i < list.length; i++) {
+            var r = list[i].getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) return list[i];
+        }
+        return null;
+    }
+
+    // Runs in the Nova page: wait for the thing to appear (lists load a moment after the page).
+    function showMe(key, allowNavigate) {
+        var spec = SHOW_ME[key];
+        if (!spec) return;
+        injectStyles();
+        var started = Date.now(), wait = allowNavigate ? 1500 : 8000;
+        (function look() {
+            var el = visibleMatch(spec.sel);
+            if (el) { spotlight(el, spec.say); return; }
+            if (Date.now() - started < wait) { setTimeout(look, 200); return; }
+            if (allowNavigate && spec.go && location.pathname !== spec.go) { setShowPending(key); location.href = spec.go; return; }
+            toast('Couldn\'t find that on this page. Your account may not have it, or the page has changed. If it keeps happening, tell Jay (Mage).');
+        })();
+    }
+
+    function spotlight(el, say) {
+        clearSpot();
+        el.scrollIntoView({ block: 'center', inline: 'nearest' });
+        var ring = document.createElement('div');
+        ring.id = 'ng-spot';
+        var tip = document.createElement('div');
+        tip.id = 'ng-spot-tip';
+        tip.setAttribute('role', 'status');
+        tip.innerHTML = '<span>' + esc(say) + '</span><button type="button">Got it</button>';
+        document.body.appendChild(ring);
+        document.body.appendChild(tip);
+        spot = { el: el, ring: ring, tip: tip, until: Date.now() + 15000 };
+        function place() {
+            var r = el.getBoundingClientRect(), p = 6;
+            ring.style.left = (r.left - p) + 'px';
+            ring.style.top = (r.top - p) + 'px';
+            ring.style.width = (r.width + p * 2) + 'px';
+            ring.style.height = (r.height + p * 2) + 'px';
+            var tw = tip.offsetWidth, th = tip.offsetHeight;
+            var below = r.bottom + p + 10;
+            tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 8) + 'px';
+            tip.style.top = (below + th < window.innerHeight - 8 ? below : Math.max(8, r.top - p - 10 - th)) + 'px';
+        }
+        (function loop() {
+            if (!spot || spot.ring !== ring) return;
+            if (!document.body.contains(el) || Date.now() > spot.until) { clearSpot(); return; }
+            place();
+            requestAnimationFrame(loop);
+        })();
+        tip.querySelector('button').addEventListener('click', clearSpot);
+        setTimeout(function () {
+            document.addEventListener('mousedown', clearSpot, true);
+            document.addEventListener('keydown', onSpotKey, true);
+        }, 0);
+    }
+    function onSpotKey(e) { if (e.key === 'Escape') { clearSpot(); e.stopPropagation(); } }
+    function clearSpot(e) {
+        if (e && e.type === 'mousedown' && spot && spot.tip.contains(e.target)) return;   // its own button
+        if (spot) { spot.ring.remove(); spot.tip.remove(); spot = null; }
+        document.removeEventListener('mousedown', clearSpot, true);
+        document.removeEventListener('keydown', onSpotKey, true);
+    }
+    function toast(msg) {
+        var t = document.createElement('div');
+        t.className = 'ng-toast';
+        t.setAttribute('role', 'status');
+        t.textContent = msg;
+        document.body.appendChild(t);
+        setTimeout(function () { t.remove(); }, 6000);
     }
 
     function noteHtml(n) {
@@ -1242,7 +1748,8 @@
         hideResults();
     }
 
-    window.novaGuide = { open: open, close: close, openPage: openPage, popOut: popOut, home: function () { open(); renderHome(); } };
+    window.novaGuide = { open: open, close: close, openPage: openPage, popOut: popOut, showMe: showMe,
+        home: function () { open(); renderHome(); } };
 
     // The /guide page: open straight away, on the page named in the address (or the home page).
     if (STANDALONE) {
@@ -1252,5 +1759,18 @@
         buildDom();
         if (startId) openPage(startId);
         open();
+    }
+    // A "Show me" from the guide's own window opened this page: point at the thing once it's here.
+    if (!STANDALONE) {
+        var pend = null;
+        try { pend = JSON.parse(localStorage.getItem(SHOW_KEY) || 'null'); } catch (e) { pend = null; }
+        if (pend && pend.key && SHOW_ME[pend.key]) {
+            var fresh = Date.now() - (pend.at || 0) < 30000;
+            if (!fresh || onShowPage(SHOW_ME[pend.key], window)) { try { localStorage.removeItem(SHOW_KEY); } catch (e) { /* ignore */ } }
+            if (fresh && onShowPage(SHOW_ME[pend.key], window)) {
+                var go = function () { showMe(pend.key, false); };
+                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else setTimeout(go, 150);
+            }
+        }
     }
 })();

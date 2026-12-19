@@ -1,4 +1,4 @@
-from ._h import steps, lead, tip, warn, fix, link, legend, good, bad, table, related, page
+from ._h import steps, lead, tip, warn, fix, link, legend, good, bad, table, related, showme, page
 
 _DOT = "<span class='ng-dot' style='background:{}'></span>"
 
@@ -74,7 +74,7 @@ PAGES = [
       if the data is out of date (usually GGLeap being slow).</li>
 </ul>
 {tip("<b>Needs attention</b> lists stations left unlocked, disabled, in Admin Mode, being played without a kiosk check-in, or with a "
-     "wellness check due. Check it at the start of your shift and before you leave.", "fa-triangle-exclamation")}
+     "wellness check due. Check it at the start of your shift and before you leave. " + showme("attention"), "fa-triangle-exclamation")}
 
 <h3>Station colors</h3>
 {legend((_DOT.format("#34d399"), "Playing"),
@@ -194,8 +194,8 @@ Wellness Checks page. See {link("arena-staff/wellness-checks", "Wellness Checks"
 
 <h3>The Wellness Checks page</h3>
 <ul>
-  <li><b>Needs action:</b> checks due now, most urgent first.</li>
-  <li><b>Coming up:</b> who will be due in the next 15 minutes, so you can plan your walk around.</li>
+  <li><b>Needs action:</b> checks due now, most urgent first. {showme("wellness")}</li>
+  <li><b>Coming up:</b> who will be due in the next 30 minutes, so you can plan your walk around. (Admins can change how far ahead it looks.)</li>
   <li><b>History:</b> today's resolved checks. Every check is also saved permanently on the student's profile.</li>
   <li>The page updates itself every few seconds. Text you're typing is kept. The <b>Live</b> pill turns amber if updates pause and
       red if you've been signed out (click it to reload).</li>
@@ -382,7 +382,7 @@ in Team Manager: a player removed from a roster loses access the next time roles
     page("manual-checkin", "Manual Check-In (When a Kiosk Is Down)", "fa-user-plus", f"""
 <h2>Manual Check-In</h2>
 {lead("If a kiosk is offline, locked or unusable, or a visitor is stuck on the name check, check them in yourself so nobody waits.")}
-{steps("Go to <b>Arena Staff → Live Feed</b> and press <b>Check In</b>.",
+{steps("Go to <b>Arena Staff → Live Feed</b> and press <b>Check In</b>. " + showme("checkin"),
        "Enter their <b>full name</b> (required). Email is optional but strongly recommended: it's how repeat visits and Varsity/JV status are matched.",
        "Pick the kiosk or room they're at and, if you like, a reason (practice, meeting, tour, tournament…).",
        "Press <b>Check In</b>. They appear on the Live Feed straight away with <b>Checked in by [your name]</b>.")}

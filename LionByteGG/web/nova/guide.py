@@ -2,12 +2,16 @@
 
 Part of Nova (see app.py). Moved here verbatim from the old single app.py."""
 
-from flask import jsonify, render_template, request, session
+from flask import jsonify, redirect, render_template, request, send_file, session, url_for
+from datetime import datetime
+from urllib.parse import quote
 import html as html_lib
 import os
 import re
+import time
+import uuid
 
-from .core import api_auth_required, app, DATA_DIR, has_perm, login_required, _is_full_access_user
+from .core import api_auth_required, app, DATA_DIR, has_perm, _is_full_access_user
 
 
 # ============ NOVA GUIDE (in-app manual / help drawer) ============
@@ -48,9 +52,18 @@ def _nova_guide_section_visible(section):
         return True
     return any(has_perm(p) for p in perms)
 
+# Who sees which folder (full-access accounts always see everything):
+#   Getting Started ............. everyone signed in
+#   Student Workers & Arena Staff anyone with an Arena Staff page
+#   Troubleshooting ............. the arena team and admins
+#   Admins, Setup ............... admins, Directors and Supervisors (page.settings / settings.manage).
+#                                 Not arena.manage: student workers hold it to control PCs.
+#   What Each Bot Does .......... the Discord-side teams and admins (not student workers)
 ARENA_STAFF_PERMS = ["page.arena_live", "page.arena_sessions", "page.arena_logs",
                       "page.arena_students", "page.arena_reports", "page.arena_controls"]
-ADMIN_GUIDE_PERMS = ["page.settings", "settings.manage", "arena.manage"]
+ADMIN_GUIDE_PERMS = ["page.settings", "settings.manage"]
+TROUBLESHOOTING_PERMS = ARENA_STAFF_PERMS + ADMIN_GUIDE_PERMS
+BOT_GUIDE_PERMS = ["section.lionbyte", "section.boilercraft", "section.lionbeats", "section.lionshift"] + ADMIN_GUIDE_PERMS
 
 def _nova_guide_is_admin():
     """Only these accounts may add/edit/delete Guide folders & pages."""
@@ -108,7 +121,7 @@ def _nova_guide_all_sections():
 
 # Built-in guide pages live in web/guide_content/ (one file per section).
 import guide_content
-NOVA_GUIDE_SECTIONS = guide_content.sections(ARENA_STAFF_PERMS, ADMIN_GUIDE_PERMS)
+NOVA_GUIDE_SECTIONS = guide_content.sections(ARENA_STAFF_PERMS, ADMIN_GUIDE_PERMS, TROUBLESHOOTING_PERMS, BOT_GUIDE_PERMS)
 
 def _nova_guide_find_page(page_id):
     """Returns (section, page) or (None, None). Enforces section visibility."""
@@ -121,11 +134,16 @@ def _nova_guide_find_page(page_id):
     return None, None
 
 @app.route('/guide')
-@login_required
 def nova_guide_window():
     """The guide on its own page, opened by its "New window" button so a worker can keep
     it beside Nova. /guide?page=<section/page> opens on that page. Same permission
     filtering as the drawer: everything still goes through the /api/nova-guide routes."""
+    if not (session.get('dashboard_user') or (session.get('authenticated') and session.get('legacy_login'))):
+        # Signed out (a saved link, or the session ran out): sign in, then come straight back
+        # here. login() only accepts a /guide address from this, for 10 minutes.
+        page = (request.args.get('page') or '').strip()[:200]
+        session['after_login'] = {"to": '/guide' + ('?page=' + quote(page, safe='/') if page else ''), "at": time.time()}
+        return redirect(url_for('login'))
     return render_template('nova_guide_window.html')
 
 @app.route('/api/nova-guide/tree')
@@ -156,11 +174,15 @@ def api_nova_guide_page(page_id):
         return jsonify({"success": False, "error": "Not found or no access"}), 404
     full_id = f'{section["id"]}/{page["id"]}'
     notes = nova_guide_db.notes_for_page(full_id)
+    is_admin = _nova_guide_is_admin()
     return jsonify({
         "success": True,
         "id": full_id, "title": page["title"], "icon": page["icon"], "content": page["content"],
         "section_title": section["title"], "notes": notes, "dynamic": bool(page.get("dynamic")),
-        "overridden": bool(page.get("overridden")), "is_admin": _nova_guide_is_admin(),
+        "overridden": bool(page.get("overridden")), "is_admin": is_admin,
+        "media": [_ng_media_public(m) for m in nova_guide_db.media_for_page(full_id)],
+        # e.g. Troubleshooting tells workers which fixes are for admins
+        "section_note": "" if is_admin else (section.get("note") or ""),
     })
 
 @app.route('/api/nova-guide/search')
@@ -176,7 +198,8 @@ def api_nova_guide_search():
         if not _nova_guide_section_visible(section):
             continue
         for page in section["pages"]:
-            text = html_lib.unescape(re.sub(r'\s+', ' ', re.sub('<[^<]+?>', ' ', page["content"]))).strip()
+            body = re.sub(r'(?is)<button\b.*?</button>', ' ', page["content"])   # "Show me" buttons
+            text = html_lib.unescape(re.sub(r'\s+', ' ', re.sub('<[^<]+?>', ' ', body))).strip()
             title = page["title"].lower()
             low = text.lower()
             if not all(w in title or w in low for w in words):
@@ -269,6 +292,8 @@ def api_nova_guide_delete_folder(folder_id):
     if not nova_guide_db.get_folder(folder_id):
         return jsonify({"success": False, "error": "Only admin-added folders can be deleted"}), 404
     nova_guide_db.delete_folder(folder_id)
+    for m in nova_guide_db.delete_media_for_pages(folder_id=folder_id):
+        _ng_remove_files(m.get("file"), m.get("poster"))
     return jsonify({"success": True})
 
 @app.route('/api/nova-guide/folders/<folder_id>/pages', methods=['POST'])
@@ -334,8 +359,227 @@ def api_nova_guide_delete_page(folder_id, page_id):
         return jsonify({"success": False, "error": "Admins only"}), 403
     if nova_guide_db.get_page(folder_id, page_id):
         nova_guide_db.delete_page(folder_id, page_id)
+        for m in nova_guide_db.delete_media_for_pages([f'{folder_id}/{page_id}']):
+            _ng_remove_files(m.get("file"), m.get("poster"))
         return jsonify({"success": True})
     full_id = f'{folder_id}/{page_id}'
     if nova_guide_db.clear_override(full_id):
         return jsonify({"success": True, "reverted": True})
     return jsonify({"success": False, "error": "Nothing to delete — this built-in manual has no edits to remove"}), 404
+
+
+# ---- Pictures & videos on guide pages ----
+# Admins (the same accounts that can edit pages) upload them from a page's toolbar. Files
+# live in data/guide_media under random names, never in git, and are only served to
+# accounts that can open the page they belong to. A file's type is decided from its
+# first bytes, never from its name or what the browser says.
+
+_NG_MB = 1024 * 1024
+_NG_MEDIA_LIMITS = {"image": 10 * _NG_MB, "video": 60 * _NG_MB}
+_NG_POSTER_LIMIT = 2 * _NG_MB
+_NG_MEDIA_PER_PAGE = 12
+_NG_MIME = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp",
+            "mp4": "video/mp4", "webm": "video/webm"}
+_NG_MEDIA_NAME = re.compile(r'^[0-9a-f]{32}\.(png|jpg|gif|webp|mp4|webm)$')
+# These start like an MP4 ("ftyp") but are photos or audio: HEIC/AVIF (phone pictures), M4A.
+_NG_NOT_VIDEO_BRANDS = {b'heic', b'heix', b'hevc', b'hevx', b'heim', b'heis', b'hevm', b'hevs', b'mif1', b'msf1',
+                        b'avif', b'avis', b'M4A ', b'M4B ', b'M4P ', b'crx ', b'qt  '}
+
+
+def _ng_sniff(head):
+    """(kind, extension) from a file's first bytes, or (None, None)."""
+    if head.startswith(b'\x89PNG\r\n\x1a\n'):
+        return "image", "png"
+    if head[:3] == b'\xff\xd8\xff':
+        return "image", "jpg"
+    if head[:6] in (b'GIF87a', b'GIF89a'):
+        return "image", "gif"
+    if head[:4] == b'RIFF' and head[8:12] == b'WEBP':
+        return "image", "webp"
+    if head[4:8] == b'ftyp' and head[8:12] not in _NG_NOT_VIDEO_BRANDS:
+        return "video", "mp4"
+    if head[:4] == b'\x1a\x45\xdf\xa3':
+        return "video", "webm"
+    return None, None
+
+
+def _ng_store_upload(fs, kinds, limits):
+    """Saves an upload under a random name after checking what it is and its size.
+    Returns (info, None) or (None, a message for the person uploading)."""
+    head = fs.stream.read(16)
+    kind, ext = _ng_sniff(head)
+    if kind not in kinds:
+        if head[4:8] == b'ftyp' and head[8:12] == b'qt  ':
+            return None, "That's a QuickTime (.mov) video. Save or export it as MP4 and try again."
+        if head[4:8] == b'ftyp' and head[8:12] in _NG_NOT_VIDEO_BRANDS:
+            return None, "That's a HEIC or AVIF photo (or an audio file). Save pictures as PNG or JPG and try again."
+        return None, ("Use a PNG, JPG, WebP or GIF picture" + (", or an MP4 or WebM video." if "video" in kinds else "."))
+    limit = limits[kind]
+    os.makedirs(nova_guide_db.MEDIA_DIR, exist_ok=True)
+    name = f"{uuid.uuid4().hex}.{ext}"
+    path = os.path.join(nova_guide_db.MEDIA_DIR, name)
+    tmp = path + ".part"
+    size, too_big = len(head), False
+    with open(tmp, "wb") as out:
+        out.write(head)
+        while True:
+            chunk = fs.stream.read(_NG_MB)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > limit:
+                too_big = True
+                break
+            out.write(chunk)
+    if too_big:
+        os.remove(tmp)
+        return None, f"That {'video' if kind == 'video' else 'picture'} is too big. The limit is {limit // _NG_MB} MB."
+    os.replace(tmp, path)
+    return {"kind": kind, "file": name, "mime": _NG_MIME[ext], "size": size}, None
+
+
+def _ng_store_poster(info):
+    """The still frame the browser made for a video, if it sent one."""
+    pf = request.files.get("poster")
+    if info["kind"] != "video" or not pf:
+        return None
+    p, _ = _ng_store_upload(pf, ("image",), {"image": _NG_POSTER_LIMIT})
+    return p["file"] if p else None
+
+
+def _ng_remove_files(*names):
+    for n in names:
+        if n and _NG_MEDIA_NAME.match(n):
+            try:
+                os.remove(os.path.join(nova_guide_db.MEDIA_DIR, n))
+            except OSError:
+                pass
+
+
+def _ng_day(value):
+    v = (value or "").strip()[:10]
+    return v if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) else datetime.now().strftime('%Y-%m-%d')
+
+
+def _ng_duration(value):
+    try:
+        d = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(d, 1) if 0 < d < 3600 else None
+
+
+def _ng_media_public(m):
+    base = f"/api/nova-guide/media/{m['id']}"
+    v = "?v=" + (m.get("file") or "")[:8]          # a replaced file gets a new address
+    return {"id": m["id"], "kind": m["kind"], "caption": m["caption"], "anchor": m.get("anchor") or "",
+            "recorded_on": m.get("recorded_on") or "", "duration": m.get("duration"),
+            "url": base + "/view" + v, "poster_url": (base + "/poster" + v) if m.get("poster") else ""}
+
+
+def _ng_media_visible(m):
+    section, page = _nova_guide_find_page(m["page_id"])
+    return bool(page) and f'{section["id"]}/{page["id"]}' == m["page_id"]
+
+
+@app.route('/api/nova-guide/page/<path:page_id>/media', methods=['POST'])
+@api_auth_required
+def api_nova_guide_add_media(page_id):
+    if not _nova_guide_is_admin():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    # Videos are bigger than Nova's usual 16 MB upload limit; this route only.
+    request.max_content_length = _NG_MEDIA_LIMITS["video"] + _NG_POSTER_LIMIT + _NG_MB
+    section, page = _nova_guide_find_page(page_id.split('/')[-1])
+    if not page:
+        return jsonify({"success": False, "error": "Not found or no access"}), 404
+    full_id = f'{section["id"]}/{page["id"]}'
+    if len(nova_guide_db.media_for_page(full_id)) >= _NG_MEDIA_PER_PAGE:
+        return jsonify({"success": False, "error": f"This page already has {_NG_MEDIA_PER_PAGE} pictures and videos. Remove one first."}), 400
+    caption = (request.form.get("caption") or "").strip()[:160]
+    if not caption:
+        return jsonify({"success": False, "error": "Add a caption that says what it shows."}), 400
+    f = request.files.get("file")
+    if not f:
+        return jsonify({"success": False, "error": "Choose a file to upload."}), 400
+    info, err = _ng_store_upload(f, ("image", "video"), _NG_MEDIA_LIMITS)
+    if err:
+        return jsonify({"success": False, "error": err}), 400
+    poster = _ng_store_poster(info)
+    author, _ = _nova_guide_user()
+    m = nova_guide_db.add_media(full_id, (request.form.get("anchor") or "").strip()[:200], info["kind"], info["file"],
+                                poster, info["mime"], info["size"],
+                                _ng_duration(request.form.get("duration")) if info["kind"] == "video" else None,
+                                caption, _ng_day(request.form.get("recorded_on")), author)
+    return jsonify({"success": True, "media": _ng_media_public(m)})
+
+
+@app.route('/api/nova-guide/media/<media_id>/<which>')
+@api_auth_required
+def api_nova_guide_media_file(media_id, which):
+    m = nova_guide_db.get_media(media_id) if which in ("view", "poster") else None
+    if not m or not _ng_media_visible(m):
+        return jsonify({"success": False, "error": "Not found or no access"}), 404
+    name = m["file"] if which == "view" else m.get("poster")
+    path = os.path.join(nova_guide_db.MEDIA_DIR, name) if name and _NG_MEDIA_NAME.match(name) else None
+    if not path or not os.path.isfile(path):
+        return jsonify({"success": False, "error": "File missing"}), 404
+    # conditional=True answers Range requests, so videos can be scrubbed.
+    resp = send_file(path, mimetype=_NG_MIME[name.rsplit(".", 1)[1]], conditional=True, max_age=3600)
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
+@app.route('/api/nova-guide/media/<media_id>', methods=['POST'])
+@api_auth_required
+def api_nova_guide_edit_media(media_id):
+    if not _nova_guide_is_admin():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    body = request.json or {}
+    caption = (body.get("caption") or "").strip()[:160]
+    if not caption:
+        return jsonify({"success": False, "error": "Add a caption that says what it shows."}), 400
+    m = nova_guide_db.update_media(media_id, caption, (body.get("anchor") or "").strip()[:200], _ng_day(body.get("recorded_on")))
+    if not m:
+        return jsonify({"success": False, "error": "Not found"}), 404
+    return jsonify({"success": True, "media": _ng_media_public(m)})
+
+
+@app.route('/api/nova-guide/media/<media_id>/file', methods=['POST'])
+@api_auth_required
+def api_nova_guide_replace_media(media_id):
+    """A new recording for the same spot, e.g. after a screen changed."""
+    if not _nova_guide_is_admin():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    request.max_content_length = _NG_MEDIA_LIMITS["video"] + _NG_POSTER_LIMIT + _NG_MB
+    if not nova_guide_db.get_media(media_id):
+        return jsonify({"success": False, "error": "Not found"}), 404
+    f = request.files.get("file")
+    if not f:
+        return jsonify({"success": False, "error": "Choose a file to upload."}), 400
+    info, err = _ng_store_upload(f, ("image", "video"), _NG_MEDIA_LIMITS)
+    if err:
+        return jsonify({"success": False, "error": err}), 400
+    poster = _ng_store_poster(info)
+    author, _ = _nova_guide_user()
+    new, old = nova_guide_db.replace_media_file(
+        media_id, info["kind"], info["file"], poster, info["mime"], info["size"],
+        _ng_duration(request.form.get("duration")) if info["kind"] == "video" else None,
+        _ng_day(request.form.get("recorded_on")), author)
+    if not new:
+        _ng_remove_files(info["file"], poster)
+        return jsonify({"success": False, "error": "Not found"}), 404
+    _ng_remove_files(old.get("file"), old.get("poster"))
+    return jsonify({"success": True, "media": _ng_media_public(new)})
+
+
+@app.route('/api/nova-guide/media/<media_id>', methods=['DELETE'])
+@api_auth_required
+def api_nova_guide_delete_media(media_id):
+    if not _nova_guide_is_admin():
+        return jsonify({"success": False, "error": "Admins only"}), 403
+    m = nova_guide_db.delete_media(media_id)
+    if not m:
+        return jsonify({"success": False, "error": "Not found"}), 404
+    _ng_remove_files(m.get("file"), m.get("poster"))
+    return jsonify({"success": True})
+

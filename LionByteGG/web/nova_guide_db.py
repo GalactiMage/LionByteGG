@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 DB_PATH = os.path.join(DB_DIR, "nova_guide.db")
+# Pictures and video clips added to guide pages (files named <random hex>.<ext>; never in git).
+MEDIA_DIR = os.path.join(DB_DIR, "guide_media")
 
 
 @contextmanager
@@ -81,6 +83,26 @@ def init_guide_db():
                 updated_by TEXT,
                 updated_at TEXT
             );
+
+            -- Pictures and short videos shown on a page. They sit beside the page text, so
+            -- editing a page (or an update to a built-in page) never removes them.
+            CREATE TABLE IF NOT EXISTS guide_media (
+                id          TEXT PRIMARY KEY,
+                page_id     TEXT NOT NULL,             -- full id, "section/page"
+                anchor      TEXT NOT NULL DEFAULT '',  -- heading it sits under ('' = top of the page)
+                kind        TEXT NOT NULL,             -- 'image' | 'video'
+                file        TEXT NOT NULL,             -- file name in MEDIA_DIR
+                poster      TEXT,                      -- still frame for a video, in MEDIA_DIR
+                mime        TEXT NOT NULL,
+                size        INTEGER,
+                duration    REAL,                      -- seconds, videos only
+                caption     TEXT NOT NULL,
+                recorded_on TEXT,                      -- YYYY-MM-DD
+                sort        INTEGER NOT NULL DEFAULT 0,
+                uploaded_by TEXT,
+                uploaded_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_guide_media_page ON guide_media(page_id);
         """)
     _migrate_legacy_json()
 
@@ -292,3 +314,84 @@ def clear_override(full_page_id):
     with get_db() as conn:
         cur = conn.execute("DELETE FROM page_overrides WHERE page_id = ?", (full_page_id,))
         return cur.rowcount > 0
+
+
+# ---------------------------------------------------------------------------
+# Pictures & videos on pages. Rows only: the caller saves and deletes the files
+# in MEDIA_DIR, and checks who may see a page before serving one of its files.
+# ---------------------------------------------------------------------------
+
+def media_for_page(page_id):
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM guide_media WHERE page_id = ? ORDER BY sort ASC, uploaded_at ASC",
+                            (page_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_media(media_id):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM guide_media WHERE id = ?", (media_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def add_media(page_id, anchor, kind, file, poster, mime, size, duration, caption, recorded_on, author):
+    media_id = uuid.uuid4().hex[:16]
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        top = conn.execute("SELECT COALESCE(MAX(sort), 0) FROM guide_media WHERE page_id = ?", (page_id,)).fetchone()[0]
+        conn.execute(
+            "INSERT INTO guide_media (id, page_id, anchor, kind, file, poster, mime, size, duration, caption, recorded_on, "
+            "sort, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (media_id, page_id, anchor or "", kind, file, poster, mime, size, duration, caption, recorded_on,
+             (top or 0) + 1, author, now)
+        )
+    return get_media(media_id)
+
+
+def update_media(media_id, caption, anchor, recorded_on):
+    with get_db() as conn:
+        cur = conn.execute("UPDATE guide_media SET caption = ?, anchor = ?, recorded_on = ? WHERE id = ?",
+                           (caption, anchor or "", recorded_on, media_id))
+        if not cur.rowcount:
+            return None
+    return get_media(media_id)
+
+
+def replace_media_file(media_id, kind, file, poster, mime, size, duration, recorded_on, author):
+    """Swaps in a new file (a re-recorded clip). Returns (new_row, old_row) so the
+    caller can delete the old files, or (None, None) if the item is gone."""
+    old = get_media(media_id)
+    if not old:
+        return None, None
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE guide_media SET kind = ?, file = ?, poster = ?, mime = ?, size = ?, duration = ?, recorded_on = ?, "
+            "uploaded_by = ?, uploaded_at = ? WHERE id = ?",
+            (kind, file, poster, mime, size, duration, recorded_on, author, now, media_id)
+        )
+    return get_media(media_id), old
+
+
+def delete_media(media_id):
+    """Deletes the row and returns it (so the caller can delete its files), or None."""
+    row = get_media(media_id)
+    if not row:
+        return None
+    with get_db() as conn:
+        conn.execute("DELETE FROM guide_media WHERE id = ?", (media_id,))
+    return row
+
+
+def delete_media_for_pages(page_ids=(), folder_id=None):
+    """Removes the media rows of deleted pages (or a whole deleted folder) and returns them."""
+    with get_db() as conn:
+        rows = []
+        for pid in page_ids:
+            rows += [dict(r) for r in conn.execute("SELECT * FROM guide_media WHERE page_id = ?", (pid,)).fetchall()]
+            conn.execute("DELETE FROM guide_media WHERE page_id = ?", (pid,))
+        if folder_id:
+            like = folder_id.replace("%", "").replace("_", "\\_") + "/%"
+            rows += [dict(r) for r in conn.execute("SELECT * FROM guide_media WHERE page_id LIKE ? ESCAPE '\\'", (like,)).fetchall()]
+            conn.execute("DELETE FROM guide_media WHERE page_id LIKE ? ESCAPE '\\'", (like,))
+        return rows

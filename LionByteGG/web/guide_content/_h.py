@@ -61,5 +61,12 @@ def related(*links):
     return f'<div class="ng-related"><div class="ng-related-h">Related pages</div><ul>{items}</ul></div>'
 
 
+def showme(key, label="Show me"):
+    """A button that points at the real thing in Nova (the target list is SHOW_ME in
+    static/js/nova_guide.js). From the guide's own window it points in the main Nova window."""
+    return (f'<button type="button" class="ng-showme" data-ng-show="{key}">'
+            f'<i class="fas fa-location-crosshairs"></i> {label}</button>')
+
+
 def page(pid, title, icon, html):
     return {"id": pid, "title": title, "icon": icon, "content": html}

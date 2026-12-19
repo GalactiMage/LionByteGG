@@ -1,4 +1,4 @@
-from ._h import steps, lead, tip, warn, fix, link, legend, good, bad, table, related, page
+from ._h import steps, lead, tip, warn, fix, link, legend, good, bad, table, related, showme, page
 
 PAGES = [
     page("first-shift", "Your First Shift: Start Here", "fa-flag-checkered", f"""
@@ -178,7 +178,17 @@ PAGES = [
         ("<b>Not clocked in</b>", "Their shift has started and they haven't clocked in"),
         ("<b>Up for grabs</b>", "The shift was offered and nobody has picked it up"),
         ("<b>Done</b>", "The shift is over"))}
-<p>If you gave a shift away, it shows <b>You gave this shift away</b>. Pick up, offer or trade shifts with the LionShift buttons in Discord.</p>
+<p>If you gave a shift away, it shows <b>You gave this shift away</b>.</p>
+
+<h3>Can't make a shift? Offer, pick up or trade it in Discord</h3>
+<p>Shift swaps happen in Discord with the LionShift bot, not in Nova. Only shifts on a <b>published</b> schedule can be offered or traded.</p>
+{table(("Command", "What it does"),
+       ("<code>/offer_shift</code>", "Put one of your upcoming shifts on the shift board for someone else to pick up. "
+                                     "It stays yours until somebody takes it, so you still work it if nobody does."),
+       ("<code>/pickup_shift</code>", "Take a shift someone else offered. From then on it's your shift: you clock in for it on the day, and the person who offered it can't."),
+       ("<code>/trade_shift</code>", "Swap one of your shifts with a named worker. The other worker <b>and</b> the director both have to approve it."),
+       ("<b>Request Time Off</b> panel", "Click <b>Make Request</b> in the time-off channel. The director approves or declines it."))}
+{tip("Offered shifts show as <b>Up for grabs</b> in the team schedule above, so you can check whether someone has picked yours up.", "fa-right-left")}
 
 <h3>Common questions</h3>
 {fix("The Clock out button is locked", "You still have tasks left. Scroll to <b>My tasks</b>, finish them and check them off. The button unlocks as soon as the last one is done.", "fa-lock")}
@@ -196,7 +206,7 @@ PAGES = [
       "LionShift (Discord) worker profile. If the clock panel says your account isn't linked, ask an admin.", "fa-id-badge")}
 
 <h3>When you have a shift today</h3>
-<p>Click the clock button and Nova finds your shift. You'll see:</p>
+<p>Click the clock button and Nova finds your shift. {showme("clock", "Show me the clock")} You'll see:</p>
 <ul>
   <li><b>You have this shift today</b>, with your <b>role</b>, the <b>time</b> (for example 2:00 PM – 6:00 PM) and your <b>room</b>.</li>
   <li>A <b>timing badge</b>: <b>Starts in 25m</b>, <b>Started 4m ago</b>, or a red <b>Late by 12m</b> once you're past the late-alert time.</li>

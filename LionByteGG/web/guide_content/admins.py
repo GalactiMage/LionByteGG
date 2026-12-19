@@ -28,9 +28,9 @@ PAGES = [
   <li><b>Suspend</b> students and lift suspensions; clear a student's records.</li>
   <li>The <b>Demo Kiosk</b>. {link("admins/demo-kiosk", "The Demo Kiosk")}</li>
 </ul>
-{tip("This folder shows for any account with settings or arena-management permissions (<code>page.settings</code>, <code>settings.manage</code> or "
-     "<code>arena.manage</code>). The Student Workers group currently has <code>arena.manage</code>, so workers can read these pages too, "
-     "even though many of the actions here are admins-only.", "fa-eye")}
+{tip("This folder, and Setup &amp; Configuration, show for admins, Directors and Supervisors: any account with <code>page.settings</code> "
+     "or <code>settings.manage</code>. Student workers don't see them, even though they hold <code>arena.manage</code> to control PCs. "
+     "Who sees which folder: " + link("admins/permissions", "Permissions &amp; Roles") + ".", "fa-eye")}
 
 <h3>Admin accounts</h3>
 <p>An <b>admin</b> account (the Admin box in Users &amp; Groups, or the legacy security-code login) can do everything. Everyone else gets
@@ -506,6 +506,69 @@ they'll register again on their next scan.</p>
 {warn("It's a real kiosk connected to real data: check-ins on it are recorded like any other. Test with your own details, not a student's.", "fa-flask")}
 """),
 
+    page("guide-media", "Pictures, Videos & Show Me in the Guide", "fa-photo-film", f"""
+<h2>Pictures, Videos &amp; Show Me in the Guide</h2>
+{lead("A short clip or a screenshot helps a new worker more than a paragraph. Admins add them to any guide page from the page itself; "
+      "they never need a code change. <b>Show me</b> buttons are the other kind of help: they point at the real button in Nova.")}
+
+<h3>What to record first</h3>
+<p>These are the pages new workers get stuck on. One short clip each makes the biggest difference:</p>
+{table(("Page", "Record this"),
+       (link("arena-staff/wellness-checks", "Wellness Checks"), "Resolving a check: Completed, then Push back, then Unable to complete with a hold"),
+       (link("arena-staff/pc-manager", "PC Manager"), "Unlocking a station, checking someone in to it, ending a session"),
+       (link("arena-staff/manual-checkin", "Manual Check-In"), "Checking a visitor in from the Live Feed"),
+       (link("arena-staff/kiosk-admin-panel", "The Kiosk Admin Panel"), "Opening the panel and unlocking a station (cut the passcode out: see the rules)"),
+       (link("arena-staff/incident-reports", "Incident Reports"), "Filing a report from a student's profile"),
+       (link("arena-staff/clock-in-out", "Clocking In &amp; Out"), "The clock button, start to finish"),
+       (link("arena-staff/help-requests", "When a Kiosk Asks for Help"), "The alert on the Live Feed and pressing Dismiss"))}
+
+<h3>The rules</h3>
+<ul>
+  <li><b>No real students.</b> The Live Feed, PC Manager and wellness lists show names, so record when the arena is closed, or
+      use the {link("admins/demo-kiosk", "Demo Kiosk")} with your own details. Check-ins there are real records: delete the test record
+      afterwards (profile → <b>More</b> → <b>Delete record</b>). If a real name shows up anywhere in a clip, record it again.</li>
+  <li><b>Never show the kiosk staff passcode</b>, or anyone typing it. Start recording after the Admin Panel is open.</li>
+  <li><b>One task per video, 10 to 40 seconds.</b> Long clips don't get watched.</li>
+  <li><b>Keep the written steps on the page.</b> Search can't read a video, and steps are quicker to skim mid-shift.</li>
+</ul>
+
+<h3>Recording a clip</h3>
+{steps("Open <b>Snipping Tool</b> (it comes with Windows) and switch it to <b>Record</b> (the video camera icon).",
+       "Press <b>New</b> and drag a box around just the part of the screen you need. Smaller boxes make clearer clips.",
+       "Press <b>Start</b>, do the task at a steady pace, then press the red <b>Stop</b> button.",
+       "Save it (<kbd>Ctrl</kbd> <kbd>S</kbd>). It saves as an <b>MP4</b>, which is what the guide wants. Leave sound off.")}
+
+<h3>Taking a screenshot</h3>
+<p>Press <kbd>Windows</kbd> <kbd>Shift</kbd> <kbd>S</kbd>, drag a box, then click the notification that appears and save it as a <b>PNG</b>.
+Crop to the part that matters: a screenshot of one button is easier to follow than a whole screen.</p>
+
+<h3>Adding it to a page</h3>
+{steps("Open the guide page and press <b>Add picture or video</b> at the top (admins only).",
+       "Choose the file. Pictures: PNG, JPG, WebP or GIF up to 10 MB. Videos: MP4 or WebM up to 60 MB.",
+       "Write a <b>caption</b> that says what it shows, for example <i>Resolving a wellness check</i>. Videos are shown as <b>Watch:</b> and the caption.",
+       "Pick <b>Where it goes</b>: the top of the page, or under one of its headings.",
+       "Set <b>Recorded on</b> (today by default) and press <b>Upload</b>.")}
+<p>Videos only download when someone presses play, so a page with clips still opens quickly. Pictures open full size when clicked.
+The browser checks a video can play before it's uploaded; if it can't, save it again as MP4.</p>
+{tip("Pictures and videos sit beside the page text, not inside it. Editing the page, or an update to a built-in page, never removes them. "
+     "If the heading a clip sits under is renamed, the clip moves to the top of the page until you pick a new spot.", "fa-layer-group")}
+
+<h3>When a screen changes</h3>
+<p>Every clip shows <b>Recorded</b> and a date, so an old one is easy to spot. Press <b>Replace file</b> under it to upload a new recording
+for the same spot, <b>Edit</b> to change the caption, place or date, or <b>Remove</b> to delete it. Up to 12 per page.</p>
+
+<h3>Show me buttons</h3>
+<p>Some steps have a <b>Show me</b> button. It points at the real button in Nova: from the guide panel it closes the guide and highlights it
+on the page; from the guide's own window (<b>New window</b>) it highlights it in the main Nova window, opening the right page first if needed.
+They're built into the pages (in the code), for the clock button, the Live Feed's Check In, PC Manager's Needs attention and the
+Wellness Checks list. If one says it couldn't find something, a Nova page has changed: tell Jay (Mage).</p>
+
+<h3>Where the files are</h3>
+<p>On the Nova server in <code>LionByteGG/data/guide_media</code>, under random names. They aren't in git, so include that folder
+in any backup of the data folder. Only accounts that can open a page can load its pictures and videos.</p>
+{related(("admins/demo-kiosk", "The Demo Kiosk"), ("getting-started/welcome", "Welcome to Nova"))}
+"""),
+
     page("login-security", "Login Security & Protection", "fa-shield-halved", f"""
 <h2>Login Security &amp; Protection</h2>
 {lead("How Nova protects logins and settings, and what to do when someone is locked out.")}
@@ -566,13 +629,28 @@ or go <b>Full Screen</b> for long reviews.</p>
       "action permissions decide which buttons work.")}
 <h3>The groups</h3>
 {table(("Group", "Meant for"),
-       ("<b>Student Workers</b>", "Arena Staff pages for running a shift"),
+       ("<b>Student Workers</b>", "Arena Staff pages for running a shift: PC control (<code>arena.manage</code>), wellness checks, bookings, "
+        "student profiles and notes, emailing students, reports and equipment. No settings, signage editing or booking settings."),
        ("<b>Student Worker RESTRICTED</b>", "A limited worker profile: Live Feed, logs, student profiles and notes, reports, equipment, kiosk unlock and the clock. No PC Manager or wellness checks."),
        ("<b>Supervisors</b>", "Everything a worker has, plus settings for the arena, signage and booking, moderation, tickets, shift oversight and guests"),
        ("<b>Moderators</b>", "Discord moderation: member actions, tickets, logs, VC management, reaction roles"),
        ("<b>MC Staff</b>", "BoilerCraft tickets and FAQ"),
        ("<b>Directors</b>", "Full operational access across every bot and feature"))}
-<p class="ng-small">These are the starting groups. Admins can change any group's permissions, so check Users &amp; Groups for what a group has today.</p>
+<p class="ng-small">These are the starting groups. Admins can change any group's permissions, so check Users &amp; Groups for what a group has today.
+On Dec 19, 2026, <code>arena.settings</code>, <code>arena.signage</code> and <code>arena.booking_settings</code> were taken off Student Workers:
+they had come along by accident when <code>arena.manage</code> was split up in November.</p>
+
+<h3>Who sees which folder of this guide</h3>
+{table(("Folder", "Shows for"),
+       ("Getting Started", "Everyone signed in"),
+       ("Student Workers &amp; Arena Staff", "Anyone with an Arena Staff page (<code>page.arena_live</code>, <code>page.arena_sessions</code> and the like)"),
+       ("Troubleshooting", "The arena team and admins. Workers see a note that fixes needing Settings are for admins."),
+       ("Admins, Setup &amp; Configuration", "<code>page.settings</code> or <code>settings.manage</code>: Directors, Supervisors and admins"),
+       ("What Each Bot Does", "The Discord-side teams (<code>section.lionbyte</code>, <code>section.boilercraft</code>, <code>section.lionbeats</code>, "
+        "<code>section.lionshift</code>) and admins. Not student workers."),
+       ("Folders you add marked <b>Admins only</b>", "Same as Admins"))}
+<p>Admin accounts see everything. When a page links to one the reader can't open, the link shows as plain text and drops out of
+<b>Related pages</b>, so nobody lands on a dead end.</p>
 
 <h3>Arena permissions</h3>
 {table(("Permission", "Allows"),
@@ -586,7 +664,7 @@ or go <b>Full Screen</b> for long reviews.</p>
        ("<code>arena.notes</code>", "Adding and removing notes on students"),
        ("<code>arena.email_students</code>", "Emailing a student from their profile"),
        ("<code>arena.ban</code>", "Banning and watch-listing students"),
-       ("<code>arena.students_manage</code>", "Deleting students and their records"),
+       ("<code>arena.students_manage</code>", "Editing a student's name or email, resetting a saved card, and deleting a student's record"),
        ("<code>page.arena_reports</code>", "Incident reports (your own by default)"),
        ("<code>arena.reports_all</code>", "Everyone's incident reports"),
        ("<code>arena.reports</code>", "Filing, resolving and deleting reports"),
