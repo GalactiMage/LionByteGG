@@ -24,6 +24,7 @@ from .arena_kiosk import (
 )
 from .arena_pages import _arena_normalize_kid
 from .kiosk_admin import kiosk_admin_note
+from .kiosk_scanner import launcher_check_in
 
 WARN_SECONDS = 60            # length of the full-screen countdown
 LATE_SECONDS = 30 * 60       # a shutdown missed by more than this (PC asleep) waits for the next day
@@ -187,11 +188,13 @@ def api_arena_kiosk_launcher(kid):
     p = clean_power_off(kcfg.get("power_off"))
     if server or not pc:
         p["on"] = False          # never this server
-    return jsonify({"success": True, "now": datetime.now().isoformat(timespec="seconds"), "on": p["on"],
-                    "week": power_week(p), "skip": kcfg.get("power_skip") or "", "busy": kiosk_busy(kid),
-                    "warn": WARN_SECONDS, "server": server, "label": kcfg.get("label") or kid,
-                    "order": {"id": order["id"], "do": order["do"], "wait": ORDER_COUNT}
-                             if order and pc and not server and version >= ORDER_VERSION else None})
+    out = {"success": True, "now": datetime.now().isoformat(timespec="seconds"), "on": p["on"],
+           "week": power_week(p), "skip": kcfg.get("power_skip") or "", "busy": kiosk_busy(kid),
+           "warn": WARN_SECONDS, "server": server, "label": kcfg.get("label") or kid,
+           "order": {"id": order["id"], "do": order["do"], "wait": ORDER_COUNT}
+                    if order and pc and not server and version >= ORDER_VERSION else None}
+    out.update(launcher_check_in(cfg, kid, request.args, version, server or not pc))   # the card scanner (kiosk_scanner.py)
+    return jsonify(out)
 
 
 # -- The Restart / Shut down buttons (Settings > Arena > Kiosks) -----------

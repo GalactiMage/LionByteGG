@@ -1,10 +1,12 @@
 # LionByteGG Nova - the kiosk set-up window. Nova adds this file to the watchdog inside every downloaded
 # launcher (.bat). It is what people see when they run the file they downloaded:
 #   "Are you sure?"  No = close, nothing is changed.
-#                    Yes = put the launcher in this PC's Startup folder, then restart the PC after 10 seconds.
+#                    Yes = put the launcher in this PC's Startup folder, set up Reset scanner (Windows asks for
+#                          admin permission once), then restart the PC after 10 seconds.
 # From then on the launcher runs from the Startup folder, where this window is skipped.
 # Keep it plain ASCII, and never start a line with a colon.
-$Z = @{ Win = $null; Stage = 'ask'; Step = 0; Next = [DateTime]::MaxValue; Ends = $null; Preview = $false; File = ''; Skin = '' }
+$Z = @{ Win = $null; Stage = 'ask'; Step = 0; Next = [DateTime]::MaxValue; Ends = $null; Preview = $false; File = ''; Skin = ''
+        Admin = $null; AdminUntil = $null; AdminAsked = $false; ScanWarn = $false }
 $Z.Skin = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Title="LionByteGG Kiosk Setup" Width="700" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
@@ -54,7 +56,7 @@ $Z.Skin = @'
       <Rectangle Width="60" Height="1" Fill="#66CFB991"/><TextBlock Margin="16,0" FontSize="12.5" FontWeight="SemiBold" Foreground="#CFB991" Text="K&#x2009;I&#x2009;O&#x2009;S&#x2009;K &#x2009; S&#x2009;E&#x2009;T&#x2009;U&#x2009;P"/><Rectangle Width="60" Height="1" Fill="#66CFB991"/>
      </StackPanel>
 
-     <Grid Margin="0,30,0,0" MinHeight="352">
+     <Grid Margin="0,30,0,0" MinHeight="420">
       <StackPanel x:Name="PageAsk">
        <TextBlock Style="{StaticResource Head}" Text="Are you sure you want to run this program?"/>
        <TextBlock Style="{StaticResource Say}" Foreground="#E8D5A8" Text="Installing this program will completely turn this machine into a kiosk."/>
@@ -62,6 +64,7 @@ $Z.Skin = @'
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><TextBlock FontSize="15.5" Foreground="#8F95AB" Text="This PC will become  "/><TextBlock x:Name="Kiosk" FontSize="15.5" FontWeight="SemiBold" Foreground="#E8D5A8"/></StackPanel>
         <DockPanel><Ellipse Style="{StaticResource Dot}"/><TextBlock Style="{StaticResource Item}" Text="The kiosk opens every time this PC turns on."/></DockPanel>
         <DockPanel Margin="0,9,0,0"><Ellipse Style="{StaticResource Dot}"/><TextBlock Style="{StaticResource Item}" Text="The desktop, taskbar and Windows key are locked."/></DockPanel>
+        <DockPanel Margin="0,9,0,0"><Ellipse Style="{StaticResource Dot}"/><TextBlock Style="{StaticResource Item}" Text="Windows asks for admin permission once, so staff can reset the card scanner from Nova."/></DockPanel>
         <DockPanel Margin="0,9,0,0"><Ellipse Style="{StaticResource Dot}"/><TextBlock Style="{StaticResource Item}" Text="This PC restarts when setup is done, so save your work first."/></DockPanel>
        </StackPanel></Border>
        <Grid Margin="0,26,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
@@ -104,8 +107,86 @@ $Z.Row = @'
  <Grid Width="30" Height="30" Margin="0,0,16,0"><Ellipse x:Name="Disc{0}" Fill="#10FFFFFF" Stroke="#24FFFFFF" StrokeThickness="1.2"/>
   <Ellipse x:Name="Spin{0}" Width="16" Height="16" Stroke="#E8D5A8" StrokeThickness="2.2" StrokeDashArray="14 8" RenderTransformOrigin="0.5,0.5" Visibility="Hidden"><Ellipse.RenderTransform><RotateTransform x:Name="Turn{0}"/></Ellipse.RenderTransform>
    <Ellipse.Triggers><EventTrigger RoutedEvent="Ellipse.Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn{0}" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:0.8" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Ellipse.Triggers></Ellipse>
-  <Path x:Name="Yep{0}" Data="M8,15.5 L13,20.5 L22.5,10" Stroke="#34D399" StrokeThickness="2.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden"/></Grid>
- <TextBlock FontSize="17" FontWeight="SemiBold" Foreground="#F3F1EA" VerticalAlignment="Center" Text="{1}"/></DockPanel></Border>
+  <Path x:Name="Yep{0}" Data="M8,15.5 L13,20.5 L22.5,10" Stroke="#34D399" StrokeThickness="2.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden"/>
+  <TextBlock x:Name="Hey{0}" Text="!" FontSize="18" FontWeight="Bold" Foreground="#FBBF24" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" Visibility="Hidden"/></Grid>
+ <StackPanel VerticalAlignment="Center"><TextBlock FontSize="17" FontWeight="SemiBold" Foreground="#F3F1EA" Text="{1}"/>
+  <TextBlock x:Name="Note{0}" FontSize="13.5" Foreground="#E8C987" TextWrapping="Wrap" Margin="0,3,0,0" Visibility="Collapsed"/></StackPanel></DockPanel></Border>
+'@
+
+# ------------------------------------------------------------------ Reset scanner
+# The card scanner is a plain USB keyboard to Windows. To turn it off and on again from Nova, the kiosk's
+# watchdog starts a Windows task that runs as Windows itself (SYSTEM): a normal account can't restart
+# devices. Making that task needs admin permission, so setup asks Windows for it once (the UAC prompt).
+# $Z.ResetCode is the task's script, saved in C:\Program Files\LionByteGG (only admins can change it).
+# $Z.AdminCode is what runs with that permission. Both keep to plain ASCII.
+$Z.ResetCode = @'
+# LionByteGG kiosk - card scanner reset. Runs as Windows itself (SYSTEM) from the task "LionByteGG Scanner Reset",
+# which the kiosk's watchdog starts when staff press Reset scanner in Nova. It turns the scanner's USB device off
+# and on again, like unplugging it. Which one: C:\ProgramData\LionByteGG\scanner-ask.txt holds its vendor:product
+# id, or ALL (every USB keyboard). Nothing else from that file is used. The answer goes in scanner-result.txt here.
+$ErrorActionPreference = 'Continue'
+$out = Join-Path $PSScriptRoot 'scanner-result.txt'
+function Save-Result([string]$t) { try { [IO.File]::WriteAllText($out, $t + ' ' + (Get-Date).ToString('s')) } catch { } }
+$want = 'ALL'
+try {
+  $f = [IO.File]::OpenRead((Join-Path $env:ProgramData 'LionByteGG\scanner-ask.txt'))
+  try { $b = New-Object byte[] 32; $n = $f.Read($b, 0, 32) } finally { $f.Close() }
+  $t = [Text.Encoding]::ASCII.GetString($b, 0, $n).Trim().ToUpper()
+  if ($t -match '^[0-9A-F]{4}:[0-9A-F]{4}$') { $want = $t }
+} catch { }
+$ids = @{}
+foreach ($d in @(Get-PnpDevice -Class Keyboard -PresentOnly -ErrorAction SilentlyContinue)) {
+  if ([string]$d.InstanceId -match '^HID\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})') {
+    $v = ('{0}:{1}' -f $Matches[1], $Matches[2]).ToUpper()
+    if ($want -eq 'ALL' -or $want -eq $v) { $ids[$v] = $true }
+  }
+}
+if ($ids.Count -eq 0) { Save-Result 'missing'; exit 0 }
+$all = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue)
+$ok = 0; $bad = 0
+foreach ($v in @($ids.Keys)) {
+  $vp = 'VID_{0}&PID_{1}' -f $v.Substring(0, 4), $v.Substring(5, 4)
+  $usb = @($all | Where-Object { [string]$_.InstanceId -like "USB\$vp\*" })                  # the USB device itself
+  if (-not $usb) { $usb = @($all | Where-Object { [string]$_.InstanceId -like "USB\$vp&*" }) }   # or its parts
+  if (-not $usb) { $usb = @($all | Where-Object { [string]$_.InstanceId -like "HID\$vp*" }) }
+  foreach ($u in $usb) {
+    $id = [string]$u.InstanceId
+    & pnputil.exe /restart-device "$id" 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) { $ok++; continue }
+    try { Disable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction Stop; Start-Sleep -Seconds 2; Enable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction Stop; $ok++ }
+    catch { $bad++; try { Enable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction SilentlyContinue } catch { } }
+  }
+}
+Save-Result $(if ($ok -gt 0 -and $bad -eq 0) { "ok $ok" } else { "fail $ok/$($ok + $bad)" })
+'@
+$Z.AdminCode = @'
+$ErrorActionPreference = 'Stop'
+try {
+  $dir = Join-Path $env:ProgramFiles 'LionByteGG'
+  [void][IO.Directory]::CreateDirectory($dir)
+  $file = Join-Path $dir 'scanner-reset.ps1'
+  if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) }
+  [IO.File]::WriteAllText($file, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('@@CODE@@')))
+  $ask = Join-Path $env:ProgramData 'LionByteGG'
+  [void][IO.Directory]::CreateDirectory($ask)
+  & icacls.exe $ask /grant '*S-1-5-32-545:(OI)(CI)M' 2>&1 | Out-Null
+  $xml = @"
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+ <RegistrationInfo><Author>LionByteGG Nova</Author><Description>LionByteGG kiosk: turns the card scanner off and on again when staff press Reset scanner in Nova.</Description></RegistrationInfo>
+ <Principals><Principal id="Author"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+ <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowHardTerminate>true</AllowHardTerminate><StartWhenAvailable>false</StartWhenAvailable><AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden><ExecutionTimeLimit>PT2M</ExecutionTimeLimit><Priority>5</Priority></Settings>
+ <Actions Context="Author"><Exec><Command>powershell.exe</Command><Arguments>-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "$file"</Arguments></Exec></Actions>
+</Task>
+"@
+  $svc = New-Object -ComObject Schedule.Service
+  $svc.Connect()
+  $def = $svc.NewTask(0)
+  $def.XmlText = $xml
+  $sddl = 'D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;AU)'
+  $task = $svc.GetFolder('\').RegisterTaskDefinition('LionByteGG Scanner Reset', $def, 6, 'SYSTEM', $null, 5, $sddl)
+  try { $task.SetSecurityDescriptor($sddl, 0) } catch { }
+  exit 0
+} catch { exit 1 }
 '@
 
 # ------------------------------------------------------------------ the real work
@@ -129,6 +210,30 @@ function Test-NovaHere {
   return $false
 }
 function Get-StartupFolder { [Environment]::GetFolderPath('Startup') }
+# Reset scanner: ask Windows for admin permission (its UAC prompt) and make the task. Gives back the
+# process doing it, or $null when permission wasn't given.
+function Start-ScannerSetup {
+  $code = $Z.AdminCode.Replace('@@CODE@@', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Z.ResetCode)))
+  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+  try { return Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', $enc }
+  catch { return $null }
+}
+function Test-ScannerTask { & schtasks.exe /query /tn 'LionByteGG Scanner Reset' 2>&1 | Out-Null; return ($LASTEXITCODE -eq 0) }
+# One step of it for the window: '' while Windows is still asking or working, then 'done' or 'warn'.
+# It never stops setup: without it the kiosk works, only Reset scanner doesn't.
+function Step-ScannerSetup {
+  if ($Z.Preview) { return 'done' }
+  if (-not $Z.AdminAsked) {
+    $Z.AdminAsked = $true
+    $Z.Admin = Start-ScannerSetup                          # the UAC prompt is up until someone answers it
+    $Z.AdminUntil = (Get-Date).AddSeconds(45)
+    if (-not $Z.Admin) { return 'warn' }
+    return ''
+  }
+  if (-not $Z.Admin.HasExited -and (Get-Date) -lt $Z.AdminUntil) { return '' }
+  if (Test-ScannerTask) { return 'done' }
+  return 'warn'
+}
 function Install-Kiosk {
   if ($Z.Preview) { return '' }
   try {
@@ -163,13 +268,15 @@ function Remove-OldLaunchers([string]$dir, [string]$keep) {
 # ------------------------------------------------------------------ the window
 function Get-Part([string]$n) { $Z.Win.FindName($n) }
 function Show-Page([string]$n) { foreach ($pg in 'Ask', 'Work', 'Count', 'Oops') { (Get-Part "Page$pg").Visibility = $(if ($pg -eq $n) { 'Visible' } else { 'Collapsed' }) } }
-function Show-Line([int]$i, [string]$how) {       # 'wait', 'run' or 'done'
+function Show-Line([int]$i, [string]$how, [string]$note = '') {       # 'wait', 'run', 'done' or 'warn' (done, with a heads-up)
   $line = Get-Part "Line$i"; if (-not $line) { return }
   $line.Opacity = $(if ($how -eq 'wait') { 0.45 } else { 1 })
-  $line.BorderBrush = $(if ($how -eq 'done') { '#5534D399' } elseif ($how -eq 'run') { '#77CFB991' } else { '#1FFFFFFF' })
-  (Get-Part "Disc$i").Fill = $(if ($how -eq 'done') { '#2834D399' } else { '#10FFFFFF' })
+  $line.BorderBrush = $(if ($how -eq 'done') { '#5534D399' } elseif ($how -eq 'warn') { '#77FBBF24' } elseif ($how -eq 'run') { '#77CFB991' } else { '#1FFFFFFF' })
+  (Get-Part "Disc$i").Fill = $(if ($how -eq 'done') { '#2834D399' } elseif ($how -eq 'warn') { '#22FBBF24' } else { '#10FFFFFF' })
   (Get-Part "Spin$i").Visibility = $(if ($how -eq 'run') { 'Visible' } else { 'Hidden' })
   (Get-Part "Yep$i").Visibility = $(if ($how -eq 'done') { 'Visible' } else { 'Hidden' })
+  (Get-Part "Hey$i").Visibility = $(if ($how -eq 'warn') { 'Visible' } else { 'Hidden' })
+  $say = Get-Part "Note$i"; $say.Text = $note; $say.Visibility = $(if ($note) { 'Visible' } else { 'Collapsed' })
 }
 function Show-Oops([string]$why, [bool]$again = $true, [string]$head = "Setup didn't finish") {
   $Z.Stage = 'oops'; (Get-Part 'Why').Text = $why; (Get-Part 'OopsHead').Text = $head
@@ -177,18 +284,25 @@ function Show-Oops([string]$why, [bool]$again = $true, [string]$head = "Setup di
   Show-Page 'Oops'; [void](Get-Part 'BtnShut').Focus()
 }
 function Start-Work {
-  $Z.Stage = 'work'; $Z.Step = 0; $Z.Next = (Get-Date).AddSeconds(0.9)
-  Show-Line 0 'run'; Show-Line 1 'wait'; Show-Line 2 'wait'; Show-Page 'Work'
+  $Z.Stage = 'work'; $Z.Step = 0; $Z.Next = (Get-Date).AddSeconds(0.9); $Z.AdminAsked = $false; $Z.Admin = $null; $Z.ScanWarn = $false
+  Show-Line 0 'run'; Show-Line 1 'wait'; Show-Line 2 'wait'; Show-Line 3 'wait'; Show-Page 'Work'
 }
 function Step-Setup {
   $t = Get-Date
   if ($Z.Stage -eq 'work' -and $t -ge $Z.Next) {
-    $why = $(if ($Z.Step -eq 0) { Test-SetupPC } elseif ($Z.Step -eq 1) { Install-Kiosk } else { '' })
-    if ($why) { Show-Oops $why ($why -notlike 'This PC runs Nova*'); return }
-    Show-Line $Z.Step 'done'
-    $Z.Step++; $Z.Next = (Get-Date).AddSeconds(0.9)
-    if ($Z.Step -le 2) { Show-Line $Z.Step 'run' }
-    if ($Z.Step -eq 3) { $Z.Stage = 'finish' }
+    if ($Z.Step -eq 2) {
+      $how = Step-ScannerSetup
+      if (-not $how) { return }
+      $Z.ScanWarn = ($how -eq 'warn')
+      Show-Line 2 $how $(if ($Z.ScanWarn) { "Skipped: Windows didn't get the admin OK. The kiosk works; only Reset scanner won't. Run this file again to add it." } else { '' })
+    } else {
+      $why = $(if ($Z.Step -eq 0) { Test-SetupPC } elseif ($Z.Step -eq 1) { Install-Kiosk } else { '' })
+      if ($why) { Show-Oops $why ($why -notlike 'This PC runs Nova*'); return }
+      Show-Line $Z.Step 'done'
+    }
+    $Z.Step++; $Z.Next = (Get-Date).AddSeconds($(if ($Z.ScanWarn -and $Z.Step -eq 3) { 3.5 } else { 0.9 }))
+    if ($Z.Step -le 3) { Show-Line $Z.Step 'run' }
+    if ($Z.Step -eq 4) { $Z.Stage = 'finish' }
   }
   elseif ($Z.Stage -eq 'finish' -and $t -ge $Z.Next) { $Z.Stage = 'count'; $Z.Ends = $t.AddSeconds(10); Show-Page 'Count' }
   if ($Z.Stage -eq 'count') {
@@ -216,10 +330,10 @@ function Complete-Setup {
 function Show-Setup {
   Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
   $rows = ''; $i = 0
-  foreach ($say in 'Checking this PC', 'Adding the kiosk to Windows startup', 'Getting ready to restart') { $rows += $Z.Row.Replace('{0}', [string]$i).Replace('{1}', $say); $i++ }
+  foreach ($say in 'Checking this PC', 'Adding the kiosk to Windows startup', 'Setting up Reset scanner', 'Getting ready to restart') { $rows += $Z.Row.Replace('{0}', [string]$i).Replace('{1}', $say); $i++ }
   $Z.Win = [Windows.Markup.XamlReader]::Parse($Z.Skin.Replace('@@ROWS@@', $rows))
   $area = [Windows.SystemParameters]::WorkArea        # a small screen gets a smaller window
-  $fit = [Math]::Min(1.0, [Math]::Min(($area.Height - 30) / 704, ($area.Width - 8) / 700))
+  $fit = [Math]::Min(1.0, [Math]::Min(($area.Height - 30) / 776, ($area.Width - 8) / 700))
   if ($fit -lt 1) { $Z.Win.Content.LayoutTransform = New-Object Windows.Media.ScaleTransform $fit, $fit; $Z.Win.Width = 700 * $fit }
   (Get-Part 'Kiosk').Text = [string]$K.Label
   (Get-Part 'CountSay').Text = 'When it turns back on, it will open as ' + [string]$K.Label + '.'
@@ -245,6 +359,11 @@ function Show-SetupPlain {
   if ("$ok" -ne 'Yes') { return }
   $why = Test-SetupPC; if (-not $why) { $why = Install-Kiosk }
   if ($why) { [void]$ask::Show($why, $title, 'OK', 'Warning'); return }
+  if (-not $Z.Preview) {                                 # Reset scanner: Windows asks for admin permission once
+    $p = Start-ScannerSetup
+    if ($p) { try { [void]$p.WaitForExit(45000) } catch { } }
+    if (-not (Test-ScannerTask)) { [void]$ask::Show("The kiosk is set up, but Reset scanner isn't: Windows didn't get the admin OK. Run this file again to add it.", $title, 'OK', 'Information') }
+  }
   [void]$ask::Show("Setup is done. Click OK and this PC will restart in 10 seconds to finalize the setup.", $title, 'OK', 'Information')
   if (-not $Z.Preview) { Start-Sleep -Seconds 10; [void](Stop-ThisPC '/r') }
 }

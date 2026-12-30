@@ -91,6 +91,7 @@ def init_db():
                 required    INTEGER DEFAULT 0,
                 position    INTEGER DEFAULT 0,
                 assigned_id INTEGER,
+                checkout_id TEXT,                   -- set on "equipment still out" tasks (closing_equipment.py)
                 done        INTEGER DEFAULT 0,
                 done_at     TEXT,
                 done_by     TEXT DEFAULT ''
@@ -136,6 +137,9 @@ def init_db():
                 PRIMARY KEY (note_id, user_id)
             );
         """)
+        if "checkout_id" not in [r[1] for r in c.execute("PRAGMA table_info(task_checks)").fetchall()]:
+            c.execute("ALTER TABLE task_checks ADD COLUMN checkout_id TEXT")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_tc_checkout ON task_checks(checkout_id)")
 
 
 # ---------------------------------------------------------------- sessions
@@ -264,6 +268,64 @@ def recent_completions(limit=25, discord_id=None):
     q += " ORDER BY t.done_at DESC LIMIT ?"; args.append(int(limit))
     with get_db() as c:
         return [dict(r) for r in c.execute(q, args).fetchall()]
+
+
+# ---------------------------------------------------------------- equipment still out at closing
+# One task per open checkout on each closer's list (see closing_equipment.py).
+
+def open_sessions_for(shift_type, shift_date, max_hours=16):
+    """Open sessions of one shift type for a day. A session with no scheduled date counts
+    if it started in the last max_hours."""
+    since = (datetime.now(timezone.utc) - timedelta(hours=max_hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with get_db() as c:
+        return [dict(r) for r in c.execute(
+            "SELECT * FROM sessions WHERE clock_out_at IS NULL AND shift_type=? AND "
+            "(shift_date=? OR ((shift_date IS NULL OR shift_date='') AND clock_in_at>=?))",
+            (shift_type, shift_date, since)).fetchall()]
+
+
+def add_equipment_tasks(sid, items):
+    """items: [(checkout_id, text)]. Adds the missing ones to the end of the session's
+    "Before you clock out" list and refreshes the wording of ones not done yet
+    (a partial return changes the count). Returns how many were added."""
+    added = 0
+    with get_db() as c:
+        s = c.execute("SELECT clock_out_at FROM sessions WHERE id=?", (sid,)).fetchone()
+        if not s or s["clock_out_at"]:
+            return 0
+        have = {r["checkout_id"]: r for r in c.execute(
+            "SELECT id, checkout_id, text, done FROM task_checks WHERE session_id=? AND checkout_id IS NOT NULL", (sid,)).fetchall()}
+        pos = c.execute("SELECT COALESCE(MAX(position),0) FROM task_checks WHERE session_id=?", (sid,)).fetchone()[0]
+        for co_id, text in items:
+            row = have.get(co_id)
+            if row is None:
+                pos += 1
+                c.execute("INSERT INTO task_checks(session_id, phase, text, required, position, checkout_id) VALUES (?,?,?,?,?,?)",
+                          (sid, "end", text, 1, pos, co_id))
+                added += 1
+            elif not row["done"] and row["text"] != text:
+                c.execute("UPDATE task_checks SET text=? WHERE id=?", (text, row["id"]))
+    return added
+
+
+def open_equipment_tasks():
+    """Unchecked equipment tasks on open sessions: [{id, session_id, checkout_id}]."""
+    with get_db() as c:
+        return [dict(r) for r in c.execute(
+            "SELECT t.id, t.session_id, t.checkout_id FROM task_checks t JOIN sessions s ON s.id=t.session_id "
+            "WHERE t.checkout_id IS NOT NULL AND t.done=0 AND s.clock_out_at IS NULL").fetchall()]
+
+
+def finish_checkout_tasks(checkout_id, by, except_task_id=None):
+    """Ticks every unchecked task for one checkout on open sessions (it came back, or
+    another closer dealt with it). Returns how many were ticked."""
+    now = utcnow()
+    with get_db() as c:
+        cur = c.execute(
+            "UPDATE task_checks SET done=1, done_at=?, done_by=? WHERE checkout_id=? AND done=0 AND id<>? "
+            "AND session_id IN (SELECT id FROM sessions WHERE clock_out_at IS NULL)",
+            (now, by, checkout_id, int(except_task_id or 0)))
+        return cur.rowcount
 
 
 # ---------------------------------------------------------------- assigned tasks

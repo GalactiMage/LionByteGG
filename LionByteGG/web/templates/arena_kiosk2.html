@@ -1205,7 +1205,7 @@
   }, false);
   window.addEventListener('beforeunload', (e) => { if (window._allowReload) return; e.preventDefault(); e.returnValue = ''; });
 
-  const KIOSK_CONFIG = { id: '{{ kiosk.kiosk_id }}', label: {{ (kiosk.label or 'Kiosk')|tojson }}, room: {{ (kiosk.room or '')|tojson }} };
+  const KIOSK_CONFIG = { id: '{{ kiosk.kiosk_id }}', label: {{ (kiosk.label or 'Kiosk')|tojson }}, room: {{ (kiosk.room or '')|tojson }}, card_scan: {{ (kiosk.card_scan is not sameas false)|tojson }}, staff_cards: {{ (kiosk.staff_cards or false)|tojson }} };
 
   // ---- Shared audio engine for key clicks (created lazily on first touch, iOS requires a gesture) ----
   let sharedAudioCtx = null;
@@ -1388,6 +1388,7 @@
       if (!d.success) return;
       const c = d.config;
       if (window.KioskPower) KioskPower.update(c.power);
+      if (window.KioskScanner) KioskScanner.update(c.scanner);
       if (window._arenaReloadToken === undefined) window._arenaReloadToken = c.reload_token;
       else if (c.reload_token !== window._arenaReloadToken) { window._arenaReloadToken = c.reload_token; showReloading(); return; }
       if (window._arenaBootId === undefined) window._arenaBootId = c.boot_id;
@@ -1404,6 +1405,7 @@
       KIOSK_ENABLED = c.enabled !== false;
       setBypass(!!c.bypass);
       VARSITY_ENABLED = !!c.varsity_checkin;
+      document.body.classList.toggle('ks-staffcards', !!c.staff_cards);   // staff cards replace the staff button
       updateVarsityBtn();
       if (Array.isArray(c.email_domains) && c.email_domains.length){
         ARENA_EMAIL_DOMAINS = c.email_domains.map(x => String(x).replace(/^@/, ''));
@@ -1801,6 +1803,7 @@
 
   function evaluateKioskState(){
     if (currentState === 'success' || currentState === 'adminGate' || currentState === 'admin') return;
+    if (window.KioskScan && KioskScan.busy()) return;   // a card is being read, or its message is showing
     if (!KIOSK_ENABLED){
       document.getElementById('closedTitle').textContent = 'Kiosk Closed';
       document.getElementById('closedMessage').textContent = 'Please ask a student worker.';
@@ -1839,6 +1842,7 @@
     try { setAttempts(0); } catch(e){}
     try { form.reset(); } catch(e){}
     _intent = 'visiting';
+    try { if (window.KioskScan) KioskScan.clear(); } catch(e){}
     currentState = null;
     evaluateKioskState();
     if (submitBtn){ submitBtn.disabled = false; submitBtn.innerHTML = '<span id="btnLabel" style="display:flex;align-items:center;gap:10px;">' + T('sign_in') + '<svg viewBox="0 0 24 24" style="width:19px;height:19px;stroke:#1B1706;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>'; }
@@ -1849,11 +1853,12 @@
     if (e.target.closest('#disclaimerOverlay')) return;   // disclaimer has its own buttons — never treat as a screen tap
     if (e.target.closest('#adminBtn')) return;
     if (e.target.closest('#varsityBtn') || e.target.closest('#varsityPanel')) return;   // varsity has its own flow
+    if (window.KioskScan && KioskScan.on && currentState === 'attract') return;   // card kiosks: scan, or tap "Sign in manually"
     if (currentState === 'attract') setPanelVisibility('choose');
     else if (currentState === 'success') _doKioskReset();
   });
-  document.getElementById('chooseVisiting') && document.getElementById('chooseVisiting').addEventListener('click', (e) => { e.stopPropagation(); _intent = 'visiting'; setPanelVisibility('form'); });
-  document.getElementById('choosePlay') && document.getElementById('choosePlay').addEventListener('click', (e) => { e.stopPropagation(); if (CLOSING_SOON) return; _intent = 'play'; setPanelVisibility('form'); });
+  document.getElementById('chooseVisiting') && document.getElementById('chooseVisiting').addEventListener('click', (e) => { e.stopPropagation(); _intent = 'visiting'; if (window.KioskScan && KioskScan.identity()){ _cardCheckin(); return; } setPanelVisibility('form'); });
+  document.getElementById('choosePlay') && document.getElementById('choosePlay').addEventListener('click', (e) => { e.stopPropagation(); if (CLOSING_SOON) return; _intent = 'play'; if (window.KioskScan && KioskScan.identity()){ _cardCheckin(); return; } setPanelVisibility('form'); });
   document.getElementById('chooseBack') && document.getElementById('chooseBack').addEventListener('click', (e) => { e.stopPropagation(); setPanelVisibility('attract'); });
   document.getElementById('formBackBtn') && document.getElementById('formBackBtn').addEventListener('click', (e) => {
     e.stopPropagation(); closeKeyboard(); hideBanner(); setPanelVisibility('choose');
@@ -2069,6 +2074,18 @@
       timestamp: new Date().toISOString()
     };
 
+    if (window.KioskScan && KioskScan.linking()){
+      // First scan of a card we don't know: save it to this name + email, then show the options.
+      const lr = await KioskScan.link(payload);
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<span id="btnLabel" style="display:flex;align-items:center;gap:10px;">' + T('sign_in') + '<svg viewBox="0 0 24 24" style="width:19px;height:19px;stroke:#1B1706;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>';
+      if (lr.ok) return;
+      if (lr.reason === 'name_mismatch' && window._arenaNameMismatch){ const _a = getAttempts() + 1; setAttempts(_a); if (_a >= MAX_ATTEMPTS){ showLockout(); return; } _arenaNameMismatch(); return; }
+      showBanner(lr.error === 'network' ? 'Connection error. Please try again.' : (lr.error || 'Could not save your card. Please try again.'));
+      formPanel.classList.remove('shake'); void formPanel.offsetWidth; formPanel.classList.add('shake');
+      return;
+    }
+
     const res = await submitCheckin(payload);
     if (!res.ok){
       submitBtn.disabled = false;
@@ -2081,6 +2098,11 @@
       return;
     }
 
+    await _showCheckinSuccess(payload, res);
+  });
+
+  // The "you may now enter" screen after any check-in (typed or Pride Card).
+  async function _showCheckinSuccess(payload, res){
     successName.textContent = payload.firstName;
     const _sEnter = document.getElementById('successEnter'); if (_sEnter) _sEnter.textContent = T('enter');
     const _sMach = document.getElementById('successMachine'); if (_sMach) _sMach.style.display = 'none';
@@ -2097,7 +2119,40 @@
       _resetTimer = setTimeout(_doKioskReset, 5000);
       playWelcomeSound();
     });
-  });
+  }
+
+  /* ===== PRIDE CARD (see _arena_kiosk_scan.html) =====
+     A recognised card gives a short-lived "pick:" token instead of the email; the server
+     swaps it back and takes the name from the card's record. */
+  let _cardBusy = false;
+  async function _cardCheckin(){
+    const id = KioskScan.identity(); if (!id || _cardBusy) return;
+    _cardBusy = true;
+    const payload = { firstName: id.first, lastName: '', email: id.pick, acceptedRules: true,
+      kioskId: KIOSK_CONFIG.id, room: KIOSK_CONFIG.room,
+      reason: _intent === 'play' ? 'Play on a Station' : 'Visiting', timestamp: new Date().toISOString() };
+    const res = await submitCheckin(payload);
+    _cardBusy = false;
+    if (!res.ok){
+      if (res.reason === 'pick_expired'){ KioskScan.fail(null, true); return; }
+      KioskScan.fail(res.error === 'network' ? 'Connection error. Please try again.' : (res.error || 'Sign-in failed. Please try again.'));
+      return;
+    }
+    await _showCheckinSuccess(payload, res);
+  }
+  // After hours: a scanned team member is checked in straight away.
+  async function _cardTeam(id){
+    let d;
+    try {
+      const r = await fetch('/api/arena/varsity-checkin', {
+        method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ firstName: id.first, lastName: '', email: id.pick, kioskId: KIOSK_CONFIG.id, room: KIOSK_CONFIG.room })
+      });
+      d = await r.json();
+    } catch(e){ d = { success:false, error:'Connection error. Please try again.' }; }
+    if (!d.success){ KioskScan.fail(d.error || 'Check-in failed. Please try again.'); return; }
+    await _showTeamSuccess(d, id.pick, d.first_name || id.first);
+  }
 
   // Visit number + rank for the success screen; on a milestone, the celebration plays first.
   async function _visitMilestone(visit, firstName){
@@ -2198,10 +2253,13 @@
     }
     btn.disabled = false; btn.innerHTML = _btnHtml;
     closeVarsity();
-    // Show the success screen with a team-check-in flavour (tier-aware label).
+    await _showTeamSuccess(d, email, d.first_name || first);
+  }
+  // Success screen with a team-check-in flavour (tier-aware label).
+  async function _showTeamSuccess(d, email, first){
     await _arenaRunDisclaimers(email, KIOSK_CONFIG.id, async () => {
-      await _visitMilestone(d.visit, d.first_name || first);
-      successName.textContent = d.first_name || first;
+      await _visitMilestone(d.visit, first);
+      successName.textContent = first;
       const _wl = document.querySelector('#successPanel .welcome-label'); if (_wl) _wl.textContent = d.tier === 'jv' ? 'JV' : 'Varsity';
       const _sEnter = document.getElementById('successEnter'); if (_sEnter) _sEnter.textContent = 'After-hours access granted';
       const _sMach = document.getElementById('successMachine'); if (_sMach) _sMach.style.display = 'none';
@@ -2228,6 +2286,21 @@
 {% include '_arena_kiosk_booking_qr.html' %}
 {% include '_arena_kiosk_idle.html' %}
 {% include '_arena_kiosk_attract.html' %}
+{% include '_arena_kiosk_scan.html' %}
+<script>
+  KioskScan.init({
+    state: () => currentState,
+    blocked: () => (typeof _bootRunning !== 'undefined' && _bootRunning)
+      || ['varsityPanel', 'disclaimerOverlay', 'nameMismatch'].some(id => { const el = document.getElementById(id); return el && el.classList.contains('show'); })
+      || !!document.querySelector('.ms-ov.show'),
+    reset: () => _doKioskReset(),
+    begin: () => { _intent = 'visiting'; setPanelVisibility('choose'); },
+    choose: () => { _intent = 'visiting'; setPanelVisibility('choose'); },
+    linkForm: () => { _intent = 'visiting'; hideBanner(); try { form.reset(); } catch (e) {} setPanelVisibility('form'); },
+    team: (id) => _cardTeam(id),
+    staff: (pass) => { window._arenaPin = pass; try { closeKeypad(); } catch (e) {} try { varsityPanel.classList.remove('show'); } catch (e) {} openAdminPanel(); },
+  });
+</script>
 {% include '_arena_kiosk_milestone.html' %}
 {% include '_arena_kiosk_power.html' %}
 {% include '_arena_kiosk_admin.html' %}

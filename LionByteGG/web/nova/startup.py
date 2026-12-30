@@ -37,8 +37,11 @@ migrate_rosters_pii()
 # Initialize the encrypted arena sign-in database (migrates arena_signins.json once)
 arena_db.init_arena_db(ARENA_SIGNINS_FILE)
 
-# Initialize the secure (encrypted) PUID store
-puid_db.init_puid_db()
+# Initialize the secure Pride Card store (also upgrades a first-version store once)
+try:
+    puid_db.init_puid_db()
+except Exception as _e:
+    logger.error(f"Could not initialise the Pride Card store: {_e}")
 
 # Shift tracking (My Shift tasks + Student Workers history)
 try:

@@ -33,8 +33,73 @@
   .sp-measure { position: absolute; visibility: hidden; display: flex; gap: 0; white-space: nowrap; pointer-events: none; }
   /* video slides */
   .slide-bg .slide-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* A video plays best with nothing filtering or zooming it (TV browsers can show it black or stutter otherwise),
+     so its dimming is a plain dark layer on top instead of a brightness filter. */
+  .slide-bg.has-video { filter: none !important; transform: none !important; transition: none !important; will-change: auto !important; }
+  .slide-bg.has-video::after { content: ""; position: absolute; inset: 0; background: #000; opacity: calc(1 - var(--slide-bright, .6)); pointer-events: none; }
   .slide.video-only .slide-content { display: none; }
   .slide.video-only::before { display: none; }
+  /* Slide shapes (sigSlideShape): Fill crops to the box; Fit shows the whole picture or video on a soft,
+     dark copy of itself; Wide is Fit plus a wider box (the side columns shrink aside, see sigSetWide).
+     The backdrop is a tiny canvas stretched up, so it's blurry for free: no CSS blur for the TV to redo. */
+  .slide-back { position: absolute; left: -6%; top: -6%; width: 112%; height: 112%; display: none; background: #000; }
+  .slide-back canvas { display: block; width: 100%; height: 100%; opacity: .5; }
+  .slide.sg-fit .slide-back { display: block; }
+  .slide.sg-fit .slide-bg { background-size: contain; background-repeat: no-repeat; }
+  .slide.sg-fit .slide-bg .slide-video { object-fit: contain; }
+  #colLeft, #colRight { position: relative; z-index: 3; transform-origin: 0 0; }
+  #main.sg-tall #colLeft { width: 360px; height: calc(100% / 0.66); }
+  #main.sg-tall #colRight { width: 420px; height: calc(100% / 0.66); }
+  /* While Wide, the side columns have half again as much height but are shown at 66%, so their cards use bigger
+     text and spacing: they fill the card instead of leaving gaps, and stay readable across the room. */
+  #main.sg-tall .ch-label { font-size: 15px; letter-spacing: .08em; white-space: nowrap; margin-right: 10px; }
+  #main.sg-tall .hrow { padding-top: 14px; padding-bottom: 14px; }
+  #main.sg-tall .hrow .hday { font-size: 18px; } #main.sg-tall .hrow .hhrs { font-size: 17px; }
+  #main.sg-tall .ev { padding: 19px 0; }
+  #main.sg-tall .ev-time { font-size: 18px; width: 112px; } #main.sg-tall .ev-time small { font-size: 13px; }
+  #main.sg-tall .ev-name { font-size: 21px; } #main.sg-tall .ev-sub { font-size: 16px; }
+  #main.sg-tall .lb-pod { height: 244px; }
+  #main.sg-tall .lb-av { width: 64px; height: 64px; font-size: 21px; } #main.sg-tall .p1 .lb-av { width: 80px; height: 80px; font-size: 27px; }
+  #main.sg-tall .lb-halo { top: 40px; width: 156px; height: 156px; margin: -78px 0 0 -78px; } #main.sg-tall .lb-crown { top: -26px; }
+  #main.sg-tall .lb-n { font-size: 18px; line-height: 23px; height: 23px; } #main.sg-tall .lb-v { font-size: 15.5px; line-height: 21px; height: 21px; }
+  #main.sg-tall .p1 .lb-step { height: 60px; font-size: 28px; } #main.sg-tall .p2 .lb-step { height: 43px; font-size: 22px; } #main.sg-tall .p3 .lb-step { height: 30px; font-size: 17px; }
+  #main.sg-tall .lb-k { width: 44px; font-size: 19px; } #main.sg-tall .lb-rn { font-size: 19px; line-height: 24px; }
+  #main.sg-tall .lb-rv { width: 112px; font-size: 18px; } #main.sg-tall .lb-bar { height: 5px; margin-top: 5px; }
+  #main.sg-tall .gm-r { max-height: 96px; } #main.sg-tall .gm-rn { font-size: 19px; } #main.sg-tall .gm-k { width: 36px; font-size: 19px; }
+  #main.sg-tall .qr-h { font-size: 27px; } #main.sg-tall .qr-s { font-size: 16px; } #main.sg-tall .qr-u { font-size: 15px; padding: 7px 15px; }
+  #main.sg-tall .qr-txt { margin-top: 26px; }
+  #main.sg-tall .st-h { font-size: 23px; } #main.sg-tall .st-d { font-size: 16px; }
+  #main.sg-tall .st-ico { width: 76px; height: 76px; } #main.sg-tall .st-ico svg { width: 44px; height: 44px; } #main.sg-tall .st-rail { left: 36px; }
+  #main.sg-tall .cd-p { font-size: 18px; margin-top: 22px; }   /* the ring itself is sized to fit by fitRing() in _signage_hours.html */
+  #main.sg-tall #wsvg { width: 84px; height: 84px; } #main.sg-tall .w-temp { font-size: 76px; } #main.sg-tall .w-cond { font-size: 20px; margin-top: 8px; }
+  #main.sg-tall .w-top { flex-wrap: wrap; justify-content: center; }
+  #main.sg-tall .w-sun { flex-direction: row; justify-content: center; width: 100%; margin: 26px 0 0; gap: 28px; font-size: 17px; }
+  #main.sg-tall .w-sun svg { width: 21px; height: 21px; }
+  #main.sg-tall .w-grid { gap: 12px; margin-top: 30px; } #main.sg-tall .wt { padding: 20px; } #main.sg-tall .wt .wv { font-size: 26px; } #main.sg-tall .wt .wl { font-size: 14px; }
+  #main.sg-tall .w-hrs { margin-top: 32px; padding-top: 20px; } #main.sg-tall .w-hk { font-size: 14px; margin-bottom: 12px; } #main.sg-tall .w-hk svg { width: 16px; height: 16px; }
+  #main.sg-tall .w-h .t { font-size: 16px; } #main.sg-tall .w-h svg { width: 44px; height: 44px; margin: 6px auto 4px; } #main.sg-tall .w-h .f { font-size: 22px; } #main.sg-tall .w-h .r { font-size: 14px; }
+
+  /* Weather card extras: sunrise and sunset beside the temperature, the next 5 hours along the bottom */
+  #main { grid-template-rows: minmax(0, 1fr); }           /* a tall card can never stretch the screen past the bottom bar */
+  #colLeft, #weather-card { min-height: 0; }
+  .w-top { min-width: 0; }
+  .w-sun { margin-left: auto; display: flex; flex-direction: column; gap: 9px; font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .w-sun span { display: flex; align-items: center; gap: 7px; }
+  .w-sun svg { width: 17px; height: 17px; flex-shrink: 0; color: var(--gold); }
+  .w-hrs { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
+  .w-hk { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); white-space: nowrap; }
+  .w-hk span { display: inline-flex; align-items: center; gap: 5px; color: #8EC5FF; letter-spacing: .04em; }
+  .w-hk svg { width: 13px; height: 13px; }
+  .w-hg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .w-h { text-align: center; }
+  .w-h .t { font-size: 12px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+  .w-h svg { display: block; width: 28px; height: 28px; margin: 3px auto 2px; overflow: visible; }
+  .w-h .f { font-size: 16px; font-weight: 700; color: #fff; line-height: 1.2; }
+  .w-h .r { font-size: 11px; font-weight: 700; color: #8EC5FF; line-height: 1.3; }
+  .w-off { display: none !important; }
+  .w-snug .w-grid { margin-top: 14px; } .w-snug .wt { padding: 9px 14px; } .w-snug .wt .wl { margin-top: 2px; }   /* room for the hours */
+  .w-snug .w-hrs { margin-top: 11px; padding-top: 9px; } .w-snug .w-hk { margin-bottom: 4px; }
+  .w-snug2 .wt { padding: 6px 14px; } .w-snug2 .w-grid { gap: 6px; } .w-snug2 .w-h svg { width: 24px; height: 24px; margin: 2px auto 1px; }
 </style>
 <script>
 (function () {
@@ -66,6 +131,58 @@
     el.classList.add('wxa');
     el.innerHTML = ICONS[key];
   };
+
+  // The weather card's top and bottom: sunrise/sunset, and the next 5 hours with the chance of rain.
+  // Each part is left out when Nova has no data for it, or when the card is too short to fit it.
+  const WE = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const WLINE = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const W_RISE = WLINE('<path d="M3 19h18M6.5 19a5.5 5.5 0 0 1 11 0M12 3v6M9 6l3-3 3 3"/>');
+  const W_SET = WLINE('<path d="M3 19h18M6.5 19a5.5 5.5 0 0 1 11 0M12 9V3M9 6l3 3 3-3"/>');
+  const W_DROP = WLINE('<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>');
+  let wSig = '';
+  function fitWeather() {
+    const cb = document.querySelector('#weather-card .cb');
+    if (!cb || !cb.clientHeight) return;
+    const sun = cb.querySelector('.w-sun'), hrs = cb.querySelector('.w-hrs'), top = cb.querySelector('.w-top');
+    if (sun) { sun.classList.remove('w-off'); if (top && top.scrollWidth > top.clientWidth + 1) sun.classList.add('w-off'); }   // too narrow
+    cb.classList.remove('w-snug', 'w-snug2');
+    if (!hrs) return;
+    hrs.classList.remove('w-off');
+    const cs = getComputedStyle(cb), room = cb.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const need = () => [].reduce.call(cb.children, (n, c) => {
+      if (c.offsetParent === null) return n;
+      const m = getComputedStyle(c);
+      return n + c.offsetHeight + parseFloat(m.marginTop) + parseFloat(m.marginBottom);
+    }, 0);
+    if (need() <= room || hrs.offsetParent === null) return;
+    cb.classList.add('w-snug');                                    // first, the boxes a little tighter
+    if (need() <= room) return;
+    cb.classList.add('w-snug2');                                   // then a little tighter still
+    if (need() <= room) return;
+    cb.classList.remove('w-snug', 'w-snug2');
+    hrs.classList.add('w-off');                                    // a short card keeps the main weather, as before
+  }
+  window.sigWeatherMore = function (w) {
+    const cb = document.querySelector('#weather-card .cb'), top = cb && cb.querySelector('.w-top');
+    if (!cb || !top || !w) return;
+    const hours = Array.isArray(w.hours) ? w.hours.slice(0, 5) : [];
+    const sig = JSON.stringify([w.sunrise, w.sunset, w.rain, hours]);
+    if (sig === wSig) return;
+    wSig = sig;
+    let sun = top.querySelector('.w-sun'), bot = cb.querySelector('.w-hrs');
+    if (!sun) { sun = document.createElement('div'); sun.className = 'w-sun'; top.appendChild(sun); }
+    if (!bot) { bot = document.createElement('div'); bot.className = 'w-hrs'; cb.appendChild(bot); }
+    sun.innerHTML = w.sunrise && w.sunset ? '<span>' + W_RISE + WE(w.sunrise) + '</span><span>' + W_SET + WE(w.sunset) + '</span>' : '';
+    sun.style.display = sun.innerHTML ? '' : 'none';
+    bot.innerHTML = hours.length === 5 ? '<div class="w-hk">Next hours' + (w.rain >= 10 ? '<span>' + W_DROP + WE(w.rain) + '% rain today</span>' : '') + '</div><div class="w-hg">' +
+      hours.map(h => '<div class="w-h"><div class="t">' + WE(h.t) + '</div><svg viewBox="0 0 64 64">' + (ICONS[h.icon] || ICONS.cloud) + '</svg><div class="f">' + WE(h.f) + '°</div>' +
+        '<div class="r"' + (h.pop >= 20 ? '' : ' style="visibility:hidden"') + '>' + WE(h.pop || 0) + '%</div></div>').join('') + '</div>' : '';
+    bot.style.display = bot.innerHTML ? '' : 'none';
+    fitWeather();
+    setTimeout(fitWeather, 1500);     // again once the fonts have loaded
+  };
+  window.addEventListener('sig-relayout', fitWeather);
+  setInterval(fitWeather, 15000);     // the cards above can change height (hours card faces)
 
   // ── Proud Sponsors: as many as fit, then fade to the next page every few seconds ──
   let spSig = '', spTimer = null, spPage = 0;
@@ -106,10 +223,19 @@
   // so a reload carries on from the same place.
   const PX = 6, PY = 4, STEP_MS = 45000, PATH = [];
   for (let y = -PY; y <= PY; y++) for (let i = -PX; i <= PX; i++) PATH.push([(y + PY) % 2 ? -i : i, y]);
+  // It only takes a step when nobody would notice: the moment a slide changes (the crossfade hides it), or,
+  // when the slides sit still (one picture), once they've been still a minute. Never while a video plays.
+  let held = null, step = false, changed = 0;
   window.sigPixelShift = function (on, now) {
-    if (!on) return [0, 0];
+    if (!on) { held = null; return [0, 0]; }
     const n = PATH.length - 1, i = Math.floor((now == null ? Date.now() : now) / STEP_MS) % (2 * n);
-    return PATH[i <= n ? i : 2 * n - i];
+    if (held === null || step || (Date.now() - changed > 60000 && !document.querySelector('.slide.active video'))) held = PATH[i <= n ? i : 2 * n - i];
+    step = false;
+    return held;
+  };
+  window.sigShiftAtChange = function () {
+    step = true; changed = Date.now();
+    if (typeof window.fitScreen === 'function') window.fitScreen();
   };
 
   // ── One card sweeps at a time ──
@@ -126,25 +252,187 @@
   // ── Video slides ──
   const SAFE_VID = /^(https:\/\/[^\s"'()<>\\]{1,500}\.(mp4|webm)(\?[^\s"'()<>\\]{0,200})?|\/signage\/media\/[a-f0-9]{32}\.(mp4|webm))$/i;
   window.sigSafeVideo = v => !!v && SAFE_VID.test(String(v));
+  // TV browsers (Samsung Tizen, LG webOS ...) have one or two hardware video decoders and a slow link between
+  // the video and the page, so on them we do less: see the video slides and Wide slides below.
+  const IS_TV = /Tizen|SMART-TV|SmartTV|SamsungBrowser|SSSP|MagicInfo|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT|CrKey|VIDAA|Hisense|PhilipsTV|Roku/i.test(navigator.userAgent);
+  window.sigIsTV = IS_TV;
+  // Only the video on screen is loaded. The others wait with no source, so they never hold a decoder or
+  // memory: on a TV, several loaded videos at once leave them black and make the page stall.
   window.sigAddVideo = function (slideEl, url, loop) {
     if (!window.sigSafeVideo(url)) return;
     const v = document.createElement('video');
     v.className = 'slide-video';
-    v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto'; v.loop = !!loop;
+    v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'none'; v.loop = !!loop;
     v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
-    v.src = url;
-    slideEl.querySelector('.slide-bg').appendChild(v);
+    v.setAttribute('disablepictureinpicture', ''); v.setAttribute('disableremoteplayback', '');
+    v.dataset.src = url;
+    const bg = slideEl.querySelector('.slide-bg');
+    bg.classList.add('has-video');
+    bg.appendChild(v);
   };
   window.sigPlaySlideVideo = function (slideEl) {
     const v = slideEl && slideEl.querySelector('video.slide-video');
     if (!v) return null;
-    try { v.currentTime = 0; } catch (e) {}
+    clearTimeout(v._free);
+    if (!v.getAttribute('src')) { v.preload = 'auto'; v.src = v.dataset.src; v.load(); }
+    else { try { v.currentTime = 0; } catch (e) {} }
     const p = v.play(); if (p && p.catch) p.catch(() => {});
     return v;
   };
+  window.sigFreeSlideVideo = function (slideEl) {   // a slide about to be removed (the slide list changed)
+    const v = slideEl && slideEl.querySelector('video.slide-video');
+    if (!v) return;
+    clearTimeout(v._free);
+    try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+  };
   window.sigStopSlideVideo = function (slideEl) {
     const v = slideEl && slideEl.querySelector('video.slide-video');
-    if (v) { try { v.pause(); } catch (e) {} }
+    if (!v) return;
+    try { v.pause(); } catch (e) {}
+    clearTimeout(v._free);
+    // Once it has faded out, let go of the file and the decoder (unless it came straight back on).
+    v._free = setTimeout(() => {
+      if (slideEl.classList.contains('active') || !v.getAttribute('src')) return;
+      v.removeAttribute('src'); v.preload = 'none';
+      try { v.load(); } catch (e) {}
+    }, 1500);
   };
+
+  // ── Wide slides ──
+  // A Wide slide gets a wider centre box: the side columns shrink to 66% and move aside, so nothing on them
+  // goes away. They keep their full-size layout and are only scaled (transform), so the TVs stay smooth.
+  // Going wide, the box widens at once under the columns, which shrink to show it. Coming back, the columns
+  // grow over the box's edges first, then the box narrows underneath them.
+  const K = 0.66, WL = 360, WR = 420, MS = 900, EASE = 'cubic-bezier(.65, 0, .35, 1)';
+  const byId = id => document.getElementById(id);
+  let gl = true, gr = true, gridSet = false, wide = false, endFn = null, endT = null;
+  const tracks = w => [gl ? Math.round(w ? WL * K : WL) + 'px' : '', '1fr', gr ? Math.round(w ? WR * K : WR) + 'px' : '']
+    .filter(Boolean).join(' ');
+  const sideCols = () => [gl && byId('colLeft'), gr && byId('colRight')].filter(Boolean);
+  const noFx = () => IS_TV || document.hidden || /\bfx-(off|lite)\b/.test(document.documentElement.className + ' ' + document.body.className);   // TVs switch without the slide-aside animation
+  // The box is clipped in step with the columns (same time and easing), so it never shows between their cards.
+  const clip = (g, l, r, ms) => {
+    const v = l == null ? '' : `inset(0px ${r}px 0px ${l}px round 12px)`;
+    g.style.transition = ms ? `clip-path ${ms}ms ${EASE}, -webkit-clip-path ${ms}ms ${EASE}` : 'none';
+    g.style.clipPath = v; g.style.webkitClipPath = v;
+  };
+  const place = (el, left, width) => { if (!el) return; el.style.left = left == null ? '' : left + 'px'; el.style.right = left == null ? '' : 'auto'; el.style.width = width == null ? '' : width + 'px'; };
+  // The columns are laid out taller while Wide (they're scaled down to fit). Cards that size themselves
+  // from their height (QR code, leaderboard pages, check-in steps, the events scroll) re-fit on this event.
+  let tall = false;
+  function setTall(on) {
+    const main = byId('main'); if (!main) return;
+    main.classList.toggle('sg-tall', on);
+    if (on === tall) return;
+    tall = on;
+    try { window.dispatchEvent(new CustomEvent('sig-relayout', { detail: { wide: on } })); } catch (e) {}
+  }
+  function finish() { if (endT) { clearTimeout(endT); endT = null; } if (endFn) { const f = endFn; endFn = null; f(); } }
+  function snap() {
+    const main = byId('main'); if (!main) return;
+    main.style.gridTemplateColumns = tracks(wide);
+    setTall(wide);
+    ['colLeft', 'colRight'].forEach(id => { const c = byId(id); if (c) { c.style.transition = 'none'; c.style.transform = wide ? `scale(${K})` : ''; } });
+    const g = byId('gallery-card'); if (g) clip(g, null);
+  }
+  // The page's layout code calls this instead of setting the grid itself: which side columns are shown.
+  window.sigGrid = function (left, right) {
+    if (gridSet && !!left === gl && !!right === gr) return;
+    gridSet = true; gl = !!left; gr = !!right;
+    finish(); snap();
+  };
+  window.sigSetWide = function (on, animate, outEl, inEl) {
+    on = !!on;
+    if (on === wide) return;
+    finish();
+    const main = byId('main'), gal = byId('gallery-card'), cols = sideCols();
+    if (!main || !gal) return;
+    if (!animate || !cols.length || noFx()) { wide = on; snap(); return; }
+    const g0 = [gal.offsetLeft, gal.offsetWidth], c0 = cols.map(c => c.offsetLeft);
+    if (on) {
+      // Widen now; the columns start where they were and shrink into their new places.
+      wide = true; main.style.gridTemplateColumns = tracks(true); setTall(true);
+      const c1 = cols.map(c => c.offsetLeft), g1 = gal.offsetLeft;
+      place(outEl, g0[0] - g1, g0[1]);              // the slide fading out keeps its old size and place
+      cols.forEach((c, i) => { c.style.transition = 'none'; c.style.transform = `translateX(${c0[i] - c1[i]}px) scale(1)`; });
+      clip(gal, g0[0] - g1, (g1 + gal.offsetWidth) - (g0[0] + g0[1]), 0);
+      void main.offsetWidth;
+      cols.forEach(c => { c.style.transition = `transform ${MS}ms ${EASE}`; c.style.transform = `translateX(0px) scale(${K})`; });
+      clip(gal, 0, 0, MS);
+      endFn = () => { cols.forEach(c => { c.style.transition = 'none'; c.style.transform = `scale(${K})`; }); clip(gal, null); };
+      setTimeout(() => { if (outEl && !outEl.classList.contains('active')) place(outEl); }, 1300);
+    } else {
+      // Measure the normal layout, then keep the wide one while the columns grow over the box's edges.
+      main.style.gridTemplateColumns = tracks(false);
+      const c1 = cols.map(c => c.offsetLeft), g1 = [gal.offsetLeft, gal.offsetWidth];
+      main.style.gridTemplateColumns = tracks(true);
+      wide = false;
+      place(inEl, g1[0] - g0[0], g1[1]);             // the new slide shows at its final size from the start
+      clip(gal, 0, 0, 0);
+      void main.offsetWidth;
+      cols.forEach((c, i) => { c.style.transition = `transform ${MS}ms ${EASE}`; c.style.transform = `translateX(${c1[i] - c0[i]}px) scale(1)`; });
+      clip(gal, g1[0] - g0[0], (g0[0] + g0[1]) - (g1[0] + g1[1]), MS);
+      endFn = () => { snap(); place(inEl); };
+    }
+    endT = setTimeout(finish, MS + 40);
+  };
+
+  // ── Slide shapes ──
+  // Each slide's "fit": fill, fit, wide, or auto. Auto: a landscape video goes Wide; a picture that would
+  // lose more than 12% to cropping shows whole (Fit); anything else fills the box.
+  let normalAR = 0;
+  function boxAR() {
+    const g = byId('gallery-card');
+    if (g && !wide && g.offsetHeight > 50) normalAR = g.offsetWidth / g.offsetHeight;
+    return normalAR || 1.2;
+  }
+  function paint(cv, src) {
+    try {
+      const x = cv.getContext('2d');
+      if ('filter' in x) x.filter = 'blur(2px)';
+      x.drawImage(src, -4, -4, cv.width + 8, cv.height + 8);
+    } catch (e) {}
+  }
+  window.sigSlideShape = function (el, sl) {
+    const fit = ['fill', 'fit', 'wide'].indexOf(sl && sl.fit) >= 0 ? sl.fit : 'auto';
+    const v = el.querySelector('video.slide-video');
+    const url = (el.querySelector('.slide-bg').style.backgroundImage.match(/^url\("(.+)"\)$/) || [])[1] || '';
+    const back = document.createElement('div'), cv = document.createElement('canvas');
+    back.className = 'slide-back'; cv.width = 48; cv.height = 30; back.appendChild(cv);
+    el.insertBefore(back, el.firstChild);
+    const decide = ar => {
+      let m = fit;
+      if (!v && !url) m = 'fill';
+      else if (m === 'auto') {
+        if (!ar) m = v ? 'wide' : 'fill';
+        else if (v && ar > 1.25) m = 'wide';
+        else { const b = boxAR(); m = 1 - Math.min(ar, b) / Math.max(ar, b) > 0.12 ? 'fit' : 'fill'; }
+      }
+      el.dataset.mode = m;
+      el.classList.toggle('sg-fit', m !== 'fill');
+      if (el.isConnected && el.classList.contains('active')) window.sigSetWide(m === 'wide', true, null, el);
+    };
+    decide(null);
+    if (v) {
+      v.addEventListener('loadedmetadata', () => decide(v.videoHeight ? v.videoWidth / v.videoHeight : null));
+      if (!IS_TV) v.addEventListener('loadeddata', () => paint(cv, v));   // copying video frames stalls TV browsers
+      if (url) { const im = new Image(); im.onload = () => paint(cv, im); im.src = url; }
+    } else if (url) {
+      const im = new Image();
+      im.onload = () => { decide(im.naturalHeight ? im.naturalWidth / im.naturalHeight : null); paint(cv, im); };
+      im.src = url;
+    }
+  };
+  // The slideshow calls this whenever a slide comes on screen.
+  window.sigSlideShown = function (outEl, el, animate) {
+    if (animate && window.sigShiftAtChange) window.sigShiftAtChange();   // burn-in step, hidden by the crossfade
+    window.sigSetWide(!!el && el.dataset.mode === 'wide', animate, outEl, el);
+  };
+  // A video's soft backdrop follows the picture, about once a second.
+  if (!IS_TV) setInterval(() => {
+    if (document.hidden) return;
+    const el = document.querySelector('.slide.active.sg-fit'), v = el && el.querySelector('video.slide-video');
+    if (v && !v.paused && v.readyState >= 2) paint(el.querySelector('.slide-back canvas'), v);
+  }, 1200);
 })();
 </script>

@@ -13,6 +13,7 @@
 <style>
 :root{--gold:#daaa00;--gold2:#f2c94c;--bg:#0c0c0f;--card:#15151b;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);--txt:#f4f4f5;--mute:#a1a1aa;--dim:#71717a;--bad:#f87171;--ok:#22c55e}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Inter,Arial,sans-serif;min-height:100vh;min-height:100dvh}
 body:before{content:"";position:fixed;inset:0;background:radial-gradient(900px 500px at 50% -120px,rgba(218,170,0,.22),transparent 70%);pointer-events:none}
@@ -55,6 +56,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .f.err .e{display:block}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .row3{display:grid;grid-template-columns:1fr 2fr;gap:12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .jh{margin:6px 0 10px;padding-top:14px;border-top:1px solid var(--line);color:var(--gold2);font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.7px}
 .games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .game{position:relative}
@@ -89,6 +91,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .rev dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .note{display:flex;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(218,170,0,.08);border:1px solid rgba(218,170,0,.3);color:#e4e4e7;font-size:14px;margin-top:14px}
 .warn{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.4)}
+.agree{margin:16px 0 0;border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;background:rgba(255,255,255,.02)}
+.agree h3{margin:0 0 2px;font-size:17px}
+.agree .sub{margin:0 0 4px}
+.rules{margin:0 0 4px;padding-left:20px;color:#d4d4d8;font-size:14.5px}
+.rules li{margin:6px 0}
+.chk{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding:12px 14px;border:1.5px solid var(--line2);border-radius:12px;cursor:pointer;font-weight:700;-webkit-tap-highlight-color:transparent}
+.chk input{width:22px;height:22px;accent-color:var(--gold);flex-shrink:0;margin:1px 0 0;cursor:pointer}
+.chk:has(input:checked){border-color:var(--gold);background:rgba(218,170,0,.1)}
+.f.err .chk{border-color:var(--bad)}
 .upl{display:none;margin-top:14px}
 .upl.on{display:block}
 .end{text-align:center;padding:38px 22px}
@@ -171,6 +182,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
         <div class="f" data-f="year"><label class="l" for="year">Year in school</label>
           <select id="year" name="year"><option value="">Choose…</option>{% for y in years %}<option>{{ y }}</option>{% endfor %}</select><div class="e" role="alert"></div></div>
       </div>
+      <div class="f" data-f="graduation"><label class="l" for="grad_term">When do you expect to graduate?</label>
+        <div class="pair">
+          <select id="grad_term" name="grad_term" aria-label="Graduation semester"><option value="">Semester…</option>{% for t in grad_terms %}<option>{{ t }}</option>{% endfor %}</select>
+          <select id="grad_year" name="grad_year" aria-label="Graduation year"><option value="">Year…</option>{% for y in grad_years %}<option>{{ y }}</option>{% endfor %}</select>
+        </div><div class="hint">For example, Spring {{ grad_years[3] if grad_years|length > 3 else grad_years[-1] }}. Your best guess is fine.</div><div class="e" role="alert"></div></div>
       <div class="f" data-f="major"><label class="l" for="major">Major</label>
         <input type="text" id="major" name="major" maxlength="100" placeholder="e.g. Computer Science"><div class="e" role="alert"></div></div>
       <div class="f" data-f="hometown"><label class="l" for="hometown">Hometown (city, state)</label>
@@ -219,8 +235,30 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
     <!-- 6: review -->
     <div class="step" data-step="6">
       <h2>Check your answers</h2>
-      <p class="sub">Make sure everything looks right, then submit.</p>
+      <p class="sub">Make sure everything looks right, read the agreement at the bottom, then submit.</p>
       <div class="rev" id="review"></div>
+      <div class="f agree" data-f="agree">
+        <h3>Common Sense Agreement</h3>
+        <p class="sub">Simple stuff for using the arena and playing for PNW Esports.</p>
+        <div class="jh">The arena</div>
+        <ul class="rules">
+          <li>I'll take care of the arena's PCs, consoles, controllers, headsets and other gear.</li>
+          <li>If something is broken or not working, I'll tell a staff member instead of leaving it or trying to fix it myself.</li>
+          <li>When I'm done, I'll put everything back the way I found it: chairs pushed in, controllers and headsets back where they go, and my trash thrown away.</li>
+          <li>I won't install, change or delete anything on the arena PCs unless staff says it's OK.</li>
+          <li>I'll follow the arena rules, and the staff on shift has the final say.</li>
+          <li>I'll be respectful to the other players and staff in the arena.</li>
+        </ul>
+        <div class="jh">Fair play</div>
+        <ul class="rules">
+          <li>No cheating, hacks, scripts or exploits.</li>
+          <li>I'll play on my own account, and I won't share it or play on someone else's in team matches.</li>
+          <li>I'll follow the rules of the leagues and tournaments we play in.</li>
+          <li>Win or lose, I'll be a good sport.</li>
+        </ul>
+        <label class="chk"><input type="checkbox" id="agree" name="agree" value="yes"><span>I've read and agree to the Common Sense Agreement.</span></label>
+        <div class="e" role="alert"></div>
+      </div>
       <div class="note warn" id="srvmsg" hidden role="alert"></div>
       <div class="upl" id="upl"><div class="prog" style="margin:0"><div class="bar"><i id="uplfill"></i></div><span id="upltxt">Sending…</span></div></div>
     </div>
@@ -261,7 +299,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
     var e = f.querySelector('.e'); if (e) e.textContent = msg || '';
   }
   var STEP_OF = { game: 1, full_name: 2, purdue_email: 2, personal_email: 2, phone: 2, puid: 2, gpa: 3, year: 3, major: 3, hometown: 3,
-                  jersey_size: 3, jersey_name: 3, ign: 4, rank: 4, role: 4, tracker: 4, notes: 4, schedule: 5 };
+                  graduation: 3, jersey_size: 3, jersey_name: 3, ign: 4, rank: 4, role: 4, tracker: 4, notes: 4, schedule: 5 };
   var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   function check(name) {
     var v = val(name), m = '';
@@ -269,11 +307,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
                 phone: 'Enter your phone number.', puid: 'Enter your PUID.', gpa: 'Enter your GPA.', year: 'Pick your year in school.', major: 'Enter your major.',
                 hometown: 'Enter your hometown.', jersey_size: 'Pick a size.', jersey_name: 'Name for the back.', ign: 'Enter your in-game name.',
                 rank: 'Enter your rank.', role: 'Enter your main role.', tracker: 'Add your tracker link, or N/A.' };
-    if (name === 'schedule') m = files.length ? '' : 'Add at least one picture of your schedule.';
+    if (name === 'agree') m = $('agree').checked ? '' : 'Tick the box to agree before you submit.';
+    else if (name === 'schedule') m = files.length ? '' : 'Add at least one picture of your schedule.';
+    else if (name === 'graduation') m = (val('grad_term') && val('grad_year')) ? '' : 'Pick the semester and year you expect to graduate.';
     else if (req[name] && !v) m = req[name];
     else if ((name === 'purdue_email' || name === 'personal_email') && !EMAIL.test(v)) m = "That doesn't look like an email address.";
     else if (name === 'phone' && v.replace(/\D/g, '').length < 10) m = 'Enter a full phone number with area code.';
-    else if (name === 'puid' && !/^\d{8,10}$/.test(v.replace(/\s/g, ''))) m = 'Your PUID is the 8 to 10 digit number on your student ID.';
+    else if (name === 'puid' && (!/^\d{8,10}$/.test(v.replace(/\s/g, '')) || !/[1-9]/.test(v))) m = 'Your PUID is the 8 to 10 digit number on your student ID.';
     else if (name === 'gpa' && !(/^\d(\.\d{1,3})?$/.test(v) && +v <= 4)) m = 'Enter your GPA as a number from 0 to 4.0, like 3.2.';
     setErr(name, m);
     return !m;
@@ -371,7 +411,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
     $('review').innerHTML =
       sec('Game', 1, [['Game', val('game')]]) +
       sec('About you', 2, [['Full name', val('full_name')], ['Purdue email', val('purdue_email')], ['Personal email', val('personal_email')], ['Phone', val('phone')], ['PUID', val('puid')]]) +
-      sec('School & jersey', 3, [['GPA', val('gpa')], ['Year', val('year')], ['Major', val('major')], ['Hometown', val('hometown')], ['Jersey', jersey()]]) +
+      sec('School & jersey', 3, [['GPA', val('gpa')], ['Year', val('year')], ['Graduating', (val('grad_term') + ' ' + val('grad_year')).trim()], ['Major', val('major')], ['Hometown', val('hometown')], ['Jersey', jersey()]]) +
       sec('Gaming', 4, [['IGN', val('ign')], ['Rank', val('rank')], ['Main role', val('role')], ['Tracker', val('tracker')], ['Notes', val('notes')]]) +
       sec('Schedule', 5, [['Pictures', files.length + ' added']]);
     [].forEach.call($('review').querySelectorAll('[data-go]'), function (b) { b.addEventListener('click', function () { show(+b.dataset.go); }); });
@@ -383,12 +423,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
   /* ---- submit ---- */
   function submit() {
     for (var s = 1; s < LAST; s++) if (!checkStep(s)) { show(s); setTimeout(function () { checkStep(step); }, 50); return; }
+    if (!check('agree')) { form.querySelector('[data-f="agree"]').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     sending = true; nextBtn.disabled = true; backBtn.disabled = true;
     nextBtn.textContent = 'Sending…';
     $('srvmsg').hidden = true; $('upl').classList.add('on');
     var fd = new FormData();
-    ['game', 'full_name', 'purdue_email', 'personal_email', 'phone', 'puid', 'gpa', 'year', 'major', 'hometown', 'jersey_size', 'jersey_name', 'ign', 'rank', 'role', 'tracker', 'notes']
+    ['game', 'full_name', 'purdue_email', 'personal_email', 'phone', 'puid', 'gpa', 'year', 'grad_term', 'grad_year', 'major', 'hometown', 'jersey_size', 'jersey_name', 'ign', 'rank', 'role', 'tracker', 'notes']
       .forEach(function (n) { fd.append(n, val(n)); });
+    fd.append('agree', $('agree').checked ? 'yes' : '');
     files.forEach(function (f, i) { fd.append('schedule', f, 'schedule_' + (i + 1) + (f.type === 'image/png' ? '.png' : f.type === 'image/gif' ? '.gif' : f.type === 'image/webp' ? '.webp' : '.jpg')); });
     var x = new XMLHttpRequest();
     x.open('POST', TOKEN_PATH + '/submit');
@@ -399,7 +441,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
       if (x.status === 413) r.message = 'Your pictures are too big together. Remove one or use a screenshot instead.';
       if (r.closed) { fail(r.message, true); return; }
       fail(r.message || 'Something went wrong. Please try again.');
-      if (r.errors) { var first = null; Object.keys(r.errors).forEach(function (n) { setErr(n, r.errors[n]); if (STEP_OF[n] && (first === null || STEP_OF[n] < first)) first = STEP_OF[n]; }); if (first) show(first); }
+      if (r.errors) { var first = null; Object.keys(r.errors).forEach(function (n) { setErr(n, r.errors[n]); if (STEP_OF[n] && (first === null || STEP_OF[n] < first)) first = STEP_OF[n]; }); if (first) show(first); else if (r.errors.agree) form.querySelector('[data-f="agree"]').scrollIntoView({ block: 'center' }); }
     };
     x.onerror = function () { fail("Couldn't reach the server. Check your internet connection and tap Submit again. Your answers are still here."); };
     x.send(fd);

@@ -30,7 +30,7 @@ TEAMS_FILE = os.path.join(DATA_DIR, "teams.json")
 PLAYER_PII_FIELDS = [
     'purdue_email', 'personal_email', 'puid', 'phone', 'hometown',
     'year_in_school', 'gpa', 'major', 'jersey_details', 'additional_notes',
-    'schedule_images'
+    'schedule_images', 'expected_graduation'
 ]
 
 ROSTER_ENCRYPT_KEY_FILE = os.path.join(DATA_DIR, ".roster_encrypt_key")
@@ -1997,7 +1997,8 @@ def api_export_rosters_csv():
                         academic_map[uid] = {
                             "hometown": d.get("Home Town/City (State)", ""),
                             "major": d.get("Major", ""),
-                            "year_in_school": d.get("Year in School", "")
+                            "year_in_school": d.get("Year in School", ""),
+                            "expected_graduation": d.get("Expected Graduation", "")
                         }
                     except:
                         pass
@@ -2005,7 +2006,7 @@ def api_export_rosters_csv():
         # Build CSV
         headers = ["Discord ID", "Full Name", "Player Type", "Status", "Game", "IGN", "Rank", 
                    "Role", "Secondary Role", "Team", "Is Captain", "Purdue Email", "Personal Email", "Tracker", 
-                   "Hometown", "Major", "Year in School",
+                   "Hometown", "Major", "Year in School", "Expected Graduation",
                    "Availability", "Status Notes", "Created At", "Updated At"]
         
         rows = [headers]
@@ -2030,6 +2031,7 @@ def api_export_rosters_csv():
                 acad.get("hometown", "") or player.get("hometown", ""),
                 acad.get("major", "") or player.get("major", ""),
                 acad.get("year_in_school", "") or player.get("year_in_school", ""),
+                acad.get("expected_graduation", "") or player.get("expected_graduation", ""),
                 player.get("availability", ""),
                 player.get("status_notes", ""),
                 player.get("created_at", ""),

@@ -126,7 +126,7 @@
   const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   let data = null, cfg = {}, eventsOn = true, eventCount = 0, onEvents = null;
-  let face = 'events', timer = null, pageT = null, swapT = null, busy = false, card = null, el = null, wipe = null, sigNow = '';
+  let face = 'events', timer = null, pageT = null, swapT = null, busy = false, card = null, el = null, wipe = null, sigNow = '', repage = null;
 
   function val(kind, v) {
     if (kind === 'visits') return v + (v === 1 ? ' visit' : ' visits');
@@ -185,11 +185,18 @@
       '</div><div class="gm-tags">' + (g.tags || []).map(t => '<span class="gm-tag">' + E(t) + '</span>').join('') + '</div></div></div>' +
       '<div class="gm-list">' + rows.slice(1).map((r, i) => '<div class="gm-r" style="animation-delay:' + (1 + .16 * i).toFixed(2) + 's"><div class="gm-k">#' + r.rank + '</div>' +
         cover(r, 'gm-mini') + '<div class="gm-rn">' + E(r.name) + '</div><div class="gm-rt">' + E((r.tags || [])[0] || '') + '</div></div>').join('') + '</div></div>';
-    const list = el.querySelector('.gm-list');
-    if (rows.length > 1 && list.clientHeight / (rows.length - 1) < 42) el.querySelector('.gm-body').classList.add('gm-tight');
+    fitGames();
+  }
+  function fitGames() {      // a short card makes the #1 game smaller so the other four still fit
+    const body = el.querySelector('.gm-body'), list = el.querySelector('.gm-list');
+    if (!body || !list) return;
+    body.classList.remove('gm-tight');
+    const n = list.children.length;
+    if (n && list.clientHeight / n < 42) body.classList.add('gm-tight');
   }
   function draw(kind) {
     const b = board(kind), K = KIND[kind];
+    repage = null;
     if (!b) return;
     if (kind === 'games') { clearTimeout(pageT); drawGames(b); return; }
     const rows = b.rows.slice(0, Number(cfg.size) || 9), top = Math.max(1, rows[0].value), rest = rows.slice(3);
@@ -208,9 +215,13 @@
     clearTimeout(pageT);
     if (!rest.length) return;
     const list = el.querySelector('.lb-list');
-    requestAnimationFrame(() => {
-      const per = Math.max(1, Math.floor((list.clientHeight + 2) / ROW_MIN)), pages = [];
-      el.style.setProperty('--lb-row', Math.min(ROW_MAX, Math.floor(list.clientHeight / Math.min(per, rest.length))) + 'px');
+    // Rows per page come from the list's height, so this runs again when the card changes height (Wide slides).
+    repage = first => {
+      clearTimeout(pageT);
+      if (!list.isConnected) return;
+      const tall = !!document.querySelector('#main.sg-tall');      // Wide slides: bigger rows
+      const per = Math.max(1, Math.floor((list.clientHeight + 2) / (tall ? 50 : ROW_MIN))), pages = [];
+      el.style.setProperty('--lb-row', Math.min(tall ? 80 : ROW_MAX, Math.floor(list.clientHeight / Math.min(per, rest.length))) + 'px');
       for (let i = 0; i < rest.length; i += per) pages.push(rest.slice(i, i + per));
       const each = Math.max(4, seconds(kind) / pages.length) * 1000;
       const page = (n, first) => {
@@ -219,9 +230,14 @@
         if (old) { old.className = 'lb-page out'; setTimeout(() => { if (list.isConnected) add(); }, 340); } else add();
         if (pages.length > 1) pageT = setTimeout(() => { if (list.isConnected) page((n + 1) % pages.length); }, each);
       };
-      page(0, true);
-    });
+      page(0, first);
+    };
+    requestAnimationFrame(() => repage(true));
   }
+  window.addEventListener('sig-relayout', () => {
+    if (!el || face === 'events') return;
+    if (face === 'games') fitGames(); else if (repage) repage(false);
+  });
   function put(next) {
     face = next;
     el.classList.toggle('on', next !== 'events');

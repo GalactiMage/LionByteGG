@@ -75,7 +75,7 @@ TERM_W, TERM_H = 110, 48
 LEFT = (TERM_W - LW) // 2 + 1           # 1-based column where the logo starts
 TOP = 17                                 # 1-based row of the logo's first line
 TAG = "P N W   E S P O R T S   ·   S E R V I C E   S U I T E"
-VER = "v26.12.9"
+VER = "v27.3.1"
 
 # colours
 G_DEEP, G_MID, G_HI = "#b8862f", "#e8c26a", "#fbe3a1"

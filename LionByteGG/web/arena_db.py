@@ -9,6 +9,7 @@ stored in the clear so they can be indexed and filtered quickly.
 """
 
 import os
+import re
 import json
 import uuid
 import hashlib
@@ -180,6 +181,8 @@ def init_arena_db(legacy_json=None):
             conn.execute("ALTER TABLE signins ADD COLUMN kind TEXT DEFAULT 'guest'")
         if "machine" not in cols:
             conn.execute("ALTER TABLE signins ADD COLUMN machine TEXT DEFAULT ''")
+        if "method" not in cols:      # 'scan' = checked in with a Pride Card; '' = typed in
+            conn.execute("ALTER TABLE signins ADD COLUMN method TEXT DEFAULT ''")
 
         # Incident reports — richer fields added after the original launch;
         # add them to any pre-existing database without losing old reports.
@@ -311,6 +314,19 @@ def init_arena_db(legacy_json=None):
             );
             CREATE INDEX IF NOT EXISTS idx_disclaimer_ack_hash ON disclaimer_acks(student_hash);
             CREATE INDEX IF NOT EXISTS idx_disclaimer_ack_disc ON disclaimer_acks(disclaimer_id);
+
+            -- Check-ins that happened but were never recorded in Nova (e.g. before the kiosks
+            -- went live), entered as a number per day. Not tied to any person: they only add
+            -- to Activity's totals and daily chart, never to profiles, leaderboards or exports.
+            CREATE TABLE IF NOT EXISTS signin_adjustments (
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                day       TEXT NOT NULL,
+                count     INTEGER NOT NULL,
+                note      TEXT DEFAULT '',
+                added_by  TEXT DEFAULT '',
+                added_at  TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_signin_adj_day ON signin_adjustments(day);
         """)
         conn.executescript(_SUSPENSIONS_SQL)
         wc_cols = [r[1] for r in conn.execute("PRAGMA table_info(wellness_checks)").fetchall()]
@@ -329,8 +345,8 @@ def _insert(conn, rec):
     conn.execute(
         """INSERT OR REPLACE INTO signins
            (id, name_enc, first_enc, last_enc, email_enc, kiosk_id, kiosk_label,
-            room, reason, checked_in_by, accepted_rules, manual, signed_in_at, day, email_hash, kind, machine)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            room, reason, checked_in_by, accepted_rules, manual, signed_in_at, day, email_hash, kind, machine, method)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             sid,
             _enc(rec.get("name")), _enc(rec.get("first_name")),
@@ -343,9 +359,30 @@ def _insert(conn, rec):
             _email_hash(rec.get("email")),
             rec.get("kind") or "guest",
             rec.get("machine") or "",
+            "scan" if rec.get("method") == "scan" else "",
         ),
     )
     return sid
+
+
+def signin_adjustments(dfrom="", dto=""):
+    """{day: total uncounted check-ins} for days in [dfrom, dto] (blank = open-ended)."""
+    q, args = "SELECT day, SUM(count) AS n FROM signin_adjustments WHERE 1=1", []
+    if dfrom:
+        q += " AND day>=?"; args.append(dfrom)
+    if dto:
+        q += " AND day<=?"; args.append(dto)
+    try:
+        with get_db() as conn:
+            return {r["day"]: int(r["n"] or 0) for r in conn.execute(q + " GROUP BY day", args).fetchall()}
+    except sqlite3.OperationalError:      # table not made yet (init_arena_db hasn't run)
+        return {}
+
+
+def add_signin_adjustment(day, count, note, added_by):
+    with get_db() as conn:
+        conn.execute("INSERT INTO signin_adjustments(day, count, note, added_by, added_at) VALUES (?,?,?,?,?)",
+                     (day, int(count), note or "", added_by or "", datetime.now().isoformat(timespec="seconds")))
 
 
 def add_signin(rec):
@@ -386,6 +423,11 @@ def _row_to_dict(r):
         pass
     if r["manual"]:
         rec["manual"] = True
+    try:
+        if r["method"] == "scan":
+            rec["method"] = "scan"
+    except (IndexError, KeyError):
+        pass
     return rec
 
 
@@ -421,6 +463,53 @@ def clear_all():
 def count():
     with get_db() as conn:
         return conn.execute("SELECT COUNT(*) AS c FROM signins").fetchone()["c"]
+
+
+def last_signin_at(email):
+    """When this email last checked in (ISO time), or ''. Indexed by the email hash."""
+    h = _email_hash(email)
+    if not h:
+        return ""
+    with get_db() as conn:
+        r = conn.execute("SELECT MAX(signed_in_at) AS t FROM signins WHERE email_hash=?", (h,)).fetchone()
+    return (r["t"] if r else "") or ""
+
+
+def machine_key(name):
+    """'Island 4 S2' / 'ISLAND4S2' -> 'i4-2', 'Stage S1' / 'Stage1' -> 's1', else ''.
+    Kiosk check-ins and GGLeap name the same PC differently; this matches them up."""
+    n = str(name or "")
+    m = re.search(r"island\s*(\d+)\s*s?\s*(\d+)", n, re.I)
+    if m:
+        return f"i{int(m.group(1))}-{int(m.group(2))}"
+    m = re.search(r"stage\s*s?\s*(\d+)", n, re.I)
+    return f"s{int(m.group(1))}" if m else ""
+
+
+def usual_machine(email, days=180, min_times=3, min_share=0.3):
+    """The PC this student picks at the kiosk most often, if there's a clear favourite:
+    picked at least `min_times` times in the last `days` days, at least `min_share` of their
+    picks, and more often than any other PC. Returns {"key", "times"} or None."""
+    h = _email_hash(email)
+    if not h:
+        return None
+    since = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
+    with get_db() as conn:
+        rows = conn.execute("SELECT machine FROM signins WHERE email_hash=? AND machine!='' AND signed_in_at>=?",
+                            (h, since)).fetchall()
+    counts = {}
+    for r in rows:
+        k = machine_key(r["machine"])
+        if k:
+            counts[k] = counts.get(k, 0) + 1
+    if not counts:
+        return None
+    ranked = sorted(counts.items(), key=lambda kv: -kv[1])
+    key, times = ranked[0]
+    second = ranked[1][1] if len(ranked) > 1 else 0
+    if times < min_times or times / sum(counts.values()) < min_share or times <= second:
+        return None
+    return {"key": key, "times": times}
 
 
 def find_recent_guest(email):
@@ -572,18 +661,28 @@ def get_visits(email, limit=50):
     return [_row_to_dict(r) for r in rows]
 
 
-def visit_stats(email):
-    """Visit count for the kiosk milestones: {"n": days visited, "today": sign-ins today}.
-    Several sign-ins on one day are one visit. Uses the email hash only (nothing decrypted)."""
+def semester(now=None):
+    """(first day "YYYY-MM-DD", label) of the current semester: Spring Jan 1 - May 31,
+    Summer Jun 1 - Jul 31, Fall Aug 1 - Dec 31. Shared by the kiosk ranks and the TV leaderboard."""
+    now = now or datetime.now()
+    name, month = ("Spring", 1) if now.month <= 5 else (("Summer", 6) if now.month <= 7 else ("Fall", 8))
+    return f"{now.year}-{month:02d}-01", f"{name} {now.year}"
+
+
+def visit_stats(email, since=""):
+    """Visit count for the kiosk milestones: {"n": days visited since `since`, "total": days ever,
+    "today": sign-ins today}. Several sign-ins on one day are one visit. Uses the email hash only
+    (nothing decrypted)."""
     h = _email_hash(email)
     if not h:
         return None
     with get_db() as conn:
         r = conn.execute(
-            "SELECT COUNT(DISTINCT day) AS n, SUM(CASE WHEN day=? THEN 1 ELSE 0 END) AS today FROM signins WHERE email_hash=?",
-            (datetime.now().strftime("%Y-%m-%d"), h),
+            "SELECT COUNT(DISTINCT CASE WHEN day>=? THEN day END) AS n, COUNT(DISTINCT day) AS total,"
+            " SUM(CASE WHEN day=? THEN 1 ELSE 0 END) AS today FROM signins WHERE email_hash=?",
+            (since or "", datetime.now().strftime("%Y-%m-%d"), h),
         ).fetchone()
-    return {"n": r["n"] or 0, "today": r["today"] or 0}
+    return {"n": r["n"] or 0, "total": r["total"] or 0, "today": r["today"] or 0}
 
 
 def add_note(email, name, note, note_type="general", author=""):

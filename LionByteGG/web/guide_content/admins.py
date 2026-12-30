@@ -287,6 +287,17 @@ requests shows in the header.</p>
        ("<b>Media</b>", "The <b>Media Library</b>: images (PNG, JPG, WEBP, GIF up to 12 MB) and videos (MP4 or WebM up to 95 MB). Drag one onto a slide, "
         "the logo or a sponsor. <b>IN USE</b> marks what's on screen now."))}
 
+<h3>How a slide fits on the TV</h3>
+<p>The slideshow box in the middle of the TV is nearly square, so a wide (16:9) picture or video doesn't fit it exactly.
+Each slide has an <b>On the TV</b> choice:</p>
+{table(("Choice", "What the TV does"),
+       ("<b>Auto</b> (new slides)", "Videos get the Wide box. Pictures that would lose a lot to cropping show whole; the rest fill the box."),
+       ("<b>Fill</b>", "Fills the box. The edges of a wide picture are cut off."),
+       ("<b>Whole</b>", "Shows the whole picture or video. The space around it is a soft, blurred, darker copy of itself, never black bars."),
+       ("<b>Wide</b>", "The side panels shrink to about two thirds of their size and slide aside, so the box is nearly 16:9, and the picture shows whole. "
+        "Nothing on the panels is removed: each card re-fits itself (bigger text, every leaderboard row and event still shown). When the next slide isn't Wide, they slide back."))}
+{tip("Made a slide in Canva or PowerPoint at 1920×1080? Pick <b>Wide</b>. For a square or portrait poster, <b>Auto</b> or <b>Whole</b>.", "fa-arrows-left-right")}
+
 <h3>Screen design and effects</h3>
 {table(("Design", "Looks like"),
        ("<b>Default</b>", "Clean Purdue gold: the everyday look"),
@@ -299,8 +310,8 @@ requests shows in the header.</p>
   <li>One TV still stutters? Add <code>?fx=lite</code> or <code>?fx=off</code> to the end of that TV's address. It overrides the setting for that screen only.</li>
   <li>Name a TV in the Screens list by adding <code>?name=Lobby%20TV</code> to its address.</li>
 </ul>
-<p><b>Screen care</b> (Layout tab, on by default) moves the whole picture 1 pixel every 45 seconds so the logo, clock and numbers don't burn a
-ghost image into the TVs. You won't see it happen, and it's off in the preview.</p>
+<p><b>Screen care</b> (Layout tab, on by default) moves the whole picture 1 pixel at a time so the logo, clock and numbers don't burn a
+ghost image into the TVs. It only moves as one slide changes to the next, never while a video is playing, so you won't see it happen. It's off in the preview.</p>
 
 <h3>Weather &amp; Events tab</h3>
 <ul>
@@ -308,7 +319,7 @@ ghost image into the TVs. You won't see it happen, and it's off in the preview.<
       15 minutes with "Start wrapping up your games"; a moon and "Opens tomorrow at 10 AM" when closed) and <b>How to check in</b> (Go to the kiosk,
       Pick a PC &amp; sign in, Log in &amp; play). Set how long each stays up. How to check in hides itself once the kiosks stop new PC sign-ins before closing.
       Both follow the hours in Settings → Arena → Hours.</li>
-  <li><b>Weather</b> uses the National Weather Service, with animated icons and <b>Feels Like</b> (wind chill or heat index). Set the card title and
+  <li><b>Weather</b> uses the National Weather Service, with animated icons, <b>Feels Like</b> (wind chill or heat index), sunrise and sunset, and the next 5 hours with the chance of rain (left out on a card too short for it). Set the card title and
       location, or press <b>Use PNW Hammond campus</b>.</li>
   <li><b>QR Codes</b> take turns with the Weather card: <b>Book a PC</b> (hidden while online booking is off) and <b>Discord</b>. The Discord code
       appears once you paste an invite link. Make that invite in Discord with <b>Expire after: Never</b> and <b>Max uses: No limit</b>, or the code will stop working.</li>
@@ -447,7 +458,10 @@ warnings and unique users.</p>
 <h3>Varsity sign-ups</h3>
 <p>There are two ways for a recruit to sign up. The <b>web form</b> is recommended.</p>
 <ul>
-  <li><b>Web form:</b> staff send a private link by Discord DM. It opens a phone-friendly form with the same questions plus a schedule picture.
+  <li><b>Web form:</b> staff send a private link by Discord DM. It opens a phone-friendly form with the same questions plus a schedule picture and
+      <b>when they expect to graduate</b> (semester and year, like Spring 2029). Graduation shows as <b>Expected Graduation</b> on the registration and the player's profile.
+      At the end, the recruit must tick the <b>Common Sense Agreement</b>: take care of the arena's gear, report anything broken, put things back the way they found them,
+      follow the arena rules, and play fair. The registration records that they agreed and when.
       The link is for one person, works once, and expires after 7 days. Sending a newer link cancels the older one, and Nova warns you before re-sending.
       If the DM can't be delivered, you get the link to share another way.</li>
   <li><b>Discord form:</b> still works. The recruit fills in the forms in Discord, then has to DM the bot a photo of their class schedule within 3 minutes.</li>
@@ -498,11 +512,9 @@ requests, in one email to the director list every Monday at 8 AM. Turn it on und
   <li>Only admins can open it, and it's hidden from the kiosk picker for everyone else.</li>
   <li><b>Restart all PCs</b> and <b>Shut down all PCs</b> in Settings skip it.</li>
 </ul>
-<h3>Pride Card scanning (test)</h3>
-<p>The Demo Kiosk is where Pride Card scanning is being tested. A student scans their Student Life Pride Card (or types their 10-digit PUID).
-The first scan asks them to register with their first and last name and school email; after that, a scan checks them in. PUIDs are stored
-encrypted and never shown back on screen. If someone's card needs re-linking, open their profile → <b>More</b> → <b>Reset saved card</b>, and
-they'll register again on their next scan.</p>
+<h3>Trying out the Pride Card scanner</h3>
+<p>Pride Card check-in works on every kiosk, the Demo Kiosk included. Plug a scanner into the PC you open it on to try a new scanner
+or a change before it reaches the floor. How it works: {link("arena-staff/pride-card", "Pride Card Check-In")}.</p>
 {warn("It's a real kiosk connected to real data: check-ins on it are recorded like any other. Test with your own details, not a student's.", "fa-flask")}
 """),
 
@@ -709,6 +721,7 @@ no longer let a non-admin change settings.</p>
 {table(("You want to…", "Go to"),
        ("See kiosk status, unlock, reload, add or remove kiosks", "Settings → Arena → Kiosks (and the Kiosks card on the Live Feed)"),
        ("Restart or shut down a kiosk PC, or set its power schedule", "Settings → Arena → Kiosks, or the kiosk's own Admin Panel"),
+       ("Make, print again, rename, switch off or delete kiosk staff cards", "Settings → Arena → Kiosks → Staff cards (" + link("setup/setup-staff-cards", "how") + ")"),
        ("Lock idle PCs, unlock all, see lock counts", "Settings → Arena → PCs &amp; Play"),
        ("Manage the ban and watch list, see recent sign-in flags", "Settings → Arena → Sign-in Protection"),
        ("Reload the TVs or edit the signage", "Settings → Arena → Signage, Arena Staff → Signage Editor, Launch Signage"),

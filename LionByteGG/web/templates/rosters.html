@@ -10572,6 +10572,7 @@ function buildDataFromPlayer(player) {
         'Personal Email': player.personal_email || '',
         'PUID': player.puid || '',
         'Year in School': player.year_in_school || '',
+        'Expected Graduation': player.expected_graduation || '',
         'GPA': player.gpa || '',
         'Major': player.major || '',
         'Primary Game Title': player.game || '',
@@ -10808,6 +10809,10 @@ function renderFullProfile(player, data) {
                             <span class="full-profile-field-value">${escapeHtml(data['Year in School']) || '<span class="full-profile-no-data">Not provided</span>'}</span>
                         </div>
                         <div class="full-profile-field">
+                            <span class="full-profile-field-label">Expected Graduation</span>
+                            <span class="full-profile-field-value">${escapeHtml(data['Expected Graduation']) || '<span class="full-profile-no-data">Not provided</span>'}</span>
+                        </div>
+                        <div class="full-profile-field">
                             <span class="full-profile-field-label">GPA</span>
                             <span class="full-profile-field-value">${escapeHtml(data['GPA']) || '<span class="full-profile-no-data">Not provided</span>'}</span>
                         </div>
@@ -10940,6 +10945,7 @@ function exportProfileAsJSON(player, data, assignedTeams) {
         },
         academicInfo: {
             yearInSchool: data['Year in School'],
+            expectedGraduation: data['Expected Graduation'],
             gpa: data['GPA'],
             major: data['Major']
         },
@@ -11121,6 +11127,7 @@ ${s === 'suspended' ? '<div class="wm">SUSPENDED</div>' : ''}
 
     <div class="sec"><h2>Academic</h2><div class="grid">
         ${field('Year in school', data['Year in School'])}
+        ${field('Expected graduation', data['Expected Graduation'])}
         ${field('GPA', data['GPA'])}
         ${field('Major', data['Major'])}
     </div></div>
@@ -12455,6 +12462,10 @@ function viewRegistrationDetail(discordId) {
                     <span>${data['Year in School'] || 'N/A'}</span>
                 </div>
                 <div class="detail-item">
+                    <label>Expected Graduation</label>
+                    <span>${escapeHtml(data['Expected Graduation'] || 'N/A')}</span>
+                </div>
+                <div class="detail-item">
                     <label>Major</label>
                     <span>${data['Major'] || 'N/A'}</span>
                 </div>
@@ -13417,7 +13428,8 @@ function exportPlayersExcel() {
                     academicMap[uid] = {
                         hometown: d['Home Town/City (State)'] || '',
                         major: d['Major'] || '',
-                        year: d['Year in School'] || ''
+                        year: d['Year in School'] || '',
+                        graduation: d['Expected Graduation'] || ''
                     };
                 }
             });
@@ -13469,9 +13481,9 @@ function buildPlayersExcel(players, teamsMap, academicMap) {
     </head>
     <body>
         <table>
-            <tr class="title-row"><td colspan="15">🎮 PNW Esports - Player Roster</td></tr>
-            <tr class="subtitle-row"><td colspan="15">Generated: ${today} | Total Players: ${players.length}</td></tr>
-            <tr><td colspan="15" style="height: 10px; border: none;"></td></tr>
+            <tr class="title-row"><td colspan="16">🎮 PNW Esports - Player Roster</td></tr>
+            <tr class="subtitle-row"><td colspan="16">Generated: ${today} | Total Players: ${players.length}</td></tr>
+            <tr><td colspan="16" style="height: 10px; border: none;"></td></tr>
             <tr class="header-row">
                 <td>Full Name</td>
                 <td>IGN</td>
@@ -13485,6 +13497,7 @@ function buildPlayersExcel(players, teamsMap, academicMap) {
                 <td>Hometown</td>
                 <td>Major</td>
                 <td>Year</td>
+                <td>Graduation</td>
                 <td>Discord</td>
                 <td>Purdue Email</td>
                 <td>Joined</td>
@@ -13511,6 +13524,7 @@ function buildPlayersExcel(players, teamsMap, academicMap) {
                 <td class="academic">${acad.hometown || '-'}</td>
                 <td class="academic">${acad.major || '-'}</td>
                 <td class="academic center">${acad.year || '-'}</td>
+                <td class="academic center">${acad.graduation || '-'}</td>
                 <td>${p.discord_username || '-'}</td>
                 <td>${p.purdue_email || '-'}</td>
                 <td class="center">${joinDate}</td>
@@ -13525,7 +13539,7 @@ function buildPlayersExcel(players, teamsMap, academicMap) {
     const gamesSet = new Set(players.map(p => p.game).filter(g => g));
     
     html += `
-            <tr><td colspan="15" style="height: 15px; border: none;"></td></tr>
+            <tr><td colspan="16" style="height: 15px; border: none;"></td></tr>
             <tr class="stats-row">
                 <td colspan="3"><strong>📊 Summary Statistics</strong></td>
                 <td colspan="3">Varsity: <strong>${varsityCount}</strong></td>
@@ -13534,7 +13548,7 @@ function buildPlayersExcel(players, teamsMap, academicMap) {
                 <td colspan="3">Captains: <strong>${captainCount}</strong></td>
                 <td colspan="2">Games: <strong>${gamesSet.size}</strong></td>
             </tr>
-            <tr class="footer-row"><td colspan="15">PNW Esports Dashboard | Confidential Roster Data | #RoarPRIDE</td></tr>
+            <tr class="footer-row"><td colspan="16">PNW Esports Dashboard | Confidential Roster Data | #RoarPRIDE</td></tr>
         </table>
     </body>
     </html>`;

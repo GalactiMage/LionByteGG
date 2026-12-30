@@ -33,6 +33,12 @@ def _who():
     if _is_full_access_user() or has_perm('arena.manage'):
         u = session.get("dashboard_user") or {}
         return u.get("display_name") or u.get("username") or "Nova staff"
+    try:
+        from flask import g
+        if getattr(g, "staff_card_label", None):
+            return g.staff_card_label           # opened with a staff card
+    except Exception:
+        pass
     return "Staff passcode"
 
 

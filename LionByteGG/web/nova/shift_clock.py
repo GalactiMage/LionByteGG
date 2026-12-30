@@ -12,6 +12,7 @@ import time
 
 import arena_db
 import auth_db
+import closing_equipment
 import shift_track_db
 
 from .core import (
@@ -882,6 +883,11 @@ def api_my_shift_task(task_id):
                                 me["worker"]["name"])
     if not t:
         return jsonify({"success": False, "error": "That task isn't on your current shift."}), 404
+    if t.get("checkout_id") and t["done"]:
+        try:   # equipment still out at closing: note it on the checkout, tick it for any other closer
+            closing_equipment.on_task_ticked(t, me["worker"]["name"])
+        except Exception as e:
+            logger.warning(f"[MYSHIFT] equipment task follow-up failed: {e}")
     left = shift_track_db.tasks_left(me["session_id"])
     if left == 0 and t["done"]:
         log_activity("shift_tasks_done", "arena", f"{me['worker']['name']} finished all their shift tasks")

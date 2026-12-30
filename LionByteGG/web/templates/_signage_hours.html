@@ -129,6 +129,7 @@
       '<circle cx="110" cy="110" r="' + R + '" stroke="rgba(255,255,255,.08)" stroke-width="12"/><circle class="cd-arc" cx="110" cy="110" r="' + R + '" stroke-width="12" stroke-linecap="round" transform="rotate(-90 110 110)" stroke-dasharray="' + LEN + '" stroke-dashoffset="' + LEN + '"/></svg>' +
       '<div class="cd-tip"><i></i></div><div class="cd-mid"></div></div><div class="cd-p"></div></div>';
     tickCountdown();
+    fitRing();
     // A moment at empty first, so the ring visibly winds up to where it should be.
     clearInterval(tickT);
     setTimeout(() => { if (face === 'countdown') { tickCountdown(true); tickT = setInterval(() => tickCountdown(true), 1000); } }, 350);
@@ -164,7 +165,7 @@
     el.innerHTML = head(STEPS, 'How to Check In', '<span class="lb-when">3 easy steps</span>') + '<div class="hf-body"><div class="st-list"><div class="st-rail"><i style="animation-delay:.8s;--t:' + (each * 2).toFixed(1) + 's"></i></div>' +
       GUIDE.map((g, i) => '<div class="st" style="animation-delay:' + (.15 + i * .18).toFixed(2) + 's"><div class="st-ico"><span class="st-n">' + (i + 1) + '</span>' + g[2] + '</div><div class="st-tx"><div class="st-h">' +
         g[0].replace('&', '&amp;') + '</div><div class="st-d">' + g[1] + '</div></div></div>').join('') + '</div></div>';
-    el.style.setProperty('--sh', Math.max(76, Math.min(108, Math.floor((el.querySelector('.hf-body').clientHeight - 22) / 3))) + 'px');
+    fitSteps();
     const st = [].slice.call(el.querySelectorAll('.st'));
     stepT = [0, 1, 2].map(n => setTimeout(() => st.forEach((x, i) => {
       x.classList.toggle('now', i === n); x.classList.toggle('done', i < n);
@@ -172,6 +173,20 @@
     }), 800 + n * each * 1000));
   }
 
+  function fitSteps() {      // the three steps share the card's height (again when it changes: Wide slides)
+    const body = face === 'steps' && el && el.querySelector('.hf-body');
+    const tall = !!document.querySelector('#main.sg-tall');
+    if (body) el.style.setProperty('--sh', Math.max(tall ? 90 : 76, Math.min(tall ? 150 : 108, Math.floor((body.clientHeight - 22) / 3))) + 'px');
+  }
+  function fitRing() {       // the ring grows into a taller card (Wide slides) and never pushes the pill out of a short one
+    const body = face === 'countdown' && el && el.querySelector('.hf-body'), ring = body && body.querySelector('.cd-ring');
+    if (!ring) return;
+    const p = body.querySelector('.cd-p'), tall = !!document.querySelector('#main.sg-tall');
+    const room = body.clientHeight - 24 - (p ? p.offsetHeight + parseFloat(getComputedStyle(p).marginTop || 0) : 0);
+    const z = Math.max(.7, Math.min(tall ? 1.3 : 1, room / 218));
+    ring.style.zoom = z < .999 || z > 1.001 ? z.toFixed(3) : '';
+  }
+  window.addEventListener('sig-relayout', () => { fitSteps(); fitRing(); });
   function put(f) {
     face = f;
     clearInterval(tickT); stepT.forEach(clearTimeout);
@@ -213,5 +228,6 @@
     sigNow = sig;
     plan();
   };
+  window.sigShowHours = function (f) { if (el && !busy && f !== face && faces().indexOf(f) >= 0) go(f); };   // preview
 })();
 </script>

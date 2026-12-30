@@ -1097,101 +1097,44 @@
       .choose-card.pcs-full .d{ display:none; }
       .pcpick-full{ display:none; margin:0 0 14px; padding:13px 18px; border-radius:14px; text-align:center; font-size:16px; line-height:1.4; color:#F6C3BC; background:var(--danger-dim); border:1px solid rgba(232,119,107,.45); }
       .pcpick-full.show{ display:block; }
+      /* "Your usual spot is free": a scanned student's most-picked PC */
+      .pc-usual{ display:none; position:relative; overflow:hidden; margin:0 0 16px; padding:18px 20px; border-radius:20px; align-items:center; gap:16px;
+        background:radial-gradient(120% 140% at 0% 0%, rgba(232,213,168,.2), rgba(232,213,168,0) 55%), linear-gradient(160deg, rgba(28,32,52,.96), rgba(14,17,30,.96));
+        border:1px solid rgba(232,213,168,.5); box-shadow:0 18px 50px -22px rgba(207,185,145,.6), inset 0 1px 0 rgba(255,255,255,.07); }
+      .pc-usual.show{ display:flex; animation:puIn .55s cubic-bezier(.16,.9,.3,1.15) both; }
+      .pc-usual::after{ content:''; position:absolute; top:0; bottom:0; width:36%; left:-45%; pointer-events:none;
+        background:linear-gradient(100deg, transparent, rgba(255,240,205,.14), transparent); animation:puShine 3.6s ease-in-out .5s infinite; }
+      .pu-ico{ flex:0 0 auto; width:58px; height:58px; border-radius:50%; display:grid; place-items:center; position:relative;
+        background:radial-gradient(circle, rgba(232,213,168,.3), rgba(232,213,168,.06)); border:2px solid rgba(232,213,168,.75); box-shadow:0 0 34px -4px rgba(232,213,168,.6); }
+      .pu-ico svg{ width:28px; height:28px; fill:var(--gold-bright); }
+      .pu-ico::before{ content:''; position:absolute; inset:-6px; border-radius:50%; border:2px solid rgba(232,213,168,.45); animation:puRing 2s ease-out infinite; }
+      .pu-txt{ flex:1; min-width:0; text-align:left; }
+      .pu-eye{ font-size:11.5px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--gold); }
+      .pu-h{ margin-top:3px; font-size:clamp(19px,2.6vw,24px); font-weight:800; line-height:1.2; color:var(--text-primary); }
+      .pu-h b{ color:var(--gold-bright); white-space:nowrap; }
+      .pu-p{ margin-top:3px; font-size:14px; color:var(--text-secondary); }
+      .pu-acts{ flex:0 0 auto; display:flex; flex-direction:column; align-items:stretch; gap:6px; }
+      .pu-go{ padding:14px 22px; border-radius:14px; border:none; font:inherit; font-size:17px; font-weight:800; color:#1B1706; cursor:pointer;
+        background:linear-gradient(180deg,var(--gold-bright),var(--gold)); box-shadow:0 10px 24px -10px rgba(232,213,168,.8); white-space:nowrap; }
+      .pu-go:active{ transform:scale(.96); }
+      .pu-no{ padding:6px 10px; border:none; background:none; font:inherit; font-size:13.5px; font-weight:700; color:var(--text-secondary); cursor:pointer; }
+      .pc-seat.usual:not(.selected){ border-color:#F3DFA8; color:#FFF8E6; text-shadow:0 1px 6px rgba(120,80,10,.55); background:linear-gradient(165deg, rgba(240,198,104,.62), rgba(196,150,62,.26));
+        animation:puSeat 1.8s ease-in-out infinite; }
+      .pc-seat .pu-star{ position:absolute; top:-9px; right:-9px; width:20px; height:20px; border-radius:50%; display:grid; place-items:center;
+        background:var(--gold-bright); box-shadow:0 2px 8px rgba(0,0,0,.45); pointer-events:none; }
+      .pc-seat .pu-star svg{ width:12px; height:12px; fill:#1B1706; }
+      .choose-card .pu-tag{ display:none; margin-top:10px; padding:5px 12px; border-radius:999px; font-size:12.5px; font-weight:800; color:#1B1706;
+        background:linear-gradient(180deg,var(--gold-bright),var(--gold)); box-shadow:0 6px 16px -8px rgba(232,213,168,.9); }
+      .choose-card .pu-tag.show{ display:inline-flex; align-items:center; gap:5px; animation:puIn .5s cubic-bezier(.16,.9,.3,1.15) both; }
+      .choose-card .pu-tag svg{ width:12px; height:12px; fill:#1B1706; }
+      .choose-card.disabled .pu-tag, .choose-card.pcs-full .pu-tag{ display:none !important; }
+      @keyframes puIn{ from{ opacity:0; transform:translateY(10px) scale(.97); } }
+      @keyframes puShine{ 0%{ left:-45%; } 55%,100%{ left:120%; } }
+      @keyframes puRing{ 0%{ transform:scale(.9); opacity:.9; } 100%{ transform:scale(1.35); opacity:0; } }
+      @keyframes puSeat{ 0%,100%{ box-shadow:0 0 0 2px rgba(232,213,168,.55), 0 0 14px rgba(232,213,168,.25); } 50%{ box-shadow:0 0 0 5px rgba(232,213,168,.28), 0 0 26px rgba(232,213,168,.5); } }
+      @media (prefers-reduced-motion: reduce){ .pc-usual::after, .pu-ico::before, .pc-seat.usual{ animation:none !important; } }
       .pcpick-full b{ color:#fff; }
-      /* ===== Scan mode (Demo Kiosk) ===== */
-      .scan-prompt{ display:flex; flex-direction:column; align-items:center; gap:15px; margin-top:2px; animation:scanIn .5s ease; }
-      @keyframes scanIn{ from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:none; } }
-      .scan-card{ position:relative; width:266px; height:170px; border-radius:20px; padding:17px 19px; overflow:hidden;
-        background:linear-gradient(150deg, rgba(207,185,145,.20), rgba(18,24,43,.65) 52%), linear-gradient(160deg,#141b30,#0c1120);
-        border:1.5px solid rgba(207,185,145,.45);
-        box-shadow:0 26px 54px -18px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.10);
-        animation:scanCardFloat 4.5s ease-in-out infinite; }
-      @keyframes scanCardFloat{ 0%,100%{ transform:translateY(0); box-shadow:0 26px 54px -18px rgba(0,0,0,.8), 0 0 0 0 rgba(207,185,145,0), inset 0 1px 0 rgba(255,255,255,.10); } 50%{ transform:translateY(-5px); box-shadow:0 34px 64px -18px rgba(0,0,0,.85), 0 0 34px -6px rgba(207,185,145,.38), inset 0 1px 0 rgba(255,255,255,.13); } }
-      .scan-card::before{ content:''; position:absolute; inset:0; background:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.10) 47%, rgba(255,255,255,.02) 52%, transparent 70%); transform:translateX(-120%); animation:scanSheen 4.5s ease-in-out infinite; pointer-events:none; }
-      @keyframes scanSheen{ 0%,55%{ transform:translateX(-120%); } 78%,100%{ transform:translateX(120%); } }
-      .scan-card-top{ display:flex; align-items:center; justify-content:space-between; position:relative; z-index:1; }
-      .scan-card-brand{ font-size:10.5px; font-weight:900; letter-spacing:.15em; color:var(--gold-bright); text-transform:uppercase; }
-      .scan-card-chip{ width:28px; height:21px; border-radius:5px; background:linear-gradient(135deg,#f0dfb4,#b8964f); box-shadow:inset 0 0 0 1px rgba(0,0,0,.25), inset 0 -3px 5px rgba(0,0,0,.2); }
-      .scan-card-body{ display:flex; align-items:center; gap:13px; margin-top:15px; position:relative; z-index:1; }
-      .scan-card-avatar{ width:42px; height:42px; border-radius:11px; background:linear-gradient(155deg,#f5f3ee,#e2decf); border:1px solid rgba(207,185,145,.34); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 2px 6px rgba(0,0,0,.25); display:flex; align-items:center; justify-content:center; overflow:hidden; padding:6px; flex:none; }
-      .scan-card-avatar img{ width:100%; height:100%; object-fit:contain; }
-      .scan-card-lines{ display:flex; flex-direction:column; gap:8px; flex:1; }
-      .scan-card-lines i{ height:7px; border-radius:4px; display:block; }
-      .scan-card-lines i:first-child{ width:72%; background:rgba(255,255,255,.18); }
-      .scan-card-lines i:last-child{ width:46%; background:rgba(255,255,255,.10); }
-      .scan-card-barcode{ position:absolute; left:19px; right:19px; bottom:16px; height:30px; border-radius:5px; background:#f4f6fa; z-index:1;
-        background-image:repeating-linear-gradient(90deg,#12182b 0 2px, transparent 2px 3px, #12182b 3px 6px, transparent 6px 10px, #12182b 10px 12px, transparent 12px 15px, #12182b 15px 17px, transparent 17px 22px); }
-      .scan-laser{ position:absolute; left:8px; right:8px; height:3px; top:10%; z-index:2; background:linear-gradient(90deg,transparent,#ff5b5b 16%,#ffd0cb 50%,#ff5b5b 84%,transparent); box-shadow:0 0 18px 4px rgba(255,91,91,.6); border-radius:3px; animation:scanLaser 2.4s cubic-bezier(.5,0,.5,1) infinite; transition:opacity .15s ease; }
-      @keyframes scanLaser{ 0%{ top:10%; opacity:0; } 10%{ opacity:1; } 90%{ opacity:1; } 100%{ top:86%; opacity:0; } }
-      /* Reading / verifying overlay (~ a beat of "thinking") */
-      .scan-card-spinner{ position:absolute; inset:0; z-index:5; display:none; align-items:center; justify-content:center; flex-direction:column; gap:10px; background:rgba(9,13,24,.58); backdrop-filter:blur(1.5px); border-radius:18.5px; }
-      .scan-card.is-busy .scan-card-spinner{ display:flex; }
-      .scan-card.is-busy{ animation-play-state:paused; }
-      .scan-card.is-busy::before{ animation-play-state:paused; opacity:0; }
-      .scan-card.is-busy .scan-laser{ opacity:0; }
-      .scan-spin-ring{ width:34px; height:34px; border-radius:50%; border:3px solid rgba(207,185,145,.22); border-top-color:var(--gold-bright); animation:scanSpin .75s linear infinite; }
-      @keyframes scanSpin{ to{ transform:rotate(360deg); } }
-      .scan-card-spinner span.scan-spin-label{ font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--gold-bright); }
-      /* Invalid / mis-scan overlay */
-      .scan-card-error{ position:absolute; inset:0; z-index:6; display:none; align-items:center; justify-content:center; background:rgba(52,13,13,.62); border-radius:18.5px; }
-      .scan-card.is-error .scan-card-error{ display:flex; }
-      .scan-card.is-error{ animation:scanShake .4s ease; border-color:rgba(232,90,80,.6); }
-      .scan-card.is-error::before{ opacity:0; }
-      .scan-card.is-error .scan-laser{ opacity:0; }
-      @keyframes scanShake{ 12%,88%{ transform:translateX(-1px); } 24%,76%{ transform:translateX(2px); } 36%,52%,68%{ transform:translateX(-4px); } 44%,60%{ transform:translateX(4px); } }
-      .scan-x-circle{ stroke:#ff6b6b; stroke-width:3; fill:none; stroke-dasharray:145; stroke-dashoffset:145; animation:scanXDraw .35s ease forwards; }
-      .scan-x-line1, .scan-x-line2{ stroke:#ff6b6b; stroke-width:4.5; stroke-linecap:round; fill:none; stroke-dasharray:30; stroke-dashoffset:30; }
-      .scan-x-line1{ animation:scanXDraw .22s .22s ease forwards; }
-      .scan-x-line2{ animation:scanXDraw .22s .38s ease forwards; }
-      @keyframes scanXDraw{ to{ stroke-dashoffset:0; } }
-      /* Verified / good-scan overlay */
-      .scan-card-success{ position:absolute; inset:0; z-index:7; display:none; align-items:center; justify-content:center; background:rgba(11,38,26,.58); border-radius:18.5px; }
-      .scan-card.is-success .scan-card-success{ display:flex; }
-      .scan-card.is-success{ border-color:rgba(78,227,154,.6); animation:scanCheckPulse .5s ease; }
-      .scan-card.is-success::before{ opacity:0; }
-      .scan-card.is-success .scan-laser{ opacity:0; }
-      @keyframes scanCheckPulse{ 0%{ box-shadow:0 26px 54px -18px rgba(0,0,0,.8), 0 0 0 0 rgba(78,227,154,.5); } 55%{ box-shadow:0 26px 54px -18px rgba(0,0,0,.8), 0 0 30px 4px rgba(78,227,154,.4); } 100%{ box-shadow:0 26px 54px -18px rgba(0,0,0,.8), 0 0 0 0 rgba(78,227,154,0); } }
-      .scan-check-circle{ stroke:#4ee39a; stroke-width:3; fill:none; stroke-dasharray:145; stroke-dashoffset:145; animation:scanXDraw .35s ease forwards; }
-      .scan-check-mark{ stroke:#4ee39a; stroke-width:4.5; stroke-linecap:round; stroke-linejoin:round; fill:none; stroke-dasharray:38; stroke-dashoffset:38; animation:scanXDraw .26s .28s ease forwards; }
-      .scan-line{ font-size:clamp(18px,2.4vw,24px); font-weight:800; color:var(--text-primary); letter-spacing:.01em; }
-      .scan-line b{ color:var(--gold-bright); }
-      .scan-manual{ display:flex; align-items:center; justify-content:center; gap:9px; margin-top:6px; }
-      .scan-manual input{ width:210px; padding:12px 15px; border-radius:12px; background:rgba(255,255,255,.04); border:1.5px solid var(--border-soft); color:var(--text-primary); font-size:16px; font-weight:700; letter-spacing:.06em; font-family:inherit; text-align:center; outline:none; transition:border-color .18s ease, box-shadow .18s ease; caret-color:var(--gold); }
-      .scan-manual input::placeholder{ color:var(--text-muted); font-weight:600; letter-spacing:.02em; }
-      .scan-manual input:focus{ border-color:var(--gold); box-shadow:0 0 0 3px rgba(207,185,145,.18); }
-      .scan-manual button{ width:46px; height:46px; border-radius:12px; border:none; background:linear-gradient(180deg,var(--gold-bright),var(--gold)); color:#1B1706; font-size:22px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:transform .12s ease, box-shadow .18s ease; box-shadow:0 6px 16px -6px rgba(207,185,145,.6); }
-      .scan-manual button:hover{ transform:translateY(-1px); }
-      .scan-manual button:active{ transform:scale(.94); }
-      .scan-status{ min-height:20px; font-size:13.5px; font-weight:700; color:var(--gold-bright); }
-      .scan-status.err{ color:#f0a79c; }
       .choose-name{ color:var(--gold-bright); }
-      /* scan block on the CLOSED screen (varsity can still scan in after hours) */
-      .scan-closed-block{ display:none; width:min(92vw,440px); margin:2px auto 0; }
-      body.scan-kiosk .scan-closed-block{ display:block; }
-      .scan-mini-title{ font-size:clamp(14px,1.9vw,18px); font-weight:800; color:var(--text-primary); margin-bottom:14px; }
-      .scan-mini-title b{ color:var(--gold-bright); }
-      /* first-time registration card */
-      .scanreg-card{ width:min(94vw,540px); text-align:center; padding:34px 32px 30px; border-radius:26px;
-        background:linear-gradient(165deg, rgba(207,185,145,.07), rgba(18,24,43,.5)), linear-gradient(160deg,#151c31,#0e1322);
-        border:1.5px solid rgba(207,185,145,.3); box-shadow:0 30px 70px -24px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06); animation:scanIn .45s ease; }
-      .scanreg-badge{ display:inline-flex; align-items:center; gap:7px; padding:7px 17px; border-radius:999px; background:rgba(207,185,145,.14); border:1px solid rgba(207,185,145,.42); color:var(--gold-bright); font-weight:800; font-size:13px; letter-spacing:.02em; margin-bottom:18px; }
-      .scanreg-h{ font-size:clamp(25px,3.5vw,35px); margin-bottom:11px; color:var(--text-primary); letter-spacing:-.01em; }
-      .scanreg-sub{ font-size:clamp(14px,1.8vw,17px); color:var(--text-secondary); line-height:1.55; margin-bottom:26px; max-width:440px; margin-left:auto; margin-right:auto; }
-      #scanRegForm{ display:flex; flex-direction:column; gap:13px; max-width:420px; margin:0 auto; }
-      .scanreg-row{ display:flex; gap:13px; }
-      .scanreg-row .inputwrap{ flex:1; }
-      #scanRegForm .inputwrap{ display:flex; align-items:center; background:rgba(255,255,255,.035); border:1.5px solid var(--border-soft); border-radius:14px; padding:0 4px; transition:border-color .18s ease, box-shadow .18s ease; }
-      #scanRegForm .inputwrap:focus-within{ border-color:var(--gold); box-shadow:0 0 0 3px rgba(207,185,145,.18); background:rgba(207,185,145,.05); }
-      #scanRegForm .inputwrap:focus-within input{ box-shadow:none; }
-      #scanRegForm input{ width:100%; background:transparent; border:none; outline:none; color:var(--text-primary); font-size:17px; font-weight:600; padding:15px 16px; font-family:inherit; caret-color:var(--gold); }
-      #scanRegForm input::placeholder{ color:var(--text-muted); font-weight:500; }
-      #scanRegForm .kbtn{ margin-top:6px; }
-      .scanreg-banner{ min-height:20px; color:#f0a79c; font-size:14px; font-weight:700; }
-      /* closed-to-students card */
-      .scanclosed-card{ width:min(92vw,520px); text-align:center; }
-      .scanclosed-ico{ font-size:56px; margin-bottom:12px; filter:drop-shadow(0 4px 16px rgba(232,90,80,.4)); }
-      .scanclosed-h{ font-size:clamp(24px,3.4vw,34px); margin-bottom:12px; color:var(--text-primary); }
-      .scanclosed-sub{ font-size:clamp(15px,1.9vw,18px); color:var(--text-secondary); line-height:1.55; margin-bottom:28px; }
     </style>
 
     <!-- ATTRACT / AFK -->
@@ -1207,71 +1150,8 @@
         <div class="attract-cta">
           <div class="attract-signin">Sign-In Kiosk</div>
           <div class="attract-touch">Click anywhere to begin</div>
-          <div class="scan-prompt" id="scanPrompt" style="display:none;">
-            <div class="scan-card" id="scanCard">
-              <div class="scan-card-top">
-                <span class="scan-card-brand">PNW · Pride Card</span>
-                <span class="scan-card-chip"></span>
-              </div>
-              <div class="scan-card-body">
-                <span class="scan-card-avatar"><img src="{{ url_for('static', filename='images/pnw-logo.png') }}" alt="PNW" onerror="this.style.display='none'"></span>
-                <span class="scan-card-lines"><i></i><i></i></span>
-              </div>
-              <div class="scan-card-barcode"></div>
-              <div class="scan-laser"></div>
-              <div class="scan-card-spinner"><span class="scan-spin-ring"></span><span class="scan-spin-label">Verifying…</span></div>
-              <div class="scan-card-error">
-                <svg viewBox="0 0 52 52" width="48" height="48">
-                  <circle class="scan-x-circle" cx="26" cy="26" r="22"/>
-                  <path class="scan-x-line1" d="M17 17 L35 35"/>
-                  <path class="scan-x-line2" d="M35 17 L17 35"/>
-                </svg>
-              </div>
-              <div class="scan-card-success">
-                <svg viewBox="0 0 52 52" width="48" height="48">
-                  <circle class="scan-check-circle" cx="26" cy="26" r="22"/>
-                  <path class="scan-check-mark" d="M15 27 L22 34 L38 17"/>
-                </svg>
-              </div>
-            </div>
-            <div class="scan-line">Scan your <b>Student Life Pride Card</b></div>
-            <div class="scan-manual" id="scanManual">
-              <input id="scanManualInput" type="text" inputmode="numeric" maxlength="10" placeholder="Enter PUID" autocomplete="off" spellcheck="false">
-              <button id="scanManualGo" type="button" aria-label="Check in">→</button>
-            </div>
-            <div class="scan-status" id="scanStatus"></div>
-          </div>
         </div>
         </div>
-      </div>
-    </div>
-
-    <!-- SCAN: first-time registration -->
-    <div class="overlay" id="scanRegPanel">
-      <div class="scanreg-card reveal">
-        <div class="scanreg-badge">👋 First time here</div>
-        <h2 class="scanreg-h">Welcome to the PNW Esports Arena!</h2>
-        <p class="scanreg-sub">Looks like it's your first visit — we just need a couple quick details to get you set up. We promise we won't ask again.</p>
-        <form id="scanRegForm" autocomplete="off" novalidate>
-          <div class="scanreg-row">
-            <div class="inputwrap"><input id="regFirst" type="text" placeholder="First name" autocomplete="off"></div>
-            <div class="inputwrap"><input id="regLast" type="text" placeholder="Last name" autocomplete="off"></div>
-          </div>
-          <div class="inputwrap"><input id="regEmail" type="email" placeholder="name@pnw.edu" autocomplete="off"></div>
-          <div class="scanreg-banner" id="regBanner"></div>
-          <button class="kbtn kbtn-primary" id="regSubmit" type="submit">Get me set up →</button>
-          <button class="kbtn kbtn-back" id="regCancel" type="button" style="margin-top:14px;">← Cancel</button>
-        </form>
-      </div>
-    </div>
-
-    <!-- SCAN: closed to students -->
-    <div class="overlay" id="scanClosedPanel">
-      <div class="scanclosed-card reveal">
-        <div class="scanclosed-ico">🔒</div>
-        <h2 class="scanclosed-h">The Arena is Closed</h2>
-        <p class="scanclosed-sub" id="scanClosedMsg">The Arena is closed to students today. Please check back during our open hours.</p>
-        <button class="kbtn kbtn-back" id="scanClosedBack" type="button">← Done</button>
       </div>
     </div>
 
@@ -1291,6 +1171,7 @@
           <div class="t">Play on a PC</div>
           <div class="d">Pick a station &amp; play</div>
           <div class="cs-tag" id="playPcTag">Closed — closing soon</div>
+          <div class="pu-tag" id="playPcUsual"></div>
         </button>
         <button class="choose-card bk-card" id="chooseBooking" type="button">
           <div class="choose-ico">📅</div>
@@ -1338,6 +1219,7 @@
           </div>
         </div>
         <div class="pcpick-full" id="pcPickFull" role="status"></div>
+        <div class="pc-usual" id="pcUsual" role="status" aria-live="polite"></div>
         <div class="pcpick-grid" id="pcGrid"></div>
         <div class="v-pick-banner" id="pcPickBanner"></div>
         <div class="pcpick-foot">
@@ -1595,15 +1477,6 @@
       <div class="divider"></div>
       <p class="cs-caption" id="closedHint">Weekly Schedule</p>
       <div class="closed-schedule" id="closedSchedule"></div>
-      <div class="scan-closed-block" id="scanClosedBlock">
-        <div class="divider"></div>
-        <div class="scan-mini-title">Scan your <b>Student Life Pride Card</b></div>
-        <div class="scan-manual" id="scanManualClosedWrap">
-          <input id="scanManualInputClosed" type="text" inputmode="numeric" maxlength="10" placeholder="Enter PUID" autocomplete="off" spellcheck="false">
-          <button id="scanManualGoClosed" type="button" aria-label="Check in">→</button>
-        </div>
-        <div class="scan-status" id="scanStatusClosed"></div>
-      </div>
     </div>
 
     <!-- ADMIN GATE (passcode) -->
@@ -1686,7 +1559,7 @@
   }, false);
   window.addEventListener('beforeunload', (e) => { if (window._allowReload) return; e.preventDefault(); e.returnValue = ''; });
 
-  const KIOSK_CONFIG = { id: '{{ kiosk.kiosk_id }}', label: {{ (kiosk.label or 'Kiosk')|tojson }}, room: {{ (kiosk.room or '')|tojson }}, scan: {{ (kiosk.scan or false)|tojson }}, demo: {{ (kiosk.demo or false)|tojson }} };
+  const KIOSK_CONFIG = { id: '{{ kiosk.kiosk_id }}', label: {{ (kiosk.label or 'Kiosk')|tojson }}, room: {{ (kiosk.room or '')|tojson }}, card_scan: {{ (kiosk.card_scan is not sameas false)|tojson }}, staff_cards: {{ (kiosk.staff_cards or false)|tojson }}, demo: {{ (kiosk.demo or false)|tojson }} };
 
   // ---- Shared audio engine for key clicks (created lazily on first touch, iOS requires a gesture) ----
   let sharedAudioCtx = null;
@@ -1872,6 +1745,7 @@
       if (!d.success) return;
       const c = d.config;
       if (window.KioskPower) KioskPower.update(c.power);
+      if (window.KioskScanner) KioskScanner.update(c.scanner);
       if (window._arenaReloadToken === undefined) window._arenaReloadToken = c.reload_token;
       else if (c.reload_token !== window._arenaReloadToken) { window._arenaReloadToken = c.reload_token; showReloading(); return; }
       if (window._arenaBootId === undefined) window._arenaBootId = c.boot_id;
@@ -1888,6 +1762,7 @@
       KIOSK_ENABLED = c.enabled !== false;
       setBypass(!!c.bypass);
       VARSITY_ENABLED = !!c.varsity_checkin;
+      document.body.classList.toggle('ks-staffcards', !!c.staff_cards);   // staff cards replace the staff button
       updateVarsityBtn();
       if (Array.isArray(c.email_domains) && c.email_domains.length){
         ARENA_EMAIL_DOMAINS = c.email_domains.map(x => String(x).replace(/^@/, ''));
@@ -1939,10 +1814,6 @@
   let VARSITY_ENABLED = false;
   let _varsityActive = false;
   let _varsityIdentity = null;
-  const SCAN_MODE = !!KIOSK_CONFIG.scan;   // Demo Kiosk: barcode/PUID front gate
-  let _scanIdentity = null;                // {firstName,lastName,email,varsity} once identified
-  let _scanPuid = '';                      // last scanned PUID (kept only in memory, briefly)
-  let _scanBusy = false;
   const successName = document.getElementById('successName');
   const errorBanner = document.getElementById('errorBanner');
   const errorBannerText = document.getElementById('errorBannerText');
@@ -2288,14 +2159,13 @@
     adminGatePanel.classList.toggle('show', state === 'adminGate');
     adminPanel.classList.toggle('show', state === 'admin');
     document.getElementById('unlockMapPanel').classList.toggle('show', state === 'unlockMap');
-    document.getElementById('scanRegPanel').classList.toggle('show', state === 'scanReg');
-    document.getElementById('scanClosedPanel').classList.toggle('show', state === 'scanClosed');
     attractPanel.classList.toggle('show', state === 'attract');
     choosePanel.classList.toggle('show', state === 'choose');
     pcPickerPanel.classList.toggle('show', state === 'pcPicker');
     document.getElementById('bookingPanel').classList.toggle('show', state === 'booking');
     if (state === 'attract' || state === 'choose' || state === 'pcPicker') startPcPolling(); else stopPcPolling();
     if (state === 'pcPicker') renderPcGrid();
+    try { _paintUsualTag(); } catch (e) {}
     document.body.classList.toggle('admin-open', state === 'admin' || state === 'unlockMap');
   }
   // Belt-and-suspenders: also strip 'shake' the moment its animation finishes,
@@ -2306,9 +2176,9 @@
   });
 
   function evaluateKioskState(){
-    if (currentState === 'success' || currentState === 'pcSuccess' || currentState === 'adminGate' || currentState === 'admin' || currentState === 'unlockMap' || currentState === 'scanReg' || currentState === 'scanClosed') return;
+    if (currentState === 'success' || currentState === 'pcSuccess' || currentState === 'adminGate' || currentState === 'admin' || currentState === 'unlockMap') return;
     if (_varsityActive) return;   // varsity flow in progress — don't auto-navigate (works after hours)
-    if (SCAN_MODE && _scanIdentity) return;   // scan flow in progress — leave it alone
+    if (window.KioskScan && KioskScan.busy()) return;   // a card is being read, or its message is showing
     if (!KIOSK_ENABLED){
       document.getElementById('closedTitle').textContent = 'Kiosk Closed';
       document.getElementById('closedMessage').textContent = 'Please ask a student worker.';
@@ -2322,8 +2192,7 @@
       return;
     }
     if (!isArenaOpenNow() && !isBypassActive()){
-      // Scan kiosks still show the closed screen + schedule, but keep the "Scan
-      // Card" prompt at the bottom so approved varsity members can scan in.
+      // Team members can still scan their Pride Card on the closed screen (when Team Check-In is on).
       document.getElementById('closedTitle').textContent = 'Arena Closed';
       const _h2 = document.getElementById('closedHint'); if (_h2) _h2.style.display = '';
       const _s2 = document.getElementById('closedSchedule'); if (_s2) _s2.style.display = '';
@@ -2588,6 +2457,18 @@
       room: KIOSK_CONFIG.room,
       timestamp: new Date().toISOString()
     };
+
+    if (window.KioskScan && KioskScan.linking()){
+      // First scan of a card we don't know: save it to this name + email, then show the options.
+      const lr = await KioskScan.link(payload);
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<span id="btnLabel" style="display:flex;align-items:center;gap:10px;">' + T('sign_in') + '<svg viewBox="0 0 24 24" style="width:19px;height:19px;stroke:#1B1706;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>';
+      if (lr.ok) return;
+      if (lr.reason === 'name_mismatch' && window._arenaNameMismatch){ const _a = getAttempts() + 1; setAttempts(_a); if (_a >= MAX_ATTEMPTS){ showLockout(); return; } _arenaNameMismatch(); return; }
+      showBanner(lr.error === 'network' ? 'Connection error. Please try again.' : (lr.error || 'Could not save your card. Please try again.'));
+      formPanel.classList.remove('shake'); void formPanel.offsetWidth; formPanel.classList.add('shake');
+      return;
+    }
 
     const res = (_intent === 'pc' && _selectedMachine) ? await bookPc(payload) : await submitCheckin(payload);
     if (!res.ok && res.reason === 'upcoming_booking' && _selectedMachine){
@@ -2871,9 +2752,8 @@
     try { form.reset(); } catch(e){}
     _intent = 'visiting'; _selectedMachine = null; _bkAccepted = null;
     try { document.getElementById('bkWarn').classList.remove('show'); } catch (e) {}
-    _varsityActive = false; _varsityIdentity = null;
-    _scanIdentity = null; _scanPuid = ''; _scanBusy = false;
-    _showScanStatus('');
+    _varsityActive = false; _varsityIdentity = null; _usualOff = false;
+    try { if (window.KioskScan) KioskScan.clear(); } catch(e){}
     currentState = null;
     evaluateKioskState();
     if (submitBtn){
@@ -2896,6 +2776,7 @@
     const t = document.getElementById('attractTotal'); if (t) t.textContent = _pcsData.total != null ? _pcsData.total : 0;
     applyPcsFull();
     if (currentState === 'pcPicker') renderPcGrid();
+    _paintUsualTag();
   }
 
   // "All PCs are full": the server decides (pcsFull), the start screen shows it, and
@@ -2904,6 +2785,74 @@
   function applyPcsFull(){
     if (window._kioskAttract && _kioskAttract.setFull) _kioskAttract.setFull(pcsFull(), _pcsData.pcs);
     applyClosingSoon();
+  }
+
+  // ---- "Your usual spot is free": Nova sends a scanned student's most-picked PC (usual.key,
+  // e.g. 'i4-2' = Island 4 Seat 2). Offered only while it's free and they're allowed to take it.
+  const PU_STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
+  let _usualOff = false, _usualShown = '';
+  function _machineKey(name){
+    const n = String(name || '');
+    let m = /island\s*(\d+)\s*s?\s*(\d+)/i.exec(n); if (m) return 'i' + (+m[1]) + '-' + (+m[2]);
+    m = /stage\s*s?\s*(\d+)/i.exec(n); return m ? 's' + (+m[1]) : '';
+  }
+  function _usualLabel(key){
+    const es = LANG === 'es';
+    let m = /^i(\d+)-(\d+)$/.exec(key || ''); if (m) return (es ? 'Isla ' : 'Island ') + m[1] + ' \u00b7 ' + (es ? 'Puesto ' : 'Seat ') + m[2];
+    m = /^s(\d+)$/.exec(key || ''); return m ? 'Stage \u00b7 ' + (es ? 'Puesto ' : 'Seat ') + m[1] : '';
+  }
+  function _usualWanted(){
+    if (_varsityActive) return (_varsityIdentity && _varsityIdentity.usual) || null;
+    const id = window.KioskScan && KioskScan.identity();
+    return (id && id.usual) || null;
+  }
+  function _usualFreePc(u){
+    if (!u || !_pcsData) return null;
+    return ((_pcsData.pcs || []).concat(_pcsData.stage || [])).find(p => p.status === 'available' && _machineKey(p.name) === u.key) || null;
+  }
+  // Options screen: a gold "Your usual spot is free" tag on Play on a PC (Island PCs; Stage needs Team Check-In).
+  function _paintUsualTag(){
+    const el = document.getElementById('playPcUsual'); if (!el) return;
+    const u = currentState === 'choose' && !_varsityActive ? _usualWanted() : null;
+    const p = u && u.key[0] === 'i' ? _usualFreePc(u) : null;
+    if (!p){ el.classList.remove('show'); el.innerHTML = ''; return; }
+    const html = PU_STAR + (LANG === 'es' ? 'Tu lugar de siempre est\u00e1 libre' : 'Your usual spot is free');
+    if (el.innerHTML !== html) el.innerHTML = html;
+    el.classList.add('show');
+  }
+  // Station picker: the offer card above the map, and a gold star on that seat.
+  function _paintUsualOffer(grid){
+    const box = document.getElementById('pcUsual'); if (!box) return;
+    const u = _usualWanted();
+    const p = u && !_usualOff && !_selectedMachine ? _usualFreePc(u) : null;
+    const btn = p && [...grid.querySelectorAll('button.pc-seat:not([disabled])')].find(b => b.dataset.uuid === p.uuid);
+    if (u && p && btn){
+      btn.classList.add('usual');
+      btn.insertAdjacentHTML('beforeend', '<span class="pu-star">' + PU_STAR + '</span>');
+    }
+    if (!btn){ box.classList.remove('show'); _usualShown = ''; return; }
+    const es = LANG === 'es', label = _usualLabel(u.key), first = _varsityActive ? (_varsityIdentity.firstName || '') : ((KioskScan.identity() || {}).first || '');
+    const key = u.key + '|' + LANG + '|' + first;
+    if (_usualShown !== key){
+      _usualShown = key;
+      box.innerHTML = '<div class="pu-ico">' + PU_STAR + '</div>'
+        + '<div class="pu-txt"><div class="pu-eye">' + (es ? 'Tu lugar de siempre' : 'Your usual spot') + '</div>'
+        + '<div class="pu-h">' + (es ? '\u00a1' : '') + '<b>' + _escPc(label) + '</b> ' + (es ? 'est\u00e1 libre!' : 'is free!') + '</div>'
+        + '<div class="pu-p">' + (es ? '\u00bfLo quieres otra vez' + (first ? ', ' + _escPc(first) : '') + '?'
+                                     : 'Want it again' + (first ? ', ' + _escPc(first) : '') + '?') + '</div></div>'
+        + '<div class="pu-acts"><button class="pu-go" type="button" id="puGo">' + (es ? 'Lo quiero \u2192' : 'Grab it \u2192') + '</button>'
+        + '<button class="pu-no" type="button" id="puNo">' + (es ? 'Elegir otro' : 'Pick another') + '</button></div>';
+      box.querySelector('#puGo').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pc = _usualFreePc(_usualWanted()); if (!pc){ renderPcGrid(); return; }
+        _selectedMachine = { uuid: pc.uuid, name: pc.name };
+        if (_bkAccepted !== pc.uuid) _bkAccepted = null;
+        renderPcGrid();
+        const cont = document.getElementById('pcContinue'); if (cont && !cont.disabled) cont.click();
+      });
+      box.querySelector('#puNo').addEventListener('click', (e) => { e.stopPropagation(); _usualOff = true; renderPcGrid(); });
+    }
+    box.classList.add('show');
   }
 
   function renderPcGrid(){
@@ -2918,6 +2867,7 @@
     }
     if (!pcs.length){ grid.innerHTML = '<div class="pcpick-empty">Loading stations\u2026</div>'; return; }
     grid.innerHTML = _arenaMapHtml({ interactive: true, mineName: null });
+    _paintUsualOffer(grid);
     grid.querySelectorAll('button.pc-seat:not([disabled])').forEach(btn => btn.addEventListener('click', () => {
       _selectedMachine = { uuid: btn.dataset.uuid, name: btn.dataset.name };
       if (_bkAccepted !== _selectedMachine.uuid) _bkAccepted = null;
@@ -2977,13 +2927,7 @@
       .catch(() => ({ ok:false, error:'network' }));
   }
 
-  /* ================= SCAN MODE (Demo Kiosk: PUID barcode) ================= */
-  function _showScanStatus(msg, isErr){
-    ['scanStatus','scanStatusClosed'].forEach(id => {
-      const el = document.getElementById(id); if (!el) return;
-      el.textContent = msg || ''; el.classList.toggle('err', !!isErr);
-    });
-  }
+  /* ================= PRIDE CARD (see _arena_kiosk_scan.html) ================= */
   function playScanErrorSound(){
     // A short two-tone "buzz" distinct from the welcome chime, for a bad/garbled scan.
     const ctx = getAudioCtx();
@@ -3022,182 +2966,60 @@
       });
     }catch(e){}
   }
-  function _scanCardBusy(on){
-    const card = document.getElementById('scanCard');
-    if (!card) return;
-    card.classList.remove('is-error', 'is-success');
-    card.classList.toggle('is-busy', !!on);
+  // A recognised card gives a short-lived "pick:" token instead of the email; the server
+  // swaps it back and takes the name from the card's record.
+  function _cardPayload(id){
+    return { firstName: id.first, lastName: '', email: id.pick, acceptedRules: true,
+             kioskId: KIOSK_CONFIG.id, room: KIOSK_CONFIG.room, timestamp: new Date().toISOString() };
   }
-  function _scanCardError(){
-    const card = document.getElementById('scanCard');
-    playScanErrorSound();
-    if (!card) return;
-    card.classList.remove('is-busy', 'is-success');
-    // Re-trigger the draw-in animation even if it just played a moment ago.
-    card.classList.remove('is-error'); void card.offsetWidth;
-    card.classList.add('is-error');
-    clearTimeout(card._errT);
-    card._errT = setTimeout(() => card.classList.remove('is-error'), 1700);
+  function _cardFail(res){
+    if (res && res.reason === 'pick_expired'){ KioskScan.fail(null, true); return; }
+    KioskScan.fail(res && res.error === 'network' ? 'Connection error. Please try again.' : ((res && res.error) || 'Sign-in failed. Please try again.'));
   }
-  function _scanCardSuccess(){
-    const card = document.getElementById('scanCard');
-    playScanSuccessSound();
-    if (!card) return;
-    card.classList.remove('is-busy', 'is-error');
-    void card.offsetWidth;
-    card.classList.add('is-success');
-    clearTimeout(card._okT);
-    card._okT = setTimeout(() => card.classList.remove('is-success'), 1200);
-  }
-  async function handleScan(rawPuid){
-    if (_scanBusy) return;
-    const digits = String(rawPuid || '').replace(/\D/g, '');
-    if (digits.length !== 10){
-      // Too short, too long (e.g. a QR code got scanned instead), or empty.
-      _showScanStatus('That card didn\u2019t scan right \u2014 please try again.', true);
-      _scanCardError();
-      return;
-    }
-    const puid = digits;
-    _scanBusy = true;
-    _showScanStatus('Reading your card\u2026');
-    _scanCardBusy(true);
-    const started = Date.now();
-    let d;
-    try {
-      const r = await fetch('/api/arena/puid-scan', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ puid, kioskId: KIOSK_CONFIG.id }) });
-      d = await r.json();
-    } catch(e){ d = { success:false, error:'Connection error. Please try again.' }; }
-    // Hold the "verifying" beat on screen for a moment so the read feels deliberate, not instant.
-    const wait = 1600 - (Date.now() - started);
-    if (wait > 0) await new Promise(res => setTimeout(res, wait));
-    _scanCardBusy(false);
-    _scanBusy = false;
-    if (!d.success){ _showScanStatus(d.error || 'Scan failed. Please try again.', true); _scanCardError(); return; }
-    _scanPuid = puid;
-    _showScanStatus('');
-    if (!d.allowed){
-      // Closed to students — they're already on the closed screen; show it inline.
-      _showScanStatus('The Arena is closed to students today \u2014 varsity members may scan in.', true);
-      return;
-    }
-    // Card read and verified successfully — a quick check + chime before moving on.
-    _scanCardSuccess();
-    await new Promise(res => setTimeout(res, 700));
-    if (d.reason === 'register'){ _scanOpenReg(); return; }
-    // Approved varsity members are routed straight into the Varsity system automatically.
-    _scanProceed({ firstName: d.first_name || '', name: d.name || '', email: d.email || '', varsity: !!d.varsity },
-                 !!d.varsity, !!d.known);
-  }
-  function _scanProceed(identity, varsityFlow, returning){
-    const parts = splitName(identity.name || identity.firstName || '') || {};
-    const first = identity.firstName || parts.firstName || (identity.name || '').split(/\s+/)[0] || '';
-    const last = parts.lastName || '';
-    _scanIdentity = { firstName: first, lastName: last, email: identity.email, varsity: !!identity.varsity };
-    if (varsityFlow){
-      _varsityIdentity = { firstName: first, lastName: last, email: identity.email };
-      _varsityActive = true; _selectedMachine = null;
-      setPanelVisibility('pcPicker');
-      const sub = document.querySelector('#pcPickerPanel .pcpick-sub');
-      if (sub) sub.textContent = 'Varsity access \u2014 click a station to reserve it';
-      return;
-    }
-    _varsityActive = false; _selectedMachine = null; _intent = 'visiting';
-    // Personalized greeting on the "what brings you in" screen.
-    const h = document.querySelector('#choosePanel .choose-h');
-    const csub = document.querySelector('#choosePanel .choose-sub');
-    const nm = first || 'there';
-    if (h) h.innerHTML = returning ? ('Welcome back, <span class="choose-name">' + _escPc(nm) + '</span>!') : ('Welcome, <span class="choose-name">' + _escPc(nm) + '</span>!');
-    if (csub) csub.textContent = 'What brings you in today?';
-    setPanelVisibility('choose');
-  }
-  function _scanOpenReg(){
-    ['regFirst','regLast','regEmail'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-    const b = document.getElementById('regBanner'); if (b) b.textContent = '';
-    setPanelVisibility('scanReg');
-    setTimeout(() => { const f = document.getElementById('regFirst'); if (f) f.focus(); }, 140);
-  }
-  async function submitScanReg(){
-    const first = (document.getElementById('regFirst').value || '').trim();
-    const last = (document.getElementById('regLast').value || '').trim();
-    const email = (document.getElementById('regEmail').value || '').trim().toLowerCase();
-    const b = document.getElementById('regBanner');
-    if (!first || !last){ if (b) b.textContent = 'Please enter your first and last name.'; return; }
-    if (!email){ if (b) b.textContent = 'Please enter your email.'; return; }
-    const btn = document.getElementById('regSubmit'); const _h = btn.innerHTML;
-    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
-    let d;
-    try {
-      const r = await fetch('/api/arena/puid-register', { method:'POST', headers:{ 'Content-Type':'application/json' },
-        body: JSON.stringify({ puid: _scanPuid, firstName: first, lastName: last, email }) });
-      d = await r.json();
-    } catch(e){ d = { success:false, error:'Connection error. Please try again.' }; }
-    btn.disabled = false; btn.innerHTML = _h;
-    if (!d.success){ if (b) b.textContent = d.error || 'Could not register. Please try again.'; return; }
-    _scanProceed({ firstName: first, name: (first + ' ' + last).trim(), email, varsity: !!d.varsity }, !!d.varsity, false);
-  }
-  async function _scanVisiting(){
-    const payload = { firstName:_scanIdentity.firstName, lastName:_scanIdentity.lastName, email:_scanIdentity.email,
-      acceptedRules:true, kioskId:KIOSK_CONFIG.id, room:KIOSK_CONFIG.room, timestamp:new Date().toISOString() };
+  let _cardBusy = false;
+  async function _cardVisiting(){
+    const id = KioskScan.identity(); if (!id || _cardBusy) return;
+    _cardBusy = true;
+    const payload = _cardPayload(id);
     const res = await submitCheckin(payload);
-    if (!res.ok){ setPanelVisibility('choose'); return; }
+    _cardBusy = false;
+    if (!res.ok){ _cardFail(res); return; }
     _finishCheckin(payload, res, false);
   }
-  async function _scanBookPc(){
-    if (!_selectedMachine || !_scanIdentity) return;
+  async function _cardBookPc(){
+    const id = KioskScan.identity();
+    if (!_selectedMachine || !id || _cardBusy) return;
+    _cardBusy = true;
     const cont = document.getElementById('pcContinue'); cont.disabled = true; cont.textContent = 'Reserving\u2026';
-    const payload = { firstName:_scanIdentity.firstName, lastName:_scanIdentity.lastName, email:_scanIdentity.email };
+    const payload = _cardPayload(id);
     const res = await bookPc(payload);
+    _cardBusy = false;
     cont.disabled = false; cont.textContent = 'Continue \u2192';
     if (!res.ok && res.reason === 'upcoming_booking' && _selectedMachine){
-      _bkWarn({ at: res.booking_at, restart_at: res.restart_at, restart_minutes: res.restart_minutes }, () => _scanBookPc(), () => renderPcGrid());
+      _bkWarn({ at: res.booking_at, restart_at: res.restart_at, restart_minutes: res.restart_minutes }, () => _cardBookPc(), () => renderPcGrid());
       return;
     }
+    if (!res.ok && (res.reason === 'pick_expired' || res.blocked || /suspend|banned|see a student worker/i.test(res.error || ''))){ _cardFail(res); return; }
     if (!res.ok){ showPickBanner(res.error==='network' ? 'Connection error. Please try again.' : (res.error || 'Could not reserve that station. Please pick another.')); _selectedMachine = null; loadPcs(); return; }
     _intent = 'pc';
     _finishCheckin(payload, res, true, _selectedMachine ? _selectedMachine.uuid : null);
   }
-  function _scanInit(){
-    if (!SCAN_MODE) return;
-    document.body.classList.add('scan-kiosk');
-    const touch = document.querySelector('#attractPanel .attract-touch'); if (touch) touch.style.display = 'none';
-    const signin = document.querySelector('#attractPanel .attract-signin'); if (signin) signin.style.display = 'none';
-    const sp = document.getElementById('scanPrompt'); if (sp) sp.style.display = '';
-    // No manual Varsity button in scan mode — approved varsity are recognized by their card.
-    const vb = document.getElementById('varsityBtn'); if (vb) vb.style.display = 'none';
-    // Manual PUID entry — a stand-in until the barcode scanner is installed.
-    // (The keyboard-wedge listener below already handles the real scanner.)
-    const _wireManual = (inputId, btnId) => {
-      const mi = document.getElementById(inputId);
-      const mgo = document.getElementById(btnId);
-      const submit = () => { if (!mi) return; const v = (mi.value || '').replace(/\D/g, ''); mi.value = ''; if (v) handleScan(v); };
-      if (mi) mi.addEventListener('keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); submit(); } });
-      if (mgo) mgo.addEventListener('click', (e) => { e.stopPropagation(); submit(); });
-    };
-    _wireManual('scanManualInput', 'scanManualGo');
-    _wireManual('scanManualInputClosed', 'scanManualGoClosed');
-    const rf = document.getElementById('scanRegForm'); if (rf) rf.addEventListener('submit', (e) => { e.preventDefault(); submitScanReg(); });
-    const rc = document.getElementById('regCancel'); if (rc) rc.addEventListener('click', () => { _scanPuid=''; _scanIdentity=null; _doKioskReset(); });
-    const cb = document.getElementById('scanClosedBack'); if (cb) cb.addEventListener('click', () => { _scanPuid=''; _scanIdentity=null; _doKioskReset(); });
-    // Keyboard-wedge scanner: barcode readers type digits fast, then Enter.
-    // Works from the attract screen (open) AND the closed screen (varsity after-hours).
-    let buf = ''; let bufT = null;
-    document.addEventListener('keydown', (e) => {
-      if (!SCAN_MODE || (currentState !== 'attract' && currentState !== 'closed')) return;
-      const a = document.activeElement;
-      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return;
-      if (e.key === 'Enter'){ if (buf.length){ const v = buf; buf = ''; clearTimeout(bufT); handleScan(v); } return; }
-      // Capture any printable character so a garbled or non-PUID barcode (e.g. a QR code)
-      // still gets submitted — and flagged as an invalid scan — instead of silently ignored.
-      if (e.key.length === 1){
-        buf += e.key;
-        clearTimeout(bufT); bufT = setTimeout(() => { buf = ''; }, 400);
-        if (/^[0-9]{10}$/.test(buf)){ const v = buf; buf = ''; clearTimeout(bufT); setTimeout(() => handleScan(v), 60); }
-        else if (buf.length > 24){ const v = buf; buf = ''; clearTimeout(bufT); handleScan(v); }
-      }
-    });
+  // Team Check-In by Pride Card: after hours from the closed screen, or in open hours from the
+  // "Team Check-In" button on the options screen. Straight to the station picker.
+  function _cardTeam(id){
+    _varsityIdentity = { firstName: id.first, lastName: '', email: id.pick, tier: id.team || 'varsity', usual: id.usual || null };
+    _varsityActive = true; _selectedMachine = null; _usualOff = false;
+    setPanelVisibility('pcPicker');
+    _teamPickerText(_varsityIdentity.tier);
   }
-  _scanInit();
+  // The station picker's line for a team member, and which PCs they can use.
+  function _teamPickerText(tier){
+    const sub = document.querySelector('#pcPickerPanel .pcpick-sub');
+    if (sub) sub.textContent = tier === 'jv'
+      ? 'JV Team Check-In \u2014 click an Island station to unlock it'
+      : 'Team Check-In \u2014 click a Stage or Island station to unlock it';
+    try { if (window.KioskScan) KioskScan.pickAccess(tier === 'jv' ? 'jv' : 'varsity'); } catch(e){}
+  }
 
   /* ================= VARSITY CHECK-IN ================= */
   const varsityBtn = document.getElementById('varsityBtn');
@@ -3244,10 +3066,7 @@
     _selectedMachine = null;
     closeVarsity();
     setPanelVisibility('pcPicker');
-    const sub = document.querySelector('#pcPickerPanel .pcpick-sub');
-    if (sub) sub.textContent = _varsityIdentity.tier === 'jv'
-      ? 'JV after-hours — click an Island station to unlock it (Stage is Varsity-only)'
-      : 'Team after-hours — click a station to unlock it';
+    _teamPickerText(_varsityIdentity.tier);
   }
   { const vf = document.getElementById('varsityForm'); if (vf) vf.addEventListener('submit', (e) => { e.preventDefault(); submitVarsity(); }); }
 
@@ -3296,8 +3115,7 @@
     if (e.target.closest('#disclaimerOverlay')) return;   // disclaimer has its own buttons — never treat as a screen tap
     if (e.target.closest('#adminBtn')) return;   // let the admin button open admin
     if (e.target.closest('#varsityBtn') || e.target.closest('#varsityPanel')) return;   // varsity has its own flow
-    if (SCAN_MODE && currentState === 'attract'){ return; }   // scan mode: must scan a card, no tap-to-begin
-    if (SCAN_MODE && e.target.closest('#scanPrompt')) return;
+    if (window.KioskScan && KioskScan.on && currentState === 'attract') return;   // card kiosks: scan, or tap "Sign in manually"
     if (currentState === 'attract'){ _intent = 'visiting'; _selectedMachine = null; setPanelVisibility('choose'); }
     else if (currentState === 'pcSuccess' || currentState === 'success'){ _doKioskReset(); }
   });
@@ -3310,8 +3128,8 @@
     const tag = document.getElementById('playPcTag');
     if (tag) tag.textContent = CLOSING_SOON ? 'Closed \u2014 closing soon' : (LANG === 'es' ? 'Todas las PC est\u00e1n ocupadas' : 'All PCs are full');
   }
-  document.getElementById('chooseVisiting') && document.getElementById('chooseVisiting').addEventListener('click', (e) => { e.stopPropagation(); _intent = 'visiting'; _selectedMachine = null; if (SCAN_MODE && _scanIdentity){ _scanVisiting(); return; } goForm(); });
-  document.getElementById('choosePlayPc') && document.getElementById('choosePlayPc').addEventListener('click', (e) => { e.stopPropagation(); if (CLOSING_SOON || pcsFull()) return; _intent = 'pc'; _varsityActive = false; _selectedMachine = null; const _sub = document.querySelector('#pcPickerPanel .pcpick-sub'); if (_sub) _sub.textContent = 'Click an open station to reserve it'; setPanelVisibility('pcPicker'); });
+  document.getElementById('chooseVisiting') && document.getElementById('chooseVisiting').addEventListener('click', (e) => { e.stopPropagation(); _intent = 'visiting'; _selectedMachine = null; if (window.KioskScan && KioskScan.identity()){ _cardVisiting(); return; } goForm(); });
+  document.getElementById('choosePlayPc') && document.getElementById('choosePlayPc').addEventListener('click', (e) => { e.stopPropagation(); if (CLOSING_SOON || pcsFull()) return; _intent = 'pc'; _varsityActive = false; _selectedMachine = null; _usualOff = false; try { if (window.KioskScan) KioskScan.pickAccess(null); } catch(x){} const _sub = document.querySelector('#pcPickerPanel .pcpick-sub'); if (_sub) _sub.textContent = 'Click an open station to reserve it'; setPanelVisibility('pcPicker'); });
   document.getElementById('chooseBack') && document.getElementById('chooseBack').addEventListener('click', (e) => { e.stopPropagation(); setPanelVisibility('attract'); });
   document.getElementById('chooseBookNew') && document.getElementById('chooseBookNew').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -3394,7 +3212,7 @@
   document.getElementById('bkBack').addEventListener('click', (e) => { e.stopPropagation(); setPanelVisibility('choose'); });
   document.getElementById('bkGo').addEventListener('click', (e) => { e.stopPropagation(); _bkSubmit(); });
   document.getElementById('pcBack') && document.getElementById('pcBack').addEventListener('click', () => { _selectedMachine = null; if (_varsityActive){ _varsityActive = false; _varsityIdentity = null; _doKioskReset(); return; } setPanelVisibility('choose'); });
-  document.getElementById('pcContinue') && document.getElementById('pcContinue').addEventListener('click', () => { if (!_selectedMachine) return; _bkGate(() => { if (_varsityActive){ bookVarsity(); return; } if (SCAN_MODE && _scanIdentity){ _scanBookPc(); return; } _intent = 'pc'; goForm(); }); });
+  document.getElementById('pcContinue') && document.getElementById('pcContinue').addEventListener('click', () => { if (!_selectedMachine) return; _bkGate(() => { if (_varsityActive){ bookVarsity(); return; } if (window.KioskScan && KioskScan.identity()){ _cardBookPc(); return; } _intent = 'pc'; goForm(); }); });
 
   document.getElementById('formBackBtn') && document.getElementById('formBackBtn').addEventListener('click', (e) => {
     e.stopPropagation();   // don't let the tap fall through to the stage and re-open a screen
@@ -3436,6 +3254,21 @@
 {% include '_arena_kiosk_booking_qr.html' %}
 {% include '_arena_kiosk_idle.html' %}
 {% include '_arena_kiosk_attract.html' %}
+{% include '_arena_kiosk_scan.html' %}
+<script>
+  KioskScan.init({
+    state: () => currentState,
+    blocked: () => (typeof _bootRunning !== 'undefined' && _bootRunning)
+      || ['varsityPanel', 'disclaimerOverlay', 'nameMismatch', 'bkWarn'].some(id => { const el = document.getElementById(id); return el && el.classList.contains('show'); })
+      || !!document.querySelector('.ms-ov.show'),
+    reset: () => _doKioskReset(),
+    begin: () => { _intent = 'visiting'; _selectedMachine = null; setPanelVisibility('choose'); },
+    choose: () => { _intent = 'visiting'; _selectedMachine = null; setPanelVisibility('choose'); },
+    linkForm: () => { _intent = 'visiting'; _selectedMachine = null; goForm(); },
+    team: (id) => _cardTeam(id),
+    staff: (pass) => { window._arenaPin = pass; try { closeKeypad(); } catch (e) {} try { varsityPanel.classList.remove('show'); } catch (e) {} openAdminPanel(); },
+  });
+</script>
 {% include '_arena_kiosk_milestone.html' %}
 {% include '_arena_kiosk_power.html' %}
 {% include '_arena_kiosk_admin.html' %}
@@ -3443,7 +3276,7 @@
 <script>
   // 30 s of no touches on any screen past the start screen -> back to the start.
   KioskIdle.register({
-    active: () => ['choose', 'form', 'pcPicker', 'booking', 'scanReg', 'scanClosed'].includes(currentState)
+    active: () => ['choose', 'form', 'pcPicker', 'booking'].includes(currentState)
       || _varsityActive || (window._kioskBookQr && _kioskBookQr.isOpen())
       || document.getElementById('bkWarn').classList.contains('show')
       || document.getElementById('nameMismatch').classList.contains('show'),

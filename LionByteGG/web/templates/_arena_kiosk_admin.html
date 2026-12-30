@@ -78,6 +78,38 @@
   #adminPanel .ka-tile.ka-danger:hover { border-color:rgba(232,119,107,.5); background:rgba(232,119,107,.07); }
   #adminPanel .ka-tile[disabled] { opacity:.5; cursor:default; }
 
+  /* card scanner */
+  #adminPanel .ka-sc-state { display:flex; align-items:center; gap:14px; padding:12px 0 8px; }
+  #adminPanel .ka-sc-dot { position:relative; width:12px; height:12px; border-radius:50%; flex:none; background:var(--text-muted); }
+  #adminPanel .ka-sc-dot.ok { background:var(--success); box-shadow:0 0 0 5px rgba(52,211,153,.16); }
+  #adminPanel .ka-sc-dot.ok::after { content:''; position:absolute; inset:0; border-radius:50%; border:2px solid var(--success); animation:kaPing 2.2s ease-out infinite; }
+  #adminPanel .ka-sc-dot.bad { background:var(--danger); box-shadow:0 0 0 5px rgba(232,119,107,.18); }
+  #adminPanel .ka-sc-dot.warn { background:#FBBF24; box-shadow:0 0 0 5px rgba(251,191,36,.16); }
+  #adminPanel .ka-sc-dot.busy { background:none; border:2px solid var(--gold-bright); border-right-color:transparent; animation:kaSpin .8s linear infinite; }
+  @keyframes kaPing { from { opacity:.8; transform:scale(1); } to { opacity:0; transform:scale(2.6); } }
+  @keyframes kaSpin { to { transform:rotate(360deg); } }
+  #adminPanel .ka-sc-tx { min-width:0; flex:1; }
+  #adminPanel .ka-sc-tx b { display:block; font-size:16.5px; font-weight:600; color:var(--text-primary); }
+  #adminPanel .ka-sc-tx span { display:block; font-size:13.5px; color:var(--text-secondary); margin-top:3px; line-height:1.4; }
+  #adminPanel .ka-sc-tx .ka-link { display:inline; padding:0; margin:0 0 0 6px; font-size:13px; }
+  #adminPanel .ka-sc-pick { display:flex; flex-direction:column; gap:8px; padding:2px 0 10px; }
+  #adminPanel .ka-sc-pick[hidden] { display:none; }
+  #adminPanel .ka-sc-pick p { margin:0 0 2px; font-size:13px; color:var(--text-muted); }
+  #adminPanel .ka-sc-dev { display:flex; align-items:center; gap:12px; padding:10px 12px 10px 14px; border-radius:13px; background:rgba(255,255,255,.03); border:1px solid var(--border-soft); }
+  #adminPanel .ka-sc-dev.me { border-color:rgba(52,211,153,.45); background:rgba(52,211,153,.06); }
+  #adminPanel .ka-sc-dev > div { flex:1; min-width:0; }
+  #adminPanel .ka-sc-dev b { display:block; font-size:14.5px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #adminPanel .ka-sc-dev small { display:block; font-size:12px; color:var(--text-muted); margin-top:2px; }
+  #adminPanel .ka-sc-dev small em { font-style:normal; color:var(--gold-bright); font-weight:600; }
+  #adminPanel .ka-sc-dev .ghost-btn { height:40px; padding:0 14px; font-size:13.5px; font-weight:600; border-radius:11px; flex:none; }
+  #adminPanel .ka-tiles2 { grid-template-columns:repeat(2, 1fr); padding-top:4px; }
+  #adminPanel .ka-tiles2 .ka-tile { min-height:96px; }
+  /* Test scanner: the sheet listens for a scan */
+  #adminPanel .ka-sheet-ic.scan { position:relative; overflow:hidden; }
+  #adminPanel .ka-sheet-ic.scan::after { content:''; position:absolute; left:10px; right:10px; height:2px; top:20%; border-radius:2px; background:#F87171; box-shadow:0 0 10px 2px rgba(248,113,113,.7); animation:kaBeam 1.1s ease-in-out infinite alternate; }
+  @keyframes kaBeam { to { top:78%; } }
+  #adminPanel .ka-sheet-ic.green { background:rgba(52,211,153,.14); color:var(--success); }
+
   /* admin log */
   #adminPanel .ka-link { margin-left:auto; background:none; border:0; padding:4px 2px; cursor:pointer; font:600 12.5px/1 'Inter', sans-serif;
     letter-spacing:0; text-transform:none; color:var(--gold-bright); }
@@ -136,9 +168,25 @@
     #adminPanel { --ka-z:1.25; }
     #adminPanel .ka-sheet, #adminPanel > .ka-toast { zoom:1.25; }
   }
-  @media (prefers-reduced-motion:reduce) { #adminPanel .ka-shell, #adminPanel .ka-sheet, #adminPanel > .ka-toast { animation:none !important; transition:none !important; } }
+  @media (max-width:620px) { #adminPanel .ka-tiles2 { grid-template-columns:1fr; } }
+  @media (prefers-reduced-motion:reduce) { #adminPanel .ka-shell, #adminPanel .ka-sheet, #adminPanel > .ka-toast, #adminPanel .ka-sc-dot::after, #adminPanel .ka-sheet-ic.scan::after { animation:none !important; transition:none !important; } }
 </style>
 <script>
+/* The card scanner's status, from the kiosk page's 5-second check-in (kiosk_scanner.py on the
+   server). "missing" (the scanner this kiosk uses isn't plugged in) also shows a "scanner isn't
+   connected" note where people are told to scan (_arena_kiosk_scan.html). */
+window.KioskScanner = (function () {
+  let s = null; const subs = [];
+  return {
+    update(v) {
+      s = v && typeof v === 'object' ? v : null;
+      document.body.classList.toggle('ks-noscan-on', !!(s && s.state === 'missing'));
+      subs.forEach(f => { try { f(s); } catch (e) {} });
+    },
+    get state() { return s; },
+    on(f) { subs.push(f); }
+  };
+})();
 /* Kiosk Admin Panel extras. Talks to /api/arena/kiosk/<id>/admin/* with the staff passcode
    the panel was opened with (window._arenaPin), like the other admin actions. */
 (function () {
@@ -182,6 +230,11 @@
     if (tries > 0) out.push([tries + ' failed sign-in attempt' + (tries === 1 ? '' : 's'), 'warn']);
     const kp = $('kpRow'), kpl = $('kpRowL');
     if (kp && kp.style.display !== 'none' && kpl && kpl.textContent) out.push([kpl.textContent, 'gold']);
+    const sc = KioskScanner.state;
+    if (sc && sc.state === 'ok') out.push(['Scanner connected', 'ok']);
+    else if (sc && sc.state === 'guess') out.push(['Scanner probably connected', 'ok']);
+    else if (sc && sc.state === 'missing') out.push(['Scanner not found', 'bad']);
+    else if (sc && sc.state === 'unknown') out.push(['Scanner not picked yet', 'warn']);
     const down = navigator.onLine === false || netOk === false;
     out.push([down ? 'Can\'t reach Nova' : 'Connected to Nova', down ? 'bad' : 'ok']);
     $('kaChips').innerHTML = out.map(c => '<span class="ka-chip ' + c[1] + '"><i></i>' + esc(c[0]) + '</span>').join('');
@@ -196,13 +249,17 @@
     restart: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
     eraser: '<path d="M20 20H9l-6-6 9-9 9 9-5 5"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    scan: '<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 9v6M10 9v6M13.5 9v6M17 9v6"/>',
+    check: '<path d="M20 6L9 17l-5-5"/>',
+    plug: '<path d="M9 2v4M15 2v4M7 6h10v4a5 5 0 0 1-10 0z"/><path d="M12 15v3a3 3 0 0 0 3 3h1"/><path d="M19 15.5a3 3 0 1 1-1.2 2.4"/>'
   };
   const LOOK = {
     opened: ['door', ''], closed: ['door', ''], auto_closed: ['lock', ''], cleared_attempts: ['eraser', 'blue'],
     reloaded: ['restart', 'blue'], released: ['door', 'red'], bypass_on: ['clock', 'gold'], bypass_off: ['clock', ''],
     unlock: ['unlock', 'green'], pc_restart: ['restart', 'red'], pc_shutdown: ['power', 'red'], pc_cancel: ['power', ''],
-    keep_on: ['moon', 'gold'], keep_on_off: ['moon', '']
+    keep_on: ['moon', 'gold'], keep_on_off: ['moon', ''],
+    scanner_reset: ['scan', 'blue'], scanner_ok: ['scan', 'green'], scanner_fail: ['scan', 'red'], scanner_pick: ['scan', 'gold']
   };
   function when(iso) {
     const t = new Date(iso); if (isNaN(t)) return '';
@@ -322,7 +379,9 @@
     restart: { title: 'Restart this kiosk PC?', yes: 'Restart', red: false, icon: ICONS.restart,
       text: n => n + ' shows a 15-second countdown, then restarts. Nobody can sign in here for about 2 minutes.' },
     shutdown: { title: 'Shut down this kiosk PC?', yes: 'Shut down', red: true, icon: ICONS.power,
-      text: n => n + ' shows a 15-second countdown, then turns off. Someone has to press its power button to turn it back on.' }
+      text: n => n + ' shows a 15-second countdown, then turns off. Someone has to press its power button to turn it back on.' },
+    scanner: { title: 'Reset the card scanner?', yes: 'Reset scanner', red: false, icon: ICONS.plug,
+      text: n => 'The scanner turns off and on again, like unplugging it and plugging it back in. It takes about 10 seconds. Nothing else on ' + n + ' restarts.' }
   };
   let sheetDo = null;
   function openConfirm(what) {
@@ -337,7 +396,7 @@
     $('kaConfirm').classList.add('show'); $('kaConfirm').setAttribute('aria-hidden', 'false');
     setTimeout(() => $('kaConfirmNo').focus(), 50);
   }
-  function closeConfirm() { $('kaConfirm').classList.remove('show'); $('kaConfirm').setAttribute('aria-hidden', 'true'); sheetDo = null; }
+  function closeConfirm() { stopTest(); $('kaConfirm').classList.remove('show'); $('kaConfirm').setAttribute('aria-hidden', 'true'); sheetDo = null; }
   $('kaRestartBtn').addEventListener('click', () => openConfirm('restart'));
   $('kaShutdownBtn').addEventListener('click', () => openConfirm('shutdown'));
   $('kaConfirmNo').addEventListener('click', closeConfirm);
@@ -345,8 +404,15 @@
   $('kaConfirmYes').addEventListener('click', async () => {
     if (!sheetDo) return;
     const what = sheetDo, y = $('kaConfirmYes');
+    if (what === 'test') { startTest(); return; }
     y.disabled = true; y.textContent = 'Sending…';
     let d = {};
+    if (what === 'scanner') {
+      try { d = await post('scanner', { do: 'reset' }); } catch (e) { d = { success: false, error: 'No connection to Nova.' }; }
+      if (d.success) { closeConfirm(); if (d.scanner) KioskScanner.update(d.scanner); toast('Resetting the scanner. Give it about 10 seconds.'); loadLog(); }
+      else { $('kaConfirmErr').textContent = d.error || 'That did not work.'; y.style.display = 'none'; $('kaConfirmNo').textContent = 'Close'; }
+      return;
+    }
     try { d = await post('pc', { do: what }); } catch (e) { d = { success: false, error: 'No connection to Nova.' }; }
     if (d.success) {
       closeConfirm();
@@ -357,6 +423,107 @@
       y.style.display = 'none'; $('kaConfirmNo').textContent = 'Close';
     }
   });
+
+  // ---- card scanner: status, pick which device it is, test it, reset it ----
+  const SC_FAIL = { fail: 'It didn\u2019t work. Unplug the scanner and plug it back in.', missing: 'The scanner isn\u2019t plugged in. Check its cable.',
+    none: 'Reset scanner isn\u2019t set up on this PC yet.', deny: 'Windows said no. Install the new kiosk program on this PC.' };
+  let scLast = null, scPickOpen = false;
+  function scPaint(s) {
+    const dot = $('kaScDot'), head = $('kaScHead'), sub = $('kaScSub'), pick = $('kaScPick'), rb = $('kaScResetBtn');
+    if (!dot) return;
+    let cls = '', h = 'Checking the scanner\u2026', t = '', list = false;
+    const nm = s && (s.name || 'Card scanner');
+    if (!s) { cls = ''; }
+    else if (s.reset) { cls = 'busy'; h = 'Resetting the scanner\u2026'; t = 'It turns off and on again. This takes about 10 seconds.'; }
+    else if (s.state === 'ok') { cls = 'ok'; h = 'Connected'; t = nm + (s.how === 'staff' ? ' (picked by staff)' : ''); }
+    else if (s.state === 'guess') { cls = 'ok'; h = 'Probably connected'; t = nm + ' looks like the scanner. Tap \u201cThis is the scanner\u201d below to be sure.'; list = true; }
+    else if (s.state === 'missing') { cls = 'bad'; h = 'Not found'; t = nm + ' isn\u2019t showing up on this PC. Check its USB cable, then try Reset scanner.'; }
+    else if (s.state === 'unknown') { cls = 'warn'; h = 'Which one is the scanner?'; t = 'Pick it below, so this kiosk can tell when it\u2019s unplugged.'; list = true; }
+    else if (s.state === 'old') { cls = 'warn'; h = 'Needs the new kiosk program'; t = s.why; }
+    else if (s.state === 'server') { h = 'No scanner check here'; t = s.why; }
+    else { cls = 'warn'; h = 'Can\u2019t check the scanner'; t = s.why || ''; }
+    if (s && !s.reset && s.last && s.last.ago < 180) t += (t ? ' ' : '') + (s.last.status === 'ok' ? 'Reset ' + (s.last.ago < 45 ? 'just now' : Math.round(s.last.ago / 60) + ' min ago') + ': done.' : 'Last reset: ' + (SC_FAIL[s.last.status] || SC_FAIL.fail));
+    const canPick = s && (s.devices || []).length && ['ok', 'guess', 'missing', 'unknown'].includes(s.state) && !s.reset;
+    dot.className = 'ka-sc-dot ' + cls; head.textContent = h;
+    sub.innerHTML = esc(t) + (canPick && !list ? '<button type="button" class="ka-link" id="kaScChange">' + (scPickOpen ? 'Hide list' : 'Not the scanner?') + '</button>' : '');
+    const showList = canPick && (list || scPickOpen);
+    pick.hidden = !showList;
+    if (showList) {
+      pick.innerHTML = '<p>USB keyboards on this PC (the scanner is one of them):</p>' + s.devices.map(d => {
+        const me = d.id === s.id && (s.state === 'ok' || s.state === 'missing') && s.how !== 'guess';
+        return '<div class="ka-sc-dev' + (me ? ' me' : '') + '"><div><b>' + esc(d.name || 'USB keyboard') + '</b><small>' + esc(d.id) + (d.likely ? ' \u00b7 <em>sounds like a scanner</em>' : '') + '</small></div>'
+          + (me ? '<span class="ka-chip ok"><i></i>Scanner</span>' : '<button type="button" class="ghost-btn" data-scpick="' + esc(d.id) + '">This is the scanner</button>') + '</div>';
+      }).join('');
+    }
+    const can = !!(s && s.can_reset);
+    rb.disabled = !can;
+    rb.querySelector('span').textContent = s && s.reset ? 'Resetting\u2026' : (s && !can && s.task === false ? 'Not set up on this PC yet' : 'Turns the scanner off and on, like unplugging it');
+    rb.title = !can && s && s.why ? s.why : '';
+    // A reset just finished: say how it went, once.
+    const key = s && s.last ? s.last.status + ':' + s.last.at : '';
+    if (key && scLast !== null && key !== scLast && panel.classList.contains('show')) {
+      toast(s.last.status === 'ok' ? 'Scanner reset: done' : 'Scanner reset: ' + (SC_FAIL[s.last.status] || SC_FAIL.fail), s.last.status !== 'ok');
+      loadLog();
+    }
+    if (key) scLast = key; else if (scLast === null && s) scLast = '';
+  }
+  KioskScanner.on(s => { scPaint(s); if (panel.classList.contains('show')) chips(); });
+  panel.addEventListener('click', async e => {
+    if (e.target.closest('#kaScChange')) { scPickOpen = !scPickOpen; scPaint(KioskScanner.state); return; }
+    const b = e.target.closest('[data-scpick]'); if (!b) return;
+    b.disabled = true; b.textContent = 'Saving\u2026';
+    let d = {};
+    try { d = await post('scanner', { do: 'pick', id: b.dataset.scpick }); } catch (x) { d = { success: false, error: 'No connection to Nova.' }; }
+    if (d.success) { scPickOpen = false; KioskScanner.update(d.scanner); toast('Saved. This kiosk now knows which one is the scanner.'); loadLog(); }
+    else { toast(d.error || 'That did not work.', true); scPaint(KioskScanner.state); }
+  });
+  $('kaScResetBtn').addEventListener('click', () => { if (!$('kaScResetBtn').disabled) openConfirm('scanner'); });
+
+  // Test scanner: the scanner types fast (a few ms between keys), people don't. Only how many
+  // keys came in and how fast is looked at: what was scanned is never kept or sent anywhere.
+  let test = null;
+  function testSheet(icon, cls, title, text, again) {
+    $('kaConfirmIc').className = 'ka-sheet-ic ' + cls; $('kaConfirmIc').innerHTML = '<svg viewBox="0 0 24 24">' + icon + '</svg>';
+    $('kaConfirmTitle').textContent = title; $('kaConfirmText').textContent = text; $('kaConfirmErr').textContent = '';
+    const y = $('kaConfirmYes'); y.className = 'ghost-btn'; y.disabled = false; y.style.display = again ? '' : 'none'; y.textContent = 'Test again';
+    $('kaConfirmNo').textContent = again ? 'Close' : 'Cancel';
+  }
+  function stopTest() { if (!test) return; clearTimeout(test.t); clearTimeout(test.settle); window.removeEventListener('keydown', test.fn, true); test = null; }
+  function startTest() {
+    stopTest();
+    testSheet(ICONS.scan, 'scan', 'Scan any barcode now', 'Hold a Pride Card in the PNW Life app (or any barcode) under the scanner.', false);
+    const keys = [];
+    const judge = () => {
+      clearTimeout(test.settle);
+      const n = keys.length, span = n > 1 ? keys[n - 1] - keys[0] : 0;
+      keys.length = 0;
+      if (n < 4) return;
+      if (span / (n - 1) > 45) { $('kaConfirmErr').textContent = 'That looked like typing on the keyboard. Use the scanner.'; return; }
+      stopTest(); bump();
+      testSheet(ICONS.check, 'green', 'The scanner works', 'It read a barcode (' + n + ' characters). Nothing was saved.', true);
+    };
+    const fn = e => {
+      if (!$('kaConfirm').classList.contains('show')) { stopTest(); return; }
+      if (e.key === 'Escape') return;                         // the sheet's own Escape closes it
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.key === 'Enter' || e.key === 'Tab') { judge(); return; }
+      if (e.key.length !== 1) return;
+      keys.push(performance.now());
+      clearTimeout(test.settle); test.settle = setTimeout(judge, 250);
+    };
+    test = { fn, t: setTimeout(() => {
+      stopTest();
+      testSheet(ICONS.scan, 'red', 'Nothing came through', 'Check that the scanner\u2019s light comes on and its cable is plugged in, then test again. Reset scanner can also help.', true);
+    }, 20000) };
+    window.addEventListener('keydown', fn, true);
+  }
+  $('kaScTestBtn').addEventListener('click', () => {
+    sheetDo = 'test';
+    $('kaConfirm').classList.add('show'); $('kaConfirm').setAttribute('aria-hidden', 'false');
+    startTest();
+    setTimeout(() => { try { document.activeElement && document.activeElement.blur(); } catch (e) {} }, 50);
+  });
+  scPaint(KioskScanner.state);
 
   setInterval(() => { if (panel.classList.contains('show')) chips(); }, 5000);
   window.addEventListener('online', chips); window.addEventListener('offline', chips);

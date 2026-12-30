@@ -1,0 +1,1034 @@
+{# Pride Card scanning (both kiosks).
+   The barcode reader on each kiosk types the Pride Card number like a keyboard, then Enter.
+   The start screen waits for a scan, with "Sign in manually" (the old flow) and
+   "Get the PNW Life app" (App Store / Google Play QR codes) underneath.
+
+     known card    -> "Welcome back, Alex!" on the options screen (visiting / PC / booking)
+     unknown card  -> "We don't have your card on file yet": the normal sign-in form with
+                      autofill; once signed in, "Thank you! We won't ask you to do that again."
+     scanned again within a few minutes -> "You're already checked in"
+     bad read      -> error beep, "Try again", never stuck
+
+   The kiosk never holds the email or the card number: the server answers with a short-lived
+   "pick:" token that the check-in calls trade back (see arena_public.py, Pride Card scanning).
+   Each kiosk page wires this up with KioskScan.init({...}) right after including it.
+   Off switch per kiosk: Settings > Kiosks > "Pride Card scanner". #}
+<style>
+  body.ks-on #attractPanel .attract-signin, body.ks-on #attractPanel .ak-steps { display:none !important; }
+  .ks-scan { position:relative; display:flex; flex-direction:column; align-items:center; gap:clamp(16px,2.4vh,24px); width:min(92vw,760px); box-sizing:border-box;
+    padding:clamp(22px,3vh,32px) clamp(20px,3.4vw,36px); border-radius:30px; animation:ksIn .55s cubic-bezier(.2,.9,.3,1.05);
+    background:linear-gradient(160deg, rgba(207,185,145,.12), rgba(255,255,255,.02) 55%), rgba(10,14,28,.55);
+    border:1px solid rgba(207,185,145,.34); box-shadow:0 30px 80px -34px rgba(207,185,145,.45), inset 0 1px 0 rgba(255,255,255,.07);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .ks-scan::before { content:''; position:absolute; inset:-1px; border-radius:inherit; padding:1px; pointer-events:none;
+    background:conic-gradient(from var(--ks-a,0deg), rgba(232,213,168,0) 0 70%, rgba(232,213,168,.85) 82%, rgba(232,213,168,0) 94%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; animation:ksSweep 5s linear infinite; }
+  @property --ks-a { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+  @keyframes ksSweep { to { --ks-a:360deg; } }
+  @keyframes ksIn { from { opacity:0; transform:translateY(14px); } }
+  .ks-row { display:flex; align-items:center; justify-content:center; gap:clamp(22px,4vw,44px); text-align:left; }
+  .ks-tx { max-width:440px; }
+  .ks-h { font-size:clamp(28px,4.4vw,48px); font-weight:900; line-height:1.04; letter-spacing:-.01em; color:var(--text-primary,#F5F3EE); }
+  .ks-h b { color:var(--gold-bright,#E8D5A8); }
+  .ks-p { margin-top:10px; font-size:clamp(14px,1.75vw,18px); line-height:1.4; font-weight:600; color:var(--text-secondary,#A0A4B8); }
+  .ks-status { min-height:1.35em; margin-top:10px; font-size:clamp(14px,1.7vw,17px); font-weight:800; color:var(--gold-bright,#E8D5A8); }
+  .ks-status.err { color:#f6a79c; }
+  .ks-status.ok { color:#4ee39a; }
+  .ks-acts { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .ks-btn { display:inline-flex; align-items:center; gap:10px; padding:14px 24px; border-radius:999px; font:inherit; font-size:clamp(15px,1.8vw,18px); font-weight:800; cursor:pointer;
+    color:var(--text-primary,#F5F3EE); background:rgba(255,255,255,.055); border:1.5px solid rgba(255,255,255,.16); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    transition:transform .12s ease, border-color .15s ease, background .15s ease; }
+  .ks-btn:hover { border-color:var(--gold,#CFB991); background:rgba(207,185,145,.10); }
+  .ks-btn:active { transform:scale(.96); }
+  .ks-btn svg { width:1.2em; height:1.2em; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .ks-btn.pri { color:#1B1706; border:none; background:linear-gradient(180deg,#F1E2BC,#CFB991 60%,#B49D6E); box-shadow:0 16px 36px -14px rgba(207,185,145,.65), inset 0 1px 0 rgba(255,255,255,.5); }
+  .ks-btn.pri:hover { filter:brightness(1.05); }
+  .ks-btn.sm { padding:11px 18px; font-size:clamp(13.5px,1.5vw,15.5px); }
+
+  /* Phone showing the Pride Card, dipping toward the reader's light */
+  .ks-dev { position:relative; flex:none; width:clamp(108px,13vw,150px); height:clamp(196px,23.5vw,272px); }
+  .ks-phone { position:absolute; inset:0; border-radius:24px; padding:9px 7px; background:linear-gradient(160deg,#2a3147,#0c1020); border:1.5px solid rgba(255,255,255,.16);
+    box-shadow:0 30px 60px -22px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.14); animation:ksDip 3.6s ease-in-out infinite; }
+  .ks-phone::before { content:''; position:absolute; top:5px; left:50%; width:30%; height:4px; margin-left:-15%; border-radius:4px; background:rgba(0,0,0,.6); }
+  @keyframes ksDip { 0%,100% { transform:translateY(-6px) rotate(-4deg); } 50% { transform:translateY(4px) rotate(-4deg); } }
+  .ks-scr { position:relative; height:100%; border-radius:17px; overflow:hidden; background:linear-gradient(180deg,#1c2442,#0f1530); display:flex; flex-direction:column; align-items:center; padding:12px 8px 0; gap:8px; }
+  .ks-app { align-self:stretch; font-size:8.5px; font-weight:900; letter-spacing:.14em; text-transform:uppercase; color:var(--gold-bright,#E8D5A8); text-align:center; }
+  .ks-av { width:34%; aspect-ratio:1; border-radius:50%; background:linear-gradient(155deg,#f5f3ee,#d9d2bd); display:grid; place-items:center; overflow:hidden; }
+  .ks-av img { width:78%; height:78%; object-fit:contain; }
+  .ks-ln { width:70%; height:6px; border-radius:4px; background:rgba(255,255,255,.2); }
+  .ks-ln.s { width:46%; background:rgba(255,255,255,.11); margin-top:-3px; }
+  .ks-bc { position:relative; width:86%; height:26%; margin-top:auto; margin-bottom:12px; border-radius:6px; background:#f4f6fa; overflow:hidden;
+    background-image:repeating-linear-gradient(90deg,#12182b 0 2px,transparent 2px 3px,#12182b 3px 6px,transparent 6px 8px,#12182b 8px 9px,transparent 9px 12px,#12182b 12px 15px,transparent 15px 17px);
+    background-clip:content-box; padding:6px 6px; box-sizing:border-box; }
+  .ks-laser { position:absolute; left:0; right:0; height:3px; top:10%; background:linear-gradient(90deg,transparent,#ff5b5b 14%,#ffd0cb 50%,#ff5b5b 86%,transparent); box-shadow:0 0 14px 3px rgba(255,91,91,.65); animation:ksLaser 1.8s ease-in-out infinite alternate; }
+  @keyframes ksLaser { from { top:8%; } to { top:84%; } }
+  .ks-beam { position:absolute; left:50%; bottom:-26px; width:150%; height:34px; transform:translateX(-50%); border-radius:50%;
+    background:radial-gradient(closest-side, rgba(255,91,91,.42), rgba(255,91,91,0)); animation:ksBeam 3.6s ease-in-out infinite; pointer-events:none; }
+  @keyframes ksBeam { 0%,100% { opacity:.45; transform:translateX(-50%) scale(.85); } 50% { opacity:1; transform:translateX(-50%) scale(1.05); } }
+  .ks-fx { position:absolute; inset:0; z-index:3; display:none; align-items:center; justify-content:center; flex-direction:column; gap:8px; border-radius:17px; }
+  .ks-fx svg { width:46%; height:auto; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+  .ks-fx span { font-size:9.5px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; }
+  .ks-busy { background:rgba(9,13,24,.66); color:var(--gold-bright,#E8D5A8); }
+  .ks-ring { width:38%; aspect-ratio:1; border-radius:50%; border:3px solid rgba(207,185,145,.22); border-top-color:var(--gold-bright,#E8D5A8); animation:ksSpin .7s linear infinite; }
+  @keyframes ksSpin { to { transform:rotate(360deg); } }
+  .ks-ok { background:rgba(11,38,26,.72); color:#4ee39a; }
+  .ks-ok svg { stroke:#4ee39a; stroke-width:4; }
+  .ks-err { background:rgba(52,13,13,.72); color:#ff8a80; }
+  .ks-err svg { stroke:#ff6b6b; stroke-width:4; }
+  .ks-fx .d { stroke-dasharray:80; stroke-dashoffset:80; animation:ksDraw .4s .05s ease forwards; }
+  @keyframes ksDraw { to { stroke-dashoffset:0; } }
+  .ks-dev.busy .ks-busy, .ks-dev.ok .ks-ok, .ks-dev.err .ks-err { display:flex; }
+  .ks-dev.busy .ks-phone, .ks-dev.ok .ks-phone, .ks-dev.err .ks-phone { animation-play-state:paused; }
+  .ks-dev.ok .ks-phone { border-color:rgba(78,227,154,.7); box-shadow:0 0 0 4px rgba(78,227,154,.18), 0 30px 60px -22px rgba(0,0,0,.85); }
+  .ks-dev.err .ks-phone { border-color:rgba(255,107,107,.7); animation:ksShake .42s ease; }
+  @keyframes ksShake { 20%,80% { transform:translateX(-3px) rotate(-4deg); } 40%,60% { transform:translateX(5px) rotate(-4deg); } }
+  .ks-dev.busy .ks-laser, .ks-dev.ok .ks-laser, .ks-dev.err .ks-laser { opacity:0; }
+
+  /* Closed screen: team members can still scan in after hours */
+  .ks-closed { margin:18px auto 0; text-align:center; }
+  .ks-closed .t { font-size:clamp(14px,1.8vw,17px); font-weight:800; color:var(--text-primary,#F5F3EE); }
+  .ks-closed .t b { color:var(--gold-bright,#E8D5A8); }
+  .ks-closed .ks-status { margin-top:6px; }
+
+  /* "We don't have your card on file yet" over the sign-in form */
+  .ks-linkbar { display:none; gap:14px; align-items:center; margin:6px 0 16px; padding:14px 16px; border-radius:18px; text-align:left;
+    background:linear-gradient(160deg, rgba(207,185,145,.14), rgba(56,104,220,.08)); border:1.5px solid rgba(207,185,145,.42); }
+  body.ks-linking .ks-linkbar { display:flex; animation:ksIn .4s ease; }
+  body.ks-linking #formPanel > h1, body.ks-linking #formPanel > .sub { display:none; }
+  .ks-linkbar .i { width:46px; height:46px; flex:none; border-radius:14px; display:grid; place-items:center; background:rgba(207,185,145,.16); border:1px solid rgba(207,185,145,.35); }
+  .ks-linkbar .i svg { width:26px; height:26px; fill:none; stroke:var(--gold-bright,#E8D5A8); stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .ks-linkbar b { display:block; font-size:clamp(16px,1.9vw,19px); color:var(--text-primary,#F5F3EE); line-height:1.25; }
+  .ks-linkbar span { display:block; margin-top:3px; font-size:clamp(13px,1.5vw,15px); line-height:1.35; color:var(--text-secondary,#A0A4B8); }
+
+  /* Options screen extras once a card is recognised */
+  .ks-who { display:none; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; margin-top:22px; }
+  body.ks-id .ks-who { display:flex; }
+  .ks-who .rules { font-size:clamp(12.5px,1.45vw,14.5px); color:var(--text-muted,#6B7088); font-weight:600; }
+  .ks-who .ks-btn { padding:9px 16px; font-size:14px; }
+  .choose-name { color:var(--gold-bright,#E8D5A8); }
+
+  /* Overlays: app QR codes, messages, small status toast */
+  .ks-ov { position:fixed; inset:0; z-index:8900; display:none; align-items:center; justify-content:center; padding:24px; background:rgba(4,7,16,.8); backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); }
+  .ks-ov.show { display:flex; animation:ksFade .22s ease; }
+  @keyframes ksFade { from { opacity:0; } }
+  .ks-box { position:relative; width:min(94vw,640px); max-height:94vh; overflow:auto; padding:clamp(24px,4vh,36px) clamp(22px,4vw,38px); border-radius:28px; text-align:center;
+    background:linear-gradient(165deg, rgba(207,185,145,.08), rgba(18,24,43,.6)), linear-gradient(160deg,#151c31,#0d1221); border:1px solid rgba(207,185,145,.3);
+    box-shadow:0 40px 90px -30px rgba(0,0,0,.95); animation:ksPop .34s cubic-bezier(.2,.9,.3,1.15); }
+  @keyframes ksPop { from { opacity:0; transform:translateY(10px) scale(.97); } }
+  .ks-box h2 { font-size:clamp(24px,3.2vw,34px); font-weight:900; line-height:1.12; color:var(--text-primary,#F5F3EE); text-wrap:balance; }
+  .ks-box h2 b { color:var(--gold-bright,#E8D5A8); }
+  .ks-box p { margin-top:10px; font-size:clamp(15px,1.8vw,18px); line-height:1.45; color:var(--text-secondary,#A0A4B8); text-wrap:balance; }
+  .ks-box .ks-acts { margin-top:24px; }
+  .ks-ico { width:84px; height:84px; margin:0 auto 18px; border-radius:50%; display:grid; place-items:center; }
+  .ks-ico svg { width:46px; height:46px; fill:none; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  .ks-ico.ok { background:radial-gradient(circle, rgba(78,227,154,.22), rgba(78,227,154,.06)); border:2px solid rgba(78,227,154,.55); box-shadow:0 0 50px -8px rgba(78,227,154,.5); }
+  .ks-ico.ok svg { stroke:#4ee39a; }
+  .ks-ico.info { background:radial-gradient(circle, rgba(207,185,145,.22), rgba(207,185,145,.06)); border:2px solid rgba(207,185,145,.55); }
+  .ks-ico.info svg { stroke:var(--gold-bright,#E8D5A8); }
+  .ks-ico.warn { background:radial-gradient(circle, rgba(251,191,36,.2), rgba(251,191,36,.05)); border:2px solid rgba(251,191,36,.5); }
+  .ks-ico.warn svg { stroke:#fbbf24; }
+  .ks-ico.lock { background:radial-gradient(circle, rgba(148,163,184,.18), rgba(148,163,184,.04)); border:2px solid rgba(148,163,184,.45); }
+  .ks-ico.lock svg { stroke:#cbd5e1; }
+  .ks-ico .d { stroke-dasharray:90; stroke-dashoffset:90; animation:ksDraw .5s .12s ease forwards; }
+  .ks-bar { height:4px; margin:22px auto 0; width:60%; border-radius:4px; background:rgba(255,255,255,.08); overflow:hidden; }
+  .ks-bar i { display:block; height:100%; width:100%; background:linear-gradient(90deg,#CFB991,#E8D5A8); transform-origin:left; }
+  .ks-qrs { display:grid; grid-template-columns:1fr 1fr; gap:clamp(14px,3vw,28px); margin-top:22px; }
+  .ks-qr { padding:16px 14px 14px; border-radius:22px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); }
+  .ks-qr .q { width:100%; max-width:210px; aspect-ratio:1; margin:0 auto; padding:12px; border-radius:16px; background:#fff; box-sizing:border-box; }
+  .ks-qr .q img { width:100%; height:100%; display:block; image-rendering:pixelated; }
+  .ks-qr b { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; font-size:17px; color:var(--text-primary,#F5F3EE); }
+  .ks-qr b svg { width:20px; height:20px; fill:currentColor; }
+  .ks-qr small { display:block; margin-top:2px; font-size:13.5px; color:var(--text-muted,#6B7088); }
+  .ks-toast { position:fixed; left:50%; bottom:30px; z-index:8950; transform:translate(-50%,170%); display:flex; align-items:center; gap:12px; padding:13px 22px; border-radius:999px;
+    font-size:16px; font-weight:800; color:var(--text-primary,#F5F3EE); background:rgba(16,22,40,.94); border:1px solid rgba(207,185,145,.4); box-shadow:0 20px 50px -18px rgba(0,0,0,.9);
+    transition:transform .3s cubic-bezier(.2,.9,.3,1.1); pointer-events:none; }
+  .ks-toast.show { transform:translate(-50%,0); }
+  .ks-toast.err { border-color:rgba(255,107,107,.55); color:#ffc2bb; }
+  .ks-toast .ks-ring { width:20px; border-width:2.5px; }
+  @media (max-width:640px) { .ks-row { flex-direction:column; text-align:center; } .ks-qrs { grid-template-columns:1fr; } }
+  #attractPanel:not(.show) .ks-scan::before, #attractPanel:not(.show) .ks-phone, #attractPanel:not(.show) .ks-laser, #attractPanel:not(.show) .ks-beam { animation-play-state:paused; }
+  @media (prefers-reduced-motion: reduce) { .ks-phone, .ks-laser, .ks-beam, .ks-scan::before { animation:none !important; } }
+
+  /* Staff cards replace the shield button; holding the clock for 3 s still opens the passcode */
+  body.ks-staffcards #adminBtn { display:none !important; }
+  .ks-hold { position:relative; }
+  .ks-hold::after { content:''; position:absolute; left:0; right:0; bottom:-6px; height:3px; border-radius:3px; transform-origin:left; transform:scaleX(0);
+    background:linear-gradient(90deg,#CFB991,#E8D5A8); opacity:0; transition:opacity .2s; }
+  .ks-hold.holding::after { opacity:1; transform:scaleX(1); transition:transform 3s linear, opacity .2s; }
+
+  /* Team Check-In: scan first, "Sign in manually" for the roster form, then a roster greeting */
+  .kt-scanwrap { display:none; margin-top:22px; }
+  #varsityPanel.kt-scanmode .kt-scanwrap { display:block; animation:ksIn .45s ease; }
+  #varsityPanel.kt-scanmode #varsityForm, #varsityPanel.kt-scanmode .vt-steps, #varsityPanel.kt-scanmode #vBanner { display:none !important; }
+  .kt-scan { position:relative; display:flex; align-items:center; gap:26px; padding:22px 24px; border-radius:24px; text-align:left;
+    background:linear-gradient(160deg, rgba(207,185,145,.12), rgba(168,85,247,.06) 60%), rgba(8,11,22,.5);
+    border:1px solid rgba(207,185,145,.32); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
+  .kt-scan::before { content:''; position:absolute; inset:-1px; border-radius:inherit; padding:1px; pointer-events:none;
+    background:conic-gradient(from var(--ks-a,0deg), rgba(232,213,168,0) 0 70%, rgba(232,213,168,.8) 82%, rgba(232,213,168,0) 94%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; animation:ksSweep 5s linear infinite; }
+  .kt-scan .ks-dev { width:104px; height:188px; }
+  .kt-h { font-size:clamp(26px,3.6vw,34px); font-weight:900; line-height:1.06; color:var(--text-primary,#F5F3EE); }
+  .kt-h b { color:var(--gold-bright,#E8D5A8); }
+  .kt-p { margin-top:8px; font-size:15.5px; line-height:1.42; font-weight:600; color:var(--text-secondary,#A0A4B8); }
+  .kt-scan .ks-status { font-size:15.5px; margin-top:8px; }
+  .kt-or { display:flex; align-items:center; gap:14px; margin:20px 0 14px; font-size:12px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--text-muted,#6B7088); }
+  .kt-or::before, .kt-or::after { content:''; flex:1; height:1px; background:rgba(255,255,255,.1); }
+  .kt-manual { width:100%; justify-content:center; padding:17px 24px; font-size:17px; }
+  .kt-toscan { display:none; margin:14px auto 0; background:none; border:none; font:inherit; font-size:15px; font-weight:800; color:var(--gold-bright,#E8D5A8); cursor:pointer;
+    padding:10px 14px; border-radius:12px; align-items:center; gap:8px; }
+  .kt-toscan svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .kt-toscan:hover { background:rgba(207,185,145,.08); }
+  #varsityPanel.kt-manualmode .kt-toscan { display:inline-flex; }
+  .kt-hello { display:none; text-align:center; padding:4px 0 2px; }
+  #varsityPanel.kt-hellomode .kt-hello { display:block; animation:ksIn .45s ease; }
+  #varsityPanel.kt-hellomode .v-panel > :not(.kt-hello):not(.eyebrow) { display:none !important; }
+  .kt-okc { width:104px; height:104px; margin:10px auto 0; border-radius:50%; display:grid; place-items:center;
+    background:radial-gradient(circle, rgba(78,227,154,.22), rgba(78,227,154,.05)); border:2px solid rgba(78,227,154,.6); box-shadow:0 0 60px -8px rgba(78,227,154,.55); }
+  .kt-okc svg { width:54px; height:54px; fill:none; stroke:#4ee39a; stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; }
+  .kt-okc .d { stroke-dasharray:90; stroke-dashoffset:90; animation:ksDraw .5s .1s ease forwards; }
+  .kt-wb { margin-top:18px; font-size:20px; font-weight:700; color:var(--text-secondary,#A0A4B8); }
+  .kt-name { margin-top:2px; font-size:clamp(46px,7vw,66px); font-weight:900; line-height:1.04; letter-spacing:-.02em; color:var(--gold-bright,#E8D5A8); overflow-wrap:anywhere; }
+  .kt-chips { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:20px; }
+  .kt-chip { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:999px; font-size:15px; font-weight:800;
+    color:var(--text-primary,#F5F3EE); background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.13); }
+  .kt-chip svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; opacity:.85; }
+  .kt-chip.v { color:#1B1706; border:none; background:linear-gradient(180deg,#F1E2BC,#CFB991); }
+  .kt-chip.j { color:#ede4fb; border:none; background:linear-gradient(180deg,#a78bdb,#7c5cc4); }
+  .kt-chip.c { color:var(--gold-bright,#E8D5A8); border-color:rgba(207,185,145,.45); }
+  .kt-next { margin-top:20px; font-size:16px; font-weight:600; color:var(--text-muted,#9A93A8); }
+  .kt-hello .ks-acts { margin-top:22px; }
+  .kt-hello .ks-bar { margin-top:20px; }
+  /* Which PCs a team member can use (Team Check-In greeting, after-hours welcome, open-hours strip, PC picker) */
+  .kt-acc { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 10px; margin-top:18px; }
+  .kt-acc-h { width:100%; font-size:12px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--text-muted,#9A93A8); }
+  .kt-pc { display:inline-flex; align-items:center; gap:8px; padding:9px 16px 9px 11px; border-radius:13px; font-size:16px; font-weight:800; color:#dcfbec;
+    background:linear-gradient(180deg, rgba(78,227,154,.16), rgba(78,227,154,.06)); border:1px solid rgba(78,227,154,.45);
+    box-shadow:0 10px 24px -14px rgba(78,227,154,.7); animation:ktPop .5s cubic-bezier(.2,.9,.3,1.35) both; animation-delay:var(--d,0s); }
+  .kt-pc svg { width:19px; height:19px; flex:none; fill:none; stroke:#4ee39a; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  .kt-pc small { font-size:12.5px; font-weight:700; opacity:.75; }
+  .kt-pc.no { color:var(--text-muted,#9A93A8); background:rgba(255,255,255,.025); border:1px dashed rgba(255,255,255,.16); box-shadow:none; }
+  .kt-pc.no svg { stroke:currentColor; stroke-width:2; }
+  @keyframes ktPop { from { opacity:0; transform:translateY(8px) scale(.9); } }
+  .kt-hello .kt-acc { margin-top:16px; }
+  .kt-hello .kt-next { margin-top:16px; }
+
+  /* After hours: a team member's scan plays a short welcome above the Team Check-In line */
+  .ks-tw { display:none; position:relative; flex-shrink:0; width:min(88vw,620px); box-sizing:border-box; margin:6px auto 0; padding:40px 30px 24px; border-radius:28px; text-align:center;
+    background:radial-gradient(120% 90% at 50% 0%, rgba(207,185,145,.2), rgba(207,185,145,0) 60%), linear-gradient(180deg, rgba(20,26,48,.92), rgba(9,12,24,.94));
+    border:1px solid rgba(232,213,168,.42); box-shadow:0 34px 90px -30px rgba(207,185,145,.55), inset 0 1px 0 rgba(255,255,255,.08); overflow:hidden; }
+  .ks-tw.jv { background:radial-gradient(120% 90% at 50% 0%, rgba(167,139,219,.24), rgba(167,139,219,0) 60%), linear-gradient(180deg, rgba(20,22,48,.92), rgba(9,10,24,.94));
+    border-color:rgba(190,168,235,.45); box-shadow:0 34px 90px -30px rgba(124,92,196,.6), inset 0 1px 0 rgba(255,255,255,.08); }
+  #closedPanel.ks-tw-on > :not(.ks-tw):not(.ks-closed) { display:none !important; }
+  #closedPanel.ks-tw-on .ks-closed .t { display:none; }
+  #closedPanel.ks-tw-on .ks-tw { display:block; animation:ktIn .6s cubic-bezier(.16,.9,.3,1.12) both; }
+  #closedPanel.ks-tw-out .ks-tw { animation:ktOut .35s ease forwards; }
+  #closedPanel.ks-tw-hold .ks-tw { animation:none; }
+  #closedPanel.ks-tw-hold .ks-tw-ring, #closedPanel.ks-tw-hold .ks-tw::after, #closedPanel.ks-tw-hold .ks-tw::before { animation:none !important; opacity:0; }
+  @keyframes ktIn { from { opacity:0; transform:translateY(26px) scale(.94); } }
+  @keyframes ktOut { to { opacity:0; transform:translateY(-12px) scale(.98); } }
+  .ks-tw::before { content:''; position:absolute; inset:-1px; border-radius:inherit; padding:1.5px; pointer-events:none;
+    background:conic-gradient(from var(--ks-a,0deg), rgba(232,213,168,0) 0 64%, rgba(255,244,214,.95) 80%, rgba(232,213,168,0) 96%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; animation:ksSweep 2.6s linear infinite; }
+  .ks-tw::after { content:''; position:absolute; top:0; bottom:0; width:40%; left:-50%; pointer-events:none;
+    background:linear-gradient(100deg, transparent, rgba(255,255,255,.09), transparent); animation:ktShine 1.6s .5s ease-out both; }
+  @keyframes ktShine { to { left:120%; } }
+  .ks-tw-badge { position:relative; width:96px; height:96px; margin:0 auto; border-radius:50%; display:grid; place-items:center;
+    background:radial-gradient(circle, rgba(232,213,168,.3), rgba(232,213,168,.06)); border:2px solid rgba(232,213,168,.75); box-shadow:0 0 60px -6px rgba(232,213,168,.6);
+    animation:ktBadge .7s .1s cubic-bezier(.2,.9,.3,1.5) both; }
+  .ks-tw.jv .ks-tw-badge { background:radial-gradient(circle, rgba(190,168,235,.32), rgba(190,168,235,.06)); border-color:rgba(200,180,240,.8); box-shadow:0 0 60px -6px rgba(167,139,219,.7); }
+  @keyframes ktBadge { from { opacity:0; transform:scale(.3) rotate(-30deg); } }
+  .ks-tw-badge svg { width:46px; height:46px; fill:none; stroke:#F6E7C1; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  .ks-tw.jv .ks-tw-badge svg { stroke:#EDE4FB; }
+  .ks-tw-badge .d { stroke-dasharray:90; stroke-dashoffset:90; animation:ksDraw .5s .55s ease forwards; }
+  .ks-tw-ring { position:absolute; inset:-2px; border-radius:50%; border:2px solid rgba(232,213,168,.6); opacity:0; animation:ktRing 1.8s .35s ease-out infinite; }
+  .ks-tw-ring.r2 { animation-delay:.95s; }
+  .ks-tw.jv .ks-tw-ring { border-color:rgba(200,180,240,.65); }
+  @keyframes ktRing { 0% { opacity:.85; transform:scale(1); } 100% { opacity:0; transform:scale(1.9); } }
+  .ks-tw-eye { margin-top:18px; font-size:12.5px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--gold,#CFB991); animation:ksIn .5s .35s both; }
+  .ks-tw.jv .ks-tw-eye { color:#c4b2ee; }
+  .ks-tw-name { margin-top:6px; font-size:clamp(36px,5.6vw,54px); font-weight:900; line-height:1.05; letter-spacing:-.02em; color:var(--gold-bright,#E8D5A8); overflow-wrap:anywhere; animation:ksIn .55s .45s both; }
+  .ks-tw.jv .ks-tw-name { color:#EDE4FB; }
+  .ks-tw .kt-chips { margin-top:16px; }
+  .ks-tw .kt-chips .kt-chip { animation:ktPop .5s cubic-bezier(.2,.9,.3,1.35) both; animation-delay:var(--d,0s); }
+  .ks-tw-next { margin-top:16px; font-size:15.5px; font-weight:700; color:var(--text-secondary,#A0A4B8); animation:ksIn .5s 1.3s both; }
+  .ks-tw .ks-bar { margin-top:16px; width:46%; }
+  .ks-tw.jv .ks-bar i { background:linear-gradient(90deg,#a78bdb,#d9ccf5); }
+
+  /* Open hours: a team member's scan shows their team and PCs on the options screen */
+  .ks-es { display:none; position:relative; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px 14px; width:min(94vw,910px); box-sizing:border-box;
+    margin:18px auto 22px; padding:14px 18px; border-radius:20px; background:linear-gradient(160deg, rgba(207,185,145,.13), rgba(255,255,255,.02) 60%), rgba(8,11,22,.5);
+    border:1px solid rgba(207,185,145,.34); overflow:hidden; }
+  .ks-es.jv { background:linear-gradient(160deg, rgba(167,139,219,.16), rgba(255,255,255,.02) 60%), rgba(8,11,22,.5); border-color:rgba(190,168,235,.4); }
+  body.ks-id .ks-es.on { display:flex; animation:ksIn .55s .15s cubic-bezier(.2,.9,.3,1.05) both; }
+  .ks-es::after { content:''; position:absolute; top:0; bottom:0; width:30%; left:-40%; pointer-events:none; background:linear-gradient(100deg, transparent, rgba(255,255,255,.08), transparent); animation:ktShine 1.5s .6s ease-out both; }
+  .ks-es .kt-chips { margin:0; gap:8px; }
+  .ks-es .kt-chip { padding:7px 13px; font-size:14px; }
+  .ks-es .kt-acc { margin:0; gap:8px; }
+  .ks-es .kt-acc-h { width:auto; margin-right:2px; }
+  .ks-es .kt-pc { padding:7px 13px 7px 9px; font-size:14.5px; }
+  .ks-es .ks-btn { padding:10px 18px; font-size:15px; }
+
+  /* PC picker during Team Check-In */
+  .kt-pickacc { display:none; margin:10px 0 2px; }
+  body.kt-team-pick .kt-pickacc { display:block; }
+  .kt-pickacc .kt-acc { justify-content:flex-start; margin:0; gap:8px; }
+  .kt-pickacc .kt-acc-h { width:auto; margin-right:4px; }
+  .kt-pickacc .kt-pc { padding:6px 12px 6px 9px; font-size:14px; border-radius:11px; }
+  .kt-pickacc .kt-chip { padding:6px 12px; font-size:13px; }
+
+  /* The card scanner is unplugged (the launcher told Nova): say so where people are told to scan */
+  .ks-noscan { display:none; align-items:center; gap:9px; margin-top:12px; padding:9px 13px; border-radius:12px; font-size:14px; font-weight:700; line-height:1.35;
+    color:#FDE9BE; background:rgba(251,191,36,.1); border:1px solid rgba(251,191,36,.4); text-align:left; }
+  .ks-noscan svg { width:18px; height:18px; flex:none; fill:none; stroke:#FBBF24; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  body.ks-noscan-on .ks-noscan { display:flex; }
+  #varsityPanel:not(.show) .kt-scan::before, #varsityPanel:not(.show) .ks-phone, #varsityPanel:not(.show) .ks-laser, #varsityPanel:not(.show) .ks-beam { animation-play-state:paused; }
+  @media (max-width:560px) { .kt-scan { flex-direction:column; text-align:center; } }
+  @media (prefers-reduced-motion: reduce) { .kt-scan::before, .ks-tw::before, .ks-tw::after, .ks-tw-ring, .ks-es::after { animation:none !important; } }
+</style>
+
+<div class="ks-ov" id="ksAppOv" role="dialog" aria-modal="true" aria-labelledby="ksAppH">
+  <div class="ks-box">
+    <div class="ks-ico info"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div>
+    <h2 id="ksAppH"></h2>
+    <p id="ksAppP"></p>
+    <div class="ks-qrs">
+      <div class="ks-qr"><div class="q"><img data-src="/arena/pnw-life-qr/apple.svg" alt="QR code for PNW Life on the App Store" draggable="false"></div>
+        <b><svg viewBox="0 0 24 24"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9s-1.9-.9-3.2-.8c-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.4-.9-2.4-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>App Store</b><small id="ksAppI"></small></div>
+      <div class="ks-qr"><div class="q"><img data-src="/arena/pnw-life-qr/google.svg" alt="QR code for PNW Life on Google Play" draggable="false"></div>
+        <b><svg viewBox="0 0 24 24"><path d="M4 2.8v18.4c0 .3.3.5.6.4l10.3-9.3L4.6 2.4c-.3-.1-.6.1-.6.4zm12.1 8.4L6.7 2.6l11.6 6.6-2.2 2zm0 1.6l2.2 2-11.6 6.6 9.4-8.6zm3.6-2.7l-2.4-1.4-2.5 2.3 2.5 2.3 2.4-1.4c.8-.5.8-1.3 0-1.8z"/></svg>Google Play</b><small id="ksAppA"></small></div>
+    </div>
+    <div class="ks-acts"><button class="ks-btn pri" type="button" id="ksAppDone"></button></div>
+  </div>
+</div>
+
+<div class="ks-ov" id="ksMsgOv" role="dialog" aria-modal="true" aria-labelledby="ksMsgH">
+  <div class="ks-box">
+    <div class="ks-ico" id="ksMsgIco"></div>
+    <h2 id="ksMsgH"></h2>
+    <p id="ksMsgP"></p>
+    <div class="ks-acts" id="ksMsgActs"></div>
+    <div class="ks-bar" id="ksMsgBar"><i></i></div>
+  </div>
+</div>
+<div class="ks-toast" id="ksToast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  const TXT = {
+    en: { h: 'Scan your<br><b>Pride Card</b>', p: 'Open the PNW Life app and hold the barcode under the scanner.',
+          manual: 'Sign in manually', app: 'Get the PNW Life app', reading: 'Reading your card\u2026', verifying: 'Checking',
+          bad: 'That didn\u2019t scan right. Please try again.', notCard: 'That isn\u2019t a Pride Card barcode. Please scan the barcode in the PNW Life app.',
+          net: 'Connection problem. Please try again.', closedT: 'Team members: scan your <b>Pride Card</b>',
+          appH: 'Get the PNW Life app', appP: 'Your Pride Card lives in the PNW Life app. Point your phone\u2019s camera at a code to download it, then scan your card here next time.',
+          iphone: 'iPhone', android: 'Android', done: 'Done',
+          linkB: 'We don\u2019t have your card on file yet', linkS: 'Please sign in with your name and email one time. We\u2019ll remember your card after that.',
+          thanksH: n => 'Thank you, <b>' + n + '</b>!', thanksP: 'Your Pride Card is saved. We won\u2019t ask you to do that again. Next time, just scan.',
+          cont: 'Continue', welcomeBack: n => 'Welcome back, <span class="choose-name">' + n + '</span>!', welcome: n => 'Welcome, <span class="choose-name">' + n + '</span>!',
+          sub: 'What brings you in today?', rules: 'Checking in means you agree to the Arena Rules.', notYou: 'Not you? Start over',
+          alreadyH: n => 'You\u2019re already checked in, <b>' + n + '</b>!', alreadyP: m => (m < 1 ? 'You checked in just now.' : 'You checked in ' + m + ' minute' + (m === 1 ? '' : 's') + ' ago.') + ' You\u2019re all set, no need to scan again.',
+          gotIt: 'Got it', other: 'I need something else', closedH: 'The Arena is closed right now', ok: 'OK',
+          failH: 'We couldn\u2019t check you in', again: 'Scan again', expired: 'That took a little too long. Please scan your card again.',
+          tH: 'Scan your <b>Pride Card</b>', tP: 'Hold the barcode in the PNW Life app under the scanner. We\u2019ll find you on your team roster.',
+          or: 'or', tToScan: 'Scan my Pride Card instead', tWb: 'Welcome back,', varsity: 'Varsity', jv: 'JV', captain: 'Captain',
+          tNextPc: 'Next, pick your station.', tNextCon: 'Tap Continue to check in.', checking: 'Checking you in\u2026',
+          staffChk: 'Checking staff card\u2026', staffOk: n => 'Staff menu opened (' + n + ')',
+          pcsH: 'PCs you can use', stage: 'Stage PCs', island: 'Island PCs', stageNo: 'Varsity only',
+          twEye: 'After-hours Team Check-In', twHi: n => 'Welcome, ' + n + '!', twNextPc: 'Getting your stations ready\u2026', twNextCon: 'Checking you in\u2026',
+          esGo: 'Team Check-In', noScan: 'The card scanner isn\u2019t connected right now. Please tap Sign in manually.' },
+    es: { h: 'Escanea tu<br><b>Pride Card</b>', p: 'Abre la app PNW Life y pon el c\u00f3digo de barras bajo el lector.',
+          manual: 'Registrarme a mano', app: 'Descargar la app PNW Life', reading: 'Leyendo tu tarjeta\u2026', verifying: 'Revisando',
+          bad: 'No se ley\u00f3 bien. Int\u00e9ntalo otra vez.', notCard: 'Ese no es el c\u00f3digo de una Pride Card. Escanea el c\u00f3digo de la app PNW Life.',
+          net: 'Problema de conexi\u00f3n. Int\u00e9ntalo otra vez.', closedT: 'Miembros del equipo: escaneen su <b>Pride Card</b>',
+          appH: 'Descarga la app PNW Life', appP: 'Tu Pride Card est\u00e1 en la app PNW Life. Apunta la c\u00e1mara de tu tel\u00e9fono a un c\u00f3digo para descargarla y la pr\u00f3xima vez escanea tu tarjeta aqu\u00ed.',
+          iphone: 'iPhone', android: 'Android', done: 'Listo',
+          linkB: 'A\u00fan no tenemos tu tarjeta registrada', linkS: 'Reg\u00edstrate una vez con tu nombre y correo. Despu\u00e9s recordaremos tu tarjeta.',
+          thanksH: n => '\u00a1Gracias, <b>' + n + '</b>!', thanksP: 'Tu Pride Card qued\u00f3 guardada. No te lo volveremos a pedir. La pr\u00f3xima vez, solo escanea.',
+          cont: 'Continuar', welcomeBack: n => '\u00a1Bienvenido de nuevo, <span class="choose-name">' + n + '</span>!', welcome: n => '\u00a1Bienvenido, <span class="choose-name">' + n + '</span>!',
+          sub: '\u00bfQu\u00e9 te trae hoy?', rules: 'Al registrarte aceptas las reglas de la Arena.', notYou: '\u00bfNo eres t\u00fa? Empezar de nuevo',
+          alreadyH: n => '\u00a1Ya est\u00e1s registrado, <b>' + n + '</b>!', alreadyP: m => (m < 1 ? 'Te registraste hace un momento.' : 'Te registraste hace ' + m + ' minuto' + (m === 1 ? '' : 's') + '.') + ' Todo listo, no necesitas escanear otra vez.',
+          gotIt: 'Entendido', other: 'Necesito otra cosa', closedH: 'La Arena est\u00e1 cerrada ahora', ok: 'OK',
+          failH: 'No pudimos registrarte', again: 'Escanear otra vez', expired: 'Tard\u00f3 un poco. Escanea tu tarjeta otra vez.',
+          tH: 'Escanea tu <b>Pride Card</b>', tP: 'Pon el c\u00f3digo de barras de la app PNW Life bajo el lector. Te buscaremos en la lista de tu equipo.',
+          or: 'o', tToScan: 'Mejor escanear mi Pride Card', tWb: '\u00a1Bienvenido de nuevo,', varsity: 'Varsity', jv: 'JV', captain: 'Capit\u00e1n',
+          tNextPc: 'Ahora elige tu estaci\u00f3n.', tNextCon: 'Toca Continuar para registrarte.', checking: 'Registr\u00e1ndote\u2026',
+          staffChk: 'Revisando tarjeta de personal\u2026', staffOk: n => 'Men\u00fa de personal abierto (' + n + ')',
+          pcsH: 'PCs que puedes usar', stage: 'PCs del Stage', island: 'PCs de Island', stageNo: 'Solo Varsity',
+          twEye: 'Registro de equipo fuera de horario', twHi: n => '\u00a1Bienvenido, ' + n + '!', twNextPc: 'Preparando tus estaciones\u2026', twNextCon: 'Registr\u00e1ndote\u2026',
+          esGo: 'Registro de equipo', noScan: 'El lector de tarjetas no est\u00e1 conectado ahora. Toca Registrarme a mano.' }
+  };
+  const L = () => TXT[(function () { try { return localStorage.getItem('arena_lang') === 'es' ? 'es' : 'en'; } catch (e) { return 'en'; } })()];
+  const $ = id => document.getElementById(id);
+  const esc = s => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const ICON = {
+    ok: '<svg viewBox="0 0 24 24"><path class="d" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    info: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M13.5 10h4M13.5 13.5h3M6 16c.5-1.3 1.5-2 2.5-2s2 .7 2.5 2"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg>',
+    lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'
+  };
+
+  const TIC = {
+    game: '<svg viewBox="0 0 24 24"><path d="M6 9h4M8 7v4M15 9.5h.01M17.5 11h.01"/><path d="M7.5 5h9A4.5 4.5 0 0121 9.5v3.2a3.3 3.3 0 01-6 1.9l-.8-1.1H9.8L9 14.6a3.3 3.3 0 01-6-1.9V9.5A4.5 4.5 0 017.5 5z"/></svg>',
+    team: '<svg viewBox="0 0 24 24"><path d="M16 19v-1.5a3.5 3.5 0 00-3.5-3.5h-5A3.5 3.5 0 004 17.5V19M10 10a3 3 0 100-6 3 3 0 000 6zM20 19v-1.5a3.5 3.5 0 00-2.5-3.35M15.5 4.15a3 3 0 010 5.7"/></svg>',
+    star: '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>',
+    ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><path d="M12 9v4M12 16.5h.01"/><path d="M10.3 4.2L2.6 17.5A2 2 0 004.3 20.5h15.4a2 2 0 001.7-3L13.7 4.2a2 2 0 00-3.4 0z"/></svg>' };
+  // A team member's tier, game, teams and captain chips. compact = tier, game and captain only.
+  function chipsHtml(o, delay, compact) {
+    const t = L(); let i = 0;
+    const d = () => ' style="--d:' + ((delay || 0) + 0.1 * i++).toFixed(2) + 's"';
+    const out = ['<span class="kt-chip ' + (o.team === 'jv' ? 'j' : 'v') + '"' + d() + '>' + esc(o.team === 'jv' ? t.jv : t.varsity) + '</span>'];
+    if (o.game) out.push('<span class="kt-chip"' + d() + '>' + TIC.game + esc(o.game) + '</span>');
+    if (!compact) (o.teams || []).forEach(n => out.push('<span class="kt-chip"' + d() + '>' + TIC.team + esc(n) + '</span>'));
+    if (o.captain) out.push('<span class="kt-chip c"' + d() + '>' + TIC.star + esc(t.captain) + '</span>');
+    return '<div class="kt-chips">' + out.join('') + '</div>';
+  }
+  // Which PCs a team member can use. Same rule as /api/arena/varsity-checkin:
+  // Varsity = Stage + Island, JV = Island only (Stage is Varsity-only).
+  function accessHtml(team, delay, tierChip) {
+    const t = L(), jv = team === 'jv'; let i = 0;
+    const pill = (ok, name, note) => '<span class="kt-pc' + (ok ? '' : ' no') + '" style="--d:' + ((delay || 0) + 0.14 * i++).toFixed(2) + 's">'
+      + (ok ? TIC.ok : TIC.lock) + esc(name) + (note ? ' <small>' + esc(note) + '</small>' : '') + '</span>';
+    const pills = jv ? pill(true, t.island) + pill(false, t.stage, t.stageNo) : pill(true, t.stage) + pill(true, t.island);
+    const chip = tierChip ? '<span class="kt-chip ' + (jv ? 'j' : 'v') + '">' + esc(jv ? t.jv : t.varsity) + '</span>' : '';
+    return '<div class="kt-acc">' + chip + '<span class="kt-acc-h">' + esc(t.pcsH) + '</span>' + pills + '</div>';
+  }
+
+  const KS_IS_PC = {{ ((kiosk.type or 'console') == 'pc')|tojson }};   // PC kiosks pick a station after Team Check-In
+  let A = null;               // adapter from the kiosk page
+  let on = false, busy = false;
+  let ident = null;           // { pick, first, returning, team, exp }
+  let link = null;            // { tok, exp } while an unknown card is being saved
+  let lastCode = '', lastAt = 0;
+  let msgT = null, appT = null, toastT = null, chooseOrig = null;
+  let dev = null, statusEl = null, closedStatus = null;
+  let tmode = '', tbusy = false, tdev = null, tstat = null, tId = null, tT = null, tLast = '', tLastAt = 0;   // Team Check-In
+
+  // ---- sounds (WebAudio; quiet if the kiosk has no audio) ----
+  function ctx() { try { return typeof getAudioCtx === 'function' ? getAudioCtx() : null; } catch (e) { return null; } }
+  function tones(list, type, vol) {
+    const c = ctx(); if (!c) return;
+    try {
+      const now = c.currentTime;
+      list.forEach(([f, d, len]) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(f, now + d);
+        g.gain.setValueAtTime(0.0001, now + d); g.gain.exponentialRampToValueAtTime(vol, now + d + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + d + len);
+        o.connect(g); g.connect(c.destination); o.start(now + d); o.stop(now + d + len + 0.02);
+      });
+    } catch (e) {}
+  }
+  const beepOk = () => tones([[659.25, 0, .3], [987.77, .09, .3], [1318.51, .18, .34]], 'sine', 0.17);
+  const beepErr = () => tones([[196, 0, .22], [146.83, .14, .22]], 'square', 0.12);
+
+  // ---- start screen ----
+  function build() {
+    document.body.classList.add('ks-on');
+    const cta = document.querySelector('#attractPanel .attract-cta');
+    if (cta) {
+      const box = document.createElement('div');
+      box.className = 'ks-scan';
+      const logo = {{ url_for('static', filename='images/pnw-logo.png')|tojson }};
+      box.innerHTML = `<div class="ks-row">
+          <div class="ks-dev" id="ksDev" aria-hidden="true"><div class="ks-phone"><div class="ks-scr">
+            <div class="ks-app">PNW Life</div><div class="ks-av"><img src="${logo}" alt="" onerror="this.remove()"></div><div class="ks-ln"></div><div class="ks-ln s"></div>
+            <div class="ks-bc"><div class="ks-laser"></div></div>
+            <div class="ks-fx ks-busy"><span class="ks-ring"></span><span id="ksVer"></span></div>
+            <div class="ks-fx ks-ok"><svg viewBox="0 0 24 24"><path class="d" d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+            <div class="ks-fx ks-err"><svg viewBox="0 0 24 24"><path class="d" d="M7 7l10 10M17 7L7 17"/></svg></div>
+          </div></div><div class="ks-beam"></div></div>
+          <div class="ks-tx"><div class="ks-h" id="ksH"></div><div class="ks-p" id="ksP"></div><div class="ks-status" id="ksStatus" role="status" aria-live="polite"></div><div class="ks-noscan" data-noscan></div></div>
+        </div>
+        <div class="ks-acts">
+          <button class="ks-btn pri" type="button" id="ksManual"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span></span></button>
+          <button class="ks-btn sm" type="button" id="ksAppBtn"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/></svg><span></span></button>
+        </div>`;
+      cta.appendChild(box);
+      dev = $('ksDev'); statusEl = $('ksStatus');
+      $('ksManual').addEventListener('click', e => { e.stopPropagation(); clear(); A.begin(); });
+      $('ksAppBtn').addEventListener('click', e => { e.stopPropagation(); openApp(); });
+    }
+    const closed = $('closedPanel');
+    if (closed) {
+      const c = document.createElement('div');
+      c.className = 'ks-closed';
+      c.innerHTML = '<div class="t" id="ksClosedT"></div><div class="ks-status" id="ksClosedStatus" role="status" aria-live="polite"></div><div class="ks-noscan" data-noscan></div>';
+      closed.appendChild(c);
+      closedStatus = $('ksClosedStatus');
+    }
+    const form = $('formPanel');
+    if (form) {
+      const bar = document.createElement('div');
+      bar.className = 'ks-linkbar';
+      bar.innerHTML = '<div class="i">' + ICON.info + '</div><div><b id="ksLinkB"></b><span id="ksLinkS"></span></div>';
+      const eb = form.querySelector('.eyebrow');
+      eb ? eb.insertAdjacentElement('afterend', bar) : form.insertBefore(bar, form.firstChild);
+    }
+    const choose = $('choosePanel');
+    if (choose) {
+      const h = choose.querySelector('.choose-h'), s = choose.querySelector('.choose-sub');
+      chooseOrig = { h: h ? h.innerHTML : '', s: s ? s.innerHTML : '' };
+      const es = document.createElement('div');
+      es.className = 'ks-es'; es.id = 'ksEs'; es.setAttribute('role', 'status');
+      const cardsAt = choose.querySelector('.choose-cards');
+      cardsAt ? cardsAt.insertAdjacentElement('beforebegin', es) : choose.appendChild(es);
+      es.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('#ksEsGo'); if (!b) return;
+        e.stopPropagation();
+        const id = ident; if (!id || !id.esports) return;
+        A.team(Object.assign({}, id, { team: id.esports.team }));
+      });
+      const who = document.createElement('div');
+      who.className = 'ks-who';
+      who.innerHTML = '<span class="rules" id="ksRules"></span><button class="ks-btn" type="button" id="ksNotYou"></button>';
+      const cards = choose.querySelector('.choose-cards');
+      cards ? cards.insertAdjacentElement('afterend', who) : choose.appendChild(who);
+      $('ksNotYou').addEventListener('click', e => { e.stopPropagation(); A.reset(); });
+    }
+    $('ksAppDone').addEventListener('click', e => { e.stopPropagation(); closeApp(); });
+    $('ksAppOv').addEventListener('click', e => { if (e.target.id === 'ksAppOv') closeApp(); });
+    ['ksAppOv', 'ksMsgOv'].forEach(id => $(id).addEventListener('click', e => e.stopPropagation()));
+    // Leaving the "not on file" form or the greeting goes back to a clean start.
+    document.addEventListener('click', e => {
+      if (!e.target.closest) return;
+      if (link && e.target.closest('#formBackBtn')) { e.stopImmediatePropagation(); e.preventDefault(); A.reset(); }
+      else if (ident && e.target.closest('#chooseBack')) { e.stopImmediatePropagation(); e.preventDefault(); A.reset(); }
+    }, true);
+    document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.lang-opt')) setTimeout(paint, 0); }, true);
+    buildTeam();
+    paint();
+  }
+
+  // ---- Team Check-In panel: scan first, manual form second ----
+  const tPanel = () => $('varsityPanel');
+  const teamOpen = () => { const p = tPanel(); return !!(p && p.classList.contains('show')); };
+  function teamMode(m) {
+    const p = tPanel(); if (!p) return;
+    tmode = m;
+    p.classList.remove('kt-scanmode', 'kt-manualmode', 'kt-hellomode');
+    p.classList.add('kt-' + m + 'mode');
+  }
+  function buildTeam() {
+    const p = tPanel(), card = p && p.querySelector('.v-panel'), form = $('varsityForm');
+    if (!p || !card || !form) return;
+    const logo = {{ url_for('static', filename='images/pnw-logo.png')|tojson }};
+    const wrap = document.createElement('div');
+    wrap.className = 'kt-scanwrap';
+    wrap.innerHTML = `<div class="kt-scan">
+        <div class="ks-dev" id="ktDev" aria-hidden="true"><div class="ks-phone"><div class="ks-scr">
+          <div class="ks-app">PNW Life</div><div class="ks-av"><img src="${logo}" alt="" onerror="this.remove()"></div><div class="ks-ln"></div><div class="ks-ln s"></div>
+          <div class="ks-bc"><div class="ks-laser"></div></div>
+          <div class="ks-fx ks-busy"><span class="ks-ring"></span></div>
+          <div class="ks-fx ks-ok"><svg viewBox="0 0 24 24"><path class="d" d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+          <div class="ks-fx ks-err"><svg viewBox="0 0 24 24"><path class="d" d="M7 7l10 10M17 7L7 17"/></svg></div>
+        </div></div><div class="ks-beam"></div></div>
+        <div><div class="kt-h" id="ktH"></div><div class="kt-p" id="ktP"></div><div class="ks-status" id="ktStatus" role="status" aria-live="polite"></div><div class="ks-noscan" data-noscan></div></div>
+      </div>
+      <div class="kt-or" id="ktOr"></div>
+      <button class="ks-btn kt-manual" type="button" id="ktManual"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span></span></button>`;
+    form.insertAdjacentElement('beforebegin', wrap);
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'kt-toscan'; back.id = 'ktToScan';
+    back.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M7 9v6M10 9v6M13.5 9v6M17 9v6"/></svg><span></span>';
+    form.insertAdjacentElement('afterend', back);
+    const hello = document.createElement('div');
+    hello.className = 'kt-hello'; hello.setAttribute('role', 'status');
+    hello.innerHTML = '<div class="kt-okc"><svg viewBox="0 0 24 24"><path class="d" d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>'
+      + '<div class="kt-wb" id="ktWb"></div><div class="kt-name" id="ktName"></div><div id="ktChips"></div><div id="ktAcc"></div>'
+      + '<div class="kt-next" id="ktNext"></div>'
+      + '<div class="ks-acts"><button class="ks-btn" type="button" id="ktNotYou"></button><button class="ks-btn pri" type="button" id="ktGo"></button></div>'
+      + '<div class="ks-bar" id="ktBar"><i></i></div>';
+    card.appendChild(hello);
+    tdev = $('ktDev'); tstat = $('ktStatus');
+    $('ktManual').addEventListener('click', e => {
+      e.stopPropagation(); teamClearScan(); teamMode('manual');
+      setTimeout(() => { const f = $('vFirst'); if (f) f.focus(); }, 60);
+    });
+    back.addEventListener('click', e => { e.stopPropagation(); teamMode('scan'); try { document.activeElement && document.activeElement.blur(); } catch (x) {} });
+    $('ktGo').addEventListener('click', e => { e.stopPropagation(); teamGo(); });
+    $('ktNotYou').addEventListener('click', e => { e.stopPropagation(); teamClose(); A.reset(); });
+    // Each time the panel opens it starts on the scan view.
+    let wasOpen = false;
+    new MutationObserver(() => {
+      const open = teamOpen();
+      if (open && !wasOpen) {
+        teamReset(); teamMode('scan');
+        setTimeout(() => { if (tmode === 'scan') { const a = document.activeElement; if (a && a.blur && p.contains(a)) a.blur(); } }, 180);
+      } else if (!open && wasOpen) { teamReset(); }
+      wasOpen = open;
+    }).observe(p, { attributes: true, attributeFilter: ['class'] });
+  }
+  function teamClearScan() {
+    if (tstat) { tstat.textContent = ''; tstat.className = 'ks-status'; clearTimeout(tstat._t); }
+    devSet(tdev, '');
+  }
+  function teamReset() { clearTimeout(tT); tId = null; tbusy = false; teamClearScan(); }
+  function teamClose() { clearTimeout(tT); const p = tPanel(); if (p) p.classList.remove('show'); }
+  function devSet(el, s) {
+    if (!el) return;
+    el.classList.remove('busy', 'ok', 'err'); void el.offsetWidth;
+    if (s) el.classList.add(s);
+    clearTimeout(el._t);
+    if (s === 'ok' || s === 'err') el._t = setTimeout(() => el.classList.remove(s), s === 'ok' ? 1300 : 1700);
+  }
+  function teamStatus(msgText, kind) {
+    if (!tstat) return;
+    clearTimeout(tstat._t);
+    tstat.textContent = msgText || ''; tstat.className = 'ks-status' + (kind ? ' ' + kind : '');
+    if (kind === 'err') tstat._t = setTimeout(() => { if (!tbusy) { tstat.textContent = ''; tstat.className = 'ks-status'; } }, 6000);
+  }
+  async function teamHandle(raw) {
+    if (tbusy || tmode !== 'scan') return;
+    const s = String(raw || '').trim(), digits = s.replace(/\D/g, '');
+    if (!/^\d{9,10}$/.test(digits) || !/[1-9]/.test(digits)) {
+      beepErr(); devSet(tdev, 'err'); teamStatus(/[a-z]/i.test(s) || digits.length > 12 ? L().notCard : L().bad, 'err'); return;
+    }
+    const now = Date.now();
+    if (digits === tLast && now - tLastAt < 5000) return;
+    tLast = digits; tLastAt = now;
+    tbusy = true; devSet(tdev, 'busy'); teamStatus(L().reading);
+    const t0 = Date.now();
+    let d;
+    try {
+      const r = await fetch('/api/arena/kiosk/' + encodeURIComponent(KIOSK_CONFIG.id) + '/team-card', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: digits }) });
+      d = await r.json();
+    } catch (e) { d = { success: false, error: L().net }; }
+    const wait = 650 - (Date.now() - t0);
+    if (wait > 0) await sleep(wait);
+    tbusy = false;
+    if (!teamOpen() || tmode !== 'scan') return;            // they left the panel meanwhile
+    if (d && HOLD[d.reason]) { devSet(tdev, ''); teamStatus(''); teamClose(); hold(d); return; }
+    if (!d || !d.success) { beepErr(); devSet(tdev, 'err'); teamStatus((d && d.error) || L().bad, 'err'); return; }
+    beepOk(); devSet(tdev, 'ok'); teamStatus('');
+    await sleep(380);
+    if (!teamOpen()) return;
+    tId = { pick: 'pick:' + d.pick, first: d.first || '', returning: true, team: d.team || 'varsity', exp: Date.now() + (d.ttl || 600) * 1000,
+            game: d.game || '', teams: Array.isArray(d.teams) ? d.teams : [], captain: !!d.captain, usual: usualOf(d) };
+    teamMode('hello'); teamPaintHello(true);
+    const bar = $('ktBar'), bi = bar && bar.firstChild;
+    if (bi) { bi.style.transition = 'none'; bi.style.transform = 'scaleX(1)'; void bi.offsetWidth; bi.style.transition = 'transform 4500ms linear'; bi.style.transform = 'scaleX(0)'; }
+    clearTimeout(tT); tT = setTimeout(teamGo, 4500);
+  }
+  function teamPaintHello(fresh) {
+    const t = L(); if (!tId) return;
+    const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    set('ktWb', t.tWb); set('ktName', tId.first ? tId.first + '!' : '');
+    const c = $('ktChips'); if (c) c.innerHTML = chipsHtml(tId, fresh ? .25 : 0);
+    const a = $('ktAcc'); if (a) a.innerHTML = accessHtml(tId.team, fresh ? .55 : 0);
+    if (!fresh) $$noAnim([c, a]);
+    const pc = KS_IS_PC;
+    set('ktNext', pc ? t.tNextPc : t.tNextCon);
+    set('ktGo', t.cont); set('ktNotYou', t.notYou);
+  }
+  function $$noAnim(els) { els.forEach(el => el && el.querySelectorAll('[style*="--d"]').forEach(x => { x.style.animation = 'none'; })); }
+  // After hours, a scanned team member gets a short welcome above the "Team members: scan" line
+  // (name, Varsity/JV, game, and the PCs they can use) before the station picker or check-in.
+  let tw = null, twT = null;
+  function teamWelcome(d) {
+    const p = $('closedPanel');
+    if (!p || !onClosed() || !p.classList.contains('show')) return Promise.resolve();
+    if (!tw) {
+      tw = document.createElement('div'); tw.setAttribute('role', 'status'); tw.setAttribute('aria-live', 'polite');
+      const c = p.querySelector('.ks-closed'); c ? p.insertBefore(tw, c) : p.appendChild(tw);
+    }
+    const t = L(), jv = d.team === 'jv';
+    tw.className = 'ks-tw' + (jv ? ' jv' : '');
+    tw.innerHTML = '<div class="ks-tw-badge"><span class="ks-tw-ring"></span><span class="ks-tw-ring r2"></span><svg viewBox="0 0 24 24"><path class="d" d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>'
+      + '<div class="ks-tw-eye">' + esc(t.twEye) + '</div>'
+      + '<div class="ks-tw-name">' + esc(d.first ? t.twHi(d.first) : t.twHi('').replace(/,\s*!/, '!')) + '</div>'
+      + chipsHtml(d, .75) + accessHtml(d.team, 1.05)
+      + '<div class="ks-tw-next">' + esc(KS_IS_PC ? t.twNextPc : t.twNextCon) + '</div>'
+      + '<div class="ks-bar"><i></i></div>';
+    p.classList.remove('ks-tw-out'); p.classList.add('ks-tw-on');
+    const bi = tw.querySelector('.ks-bar i');
+    bi.style.transform = 'scaleX(1)'; void bi.offsetWidth; bi.style.transition = 'transform 3400ms linear'; bi.style.transform = 'scaleX(0)';
+    return new Promise(res => {
+      const go = e => { if (e) e.stopPropagation(); clearTimeout(twT); tw.removeEventListener('click', go); res(); };
+      clearTimeout(twT); twT = setTimeout(go, 3400);
+      tw.addEventListener('click', go);
+    });
+  }
+  function teamWelcomeEnd() {
+    clearTimeout(twT); clearInterval(twW); twW = null;
+    const p = $('closedPanel'); if (!p) return;
+    p.classList.remove('ks-tw-hold');
+    if (!p.classList.contains('ks-tw-on')) return;
+    p.classList.remove('ks-tw-on', 'ks-tw-out');
+  }
+  // After the team check-in starts, the next screen (disclaimer, milestone, station picker, success)
+  // takes over. Keep the card under it instead of flashing the closed hours back while the
+  // closed screen fades out; drop it once the closed screen is out of sight (or is shown alone again).
+  let twW = null;
+  function teamWelcomeHold() {
+    const p = $('closedPanel');
+    if (!p || !p.classList.contains('ks-tw-on')) return;
+    const covered = () => !!document.querySelector('#disclaimerOverlay.show, .ms-ov.show, #adminPanel.show');
+    if (p.classList.contains('show') && !covered()) { teamWelcomeEnd(); return; }   // failed: back to the closed screen
+    p.classList.add('ks-tw-hold');
+    let gone = 0;
+    clearInterval(twW);
+    twW = setInterval(() => {
+      if (!p.classList.contains('ks-tw-on')) { clearInterval(twW); twW = null; return; }
+      if (!p.classList.contains('show')) { if (++gone >= 3) teamWelcomeEnd(); return; }  // ~600 ms after it hid (fade is 400 ms)
+      gone = 0;
+      if (!covered()) teamWelcomeEnd();
+    }, 200);
+  }
+  // Open hours: a team member's tier, game and PCs on the options screen, with a way into Team Check-In.
+  function paintEs() {
+    const el = $('ksEs'); if (!el) return;
+    const e = ident && ident.esports;
+    if (!e) { el.className = 'ks-es'; el.innerHTML = ''; return; }
+    const was = el.classList.contains('on');
+    el.className = 'ks-es on' + (e.team === 'jv' ? ' jv' : '');
+    const canTeam = typeof VARSITY_ENABLED !== 'undefined' && VARSITY_ENABLED && A && typeof A.team === 'function';
+    el.innerHTML = chipsHtml(e, .3, true) + accessHtml(e.team, .5)
+      + (canTeam ? '<button class="ks-btn" type="button" id="ksEsGo">' + TIC.team + '<span>' + esc(L().esGo) + '</span></button>' : '');
+    if (was) $$noAnim([el]);
+  }
+  // The station picker during Team Check-In shows the same PCs line (null hides it).
+  function pickAccess(tier) {
+    document.body.classList.toggle('kt-team-pick', !!tier);
+    let el = $('ktPickAcc');
+    if (!el) {
+      const sub = document.querySelector('#pcPickerPanel .pcpick-sub'); if (!sub) return;
+      el = document.createElement('div'); el.className = 'kt-pickacc'; el.id = 'ktPickAcc';
+      sub.insertAdjacentElement('afterend', el);
+    }
+    el.innerHTML = tier ? accessHtml(tier, .15, true) : '';
+  }
+  async function teamGo() {
+    clearTimeout(tT);
+    const id = tId; if (!id || !teamOpen()) return;
+    if (Date.now() > id.exp) { teamMode('scan'); teamStatus(L().expired, 'err'); return; }
+    teamClose();
+    const pc = KS_IS_PC;
+    if (!pc) toast(L().checking, 'busy');
+    try { await A.team(id); } finally { if (!pc) toast(''); }
+  }
+  function paint() {
+    const t = L();
+    const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+    set('ksH', t.h); set('ksP', esc(t.p)); set('ksVer', esc(t.verifying));
+    const m = $('ksManual'); if (m) m.querySelector('span').textContent = t.manual;
+    const a = $('ksAppBtn'); if (a) a.querySelector('span').textContent = t.app;
+    set('ksClosedT', (typeof VARSITY_ENABLED !== 'undefined' && VARSITY_ENABLED) ? t.closedT : '');
+    set('ksLinkB', esc(t.linkB)); set('ksLinkS', esc(t.linkS));
+    set('ksRules', esc(t.rules));
+    const n = $('ksNotYou'); if (n) n.textContent = t.notYou;
+    set('ksAppH', esc(t.appH)); set('ksAppP', esc(t.appP)); set('ksAppI', esc(t.iphone)); set('ksAppA', esc(t.android));
+    const d = $('ksAppDone'); if (d) d.textContent = t.done;
+    set('ktH', t.tH); set('ktP', esc(t.tP)); set('ktOr', esc(t.or));
+    const tm = $('ktManual'); if (tm) tm.querySelector('span').textContent = t.manual;
+    const ts = $('ktToScan'); if (ts) ts.querySelector('span').textContent = t.tToScan;
+    const tg = $('ktGo'); if (tg) tg.textContent = t.cont;
+    const tn = $('ktNotYou'); if (tn) tn.textContent = t.notYou;
+    document.querySelectorAll('[data-noscan]').forEach(x => { x.innerHTML = TIC.warn + '<span>' + esc(t.noScan) + '</span>'; });
+    if (ident) greet();
+    if (tId && tmode === 'hello') teamPaintHello();
+  }
+
+  // ---- feedback ----
+  function onClosed() { return A.state() === 'closed'; }
+  function status(msg, kind) {
+    const el = onClosed() ? closedStatus : (A.state() === 'attract' ? statusEl : null);
+    [statusEl, closedStatus].forEach(x => { if (x && x !== el) { x.textContent = ''; x.className = 'ks-status'; } });
+    if (el) { el.textContent = msg || ''; el.className = 'ks-status' + (kind ? ' ' + kind : ''); toast(''); }
+    else toast(msg, kind);
+  }
+  function toast(msg, kind) {
+    const t = $('ksToast'); if (!t) return;
+    clearTimeout(toastT);
+    if (!msg) { t.classList.remove('show'); return; }
+    t.innerHTML = (kind === 'busy' ? '<span class="ks-ring"></span>' : '') + '<span>' + esc(msg) + '</span>';
+    t.classList.toggle('err', kind === 'err');
+    t.classList.add('show');
+    if (kind !== 'busy') toastT = setTimeout(() => t.classList.remove('show'), 4200);
+  }
+  function devState(s) {
+    if (!dev) return;
+    dev.classList.remove('busy', 'ok', 'err'); void dev.offsetWidth;
+    if (s) dev.classList.add(s);
+    clearTimeout(dev._t);
+    if (s === 'ok' || s === 'err') dev._t = setTimeout(() => dev.classList.remove(s), s === 'ok' ? 1300 : 1700);
+  }
+  function bad(msg) {
+    beepErr(); devState('err');
+    status(msg || L().bad, 'err');
+    clearTimeout(statusEl && statusEl._t);
+    if (statusEl) statusEl._t = setTimeout(() => { if (!busy) status(''); }, 5000);
+  }
+
+  // ---- overlays ----
+  function openApp() {
+    const ov = $('ksAppOv');
+    ov.querySelectorAll('img[data-src]').forEach(i => { if (!i.src) i.src = i.dataset.src; });
+    ov.classList.add('show');
+    clearTimeout(appT); appT = setTimeout(closeApp, 90000);
+  }
+  function closeApp() { clearTimeout(appT); $('ksAppOv').classList.remove('show'); }
+  // msg({ icon, title, text, buttons:[{label, pri, fn}], auto:{ms, fn} })
+  function msg(o) {
+    clearTimeout(msgT);
+    const ov = $('ksMsgOv');
+    const ico = $('ksMsgIco'); ico.className = 'ks-ico ' + (o.icon || 'info'); ico.innerHTML = ICON[o.icon] || ICON.info;
+    $('ksMsgH').innerHTML = o.title; $('ksMsgP').textContent = o.text || '';
+    const acts = $('ksMsgActs'); acts.innerHTML = '';
+    (o.buttons || []).forEach(b => {
+      const el = document.createElement('button');
+      el.type = 'button'; el.className = 'ks-btn' + (b.pri ? ' pri' : '');
+      el.textContent = b.label;
+      el.addEventListener('click', e => { e.stopPropagation(); hideMsg(); b.fn && b.fn(); });
+      acts.appendChild(el);
+    });
+    const bar = $('ksMsgBar'), bi = bar.firstChild;
+    bar.style.display = o.auto ? '' : 'none';
+    if (o.auto) {
+      bi.style.transition = 'none'; bi.style.transform = 'scaleX(1)'; void bi.offsetWidth;
+      bi.style.transition = 'transform ' + o.auto.ms + 'ms linear'; bi.style.transform = 'scaleX(0)';
+      msgT = setTimeout(() => { hideMsg(); o.auto.fn && o.auto.fn(); }, o.auto.ms);
+    }
+    ov.classList.add('show');
+  }
+  function hideMsg() { clearTimeout(msgT); $('ksMsgOv').classList.remove('show'); }
+  function msgOpen() { return $('ksMsgOv').classList.contains('show'); }
+
+  // ---- identity ----
+  function greet() {
+    const t = L(), choose = $('choosePanel'); if (!choose || !ident) return;
+    const h = choose.querySelector('.choose-h'), s = choose.querySelector('.choose-sub');
+    const n = esc(ident.first || '');
+    if (h) h.innerHTML = n ? (ident.returning ? t.welcomeBack(n) : t.welcome(n)) : esc(t.sub);
+    if (s) s.textContent = n ? t.sub : '';
+    paintEs();
+  }
+  function welcome() {
+    document.body.classList.add('ks-id');
+    greet();
+    A.choose();
+  }
+  function clear() {
+    ident = null; link = null; busy = false;
+    document.body.classList.remove('ks-id', 'ks-linking');
+    paintEs(); teamWelcomeEnd(); pickAccess(null);
+    const choose = $('choosePanel');
+    if (choose && chooseOrig) {
+      const h = choose.querySelector('.choose-h'), s = choose.querySelector('.choose-sub');
+      if (h) h.innerHTML = chooseOrig.h; if (s) s.innerHTML = chooseOrig.s;
+    }
+    hideMsg(); closeApp(); toast('');
+    [statusEl, closedStatus].forEach(x => { if (x) { x.textContent = ''; x.className = 'ks-status'; } });
+    devState('');
+  }
+  // A suspended or banned student is stopped at the scan: back to the start and the kiosk's
+  // "access on hold" notice (lock, message, Get a staff member), same as a typed check-in.
+  const HOLD = { suspended: 1, suspended_wellness: 1, banned: 1 };
+  // The student's usual PC on a PC kiosk ({key: 'i4-2' | 's1', times}), or null.
+  function usualOf(d) {
+    const u = d && d.usual;
+    return u && /^(i\d{1,2}-\d{1,2}|s\d{1,2})$/.test(u.key || '') ? { key: u.key, times: Math.max(0, Math.floor(+u.times || 0)) } : null;
+  }
+  function hold(d) {
+    if (!d || !HOLD[d.reason]) return false;
+    devState(''); status('');
+    A.reset();
+    if (typeof window._arenaBlocked === 'function' && window._arenaBlocked(d.reason, d.error)) return true;
+    fail(d.error);
+    return true;
+  }
+  function fail(text, again) {
+    beepErr();
+    msg({ icon: 'warn', title: esc(L().failH), text: text || L().net,
+          buttons: [{ label: again ? L().again : L().ok, pri: true, fn: () => A.reset() }], auto: { ms: 12000, fn: () => A.reset() } });
+  }
+
+  // ---- a scan ----
+  async function handle(raw) {
+    if (!on || busy) return;
+    const s = String(raw || '').trim();
+    const digits = s.replace(/\D/g, '');
+    if (!/^\d{9,10}$/.test(digits) || !/[1-9]/.test(digits)) {
+      bad(/[a-z]/i.test(s) || digits.length > 12 ? L().notCard : L().bad);
+      return;
+    }
+    const now = Date.now();
+    if (digits === lastCode && now - lastAt < 5000) return;      // the reader saw the same card twice
+    lastCode = digits; lastAt = now;
+    setTimeout(() => { if (Date.now() - lastAt >= 4900) lastCode = ''; }, 5000);
+    const st = A.state();
+    if (st === 'success' || st === 'pcSuccess' || ident || link) A.reset();   // next person
+    hideMsg(); closeApp();
+    busy = true; devState('busy'); status(L().reading, 'busy');
+    const t0 = Date.now();
+    let d;
+    try {
+      const r = await fetch('/api/arena/kiosk/' + encodeURIComponent(KIOSK_CONFIG.id) + '/card', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: digits }) });
+      d = await r.json();
+    } catch (e) { d = { success: false, error: L().net }; }
+    const wait = 650 - (Date.now() - t0);
+    if (wait > 0) await sleep(wait);
+    busy = false;
+    if (!d || !d.success) { if (!hold(d)) bad(d && d.error); return; }
+    if (!d.open && !d.team) {
+      devState(''); status('');
+      msg({ icon: 'lock', title: esc(L().closedH), text: d.message || '', buttons: [{ label: L().ok, pri: true, fn: () => A.reset() }],
+            auto: { ms: 8000, fn: () => A.reset() } });
+      return;
+    }
+    beepOk(); devState('ok'); status('');
+    await sleep(420);
+    if (!d.known) {
+      link = { tok: d.link, exp: Date.now() + (d.ttl || 300) * 1000 };
+      document.body.classList.add('ks-linking');
+      A.linkForm();
+      return;
+    }
+    ident = { pick: 'pick:' + d.pick, first: d.first || '', returning: !!d.returning, team: d.team || null, exp: Date.now() + (d.ttl || 600) * 1000,
+              esports: d.esports && (d.esports.team === 'jv' || d.esports.team === 'varsity') ? d.esports : null, usual: usualOf(d) };
+    if (d.team) {
+      const me = ident;
+      busy = true;
+      try { await teamWelcome(d); } catch (e) {}
+      busy = false;
+      if (ident !== me) { teamWelcomeEnd(); return; }      // started over meanwhile
+      try { await A.team(ident); } catch (e) {} finally { if (ident === me) teamWelcomeHold(); else teamWelcomeEnd(); }
+      return;
+    }
+    if (d.recent_min != null) {
+      const n = esc(ident.first);
+      msg({ icon: 'ok', title: L().alreadyH(n), text: L().alreadyP(d.recent_min),
+            buttons: [{ label: L().other, fn: welcome }, { label: L().gotIt, pri: true, fn: () => A.reset() }],
+            auto: { ms: 12000, fn: () => A.reset() } });
+      return;
+    }
+    welcome();
+  }
+
+  // Called by the kiosk's sign-in form while an unknown card is being saved.
+  // Returns { ok:true } when handled, or { ok:false, error, reason } for the form to show.
+  async function linkCard(p) {
+    if (!link) return { ok: false, error: L().expired };
+    if (Date.now() > link.exp) { fail(L().expired, true); return { ok: true }; }
+    let d;
+    try {
+      const r = await fetch('/api/arena/kiosk/' + encodeURIComponent(KIOSK_CONFIG.id) + '/card-link', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: link.tok, firstName: p.firstName, lastName: p.lastName, email: p.email, acceptedRules: true }) });
+      d = await r.json();
+    } catch (e) { return { ok: false, error: 'network' }; }
+    if (!d.success) {
+      if (d.reason === 'link_expired') { fail(d.error || L().expired, true); return { ok: true }; }
+      if (HOLD[d.reason]) { link = null; document.body.classList.remove('ks-linking'); hold(d); return { ok: true }; }
+      return { ok: false, error: d.error, reason: d.reason };
+    }
+    link = null;
+    document.body.classList.remove('ks-linking');
+    ident = { pick: 'pick:' + d.pick, first: d.first || p.firstName || '', returning: !!d.returning, team: null, exp: Date.now() + (d.ttl || 600) * 1000,
+              esports: d.esports && (d.esports.team === 'jv' || d.esports.team === 'varsity') ? d.esports : null, usual: usualOf(d) };
+    beepOk();
+    msg({ icon: 'ok', title: L().thanksH(esc(ident.first)), text: L().thanksP,
+          buttons: [{ label: L().cont, pri: true, fn: welcome }], auto: { ms: 3800, fn: welcome } });
+    return { ok: true };
+  }
+
+  // ---- staff cards: a 39-digit barcode opens the staff menu (see staff_cards.py) ----
+  let sbusy = false, sLast = 0;
+  async function staffHandle(code) {
+    if (sbusy || document.body.classList.contains('admin-open')) return;
+    if (Date.now() - sLast < 3000) return;
+    sLast = Date.now(); sbusy = true;
+    toast(L().staffChk, 'busy');
+    let d;
+    try {
+      const r = await fetch('/api/arena/kiosk/' + encodeURIComponent(KIOSK_CONFIG.id) + '/staff-card', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+      d = await r.json();
+    } catch (e) { d = { success: false, error: L().net }; }
+    sbusy = false;
+    if (!d || !d.success || !d.pass) { beepErr(); toast((d && d.error) || L().net, 'err'); return; }
+    beepOk();
+    try { hideMsg(); closeApp(); } catch (e) {}
+    const p = tPanel(); if (p) p.classList.remove('show');
+    try { A.staff(d.pass); } catch (e) {}
+    toast(L().staffOk(d.label || ''));
+  }
+  // The card's pass ends as soon as the staff menu closes.
+  new MutationObserver(() => {
+    const pin = window._arenaPin || '';
+    if (!document.body.classList.contains('admin-open') && pin.indexOf('card:') === 0) {
+      window._arenaPin = '';
+      try { fetch('/api/arena/kiosk/' + encodeURIComponent(KIOSK_CONFIG.id) + '/staff-card/end', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }), keepalive: true }); } catch (e) {}
+    }
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  // Hold the clock (top-left) for 3 seconds: the passcode screen, for when no card is at hand.
+  function holdClock() {
+    const el = document.querySelector('.topbar .kiosk-id'); if (!el) return;
+    el.classList.add('ks-hold');
+    let t = null;
+    const stop = () => { clearTimeout(t); t = null; el.classList.remove('holding'); };
+    el.addEventListener('pointerdown', e => {
+      if (document.body.classList.contains('admin-open')) return;
+      e.stopPropagation(); stop(); void el.offsetWidth; el.classList.add('holding');
+      t = setTimeout(() => { stop(); const b = $('adminBtn'); if (b) b.click(); }, 3000);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, stop));
+    el.addEventListener('click', e => e.stopPropagation());
+  }
+  if (typeof KIOSK_CONFIG !== 'undefined' && KIOSK_CONFIG.staff_cards) document.body.classList.add('ks-staffcards');
+
+  // ---- the reader (it types fast, then Enter) ----
+  function listen() {
+    let buf = '', last = 0, settle = null;
+    const cardOk = () => {                       // may a Pride Card scan be handled right now?
+      if (!on) return false;
+      if (teamOpen() && tmode === 'scan') return true;
+      if (!['attract', 'closed', 'choose', 'success', 'pcSuccess'].includes(A.state())) return false;
+      return !(A.blocked && A.blocked());
+    };
+    const flush = () => {
+      clearTimeout(settle); const v = buf; buf = '';
+      const digits = v.replace(/\D/g, '');
+      if (digits.length === 39 && /^\d+$/.test(v.trim())) { staffHandle(digits); return; }   // a staff card, from any screen
+      if (v.length >= 4 && cardOk()) (teamOpen() && tmode === 'scan' ? teamHandle(v) : handle(v));
+    };
+    document.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (typeof _bootRunning !== 'undefined' && _bootRunning) return;
+      if (document.body.classList.contains('admin-open')) return;
+      const a = document.activeElement;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
+      const t = Date.now();
+      if (t - last > 400) buf = '';
+      last = t;
+      if (e.key === 'Enter' || e.key === 'Tab') { if (buf) { e.preventDefault(); flush(); } return; }
+      if (e.key.length !== 1) return;
+      e.preventDefault();
+      buf += e.key;
+      if (buf.length > 40) buf = buf.slice(-40);
+      clearTimeout(settle);
+      settle = setTimeout(flush, 160);   // readers set to send no Enter still work
+    }, true);
+  }
+
+  window.KioskScan = {
+    init(adapter) {
+      A = adapter;
+      on = !!(typeof KIOSK_CONFIG !== 'undefined' && KIOSK_CONFIG.card_scan);
+      listen(); holdClock();                 // staff cards work even with the Pride Card reader off
+      if (on) build();
+    },
+    get on() { return on; },
+    identity() { if (ident && Date.now() > ident.exp) { ident = null; document.body.classList.remove('ks-id'); } return ident; },
+    linking() { return !!link; },
+    busy() { return busy || msgOpen(); },
+    link: linkCard,
+    fail, clear, scan: handle, refresh: paint,
+    accessHtml, pickAccess,
+  };
+})();
+</script>

@@ -104,6 +104,14 @@
 .se-item-f textarea { min-height:46px;resize:vertical; }
 .se-item-f input:focus, .se-item-f textarea:focus { outline:none;border-color:rgba(206,184,136,.6); }
 .se-item-f input.bad { border-color:rgba(239,68,68,.6); }
+.se-fit { display:flex;flex-wrap:wrap;align-items:center;gap:6px; }
+.se-fit-l { font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin-right:4px; }
+.se-fit-b { display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid var(--border);background:var(--surface-light);color:var(--text-muted);font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:border-color .15s,color .15s,background .15s; }
+.se-fit-b i { font-size:11px; }
+.se-fit-b:hover:not(:disabled) { color:var(--text-primary);border-color:var(--border-light); }
+.se-fit-b.on { color:#CEB888;border-color:rgba(206,184,136,.6);background:rgba(206,184,136,.12); }
+.se-fit-b:disabled { cursor:default;opacity:.6; }
+.se-fit-hint { flex-basis:100%;font-size:11.5px;color:var(--text-muted);margin-top:2px; }
 .se-ibtn { width:28px;height:28px;border-radius:8px;border:1px solid var(--border);background:var(--surface-light);color:var(--text-muted);cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center; }
 .se-ibtn:hover:not(:disabled) { color:var(--text-primary);border-color:var(--border-light); }
 .se-ibtn.del:hover:not(:disabled) { color:#f87171;border-color:rgba(239,68,68,.5); }
@@ -613,7 +621,7 @@
                 const url = await uploadOne(f); n++;
                 if (forImage) setImage(purpose.path, url);
                 else if (forVideo) setImage(purpose.vidpath, url);
-                else if (purpose === 'slides') draft.slides.push(isVideoFile(f) ? { tag: '', h: '', p: '', bg: '', video: url, seconds: 0 } : { tag: '', h: '', p: '', bg: url, video: '', seconds: 0 });
+                else if (purpose === 'slides') draft.slides.push(isVideoFile(f) ? { tag: '', h: '', p: '', bg: '', video: url, seconds: 0, fit: 'auto' } : { tag: '', h: '', p: '', bg: url, video: '', seconds: 0, fit: 'auto' });
             }
             if (purpose === 'slides') { renderSlides(); onChange(); showToast(`${n} slide${n === 1 ? '' : 's'} added — give ${n === 1 ? 'it' : 'them'} a headline`, 'success'); }
             else if (purpose === 'media') showToast(`${n} file${n === 1 ? '' : 's'} uploaded`, 'success');
@@ -659,7 +667,7 @@
         const lib = e.dataTransfer.getData('text/x-signage-media');
         if (lib && SAFE_IMG.test(lib)) {
             if (t.dataset.imgpath) setImage(t.dataset.imgpath, lib);
-            else if (t.id === 'se-slide-drop') { draft.slides.push({ tag: '', h: '', p: '', bg: lib, seconds: 0 }); renderSlides(); onChange(); }
+            else if (t.id === 'se-slide-drop') { draft.slides.push({ tag: '', h: '', p: '', bg: lib, seconds: 0, fit: 'auto' }); renderSlides(); onChange(); }
             return;
         }
         const files = [...(e.dataTransfer.files || [])];
@@ -669,6 +677,19 @@
     });
 
     // ── slides ──
+    // How a slide's picture or video sits in the TV's centre box (see sigSlideShape in _signage_shared.html).
+    const FITS = [
+        ['auto', 'Auto', 'fa-wand-magic-sparkles', 'Videos get the Wide box; pictures that would be cut off show whole.'],
+        ['fill', 'Fill', 'fa-expand', 'Fills the box. The edges of a wide picture are cut off.'],
+        ['fit', 'Whole', 'fa-image', 'Shows the whole picture, on a soft blurred copy of itself.'],
+        ['wide', 'Wide', 'fa-arrows-left-right', 'The side panels shrink aside (nothing is removed) so landscape pictures and videos get a wider box.'],
+    ];
+    const fitHTML = (s, i) => {
+        const cur = FITS.some(f => f[0] === s.fit) ? s.fit : 'auto';
+        return `<div class="full se-fit"><span class="se-fit-l">On the TV</span>${FITS.map(f =>
+            `<button type="button" class="se-fit-b${f[0] === cur ? ' on' : ''}" data-fit="${f[0]}" data-i="${i}" title="${f[3]}" ${!CAN_EDIT ? 'disabled' : ''}><i class="fas ${f[2]}"></i>${f[1]}</button>`).join('')}
+            <div class="se-fit-hint">${FITS.find(f => f[0] === cur)[3]}</div></div>`;
+    };
     function renderSlides() {
         const box = $('se-slides'), sl = draft.slides;
         if (!sl.length) { box.innerHTML = '<div class="se-empty"><i class="fas fa-image"></i> No slides yet — add one or drop images below.</div>'; return; }
@@ -682,6 +703,7 @@
             <div class="se-item-f">
                 <div class="full">${imgFieldHTML('slides.' + i + '.bg')}</div>
                 <div class="full">${vidFieldHTML('slides.' + i + '.video')}</div>
+                ${fitHTML(s, i)}
                 <input type="text" maxlength="40" placeholder="Tag (e.g. COMMUNITY)" data-path="slides.${i}.tag">
                 <input type="number" min="0" max="120" placeholder="Secs" title="Seconds on screen (0 = default)" data-path="slides.${i}.seconds" data-type="int">
                 <input type="text" class="full ${String(s.h || '').trim() || SAFE_VID.test(s.video || '') ? '' : 'bad'}" maxlength="160" placeholder="${SAFE_VID.test(s.video || '') ? 'Headline (optional on a video slide)' : 'Headline (required)'}" data-path="slides.${i}.h">
@@ -690,6 +712,13 @@
         syncFields(box);
     }
     $('se-slides').addEventListener('click', e => {
+        const fb = e.target.closest('[data-fit]');
+        if (fb) {
+            if (fb.disabled || !CAN_EDIT) return;
+            const i = +fb.dataset.i; draft.slides[i].fit = fb.dataset.fit;
+            renderSlides(); onChange(); post({ type: 'signage-goto', index: i });
+            return;
+        }
         const b = e.target.closest('[data-sact]'); if (!b || b.disabled) return;
         const i = +b.dataset.i, sl = draft.slides;
         if (b.dataset.sact === 'del') { if ((sl[i].h || sl[i].bg) && !confirm('Remove slide ' + (i + 1) + '?')) return; sl.splice(i, 1); }
@@ -700,7 +729,7 @@
     $('se-slides').addEventListener('focusin', e => { const it = e.target.closest('[data-slide]'); if (it) post({ type: 'signage-goto', index: +it.dataset.slide }); });
     window.seAddSlide = function () {
         if (draft.slides.length >= 20) { showToast('Maximum of 20 slides', 'warning'); return; }
-        draft.slides.push({ tag: '', h: '', p: '', bg: '', video: '', seconds: 0 });
+        draft.slides.push({ tag: '', h: '', p: '', bg: '', video: '', seconds: 0, fit: 'auto' });
         renderSlides(); onChange();
         const hs = $('se-slides').querySelectorAll('[data-path$=".h"]'); if (hs.length) hs[hs.length - 1].focus();
     };
@@ -866,7 +895,7 @@
     // ── state ──
     function fill(c) {
         draft = JSON.parse(JSON.stringify(c));
-        draft.slides = (draft.slides || []).map(s => Object.assign({ tag: '', h: '', p: '', bg: '', video: '', seconds: 0 }, s));
+        draft.slides = (draft.slides || []).map(s => Object.assign({ tag: '', h: '', p: '', bg: '', video: '', seconds: 0, fit: 'auto' }, s));
         draft.sponsors = (draft.sponsors || []).map(s => typeof s === 'string' ? { name: s, logo: '' } : Object.assign({ name: '', logo: '' }, s));
         renderSlides(); renderSponsors(); renderImgFields(); syncFields();
         if (!CAN_EDIT) document.querySelectorAll('[data-edit]').forEach(el => { el.disabled = true; el.style.pointerEvents = 'none'; el.style.opacity = '.5'; });
@@ -896,7 +925,7 @@
 
     window.sePublish = async function () {
         const content = collect();
-        const missing = content.slides.findIndex(s => !String(s.h || '').trim());
+        const missing = content.slides.findIndex(s => !String(s.h || '').trim() && !SAFE_VID.test(String(s.video || '').trim()));   // a video slide needs no headline
         if ((getPath(draft, 'qr.discord_url') || '').trim() && !content.qr.discord_url) { showToast('That Discord link should look like https://discord.gg/yourcode', 'warning'); document.querySelector('.se-tab[data-pane="info"]').click(); return; }
         if (missing >= 0) { showToast(`Slide ${missing + 1} needs a headline`, 'warning'); document.querySelector('.se-tab[data-pane="slides"]').click(); return; }
         if (!content.slides.length) { showToast('Add at least one slide', 'warning'); return; }

@@ -4,12 +4,15 @@ Part of Nova (see app.py). Moved here verbatim from the old single app.py."""
 
 from datetime import datetime, timezone
 from flask import jsonify, request, session
+import hmac
 import os
+import re
 import secrets
 import time
 import uuid
 
 import arena_db
+import puid_db
 
 from .core import api_perm_required, app, DATA_DIR, has_perm, _is_full_access_user, log_activity, logger
 from .ggleap import (
@@ -22,6 +25,7 @@ from .arena_kiosk import (
     load_arena_config, load_arena_signins, load_arena_state, save_arena_config, save_arena_state,
 )
 from .kiosk_power import kiosk_page_beat, kiosk_power_public
+from .kiosk_scanner import scanner_public
 from .kiosk_admin import kiosk_admin_note
 
 
@@ -56,6 +60,7 @@ def api_arena_kiosk_config(kid):
     if kid in cfg.get("kiosks", {}):
         kiosk_page_beat(kid, request.args.get("busy") == "1")
         out["power"] = kiosk_power_public(cfg, kid)
+        out["scanner"] = scanner_public(cfg, kid)
     return jsonify({"success": True, "config": out})
 
 
@@ -345,7 +350,7 @@ def _af_rate_ok(kid):
     return ok
 
 
-def _af_new_pick(email, kid):
+def _af_new_pick(email, kid, extra=None):
     now = time.monotonic()
     if len(_af_picks) > 2000:
         for t in [t for t, p in _af_picks.items() if p["exp"] < now]:
@@ -353,7 +358,7 @@ def _af_new_pick(email, kid):
         if len(_af_picks) > 2000:
             _af_picks.clear()
     tok = secrets.token_urlsafe(12)
-    _af_picks[tok] = {"email": email, "kid": kid, "exp": now + AUTOFILL_TTL_S}
+    _af_picks[tok] = {"email": email, "kid": kid, "exp": now + AUTOFILL_TTL_S, **(extra or {})}
     return tok
 
 
@@ -371,6 +376,18 @@ def _kiosk_email(data, kid=None):
     if not p or p["exp"] < time.monotonic() or (kid and p["kid"] != kid):
         return ""
     return p["email"]
+
+
+def _kiosk_card_pick(data, kid=None):
+    """The Pride Card identity behind a "pick:<token>" a card scan handed out
+    ({"email", "first", "last", "scan": True, ...}), or None for typed-in check-ins."""
+    raw = _clean_str((data or {}).get("email"), 120)
+    if not raw.lower().startswith("pick:"):
+        return None
+    p = _af_picks.get(raw[5:])
+    if not p or not p.get("scan") or p["exp"] < time.monotonic() or (kid and p["kid"] != kid):
+        return None
+    return p
 
 
 def _pick_expired_response():
@@ -562,11 +579,15 @@ def api_arena_kiosk_help_dismiss(kid):
 
 
 def _kiosk_visit(email):
-    """Visit number for the kiosk's milestone screen: {"n": 25, "first_today": True}, or None.
-    Call right after the sign-in is saved. Never allowed to get in the way of a check-in."""
+    """Visit number for the kiosk's milestone screen, counted this semester so ranks start over
+    each semester: {"n": 3, "first_today": True, "returning": True, "season": "Spring 2027"}, or None.
+    "returning" means they visited in an earlier semester. Call right after the sign-in is saved.
+    Never allowed to get in the way of a check-in."""
     try:
-        v = arena_db.visit_stats(email) if email else None
-        return {"n": v["n"], "first_today": v["today"] <= 1} if v and v["n"] else None
+        since, season = arena_db.semester()
+        v = arena_db.visit_stats(email, since) if email else None
+        return {"n": v["n"], "first_today": v["today"] <= 1, "returning": v["total"] > v["n"],
+                "season": season} if v and v["n"] else None
     except Exception as e:
         logger.warning(f"[KIOSK] visit count failed: {e}")
         return None
@@ -588,6 +609,10 @@ def api_arena_signin():
     first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
     last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
     name = arena_db.tidy_name(_clean_str(data.get("name"), 120)) or (first + " " + last).strip()
+    scan = _kiosk_card_pick(data, kid)
+    if scan:        # Pride Card check-in: the name comes from the card's record, not the kiosk
+        first, last = scan["first"], scan["last"]
+        name = (first + " " + last).strip() or name
     if not name:
         return jsonify({"success": False, "error": "Please enter your full name."}), 400
 
@@ -604,7 +629,7 @@ def api_arena_signin():
     guard_ok, guard_msg = _signin_guard(cfg, email, name, kid, is_pc=False)
     if not guard_ok:
         return jsonify({"success": False, "error": guard_msg, "blocked": True, "reason": _blocked_reason(cfg, email)}), 403
-    if _arena_name_check(cfg, email, name, kid):
+    if not scan and _arena_name_check(cfg, email, name, kid):
         return _arena_name_mismatch_response()
 
     records = load_arena_signins()
@@ -627,6 +652,8 @@ def api_arena_signin():
         "reason": _clean_str(data.get("reason"), 60),
         "signed_in_at": datetime.now().isoformat(timespec="seconds"),
     }
+    if scan:
+        record["method"] = "scan"
     arena_db.add_signin(record)
     record["returning"] = returning
     if picked:      # the kiosk never gets the real address back
@@ -683,3 +710,422 @@ def api_arena_manual_signin():
     log_activity("arena_manual_signin", "arena",
                  f"{staff_name} manually checked in {name}" + (f" — {reason}" if reason else ""))
     return jsonify({"success": True, "record": record})
+
+
+# -- Pride Card scanning -------------------------------------------------------------
+# Every kiosk has a barcode reader that types the Pride Card number (PUID) like a
+# keyboard. The kiosk sends what it read to /card. A known card comes back as a short-
+# lived "pick:<token>" plus the first name, never the email or the PUID, and that token
+# is what the kiosk uses to check in (signin / book / varsity-checkin swap it back).
+# An unknown card gets a one-time link token: the student signs in once with name and
+# email and /card-link saves the card to that email, so they're never asked again.
+# The PUID is never stored, logged or sent back; see puid_db for how cards are kept.
+CARD_LINK_TTL_S = 5 * 60
+CARD_RECENT_MIN = 10            # a second scan within this many minutes: "you're already checked in"
+_CARD_RATE, _CARD_WINDOW = 30, 2 * 60           # scans per kiosk device
+_CARD_NEW_RATE, _CARD_NEW_WINDOW = 12, 10 * 60  # unknown cards per kiosk (stops number guessing)
+_card_links = {}        # token -> {"key", "kid", "exp"}
+_card_hits = {}
+_card_new_hits = {}
+PNW_LIFE_APP = {
+    "apple": "https://apps.apple.com/us/app/purdue-northwest-life/id1640186062",
+    "google": "https://play.google.com/store/apps/details?id=com.novalsys.pnw&pcampaignid=web_share",
+}
+
+
+def _card_rate_ok(store, key, limit, window):
+    now = time.monotonic()
+    hits = [t for t in store.get(key, []) if now - t < window]
+    ok = len(hits) < limit
+    if ok:
+        hits.append(now)
+    store[key] = hits
+    if len(store) > 2000:
+        store.clear()
+    return ok
+
+
+def _card_scan_on(kcfg):
+    return kcfg.get("card_scan", True) is not False
+
+
+def _card_gate(kid):
+    """(cfg, kcfg, error_response) for a card request from kiosk `kid`."""
+    from .arena_kiosk import _arena_kiosk_request_authorized
+    cfg = load_arena_config()
+    if kid not in cfg.get("kiosks", {}):
+        return cfg, None, (jsonify({"success": False, "error": "Unknown kiosk"}), 404)
+    kcfg = _arena_kiosk_cfg(cfg, kid)
+    if not _arena_kiosk_request_authorized(cfg, kid):
+        return cfg, kcfg, (jsonify({"success": False, "error": "This kiosk wasn't started the proper way. Please ask a student worker."}), 403)
+    if not _card_scan_on(kcfg):
+        return cfg, kcfg, (jsonify({"success": False, "error": "Card scanning is off on this kiosk. Please tap Sign in manually."}), 403)
+    if not kcfg.get("enabled", True):
+        return cfg, kcfg, (jsonify({"success": False, "error": "This kiosk is turned off. Please ask a student worker."}), 403)
+    return cfg, kcfg, None
+
+
+def _card_identity(email, first, last, kid):
+    """What the kiosk gets for a recognised card: a check-in token and a first name."""
+    last_at = arena_db.last_signin_at(email)
+    recent = None
+    if last_at:
+        try:
+            mins = (datetime.now() - datetime.fromisoformat(last_at)).total_seconds() / 60
+            if 0 <= mins < CARD_RECENT_MIN:
+                recent = int(mins)
+        except ValueError:
+            pass
+    return {"pick": _af_new_pick(email, kid, {"scan": True, "first": first, "last": last}),
+            "ttl": AUTOFILL_TTL_S, "first": first, "returning": bool(last_at), "recent_min": recent}
+
+
+def _add_usual(out, email, kcfg):
+    """PC kiosks: the student's usual PC (see arena_db.usual_machine), so the station picker can
+    offer it when it's free. Only the PC key and how many times they picked it."""
+    if (kcfg or {}).get("type") != "pc":
+        return
+    try:
+        u = arena_db.usual_machine(email)
+        if u:
+            out["usual"] = u
+    except Exception as e:
+        logger.error(f"[CARD] usual PC lookup failed: {type(e).__name__}")
+
+
+def _card_names(profile):
+    first = arena_db.tidy_name(profile.get("first_name") or "")
+    last = arena_db.tidy_name(profile.get("last_name") or "")
+    if not first:
+        parts = (profile.get("name") or "").split()
+        first, last = (parts[0] if parts else ""), " ".join(parts[1:])
+    return first, last
+
+
+@app.route('/api/arena/kiosk/<kid>/card', methods=['POST'])
+def api_arena_kiosk_card(kid):
+    """Kiosk: a Pride Card was scanned. Only answers real kiosk devices (launch key cookie)
+    or staff, and is rate-limited per kiosk."""
+    cfg, kcfg, err = _card_gate(kid)
+    if err:
+        return err
+    if not _card_rate_ok(_card_hits, (request.remote_addr or "", kid), _CARD_RATE, _CARD_WINDOW):
+        return jsonify({"success": False, "reason": "busy",
+                        "error": "Too many scans in a row. Please wait a minute, or tap Sign in manually."}), 429
+    data = request.get_json(silent=True) or {}
+    key = puid_db.card_key(data.get("code"))
+    if not key:
+        return jsonify({"success": False, "reason": "bad_scan",
+                        "error": "That didn't scan right. Please try again."}), 400
+    try:
+        profile = puid_db.lookup_key(key)
+    except Exception as e:
+        logger.error(f"[CARD] lookup failed: {type(e).__name__}")
+        return jsonify({"success": False, "reason": "down",
+                        "error": "Card check-in isn't working right now. Please tap Sign in manually."}), 503
+    open_now = _arena_is_open_now(cfg, kcfg)
+    if not profile:
+        if not open_now:
+            # After hours a card nobody saved can still be on a team roster (PUID from registration).
+            player, tier, _ = _team_for_card(cfg, data.get("code"))
+            held = player and _card_on_hold(cfg, player.get("purdue_email"), player.get("full_name") or "", kid, kcfg)
+            if held:
+                return held
+            if player:
+                out = _team_card_identity(player, tier, kid)
+                out.update({"success": True, "known": True, "open": False, "recent_min": None})
+                _add_usual(out, player.get("purdue_email"), kcfg)
+                return jsonify(out)
+            return jsonify({"success": True, "known": False, "open": False, "message": _arena_closed_message(cfg)})
+        if not _card_rate_ok(_card_new_hits, kid, _CARD_NEW_RATE, _CARD_NEW_WINDOW):
+            return jsonify({"success": False, "reason": "busy",
+                            "error": "Too many new cards in a row. Please tap Sign in manually."}), 429
+        now = time.monotonic()
+        for t in [t for t, p in _card_links.items() if p["exp"] < now]:
+            _card_links.pop(t, None)
+        tok = secrets.token_urlsafe(16)
+        _card_links[tok] = {"key": key, "kid": kid, "exp": now + CARD_LINK_TTL_S}
+        return jsonify({"success": True, "known": False, "open": True, "link": tok, "ttl": CARD_LINK_TTL_S})
+
+    email = _norm_email(profile.get("email"))
+    first, last = _card_names(profile)
+    try:
+        puid_db.touch_key(key)
+    except Exception:
+        pass
+    held = _card_on_hold(cfg, email, (first + " " + last).strip(), kid, kcfg)
+    if held:
+        return held
+    if not open_now:
+        # After hours only approved team members get in (when Team Check-In is on).
+        player, tier, _ = _team_for_card(cfg, data.get("code"), email)
+        held = player and _card_on_hold(cfg, player.get("purdue_email"), player.get("full_name") or "", kid, kcfg,
+                                        "Team Check-In")
+        if held:
+            return held
+        if not player:
+            return jsonify({"success": True, "known": True, "open": False, "first": first,
+                            "message": _arena_closed_message(cfg)})
+        out = _team_card_identity(player, tier, kid)
+        out.update({"success": True, "known": True, "open": False, "recent_min": None})
+        _add_usual(out, player.get("purdue_email"), kcfg)
+        return jsonify(out)
+    out = _card_identity(email, first, last, kid)
+    out.update({"success": True, "known": True, "open": True})
+    _add_esports(out, cfg, data.get("code"), email, kid)
+    _add_usual(out, email, kcfg)
+    return jsonify(out)
+
+
+def _add_esports(out, cfg, code, email, kid):
+    """Open hours: if the card is a varsity/JV player's, the kiosk shows their team and which PCs
+    they can use, with a way into Team Check-In. Only the tier, game, team names and PC access."""
+    try:
+        player, tier, _ = _team_for_card(cfg, code, email)
+        if player:
+            t = _team_card_identity(player, tier, kid, pick=False)
+            out["esports"] = {k: t[k] for k in ("team", "game", "teams", "captain", "access")}
+    except Exception as e:
+        logger.error(f"[CARD] team lookup failed: {type(e).__name__}")
+
+
+# -- Team Check-In by Pride Card ------------------------------------------------------
+# The Team Check-In panel asks for a scan first. The card is matched to the PUID the
+# player gave on their varsity registration (copied onto their roster entry, encrypted
+# in rosters.json), or failing that to the email their card was saved to. A match hands
+# the kiosk the same kind of "pick:" token as a normal scan; /api/arena/varsity-checkin
+# trades it back. The kiosk gets the first name and roster details (tier, game, team
+# names), never the email or the PUID.
+def _roster_by_puid(canon):
+    """The roster player whose registration PUID is this card (8 to 10 digits, leading
+    zeros optional), or None. Every entry is compared, in constant time."""
+    if not canon:
+        return None
+    from .rosters import load_rosters
+    try:
+        players = load_rosters().get("players", [])
+    except Exception as e:
+        logger.error(f"[TEAM CARD] roster load failed: {type(e).__name__}")
+        return None
+    want, hit = canon.encode(), None
+    for p in players:
+        d = re.sub(r"\D", "", str(p.get("puid") or ""))
+        if 8 <= len(d) <= 10 and d.strip("0") and hmac.compare_digest(d.zfill(10).encode(), want) and hit is None:
+            hit = p
+    return hit
+
+
+def _team_tier(player):
+    """("varsity" | "jv", None) for an active varsity/JV player, else (None, reason)."""
+    ptype = (player.get("player_type") or "").lower()
+    if "varsity" not in ptype and "jv" not in ptype:
+        return None, "not_team"
+    if (player.get("status") or "active").lower() != "active":
+        return None, "inactive"
+    if not _norm_email(player.get("purdue_email")):
+        return None, "no_email"
+    return ("varsity" if "varsity" in ptype else "jv"), None
+
+
+def _team_for_card(cfg, code, card_email=None):
+    """(player, tier, reason) for a scanned card: by registration PUID first, then by the
+    email the card is saved to. Needs Team Check-In switched on."""
+    if not cfg.get("varsity_checkin", False):
+        return None, None, "off"
+    reason = "not_found"
+    player = _roster_by_puid(puid_db.canonical_puid(code))
+    if player:
+        tier, why = _team_tier(player)
+        if tier:
+            return player, tier, None
+        reason = why
+    if card_email:
+        from .ggleap import _arena_find_varsity
+        p2, _ = _arena_find_varsity("", "", card_email, check_name=False)
+        if p2:
+            tier, why = _team_tier(p2)
+            if tier:
+                return p2, tier, None
+    return None, None, reason
+
+
+def _team_blocked(cfg, email, name, kid, kcfg):
+    """True if a team member's arena access is on hold (suspension or kiosk ban).
+    Records a flag so staff see the attempt on the Live Feed."""
+    email = _norm_email(email)
+    if not email:
+        return False
+    susp = arena_db.suspension_active(email)
+    w = _arena_watch_entry(cfg, email)
+    banned = bool(w and (w.get("mode") or "watch") == "ban")
+    if susp or banned:
+        try:
+            _arena_add_flag("suspended" if susp else "banned", "high", email, name, kid, kcfg,
+                            "Team Check-In while " + ("suspended" if susp else "banned"))
+        except Exception:
+            pass
+        return True
+    return False
+
+
+TEAM_ON_HOLD_MESSAGE = "Your arena access is on hold. Please see the staff member at the front desk."
+
+
+def _card_on_hold(cfg, email, name, kid, kcfg, where="Pride Card scan"):
+    """A suspended or banned student's card is stopped at the scan, not later at the PC step.
+    Returns the same 403 as a typed check-in (reason suspended / suspended_wellness / banned,
+    which the kiosk shows as its "access on hold" notice) and flags it for staff; None if clear."""
+    email = _norm_email(email)
+    if not email:
+        return None
+    reason = _blocked_reason(cfg, email)
+    if reason not in ("suspended", "suspended_wellness", "banned"):
+        return None
+    if reason == "banned":
+        g = cfg.get("signin_guard") or {}
+        msg = (g.get("ban_message") or "").strip() or "Please see the staff member at the front desk to check in."
+    else:
+        from .arena_people import SUSPENDED_KIOSK_MESSAGE, SUSPENDED_WELLNESS_KIOSK_MESSAGE
+        msg = SUSPENDED_WELLNESS_KIOSK_MESSAGE if reason == "suspended_wellness" else SUSPENDED_KIOSK_MESSAGE
+    try:
+        _arena_add_flag("ban" if reason == "banned" else "suspended", "high", email, name, kid, kcfg,
+                        f"{where} while {'banned' if reason == 'banned' else 'suspended'}")
+    except Exception:
+        pass
+    return jsonify({"success": False, "blocked": True, "reason": reason, "error": msg}), 403
+
+
+def team_access(tier):
+    """The PCs a team member can use (same rule as /api/arena/varsity-checkin): Varsity gets
+    Stage and Island, JV gets Island only (Stage is Varsity-only)."""
+    return ["stage", "island"] if tier == "varsity" else ["island"]
+
+
+def _team_card_identity(player, tier, kid, pick=True):
+    full = " ".join(str(player.get("full_name") or "").split())
+    parts = full.split(" ") if full else [""]
+    first, last = arena_db.tidy_name(parts[0]), arena_db.tidy_name(" ".join(parts[1:]))
+    email = _norm_email(player.get("purdue_email"))
+    teams = []
+    try:
+        from .rosters import load_teams
+        ids = player.get("team_ids") or ([player["team_id"]] if player.get("team_id") else [])
+        by_id = {t.get("id"): t for t in load_teams().get("teams", [])}
+        teams = [str(by_id[i].get("name") or "")[:40] for i in ids if i in by_id and by_id[i].get("name")][:3]
+    except Exception:
+        pass
+    return {"pick": _af_new_pick(email, kid, {"scan": True, "first": first, "last": last}) if pick else None,
+            "ttl": AUTOFILL_TTL_S, "first": first, "returning": True, "team": tier, "game": str(player.get("game") or "")[:40],
+            "teams": teams, "captain": bool(player.get("is_captain")), "access": team_access(tier)}
+
+
+@app.route('/api/arena/kiosk/<kid>/team-card', methods=['POST'])
+def api_arena_kiosk_team_card(kid):
+    """Kiosk Team Check-In: a team member scanned their Pride Card."""
+    cfg, kcfg, err = _card_gate(kid)
+    if err:
+        return err
+    if not cfg.get("varsity_checkin", False):
+        return jsonify({"success": False, "reason": "off", "error": "Team Check-In is not available right now."}), 403
+    if not _card_rate_ok(_card_hits, (request.remote_addr or "", kid), _CARD_RATE, _CARD_WINDOW):
+        return jsonify({"success": False, "reason": "busy",
+                        "error": "Too many scans in a row. Please wait a minute, or tap Sign in manually."}), 429
+    data = request.get_json(silent=True) or {}
+    code = data.get("code")
+    if not puid_db.canonical_puid(code):
+        return jsonify({"success": False, "reason": "bad_scan", "error": "That didn't scan right. Please try again."}), 400
+    card_email = None
+    try:
+        profile = puid_db.lookup_key(puid_db.card_key(code))
+        if profile:
+            card_email = _norm_email(profile.get("email"))
+    except Exception as e:
+        logger.error(f"[TEAM CARD] card lookup failed: {type(e).__name__}")
+    player, tier, reason = _team_for_card(cfg, code, card_email)
+    if not player:
+        if not _card_rate_ok(_card_new_hits, kid, _CARD_NEW_RATE, _CARD_NEW_WINDOW):
+            return jsonify({"success": False, "reason": "busy",
+                            "error": "Too many cards in a row. Please tap Sign in manually."}), 429
+        msg = {"inactive": "Your spot on the team roster isn't active right now. Please check with your coach.",
+               "not_team": "This card isn't on a varsity or JV roster. Tap Sign in manually, or check with your coach."}.get(
+            reason, "We couldn't find this Pride Card on a team roster. Tap Sign in manually, "
+                    "or ask your coach to check the PUID on your roster.")
+        return jsonify({"success": False, "reason": reason or "not_found", "error": msg}), 404
+    held = _card_on_hold(cfg, card_email, "", kid, kcfg, "Team Check-In") \
+        or _card_on_hold(cfg, player.get("purdue_email"), player.get("full_name") or "", kid, kcfg, "Team Check-In")
+    if held:
+        return held
+    out = _team_card_identity(player, tier, kid)
+    out["success"] = True
+    _add_usual(out, player.get("purdue_email"), kcfg)
+    return jsonify(out)
+
+
+@app.route('/api/arena/kiosk/<kid>/card-link', methods=['POST'])
+def api_arena_kiosk_card_link(kid):
+    """Kiosk: first scan of a card we don't know. The student signed in with name and
+    email (autofill allowed); save the card to that email. One card per email."""
+    cfg, kcfg, err = _card_gate(kid)
+    if err:
+        return err
+    if not _arena_is_open_now(cfg, kcfg):
+        return jsonify({"success": False, "error": _arena_closed_message(cfg)}), 403
+    data = request.get_json(silent=True) or {}
+    tok = _clean_str(data.get("link"), 60)
+    link = _card_links.get(tok)
+    if not link or link["kid"] != kid or link["exp"] < time.monotonic():
+        if link and link["exp"] < time.monotonic():
+            _card_links.pop(tok, None)
+        return jsonify({"success": False, "reason": "link_expired",
+                        "error": "That took a little too long. Please scan your card again."}), 400
+    first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
+    last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
+    name = (first + " " + last).strip()
+    if not first or not last:
+        return jsonify({"success": False, "error": "Please enter your first and last name."}), 400
+    email = _kiosk_email(data, kid)
+    if _kiosk_pick_used(data) and not email:
+        return _pick_expired_response()
+    domains = [d.lower().lstrip("@") for d in (cfg.get("email_domains") or [])]
+    if not email or "@" not in email or (domains and not any(email.endswith("@" + d) for d in domains)):
+        allowed = " or ".join("@" + d for d in domains) if domains else "a valid email"
+        return jsonify({"success": False, "error": f"Please use {allowed}."}), 400
+    if not (data.get("acceptedRules") or data.get("accepted_rules")):
+        return jsonify({"success": False, "error": "You must accept the Arena Rules to continue."}), 400
+    if _arena_name_check(cfg, email, name, kid):
+        return _arena_name_mismatch_response()
+    try:
+        puid_db.link(link["key"], first_name=first, last_name=last, email=email, name=name)
+    except Exception as e:
+        logger.error(f"[CARD] link failed: {type(e).__name__}")
+        return jsonify({"success": False, "error": "We couldn't save your card right now. Please tap Sign in manually."}), 503
+    _card_links.pop(tok, None)
+    log_activity("arena_card_link", "arena", f"Pride Card linked for {name} at {kcfg.get('label') or kid}")
+    held = _card_on_hold(cfg, email, name, kid, kcfg)
+    if held:
+        return held
+    out = _card_identity(email, first, last, kid)
+    out.update({"success": True, "recent_min": None})
+    _add_esports(out, cfg, None, email, kid)
+    _add_usual(out, email, kcfg)
+    return jsonify(out)
+
+
+@app.route('/arena/pnw-life-qr/<store>.svg')
+def arena_pnw_life_qr(store):
+    """Public: QR codes to the PNW Life app (Pride Card) on the App Store / Google Play."""
+    from io import BytesIO
+    from flask import Response
+    import qrcode
+    import qrcode.image.svg as _qsvg
+    url = PNW_LIFE_APP.get(store)
+    if not url:
+        return ("Not found", 404)
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=10, border=1)
+    qr.add_data(url)
+    qr.make(fit=True)
+    buf = BytesIO()
+    qr.make_image(image_factory=_qsvg.SvgPathFillImage).save(buf)
+    resp = Response(buf.getvalue(), mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp

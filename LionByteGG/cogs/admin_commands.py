@@ -44,6 +44,12 @@ class SecurityCodeModal(discord.ui.Modal, title="Security Check"):
             return
         await self.action_callback(interaction)
 
+# People who can use /say without Discord's Administrator permission (Discord user IDs).
+SAY_ALLOWED_USER_IDS = {
+    472578440084848651,   # Mage
+}
+
+
 class AdminCommands(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -751,7 +757,7 @@ class AdminCommands(commands.Cog):
     @app_commands.command(name="say", description="Make the bot say a message in this channel (Admin only).")
     @app_commands.describe(message="The message for the bot to say")
     async def say(self, interaction: discord.Interaction, message: str):
-        if not interaction.user.guild_permissions.administrator:
+        if not (interaction.user.guild_permissions.administrator or interaction.user.id in SAY_ALLOWED_USER_IDS):
             await interaction.response.send_message("❌ Admins only.", ephemeral=True)
             return
         await interaction.channel.send(message)

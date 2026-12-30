@@ -59,7 +59,8 @@ PAGES = [
 {fix("A student wants to be taken off the TV", "Leaderboard tab → <b>Hide a Student</b>. It applies within a minute, with no need to publish.", "fa-user-slash")}
 {fix("Events are missing or wrong", "Events come from the PNW Esports Discord's Events. Fix them in Discord; the TVs update within seconds (full re-sync every 2 minutes).", "fa-calendar")}
 {fix("The closing screens came on at the wrong time", "They follow today's hours in Settings → Arena → Hours, and the arena's Open/Closed switch. Closing early with the switch shows the Closed screen right away.", "fa-door-closed")}
-{fix("A ghost image is burning into a TV", "Make sure <b>Screen care</b> is on (Layout tab). It shifts the picture slightly every 45 seconds.", "fa-display")}
+{fix("A ghost image is burning into a TV", "Make sure <b>Screen care</b> is on (Layout tab). It shifts the picture a pixel at a time as the slides change.", "fa-display")}
+{fix("A video slide is black or stutters on a TV", "Press <b>Refresh all TVs</b> in the Signage Editor so the TV loads the latest page. TV browsers only load the video on screen and skip the blurred backdrop and slide-aside animation. If it's still black, re-export the video as a normal 1080p MP4 (H.264) and upload it again.", "fa-film")}
 """),
     page("email-troubleshooting", "When Emails Don't Arrive", "fa-envelope-circle-check", f"""
 <h2>When Emails Don't Arrive</h2>

@@ -9,6 +9,8 @@ import hashlib
 import hmac
 import os
 import secrets
+import threading
+import time
 
 import arena_db
 
@@ -35,7 +37,7 @@ DEFAULT_ARENA_KIOSKS = {
     "kiosk-1": {"label": "Kiosk 1", "room": "Main Room (PCs)", "enabled": True, "bypass": False, "type": "pc"},
     "kiosk-2": {"label": "Kiosk 2", "room": "Console Room", "enabled": True, "bypass": False, "type": "console"},
     "kiosk-demo": {"label": "Demo Kiosk", "room": "Testing (PCs)", "enabled": True, "bypass": False,
-                    "type": "pc", "scan": True, "admin_only": True, "demo": True},
+                    "type": "pc", "admin_only": True, "demo": True},
 }
 
 DEFAULT_ARENA_CONFIG = {
@@ -568,7 +570,8 @@ def _arena_kiosk_public(cfg, kid):
         "unlock_token": kcfg.get("unlock_token", 0),
         "boot_id": SERVER_BOOT_ID,
         "varsity_checkin": bool(cfg.get("varsity_checkin", False)),
-        "scan": bool(kcfg.get("scan", False)),
+        "card_scan": kcfg.get("card_scan", True) is not False,   # Pride Card reader (on unless turned off)
+        "staff_cards": _staff_cards_any(),                          # hide the staff button once cards exist
         "demo": bool(kcfg.get("demo", False)),
         "admin_only": bool(kcfg.get("admin_only", False)),
     }
@@ -603,6 +606,59 @@ def _arena_disclaimers_for_kiosk(cfg, kid, tier=None):
     return out
 
 
+# -- Staff cards ------------------------------------------------------------------------
+# A printed staff card (39-digit barcode, see staff_cards.py) scanned at a kiosk opens its
+# staff menu. The scan earns a short-lived "card:<token>" pass that the kiosk uses in place
+# of the passcode for the admin actions, until the menu closes or 15 idle minutes pass.
+STAFF_PASS_TTL_S = 15 * 60
+_staff_passes = {}          # token -> {"kid", "label", "card", "exp"}
+_staff_pass_lock = threading.Lock()
+
+
+def _staff_cards_any():
+    try:
+        import staff_cards
+        return staff_cards.any_active()
+    except Exception:
+        return False
+
+
+def _staff_pass_new(kid, label, card_id=""):
+    now = time.monotonic()
+    tok = secrets.token_urlsafe(24)
+    with _staff_pass_lock:
+        for t in [t for t, p in _staff_passes.items() if p["exp"] < now]:
+            _staff_passes.pop(t, None)
+        _staff_passes[tok] = {"kid": kid, "label": label, "card": card_id, "exp": now + STAFF_PASS_TTL_S}
+    return "card:" + tok
+
+
+def staff_card_passes_end(card_id):
+    """A card was switched off, deleted or printed again: any kiosk staff menu it opened
+    loses its pass now (the next admin action asks again)."""
+    with _staff_pass_lock:
+        for t in [t for t, p in _staff_passes.items() if p.get("card") == card_id]:
+            _staff_passes.pop(t, None)
+
+
+def _staff_pass_check(entered):
+    """The pass behind "card:<token>" (sliding expiry), or None."""
+    tok = str(entered or "")[5:69]
+    now = time.monotonic()
+    with _staff_pass_lock:
+        p = _staff_passes.get(tok)
+        if not p or p["exp"] < now:
+            _staff_passes.pop(tok, None)
+            return None
+        p["exp"] = now + STAFF_PASS_TTL_S
+        return dict(p)
+
+
+def _staff_pass_end(entered):
+    with _staff_pass_lock:
+        _staff_passes.pop(str(entered or "")[5:69], None)
+
+
 def _arena_pin_attempt(cfg, entered):
     """Check a kiosk staff PIN with brute-force protection.
 
@@ -610,6 +666,17 @@ def _arena_pin_attempt(cfg, entered):
     device out with the same escalating cooldown as the staff login (5 tries, then
     60s, 120s, ... up to 15 min). Returns None when the PIN is correct, otherwise a
     ready-to-return (json, status) error response."""
+    if str(entered or "").startswith("card:"):          # a staff card's pass
+        p = _staff_pass_check(entered)
+        if p:
+            try:
+                from flask import g
+                g.staff_card_label = p["label"]
+            except Exception:
+                pass
+            return None
+        return jsonify({"success": False, "reason": "pass_expired",
+                        "error": "The staff menu timed out. Scan your staff card again."}), 403
     key = "pin:" + _login_client_ip()
     wait = _login_lock_status(key)
     if wait:
@@ -626,6 +693,43 @@ def _arena_pin_attempt(cfg, entered):
         return jsonify({"success": False, "error": f"Too many wrong passcodes. Try again in {lock} seconds.",
                         "lock_seconds": lock}), 429
     return jsonify({"success": False, "error": "Incorrect passcode", "attempts_left": left}), 403
+
+
+@app.route('/api/arena/kiosk/<kid>/staff-card', methods=['POST'])
+def api_arena_kiosk_staff_card(kid):
+    """Kiosk: a staff card was scanned. Real kiosk devices only; wrong cards count toward
+    the same escalating lockout as wrong passcodes."""
+    import staff_cards
+    cfg = load_arena_config()
+    if kid not in cfg.get("kiosks", {}):
+        return jsonify({"success": False, "error": "Unknown kiosk"}), 404
+    if not _arena_kiosk_request_authorized(cfg, kid):
+        return jsonify({"success": False, "error": "This kiosk wasn't started the proper way."}), 403
+    key = "staffcard:" + _login_client_ip()
+    wait = _login_lock_status(key)
+    if wait:
+        return jsonify({"success": False, "error": f"Too many unknown cards. Try again in {wait} seconds.",
+                        "lock_seconds": wait}), 429
+    label = _arena_kiosk_cfg(cfg, kid).get("label") or kid
+    card = staff_cards.verify((request.get_json(silent=True) or {}).get("code"), label)
+    if not card:
+        _left, lock = _login_register_failure(key)
+        log_activity("arena_staff_card_failed", "arena",
+                     f"Unknown or revoked staff card scanned at {label}" + (f" - locked out for {lock}s" if lock else ""),
+                     success=False)
+        return jsonify({"success": False, "error": "That staff card isn't active. Ask a director for a new one."}), 403
+    _login_register_success(key)
+    tok = _staff_pass_new(kid, card["label"], card["id"])
+    return jsonify({"success": True, "pass": tok, "label": card["label"], "ttl": STAFF_PASS_TTL_S})
+
+
+@app.route('/api/arena/kiosk/<kid>/staff-card/end', methods=['POST'])
+def api_arena_kiosk_staff_card_end(kid):
+    """Kiosk: the staff menu closed, so its card pass ends now."""
+    p = (request.get_json(silent=True) or {}).get("pin", "")
+    if str(p).startswith("card:"):
+        _staff_pass_end(p)
+    return jsonify({"success": True})
 
 
 def _arena_check_passcode(cfg, entered):

@@ -92,6 +92,8 @@ def _clean_signage_cfg(raw):
             "h": h,
             "p": _clean_str(s.get("p"), 300),
             "seconds": _sg_num(s.get("seconds"), 0, 120, 0),
+            # how the picture/video sits in the box: auto, fill (crop), fit (whole), wide (wider box)
+            "fit": s.get("fit") if s.get("fit") in ("auto", "fill", "fit", "wide") else "auto",
         })
     sponsors = []
     for x in (raw.get("sponsors") or [])[:40]:     # more than fit on the bar: the TVs rotate through them
@@ -218,6 +220,49 @@ def _feels_like(temp, wind, humid):
     return round(t)
 
 
+def _clock12(iso):
+    """'2026-12-28T16:25' -> '4:25 PM' (blank if it isn't a time)."""
+    try:
+        return datetime.strptime(str(iso)[:16], "%Y-%m-%dT%H:%M").strftime("%I:%M %p").lstrip("0")
+    except (TypeError, ValueError):
+        return ""
+
+
+def _weather_extras(j, daily):
+    """The weather card's extras, all from the same Open-Meteo reply: the next 5 hours, today's
+    sunrise and sunset, and the chance of rain. Anything missing is simply left out."""
+    out = {}
+    try:
+        off = timedelta(seconds=int(j.get("utc_offset_seconds") or 0))
+        this_hour = (datetime.now(timezone.utc) + off).strftime("%Y-%m-%dT%H:00")
+        hr = j.get("hourly") or {}
+        times, temps = hr.get("time") or [], hr.get("temperature_2m") or []
+        codes, days, pops = hr.get("weather_code") or [], hr.get("is_day") or [], hr.get("precipitation_probability") or []
+        hours = []
+        for i, t in enumerate(times):
+            if t <= this_hour or i >= len(temps) or temps[i] is None:
+                continue
+            icon = _WMO.get(int(codes[i]) if i < len(codes) and codes[i] is not None else -1, ("", "cloud"))[1]
+            if i < len(days) and not days[i]:
+                icon = {"sun": "moon", "partly": "partly_night"}.get(icon, icon)
+            pop = pops[i] if i < len(pops) else None
+            hours.append({"t": _clock12(t).replace(":00", ""), "f": round(temps[i]), "icon": icon,
+                          "pop": None if pop is None else int(round(pop))})
+            if len(hours) == 5:
+                break
+        if hours:
+            out["hours"] = hours
+    except Exception as e:
+        logger.info(f"[SIGNAGE] hourly forecast skipped: {e}")
+    rise, sets = _clock12((daily.get("sunrise") or [""])[0]), _clock12((daily.get("sunset") or [""])[0])
+    if rise and sets:
+        out["sunrise"], out["sunset"] = rise, sets
+    rain = (daily.get("precipitation_probability_max") or [None])[0]
+    if rain is not None:
+        out["rain"] = int(round(rain))
+    return out
+
+
 def _signage_weather(lat=41.5834, lon=-87.5):
     """Weather from Open-Meteo (free, no API key). Cached 10 min per location on
     the server so any number of TVs polling never multiplies the outbound calls."""
@@ -228,9 +273,10 @@ def _signage_weather(lat=41.5834, lon=-87.5):
         r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=6, params={
             "latitude": lat, "longitude": lon,
             "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day",
-            "daily": "temperature_2m_max,temperature_2m_min",
+            "daily": "temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max",
+            "hourly": "temperature_2m,weather_code,is_day,precipitation_probability",   # same call: the next few hours
             "temperature_unit": "fahrenheit", "wind_speed_unit": "mph",
-            "timezone": "America/Chicago", "forecast_days": 1,
+            "timezone": "America/Chicago", "forecast_days": 2,
         })
         r.raise_for_status()
         j = r.json()
@@ -267,6 +313,7 @@ def _signage_weather(lat=41.5834, lon=-87.5):
             "wind": f"{wind} mph",
             "source": source,
         }
+        data.update(_weather_extras(j, daily))
         cache.update(at=time.time(), data=data)
     except Exception as e:
         logger.warning(f"[SIGNAGE] weather fetch failed: {e}")
@@ -369,8 +416,7 @@ def _leaderboard_period(period, now=None):
     if period == "month":
         return now.strftime("%Y-%m-01"), now.strftime("%B %Y")
     if period == "semester":
-        name, month = ("Spring", 1) if now.month <= 5 else (("Summer", 6) if now.month <= 7 else ("Fall", 8))
-        return f"{now.year}-{month:02d}-01", f"{name} {now.year}"
+        return arena_db.semester(now)          # same dates as the kiosk ranks
     return "", "All time"
 
 

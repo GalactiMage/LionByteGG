@@ -40,9 +40,19 @@ BoilerCraftGG).</p>
 
     page("whats-new", "What's New in Nova", "fa-bullhorn", f"""
 <h2>What's New in Nova</h2>
-{lead("The biggest changes since November 2026, newest first. Each item links to the page that explains it in full.")}
+{lead("The biggest changes since November 2026, newest first. Each item links to the page that explains it in full. "
+      "Everything down to the November sections is part of <b>Nova 27.3.1</b> (March 2027).")}
 
-<h3>December 2026: the arena TVs</h3>
+<h3>Nova 27.3.1: closing, activity and sign-ups</h3>
+<ul>
+  <li><b>Closing equipment on My Shift.</b> From 30 minutes before closing, anything still checked out shows up as a required task
+      for the closers. Checking the item in ticks it off. {link("arena-staff/equipment", "Equipment Check-Out &amp; Returns")}</li>
+  <li><b>Activity &amp; Logs</b> opens on <b>This year</b> and shows the all-time total. {link("arena-staff/activity-logs", "Activity &amp; Sign-in Logs")}</li>
+  <li><b>Student profiles</b> fit on any screen. You no longer need full screen to see the stats, every tab and the buttons.</li>
+  <li><b>Varsity sign-up</b> asks when each player expects to graduate (like Spring 2029).</li>
+</ul>
+
+<h3>Nova 27.3.1: the arena TVs</h3>
 <ul>
   <li><b>Music that stays on.</b> Arena Radio starts with the page and comes back by itself within seconds if YouTube
       hiccups. Nobody should need to press OK on the remote again (a few TVs may still ask once when the page first opens).</li>
@@ -58,12 +68,12 @@ BoilerCraftGG).</p>
 </ul>
 {tip("Staff-side details are in " + link("arena-staff/arena-tvs", "The Arena TVs: What Staff Should Know") + ".", "fa-tv")}
 
-<h3>December 2026: kiosks</h3>
+<h3>Nova 27.3.1: kiosks</h3>
 <ul>
   <li><b>"Is this you?"</b> A returning student types their full name and the kiosk offers their email, partly hidden, to fill in.
       Names are also tidied automatically ("alex rivera" is saved as "Alex Rivera").</li>
   <li><b>Visit milestones.</b> After checking in, students see their visit number and rank, with a celebration at visits
-      1, 5, 10, 25, 50, 75, 100 and every 50 after that.</li>
+      1, 5, 10, 25, 50, 75, 100 and every 50 after that. Ranks start over each semester, like the TV leaderboard.</li>
   <li><b>"All PCs are full"</b> shows on the PC room kiosk's start screen when every station is taken.</li>
   <li><b>Kiosk PCs turn themselves off</b> at a set time each night (8:00 PM right now) with a countdown, and staff can keep one
       on for the night. {link("setup/setup-kiosk-power", "Kiosk PCs: Power Schedule, Restart & Shut Down")}</li>
@@ -73,7 +83,7 @@ BoilerCraftGG).</p>
       {link("arena-staff/help-requests", "When a Kiosk Asks for Help")}</li>
 </ul>
 
-<h3>December 2026: LionShift, Discord and music</h3>
+<h3>Nova 27.3.1: LionShift, Discord and music</h3>
 <ul>
   <li><b>LionShift</b> has a new schedule builder (people by days, drag and drop, fill open shifts), a publish preview that
       checks for clashes and gaps, a Requests inbox and Timesheets. {link("admins/student-workers-admin", "The LionShift Page")}</li>
@@ -89,7 +99,7 @@ BoilerCraftGG).</p>
       {link("other-bots/lionbeatsgg", "LionBeatsGG")}</li>
 </ul>
 
-<h3>December 2026: this guide</h3>
+<h3>Nova 27.3.1: this guide</h3>
 <ul>
   <li><b>Rewritten and checked.</b> Every page was compared with how Nova works today and corrected where it had drifted.</li>
   <li><b>New pages for student workers:</b> {link("arena-staff/first-shift", "Your First Shift")},

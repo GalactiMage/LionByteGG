@@ -77,6 +77,7 @@
 .ms-tag { font-size:10px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; padding:3px 7px; border-radius:6px; flex-shrink:0; margin-top:2px; }
 .ms-tag.req { color:#fca5a5; background:rgba(229,83,75,.12); }
 .ms-tag.as { color:#c4b5fd; background:rgba(124,108,242,.15); }
+.ms-tag.eq { color:#fcd34d; background:rgba(224,161,58,.14); }
 .ms-alldone { display:flex; align-items:center; gap:12px; padding:13px 15px; border-radius:12px; margin-bottom:14px; border:1px solid rgba(47,182,124,.4); background:linear-gradient(135deg, rgba(47,182,124,.13), rgba(47,182,124,.03)); font-size:13.5px; }
 .ms-alldone i { color:var(--ms-ok-l); font-size:18px; }
 .ms-locked { display:flex; align-items:center; gap:12px; padding:13px 15px; border-radius:12px; margin-bottom:14px; border:1px dashed var(--border-light, #2f2f38); font-size:13px; color:var(--text-secondary, #a0a0ab); }
@@ -328,8 +329,8 @@
     const doneAt = t.done && t.done_at ? parse(t.done_at) : null;
     return `<div class="ms-task ${t.done ? 'done' : ''} ${ro ? 'ro' : ''} ${busy.has(t.id) ? 'busy' : ''}" ${ro ? '' : `data-t="${t.id}" role="checkbox" tabindex="0" aria-checked="${t.done ? 'true' : 'false'}"`}>
       <span class="ms-chk"><i class="fas fa-check"></i></span>
-      <span class="ms-tt">${esc(t.text)}${doneAt ? `<span class="ms-tm">Done at ${esc(tm(doneAt))}</span>` : ''}</span>
-      ${t.phase === 'assigned' ? '<span class="ms-tag as">Assigned</span>' : t.required ? '<span class="ms-tag req">Required</span>' : ''}</div>`;
+      <span class="ms-tt">${esc(t.text)}${doneAt ? `<span class="ms-tm">${t.checkout_id && t.done_by === 'Returned' ? 'Checked back in at' : 'Done at'} ${esc(tm(doneAt))}</span>` : ''}</span>
+      ${t.phase === 'assigned' ? '<span class="ms-tag as">Assigned</span>' : t.checkout_id ? '<span class="ms-tag eq">Equipment</span>' : t.required ? '<span class="ms-tag req">Required</span>' : ''}</div>`;
   }
   function tasksHtml() {
     const on = !!(D.status || {}).clocked_in && D.session;

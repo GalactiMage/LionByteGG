@@ -78,6 +78,25 @@
             </div>
           </section>
 
+          <section class="ka-card ka-sccard" id="kaScanner">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 9v6M10 9v6M13.5 9v6M17 9v6"/></svg>Card scanner</h3>
+            <div class="ka-sc-state" id="kaScState" aria-live="polite">
+              <span class="ka-sc-dot" id="kaScDot"></span>
+              <div class="ka-sc-tx"><b id="kaScHead">Checking the scanner…</b><span id="kaScSub"></span></div>
+            </div>
+            <div class="ka-sc-pick" id="kaScPick" hidden></div>
+            <div class="ka-tiles ka-tiles2">
+              <button type="button" class="ka-tile" id="kaScTestBtn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+                <b>Test scanner</b><span>Scan any barcode to check it reads</span>
+              </button>
+              <button type="button" class="ka-tile" id="kaScResetBtn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v4M15 2v4M7 6h10v4a5 5 0 0 1-10 0z"/><path d="M12 15v3a3 3 0 0 0 3 3h1"/><path d="M19 15.5a3 3 0 1 1-1.2 2.4"/></svg>
+                <b>Reset scanner</b><span>Turns the scanner off and on, like unplugging it</span>
+              </button>
+            </div>
+          </section>
+
           <section class="ka-card ka-logcard">
             <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Admin log
               <button type="button" class="ka-link" id="kaLogMore">Show more</button>

@@ -32,6 +32,7 @@ from nova import (  # noqa: E402,F401  - order matters, see above
     arena_pages,    # WebClock link and the Arena Staff pages.
     kiosk_power,    # Kiosk shutdown timer: kiosk PCs turn themselves off at a set time.
     kiosk_admin,    # Kiosk Admin Panel: per-kiosk admin log, Restart / Shut down from the kiosk.
+    kiosk_scanner,  # Kiosk card scanners: is it plugged in, and Reset scanner (kiosk + Settings).
     signage,        # Digital signage for the arena TVs.
     arena_api,      # Arena Staff API: live feed, PCs, kiosks, stats and controls.
     arena_people,   # Student profiles, incident reports (+ email notices), wellness checks.

@@ -6,6 +6,7 @@ import asyncio
 import os
 import json
 import copy
+import re
 from pathlib import Path
 from cryptography.fernet import Fernet
 from utils.constants import (
@@ -25,7 +26,7 @@ LIVE_NOTIFICATIONS_FILE = os.path.join(DATA_DIR, "live_notifications.json")
 PLAYER_PII_FIELDS = [
     'purdue_email', 'personal_email', 'puid', 'phone', 'hometown',
     'year_in_school', 'gpa', 'major', 'jersey_details', 'additional_notes',
-    'schedule_images'
+    'schedule_images', 'expected_graduation'
 ]
 
 ROSTER_ENCRYPT_KEY_FILE = os.path.join(DATA_DIR, ".roster_encrypt_key")
@@ -394,9 +395,22 @@ class VarsityRegistrationModal1(discord.ui.Modal, title="Personal Information"):
     purdue_email = discord.ui.TextInput(label="Purdue Email Address", placeholder="e.g. smith123@purdue.edu", required=True)
     personal_email = discord.ui.TextInput(label="Personal Email Address", placeholder="e.g. johnsmith@gmail.com", required=True)
     phone = discord.ui.TextInput(label="Phone Number", placeholder="e.g. 123-456-7890", required=True)
-    ign = discord.ui.TextInput(label="Purdue ID (PUID)", placeholder="e.g. 0012345678", required=True)
+    ign = discord.ui.TextInput(label="Purdue ID (PUID)", placeholder="e.g. 0012345678", required=True,
+                               min_length=8, max_length=14)
 
     async def on_submit(self, interaction: discord.Interaction):
+        # The PUID is required and must be the 8 to 10 digit number on their student ID
+        # (Team Check-In matches Pride Card scans against it). Spaces and dashes are dropped.
+        puid = re.sub(r"[\s-]", "", self.ign.value or "")
+        if not re.fullmatch(r"\d{8,10}", puid) or not puid.strip("0"):
+            await interaction.response.send_message(
+                "⚠️ Your **PUID** is the 8 to 10 digit number on your student ID (for example 0012345678). "
+                "Press **Fix my PUID** to try again. Your other answers are kept.",
+                view=VarsityFixPuidView(self.admin_user, self.parent_view, self.interaction_message, self.player_type, {
+                    "name": self.name.value, "purdue_email": self.purdue_email.value,
+                    "personal_email": self.personal_email.value, "phone": self.phone.value}),
+                ephemeral=True)
+            return
         # Store answers in interaction.client (the bot) for this user
         # Preserve existing data (like game selection from dropdown)
         if not hasattr(interaction.client, "varsity_registrations"):
@@ -408,7 +422,7 @@ class VarsityRegistrationModal1(discord.ui.Modal, title="Personal Information"):
             "Purdue Email": self.purdue_email.value,
             "Personal Email": self.personal_email.value,
             "Phone Number": self.phone.value,
-            "PUID": self.ign.value,
+            "PUID": puid,
             "admin_user": self.admin_user,
             "player_type": self.player_type
         })
@@ -419,6 +433,26 @@ class VarsityRegistrationModal1(discord.ui.Modal, title="Personal Information"):
             view=VarsityContinueView(self.admin_user, self.parent_view, self.interaction_message, self.player_type),
             ephemeral=True
         )
+
+
+class VarsityFixPuidView(discord.ui.View):
+    """Re-opens the first page with the earlier answers filled in, so only the PUID needs fixing."""
+    def __init__(self, admin_user, parent_view=None, interaction_message=None, player_type="varsity", answers=None):
+        super().__init__(timeout=300)
+        self.admin_user = admin_user
+        self.parent_view = parent_view
+        self.interaction_message = interaction_message
+        self.player_type = player_type
+        self.answers = answers or {}
+
+    @discord.ui.button(label="Fix my PUID", style=discord.ButtonStyle.primary)
+    async def fix_puid(self, interaction: discord.Interaction, button: discord.ui.Button):
+        modal = VarsityRegistrationModal1(self.admin_user, self.parent_view, self.interaction_message, self.player_type)
+        for key, item in (("name", modal.name), ("purdue_email", modal.purdue_email),
+                          ("personal_email", modal.personal_email), ("phone", modal.phone)):
+            if self.answers.get(key):
+                item.default = self.answers[key]
+        await interaction.response.send_modal(modal)
 
 
 class VarsityContinueView(discord.ui.View):
@@ -574,6 +608,7 @@ class VarsityRegistrationModal3(discord.ui.Modal, title="Gaming Information"):
                     f"**GPA:** {reg_data.get('GPA', 'N/A')}\n"
                     f"**Home Town/City (State):** {reg_data.get('Home Town/City (State)', 'N/A')}\n"
                     f"**Year in School:** {reg_data.get('Year in School', 'N/A')}\n"
+                    + (f"**Expected Graduation:** {reg_data['Expected Graduation']}\n" if reg_data.get('Expected Graduation') else '') +
                     f"**Major:** {reg_data.get('Major', 'N/A')}\n"
                     f"**Jersey Details:** {reg_data.get('Jersey Details', 'N/A')}"
                 ),
@@ -1238,6 +1273,7 @@ class VarsityApproveView(discord.ui.View):
                                 "phone": player_data.get("Phone Number"),
                                 "hometown": player_data.get("Home Town/City (State)"),
                                 "year_in_school": player_data.get("Year in School"),
+                                "expected_graduation": player_data.get("Expected Graduation"),
                                 "gpa": player_data.get("GPA"),
                                 "major": player_data.get("Major"),
                                 "jersey_details": player_data.get("Jersey Details"),
@@ -1276,6 +1312,7 @@ class VarsityApproveView(discord.ui.View):
                             existing_player["phone"] = player_data.get("Phone Number", existing_player.get("phone"))
                             existing_player["hometown"] = player_data.get("Home Town/City (State)", existing_player.get("hometown"))
                             existing_player["year_in_school"] = player_data.get("Year in School", existing_player.get("year_in_school"))
+                            existing_player["expected_graduation"] = player_data.get("Expected Graduation", existing_player.get("expected_graduation"))
                             existing_player["gpa"] = player_data.get("GPA", existing_player.get("gpa"))
                             existing_player["major"] = player_data.get("Major", existing_player.get("major"))
                             existing_player["jersey_details"] = player_data.get("Jersey Details", existing_player.get("jersey_details"))

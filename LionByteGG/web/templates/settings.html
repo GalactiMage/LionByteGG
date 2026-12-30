@@ -206,6 +206,13 @@
 .sh-kio-f input, .sh-kio-f select { width:100%; }
 .sh-kio-f .full { grid-column:1/-1; }
 .sh-kio-t { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:10px; margin-top:10px; border-top:1px solid var(--sh-line); font-size:12.5px; color:var(--sh-t2); }
+.sh-sc-row { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:9px; border:1px solid var(--sh-line); margin-top:6px; }
+.sh-sc-row > i { color:#CFB991; width:18px; text-align:center; }
+.sh-sc-row b { display:block; font-size:13.5px; }
+.sh-sc-row small { display:block; font-size:12px; color:var(--sh-t3); overflow:hidden; text-overflow:ellipsis; }
+.sh-sc-chip { font-size:11px; font-weight:800; padding:2px 8px; border-radius:99px; background:rgba(74,222,128,.14); color:#4ade80; }
+.sh-sc-acts { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
+.sh-sc-row.off { opacity:.6; } .sh-sc-row.off:hover { opacity:.85; } .sh-sc-row.off .sh-sc-chip { background:rgba(148,163,184,.16); color:#94a3b8; }
 .sh-kio-p { margin-top:10px; padding:12px; border-radius:10px; border:1px solid var(--sh-line); background:rgba(255,255,255,.02); }
 .sh-kio-p.on { border-color:rgba(207,185,145,.35); background:rgba(207,185,145,.06); }
 .sh-kio-p .sh-kio-t { border:none; margin:0; padding:0; color:var(--sh-t1); font-weight:600; }
@@ -226,6 +233,16 @@
 .sh-kio-pc > span i { color:#CFB991; margin-right:7px; width:14px; text-align:center; }
 .sh-kio-pc > div { display:flex; gap:6px; flex-wrap:wrap; }
 .sh-kio-ps.ok > i.fa-circle { font-size:7px; margin-top:6px; }
+.sh-kio-scl { display:flex; flex-direction:column; gap:6px; margin-top:9px; }
+.sh-kio-scl:empty { display:none; }
+.sh-kio-scl > div { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:9px; border:1px solid var(--sh-line2); font-size:12px; }
+.sh-kio-scl > div.me { border-color:rgba(110,231,183,.45); }
+.sh-kio-scl b { font-weight:600; color:var(--sh-t1); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sh-kio-scl code { color:var(--sh-t3); font-size:11px; }
+.sh-kio-scl em { font-style:normal; color:#CFB991; }
+.sh-kio-scl .sh-btn, .sh-kio-scl .tag { margin-left:auto; flex:none; }
+.sh-kio-scl .tag { color:#6ee7b7; font-weight:600; }
+.sh-kio-scl p { margin:0; font-size:11.5px; color:var(--sh-t3); }
 
 /* announcement preview */
 .sh-annpv { width:100%; border:1px solid; border-radius:10px; overflow:hidden; white-space:nowrap; padding:11px 0; font-weight:700; font-size:14px; letter-spacing:.02em; }
@@ -581,7 +598,7 @@ const PAGES = [
             NUM('closing_soon_minutes', '"Closing soon" warning', 'How long before close the kiosk shows a closing-soon notice. 0 = off.', 0, 120, 'min') ] } ] },
     { id: 'arena-kiosks', group: 'arena', icon: 'fa-display', title: 'Kiosks', desc: 'Each check-in kiosk, its room and type, and the staff unlock PIN.', view: 'arena_view', stores: ['arena'],
       cards: [
-        { title: 'Kiosks', icon: 'fa-display', store: 'arena', fields: [ { k: 'kiosks', type: 'kiosks', label: 'Kiosks', desc: '', keywords: 'kiosk restart reboot shut down shutdown power room label pc console enabled bypass add remove shutdown shut down turn off power timer night' } ], noRow: true },
+        { title: 'Kiosks', icon: 'fa-display', store: 'arena', fields: [ { k: 'kiosks', type: 'kiosks', label: 'Kiosks', desc: '', keywords: 'kiosk restart reboot shut down shutdown power room label pc console enabled bypass add remove shutdown shut down turn off power timer night pride card scanner scan barcode puid staff card staff key badge lost card' } ], noRow: true },
         { title: 'Staff unlock', icon: 'fa-lock', store: 'arena', fields: [
             TXT('staff_passcode', 'Staff passcode', 'The PIN staff type to unlock a kiosk. 4–12 digits.', { secret: true, pattern: /^\d{4,12}$/, patternMsg: '4–12 digits' }),
             NUM('max_attempts', 'Failed attempts before lockout', 'Wrong entries in a row before a kiosk locks and needs staff.', 1, 20, 'tries') ] },
@@ -1286,6 +1303,56 @@ const WIDGETS = {
         }; draw();
     },
     kiosks(el, c){
+        // Staff cards: printed barcodes that open a kiosk's staff menu (staff_cards.py)
+        async function paintStaffCards(){
+            const box = el.querySelector('[data-sclist]'); if (!box) return;
+            const d = await api('/api/arena/staff-cards');
+            if (!okRes(d)) { box.innerHTML = '<span style="color:var(--sh-t3);font-size:12.5px">' + esc(d.error || 'Could not load the staff cards.') + '</span>'; return; }
+            const cards = (d.cards || []).slice().sort((a, b) => (!!a.revoked_at - !!b.revoked_at) || String(b.created_at).localeCompare(String(a.created_at)));
+            box.innerHTML = cards.length ? cards.map(k => `<div class="sh-sc-row ${k.revoked_at ? 'off' : ''}">
+                    <i class="fas fa-id-badge"></i><div style="min-width:0;flex:1"><b>${esc(k.label)}</b>
+                    <small>${k.revoked_at ? 'Switched off ' + esc(ago(k.revoked_at)) : (k.last_used_at ? 'Last used ' + esc(ago(k.last_used_at)) + (k.last_used_kiosk ? ' on ' + esc(k.last_used_kiosk) : '') + ' · ' + k.uses + ' use' + (k.uses === 1 ? '' : 's') : 'Not used yet')} · made ${esc(new Date(k.created_at).toLocaleDateString())}${k.created_by ? ' by ' + esc(k.created_by) : ''}${k.reprinted_at ? ' · printed again ' + esc(ago(k.reprinted_at)) : ''}</small></div>
+                    <span class="sh-sc-chip">${k.revoked_at ? 'Off' : 'On'}</span>
+                    ${c.ro ? '' : `<div class="sh-sc-acts">${k.revoked_at ? '' : `<button class="sh-btn sm" type="button" data-scpr="${esc(k.id)}" data-sclabel="${esc(k.label)}" title="Print this card again with a new barcode"><i class="fas fa-print"></i> Print again</button><button class="sh-btn sm" type="button" data-scren="${esc(k.id)}" title="Rename (the printed card keeps its old name)" aria-label="Rename"><i class="fas fa-pen"></i></button><button class="sh-btn sm danger" type="button" data-scoff="${esc(k.id)}" data-sclabel="${esc(k.label)}"><i class="fas fa-ban"></i> Switch off</button>`}<button class="sh-btn sm danger" type="button" data-scdel="${esc(k.id)}" data-sclabel="${esc(k.label)}" data-scon="${k.revoked_at ? '' : '1'}" title="Delete this card from Nova completely" aria-label="Delete"><i class="fas fa-trash"></i>${k.revoked_at ? ' Delete' : ''}</button></div>`}</div>`).join('')
+                : '<span style="color:var(--sh-t3);font-size:12.5px">No staff cards yet. The kiosks use the staff button and passcode.</span>';
+            $$('[data-scoff]', box).forEach(b => b.addEventListener('click', () => confirmBox('Switch off "' + b.dataset.sclabel + '"?',
+                'It stops opening the staff menu right away, and any staff menu it has open now closes. This can\'t be undone. If the card was lost, delete it next and make a new one.',
+                'Switch off', async () => {
+                    b.disabled = true;
+                    const r = await api('/api/arena/staff-cards/' + encodeURIComponent(b.dataset.scoff) + '/revoke', { method: 'POST' });
+                    toast(okRes(r) ? 'Card switched off.' : (r.error || 'Failed'), okRes(r) ? 'success' : 'error');
+                    paintStaffCards();
+                }, true)));
+            $$('[data-scdel]', box).forEach(b => b.addEventListener('click', () => confirmBox('Delete "' + b.dataset.sclabel + '"?',
+                (b.dataset.scon ? 'The card stops working right away and ' : '') + 'Nova removes it completely: its fingerprint, name and use history. The admin log keeps a line saying it was deleted. This can\'t be undone.',
+                'Delete card', async () => {
+                    b.disabled = true;
+                    const r = await api('/api/arena/staff-cards/' + encodeURIComponent(b.dataset.scdel), { method: 'DELETE' });
+                    toast(okRes(r) ? 'Card deleted.' : (r.error || 'Failed'), okRes(r) ? 'success' : 'error');
+                    paintStaffCards();
+                }, true)));
+            $$('[data-scpr]', box).forEach(b => b.addEventListener('click', () => confirmBox('Print "' + b.dataset.sclabel + '" again?',
+                'Nova never keeps a card\'s number, so the card gets a new barcode. Any copy printed before stops working right away, so throw the old one away.',
+                'Print again', async () => {
+                    const w = window.open('', '_blank');           // open now, so the popup isn't blocked
+                    if (!w) { toast('Allow pop-ups for Nova to print the card.', 'error'); return; }
+                    w.document.write('<p style="font:16px system-ui;padding:24px">Making the card…</p>');
+                    b.disabled = true;
+                    const d = await api('/api/arena/staff-cards/' + encodeURIComponent(b.dataset.scpr) + '/reprint', { method: 'POST' });
+                    b.disabled = false;
+                    if (!okRes(d) || !d.html) { w.close(); toast(d.error || 'Could not print the card', 'error'); paintStaffCards(); return; }
+                    w.document.open(); w.document.write(d.html); w.document.close();
+                    toast('"' + d.card.label + '" is ready to print with its new barcode. The old copy no longer works.', 'success');
+                    paintStaffCards();
+                })));
+            $$('[data-scren]', box).forEach(b => b.addEventListener('click', async () => {
+                const label = prompt('New name for this card in Nova (the printed card keeps its old name):', '');
+                if (!label || !label.trim()) return;
+                const r = await api('/api/arena/staff-cards/' + encodeURIComponent(b.dataset.scren) + '/rename', { method: 'POST', body: { label: label.trim() } });
+                toast(okRes(r) ? 'Renamed.' : (r.error || 'Failed'), okRes(r) ? 'success' : 'error');
+                paintStaffCards();
+            }));
+        }
         // "Turn this PC off by itself": time + days. The kiosk's launcher does it (nova/kiosk_power.py).
         const pow = k => Object.assign({ on: false, time: '20:00', days: [0, 1, 2, 3, 4, 5, 6] }, k.power_off || {});
         const powerBox = (id, k) => { const p = pow(k), dis = c.ro ? 'disabled' : '';
@@ -1297,7 +1364,10 @@ const WIDGETS = {
         const pcBox = id => `<div class="sh-kio-p"><div class="sh-kio-pc"><span><i class="fas fa-computer"></i>This kiosk's PC</span>${c.ro ? '' : `<div>
                 <button class="sh-btn sm" type="button" data-kpc="restart" data-kid="${esc(id)}" disabled><i class="fas fa-rotate-right"></i> Restart</button>
                 <button class="sh-btn sm danger" type="button" data-kpc="shutdown" data-kid="${esc(id)}" disabled><i class="fas fa-power-off"></i> Shut down</button></div>`}</div>
-                <div class="sh-kio-ps" data-kpcs="${esc(id)}"></div></div>`;
+                <div class="sh-kio-ps" data-kpcs="${esc(id)}"></div></div>
+            <div class="sh-kio-p"><div class="sh-kio-pc"><span><i class="fas fa-barcode"></i>Card scanner</span>${c.ro ? '' : `<div>
+                <button class="sh-btn sm" type="button" data-ksc="reset" data-kid="${esc(id)}" disabled title="Turns the scanner off and on again, like unplugging it"><i class="fas fa-plug-circle-bolt"></i> Reset scanner</button></div>`}</div>
+                <div class="sh-kio-ps" data-kscs="${esc(id)}"></div><div class="sh-kio-scl" data-kscl="${esc(id)}"></div></div>`;
         const draw = () => { const v = c.get() || {}; const ids = Object.keys(v);
             el.innerHTML = `<div class="sh-kiosks">${ids.map(id => { const k = v[id];
                 return `<div class="sh-kio"><div class="sh-kio-h"><div class="ic"><i class="fas ${k.type === 'pc' ? 'fa-desktop' : 'fa-gamepad'}"></i></div><div style="min-width:0"><b>${esc(k.label || id)}</b><code>${esc(id)}</code></div>
@@ -1310,8 +1380,28 @@ const WIDGETS = {
                     <div><label>Room</label><input type="text" data-k="${esc(id)}" data-x="room" value="${esc(k.room || '')}" maxlength="60" ${c.ro ? 'disabled' : ''}></div>
                     <div class="full"><label>Type</label><select data-k="${esc(id)}" data-x="type" ${c.ro ? 'disabled' : ''}><option value="pc" ${k.type === 'pc' ? 'selected' : ''}>PC room (station picker)</option><option value="console" ${k.type !== 'pc' ? 'selected' : ''}>Standard room (visiting / play)</option></select></div></div>
                     <div class="sh-kio-t"><span>Accept sign-ins</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="enabled" ${k.enabled !== false ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div>
-                    <div class="sh-kio-t" style="border:none;margin-top:0"><span>Bypass hours (force open)</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="bypass" ${k.bypass ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div>${k.demo ? '' : pcBox(id) + powerBox(id, k)}</div>`; }).join('')}</div>
-                <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${c.ro ? '' : '<button class="sh-btn" data-add><i class="fas fa-plus"></i> Add kiosk</button>'}<button class="sh-btn" data-kact="reload" data-kid="all"><i class="fas fa-rotate"></i> Reload all kiosks</button><button class="sh-btn" data-kact="unlock" data-kid="all"><i class="fas fa-unlock"></i> Unlock all kiosks</button>${c.ro ? '' : `<button class="sh-btn" type="button" data-kpc="restart" data-kid="all"><i class="fas fa-rotate-right"></i> Restart all PCs</button><button class="sh-btn danger" type="button" data-kpc="shutdown" data-kid="all"><i class="fas fa-power-off"></i> Shut down all PCs</button>`}</div>`;
+                    <div class="sh-kio-t" style="border:none;margin-top:0"><span>Bypass hours (force open)</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="bypass" ${k.bypass ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div>
+                    <div class="sh-kio-t" style="border:none;margin-top:0"><span title="Students scan the Pride Card in the PNW Life app to check in. Sign in manually always stays available.">Pride Card scanner</span><label class="sh-sw"><input type="checkbox" data-k="${esc(id)}" data-x="card_scan" ${k.card_scan !== false ? 'checked' : ''} ${c.ro ? 'disabled' : ''}><span></span></label></div>${k.demo ? '' : pcBox(id) + powerBox(id, k)}</div>`; }).join('')}</div>
+                <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${c.ro ? '' : '<button class="sh-btn" data-add><i class="fas fa-plus"></i> Add kiosk</button>'}<button class="sh-btn" data-kact="reload" data-kid="all"><i class="fas fa-rotate"></i> Reload all kiosks</button><button class="sh-btn" data-kact="unlock" data-kid="all"><i class="fas fa-unlock"></i> Unlock all kiosks</button>${c.ro ? '' : `<button class="sh-btn" type="button" data-kpc="restart" data-kid="all"><i class="fas fa-rotate-right"></i> Restart all PCs</button><button class="sh-btn danger" type="button" data-kpc="shutdown" data-kid="all"><i class="fas fa-power-off"></i> Shut down all PCs</button>`}</div>
+                <div class="sh-kio-p sh-sc"><div class="sh-kio-t" style="border:none;margin:0;padding:0"><span><i class="fas fa-id-badge"></i>Staff cards</span>${c.ro ? '' : '<button class="sh-btn sm" type="button" data-scnew><i class="fas fa-plus"></i> Make a card</button>'}</div>
+                <div class="sh-desc" style="margin:6px 0 8px">Printed cards that open a kiosk's staff menu when scanned. Nova keeps only a fingerprint of each card's number, so <b>Print again</b> gives the card a new barcode (the old copy stops working). <b>Lost or misplaced card:</b> switch it off, delete it, then make a new one. While any card is on, the kiosks hide the staff button; hold the clock in the top-left corner for 3 seconds to use the passcode instead.</div>
+                <div data-sclist><span style="color:var(--sh-t3);font-size:12.5px">Loading…</span></div></div>`;
+            paintStaffCards();
+            const scNew = el.querySelector('[data-scnew]');
+            if (scNew) scNew.addEventListener('click', async () => {
+                const label = prompt('Name for the new card (printed on it), for example "Staff Key 3" or a person\'s name. Leave empty for the next "Staff Key" number.', '');
+                if (label === null) return;
+                const w = window.open('', '_blank');           // open now, so the popup isn't blocked
+                if (!w) { toast('Allow pop-ups for Nova to print the card.', 'error'); return; }
+                w.document.write('<p style="font:16px system-ui;padding:24px">Making the card…</p>');
+                scNew.disabled = true;
+                const d = await api('/api/arena/staff-cards', { method: 'POST', body: { label: label.trim() } });
+                scNew.disabled = false;
+                if (!okRes(d) || !d.html) { w.close(); toast(d.error || 'Could not make the card', 'error'); return; }
+                w.document.open(); w.document.write(d.html); w.document.close();
+                toast('"' + d.card.label + '" is ready to print. Closed it by mistake? Use Print again on the card.', 'success');
+                paintStaffCards();
+            });
             $$('[data-kact]', el).forEach(b => b.addEventListener('click', async () => {
                 b.disabled = true;
                 const d = await api('/api/arena/kiosk/' + encodeURIComponent(b.dataset.kid) + '/' + b.dataset.kact, { method: 'POST' });
@@ -1629,6 +1719,7 @@ function repaintRoles(){ const r = $$('.sh-row[data-fk]', $('#sh-main')).find(x 
 function paintKioskLive(){
     const live = EXTRA.kioskLive || {};
     paintKioskPcs();
+    paintKioskScanners();
     $$('[data-kst]').forEach(b => {
         const k = live[b.dataset.kst];
         if (!k) { b.className = 'sh-live'; b.innerHTML = '<i class="fas fa-circle"></i> unknown'; return; }
@@ -1700,6 +1791,60 @@ document.addEventListener('click', e => {
     confirmBox((again ? 'Restart ' : 'Shut down ') + name + '?', (using ? 'A student is using ' + (all ? 'one of them' : 'it') + ' right now and will lose their place. ' : '')
         + (again ? 'The kiosk counts down for 15 seconds, then restarts. It\'s usually back in a minute or two.' : 'The kiosk counts down for 15 seconds, then turns off. Someone has to press ' + (all ? 'each' : 'the') + ' power button to turn it back on.'),
         again ? 'Restart' : 'Shut down', send, true);
+});
+// Card scanner: is it plugged in (the kiosk's launcher reports its USB keyboards), Reset scanner, and which device it is.
+const KSC_OPEN = {}, KSC_FAIL = { fail: 'it didn\'t work. Unplug the scanner and plug it back in.', missing: 'the scanner isn\'t plugged in.',
+    none: 'Reset scanner isn\'t set up on that PC yet.', deny: 'Windows on that PC said no. Install the new kiosk program on it.' };
+let KSC_TIMER = null;
+function kscState(s){
+    if (!s) return { icon: 'fa-circle-notch', txt: 'Checking the scanner…' };
+    const nm = esc(s.name || 'Card scanner');
+    let r;
+    if (s.reset) r = { cls: 'warn', icon: 'fa-rotate', txt: 'Resetting the scanner… (about 10 seconds)', busy: true };
+    else if (s.state === 'ok') r = { cls: 'ok', icon: 'fa-circle', txt: 'Connected: ' + nm + (s.how === 'staff' ? ' (picked by staff)' : '') + '.' };
+    else if (s.state === 'guess') r = { cls: 'ok', icon: 'fa-circle', txt: 'Probably connected: ' + nm + ' looks like the scanner. Confirm it below.', list: true };
+    else if (s.state === 'missing') r = { cls: 'bad', icon: 'fa-triangle-exclamation', txt: 'Not found: ' + nm + ' isn\'t showing up on that PC. Check its USB cable, then try Reset scanner.' };
+    else if (s.state === 'unknown') r = { cls: 'warn', icon: 'fa-circle-question', txt: 'Can\'t tell which USB keyboard is the scanner. Pick it below.', list: true };
+    else if (s.state === 'old') r = { cls: 'warn', icon: 'fa-download', txt: 'Needs the new kiosk program. On that PC, open Nova, click Launch Kiosk and run the new file.' };
+    else r = { icon: s.state === 'server' ? 'fa-server' : 'fa-plug-circle-xmark', txt: esc(s.why || 'Can\'t check the scanner right now.') };
+    if (!s.reset && s.last && s.last.ago < 300) r.txt += ' ' + (s.last.status === 'ok' ? 'Reset ' + (s.last.ago < 45 ? 'just now' : Math.round(s.last.ago / 60) + ' min ago') + ': done.' : 'Last reset: ' + (KSC_FAIL[s.last.status] || KSC_FAIL.fail));
+    if (!s.can_reset && s.task === false && !s.reset) r.txt += ' Reset scanner isn\'t set up on that PC yet: install the new kiosk program on it and click Yes when Windows asks.';
+    return r;
+}
+function paintKioskScanners(){
+    const live = EXTRA.kioskLive || {};
+    let soon = false;
+    $$('[data-kscs]').forEach(b => {
+        const id = b.dataset.kscs, s = (live[id] || {}).scanner, r = kscState(s);
+        const canPick = s && (s.devices || []).length && ['ok', 'guess', 'missing', 'unknown'].includes(s.state) && !s.reset;
+        const more = canPick && !r.list ? `<button class="sh-btn sm" type="button" data-kscmore="${esc(id)}">${KSC_OPEN[id] ? 'Hide' : 'Change'}</button>` : '';
+        const h = `<i class="fas ${r.icon}"></i><span>${r.txt}</span>${more}`;
+        if (b._h !== (r.cls || '') + h) { b._h = (r.cls || '') + h; b.className = 'sh-kio-ps ' + (r.cls || ''); b.innerHTML = h; }
+        const l = $(`[data-kscl="${CSS.escape(id)}"]`);
+        const ro = !$(`[data-ksc][data-kid="${CSS.escape(id)}"]`);
+        const lh = canPick && (r.list || KSC_OPEN[id]) ? '<p>USB keyboards on that PC (the scanner is one of them):</p>' + s.devices.map(d => {
+            const me = d.id === s.id && s.how !== 'guess' && (s.state === 'ok' || s.state === 'missing');
+            return `<div class="${me ? 'me' : ''}"><b>${esc(d.name || 'USB keyboard')}</b><code>${esc(d.id)}</code>${d.likely ? '<em>sounds like a scanner</em>' : ''}${me ? '<span class="tag"><i class="fas fa-check"></i> Scanner</span>' : ro ? '' : `<button class="sh-btn sm" type="button" data-kscpick="${esc(d.id)}" data-kid="${esc(id)}">This is the scanner</button>`}</div>`;
+        }).join('') : '';
+        if (l && l._h !== lh) { l._h = lh; l.innerHTML = lh; }
+        $$(`[data-ksc][data-kid="${CSS.escape(id)}"]`).forEach(x => x.disabled = !(s && s.can_reset));
+        if (r.busy) soon = true;
+    });
+    clearTimeout(KSC_TIMER);
+    if (soon && CUR === 'arena-kiosks') KSC_TIMER = setTimeout(() => { if (!document.hidden) POLLS['arena-kiosks'](); }, 2000);
+}
+document.addEventListener('click', async e => {
+    const t = e.target.closest && e.target.closest('[data-ksc], [data-kscpick], [data-kscmore]'); if (!t || t.disabled) return;
+    if (t.dataset.kscmore) { KSC_OPEN[t.dataset.kscmore] = !KSC_OPEN[t.dataset.kscmore]; paintKioskScanners(); return; }
+    const id = t.dataset.kid, body = t.dataset.kscpick ? { do: 'pick', id: t.dataset.kscpick } : { do: 'reset' };
+    t.disabled = true;
+    const d = await api('/api/arena/kiosk/' + encodeURIComponent(id) + '/scanner', { method: 'POST', body });
+    t.disabled = false;
+    if (!okRes(d)) { toast(d.error || 'Failed', 'error'); return; }
+    if (body.do === 'pick') { KSC_OPEN[id] = false; toast('Saved. That kiosk now knows which one is the scanner.', 'success'); }
+    else toast('Resetting the scanner on ' + ((((ST.arena && ST.arena.cur.kiosks) || {})[id] || {}).label || id) + '. Give it about 10 seconds.', 'success');
+    if (EXTRA.kioskLive && EXTRA.kioskLive[id] && d.scanner) EXTRA.kioskLive[id].scanner = d.scanner;
+    paintKioskScanners();
 });
 function skipBtn(id, on){ return `<button class="sh-btn sm" type="button" data-skip="${esc(id)}" data-on="${on ? 1 : 0}">${on ? 'Keep on tonight' : 'Undo'}</button>`; }
 document.addEventListener('click', async e => {

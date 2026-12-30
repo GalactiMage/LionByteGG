@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+{# Printable kiosk staff cards. Each card is ID-card size (85.6 x 54 mm, fits a standard badge
+   sleeve) with a Code 128 barcode of its 39-digit number (staff_cards.barcode_svg).
+   The number itself is never printed as text. Rendered by Settings > Kiosks > Staff cards,
+   and once from a script for the first cards. #}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kiosk staff cards - print, then close</title>
+<style>
+  @page { size: letter; margin: 12mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Inter", "Segoe UI", system-ui, -apple-system, Arial, sans-serif; background: #e9eaf0; color: #111; }
+  .help { max-width: 760px; margin: 22px auto 0; padding: 16px 20px; border-radius: 14px; background: #fff; border: 1px solid #d6d8e2; font-size: 14px; line-height: 1.5; }
+  .help b { color: #0d1430; }
+  .help ol { margin: 6px 0 0 20px; }
+  .help .warn { margin-top: 8px; color: #9a3412; font-weight: 600; }
+  .sheet { display: flex; flex-direction: column; align-items: center; gap: 16mm; padding: 14mm 0 18mm; }
+  @media print { body { background: #fff; } .help { display: none; } .sheet { padding: 4mm 0 0; gap: 14mm; } }
+
+  /* crop marks sit just outside each card */
+  .cut { position: relative; width: 85.6mm; height: 54mm; }
+  .cut i { position: absolute; background: #9aa0b4; }
+  .cut i.h { height: .2mm; width: 5mm; } .cut i.v { width: .2mm; height: 5mm; }
+  .cut .tl.h { top: 0; left: -7mm; }  .cut .tl.v { left: 0; top: -7mm; }
+  .cut .tr.h { top: 0; right: -7mm; } .cut .tr.v { right: 0; top: -7mm; }
+  .cut .bl.h { bottom: 0; left: -7mm; } .cut .bl.v { left: 0; bottom: -7mm; }
+  .cut .br.h { bottom: 0; right: -7mm; } .cut .br.v { right: 0; bottom: -7mm; }
+
+  .card { position: absolute; inset: 0; overflow: hidden; border-radius: 3.2mm; color: #f5f3ee;
+    background:
+      radial-gradient(48mm 30mm at 100% 0%, rgba(232,213,168,.30), transparent 70%),
+      radial-gradient(60mm 34mm at 0% 100%, rgba(124,92,196,.42), transparent 70%),
+      linear-gradient(135deg, #0b1230 0%, #141a3c 48%, #23163f 100%); }
+  .card::before { content: ""; position: absolute; inset: 0; opacity: .10;
+    background: repeating-linear-gradient(-32deg, #e8d5a8 0 .25mm, transparent .25mm 2.6mm); }
+  .card::after { content: ""; position: absolute; inset: 1.1mm; border-radius: 2.4mm; border: .3mm solid rgba(232,213,168,.55); pointer-events: none; }
+  .in { position: relative; z-index: 1; height: 100%; padding: 3.4mm 3.8mm 2.9mm; display: flex; flex-direction: column; }
+  .top { display: flex; align-items: center; gap: 2.6mm; }
+  .logo { width: 9.6mm; height: 9.6mm; flex: none; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 40% 35%, #fff, #e9e3d2); box-shadow: 0 0 0 .45mm rgba(232,213,168,.8); }
+  .logo img { width: 78%; height: auto; display: block; }
+  .org { line-height: 1.05; }
+  .org small { display: block; font-size: 5.6pt; font-weight: 800; letter-spacing: .22em; color: #e8d5a8; }
+  .org b { display: block; margin-top: .6mm; font-size: 10.5pt; font-weight: 900; letter-spacing: -.01em; }
+  .tag { margin-left: auto; display: flex; align-items: center; gap: 1.1mm; padding: 1mm 2.4mm; border-radius: 99mm; font-size: 6.2pt; font-weight: 900; letter-spacing: .14em;
+    color: #1b1706; background: linear-gradient(180deg, #f1e2bc, #cfb991 60%, #b49d6e); }
+  .tag svg { width: 2.7mm; height: 2.7mm; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .mid { display: flex; align-items: flex-end; justify-content: space-between; gap: 3mm; margin-top: 2.6mm; }
+  .name { font-size: 13pt; font-weight: 900; letter-spacing: -.01em; line-height: 1; }
+  .name em { font-style: normal; color: #e8d5a8; }
+  .who { flex: 1; max-width: 33mm; font-size: 5.6pt; font-weight: 700; letter-spacing: .12em; color: rgba(245,243,238,.62); border-bottom: .25mm solid rgba(232,213,168,.6); padding-bottom: .5mm; }
+  .bc { margin-top: auto; background: #fff; border-radius: 1.8mm; padding: 1.3mm 0 1mm; display: flex; flex-direction: column; align-items: center;
+    box-shadow: 0 0 0 .3mm rgba(232,213,168,.7); }
+  .bc svg { display: block; }
+  .bc span { margin-top: .7mm; font-size: 5pt; font-weight: 800; letter-spacing: .18em; color: #0d1430; }
+  .foot { display: flex; justify-content: space-between; margin-top: 1.5mm; font-size: 5pt; font-weight: 600; color: rgba(245,243,238,.68); letter-spacing: .02em; }
+</style>
+</head>
+<body>
+<div class="help">
+  <b>Kiosk staff cards.</b> Scanning one of these at any kiosk opens its staff menu, so treat them like a key.
+  <ol>
+    <li>Print this page at <b>100% / Actual size</b> with <b>Background graphics</b> turned on (Chrome or Edge: More settings).</li>
+    <li>Cut along the gray corner marks. Each card is 85.6 x 54 mm, standard ID-badge size.</li>
+    <li>Slide each card into a badge sleeve and try it on a kiosk.</li>
+  </ol>
+  <div class="warn">When they're printed, close this page and delete the file. A lost card can be switched off in Nova: Settings &rsaquo; Kiosks &rsaquo; Staff cards.</div>
+</div>
+<div class="sheet">
+{% for c in cards %}
+  <div class="cut">
+    <i class="tl h"></i><i class="tl v"></i><i class="tr h"></i><i class="tr v"></i><i class="bl h"></i><i class="bl v"></i><i class="br h"></i><i class="br v"></i>
+    <div class="card"><div class="in">
+      <div class="top">
+        <div class="logo"><img src="{{ logo_src }}" alt=""></div>
+        <div class="org"><small>PNW ESPORTS ARENA</small><b>Kiosk Staff Key</b></div>
+        <div class="tag"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>STAFF</div>
+      </div>
+      <div class="mid">
+        <div class="name">{{ c.label_main }}{% if c.label_num %} <em>{{ c.label_num }}</em>{% endif %}</div>
+        <div class="who">NAME</div>
+      </div>
+      <div class="bc">{{ c.svg|safe }}<span>SCAN AT ANY KIOSK TO OPEN THE STAFF MENU</span></div>
+      <div class="foot"><span>Do not copy or share</span><span>If found, return to the Esports Arena front desk</span></div>
+    </div></div>
+  </div>
+{% endfor %}
+</div>
+</body>
+</html>

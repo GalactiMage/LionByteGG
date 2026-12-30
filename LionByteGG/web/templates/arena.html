@@ -649,6 +649,7 @@
 .lc-time i { color:#22d3ee; }
 .lc-time .dur { color:var(--text-muted); }
 .mtag { color:#22d3ee;font-size:12px;margin-left:4px; }
+.ctag { color:#CFB991;font-size:12px;margin-left:4px; }
 .ar-empty-hint { display:block;font-size:13px;color:var(--border-light);margin-top:6px; }
 
 /* Logs redesign */
@@ -2124,6 +2125,7 @@ html.density-compact .pcm-floor { grid-template-columns:repeat(auto-fill,minmax(
 .lv-c-name .nm-t { overflow:hidden;text-overflow:ellipsis;min-width:0; }
 .lv-c-name .mtag, .lv-c-name .lv-newtag { flex-shrink:0; }
 .lv-c-name .mtag { color:#22d3ee;font-size:12px; }
+.lv-c-name .ctag { flex-shrink:0;color:#CFB991;font-size:12px; }
 .lv-c-mail { font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px; }
 .lv-type { flex-shrink:0;font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;padding:3px 8px;border-radius:7px;background:rgba(255,255,255,.06);color:var(--text-secondary); }
 .lv-type.varsity { background:linear-gradient(135deg,#e6d3a3,#c9a96a);color:#1B1706; }
@@ -2323,6 +2325,34 @@ html.density-compact .pcm-floor { grid-template-columns:repeat(auto-fill,minmax(
 #profile-modal .pf-foot { gap:8px; align-items:center; }
 #profile-modal .pf-foot .ar-btn { flex:0 0 auto !important; }
 #profile-modal .pf-foot-sp { flex:1; }
+/* Keep the header, stat strip, tabs and buttons full size: only the middle part scrolls.
+   (They used to shrink to fit, which cut the stats and tabs in half unless the profile was full screen.) */
+#profile-modal .pf-box { max-width:860px; }
+#profile-modal .pf-box.pf-fullscreen { max-width:1160px; }
+#profile-modal .pf-header, #profile-modal #pf-susp-banner, #profile-modal .pf-stats, #profile-modal .pf-tabs, #profile-modal .pf-foot { flex-shrink:0; }
+#profile-modal .pf-body { min-height:0; }
+/* All tabs visible: wrap to a second row instead of hiding off the edge. */
+#profile-modal .pf-tabs { flex-wrap:wrap; overflow:visible; row-gap:0; }
+/* Short windows and phones: scroll the whole profile instead of squeezing the middle to nothing,
+   with the buttons pinned to the bottom so they're always reachable. */
+@media (max-height:620px), (max-width:640px) {
+  #profile-modal .pf-box { overflow-y:auto; }
+  #profile-modal .pf-body { flex:none; overflow:visible; }
+  #profile-modal .pf-foot { position:sticky; bottom:0; z-index:5; background:var(--surface); }
+}
+/* Phones: avatar and buttons on top, name and details full width under them. */
+@media (max-width:640px) {
+  #profile-modal.ar-modal { padding:10px; }
+  #profile-modal .pf-header { flex-wrap:wrap; gap:12px; padding:16px 16px 14px; }
+  #profile-modal .pf-id { flex:1 1 100%; order:2; }
+  #profile-modal .pf-head-actions { margin-left:auto; }
+  #profile-modal .pf-stats { grid-template-columns:repeat(2,1fr); margin:12px 16px 0; }
+  #profile-modal .pf-tabs { margin:10px 16px 0; }
+  #profile-modal .pf-tab { padding:8px 9px 10px; }
+  #profile-modal .pf-body { padding:12px 16px 4px; }
+  #profile-modal .pf-foot { padding:12px 16px; }
+  #profile-modal .pf-details { grid-template-columns:1fr; }
+}
 .pf-more { position:relative; }
 .pf-more-menu { position:absolute; bottom:calc(100% + 6px); right:0; z-index:30; min-width:210px; display:none; flex-direction:column; padding:6px; border-radius:10px;
   background:var(--surface); border:1px solid var(--border-light); box-shadow:0 16px 40px rgba(0,0,0,.5); }
@@ -2610,9 +2640,9 @@ html.density-compact .pcm-floor { grid-template-columns:repeat(auto-fill,minmax(
             <option value="today">Today</option>
             <option value="yesterday">Yesterday</option>
             <option value="7">Last 7 days</option>
-            <option value="30" selected>Last 30 days</option>
+            <option value="30">Last 30 days</option>
             <option value="90">Last 90 days</option>
-            <option value="year">This year</option>
+            <option value="year" selected>This year</option>
             <option value="all">All time</option>
             <option value="custom">Custom range</option>
         </select>
@@ -4295,7 +4325,7 @@ function liveCardHTML(rec){
             <div class="lv-c-top">
                 <div class="ar-av" style="background:${avBg}">${esc(initials(rec.name))}${pc ? `<span class="pres${pc.status === 'reserved' ? ' hold' : ''}"></span>` : ''}</div>
                 <div class="lv-c-id">
-                    <div class="lv-c-name"><span class="nm-t">${esc(rec.name)}</span>${rec.manual ? ' <span class="mtag" title="Checked in by staff"><i class="fas fa-user-shield"></i></span>' : ''}</div>
+                    <div class="lv-c-name"><span class="nm-t">${esc(rec.name)}</span>${rec.manual ? ' <span class="mtag" title="Checked in by staff"><i class="fas fa-user-shield"></i></span>' : ''}${rec.method === 'scan' ? ' <span class="ctag" title="Checked in with a Pride Card scan"><i class="fas fa-id-card"></i></span>' : ''}</div>
                     ${rec.email ? `<div class="lv-c-mail">${esc(rec.email)}</div>` : ''}
                 </div>
                 ${typeTag}
@@ -5078,7 +5108,8 @@ async function loadLogs() {
     document.getElementById('log-summary').innerHTML =
           `<div class="ar-sum"><div class="v">${s.total ?? 0}</div><div class="l">Results</div></div>`
         + `<div class="ar-sum"><div class="v">${s.unique ?? 0}</div><div class="l">Unique People</div></div>`
-        + `<div class="ar-sum"><div class="v">${s.all_time ?? 0}</div><div class="l">All-time Total</div></div>`;
+        + `<div class="ar-sum"><div class="v">${s.all_time ?? 0}</div><div class="l">All-time Total</div></div>`
+        + `<div class="ar-sum" title="Check-ins in these results made by scanning a Pride Card"><div class="v"><i class="fas fa-id-card" style="font-size:.7em;color:#CFB991;margin-right:6px"></i>${s.scans ?? 0}</div><div class="l">Card Scans</div></div>`;
     const groups = [];
     const map = {};
     d.logs.forEach(rec => {
@@ -5094,7 +5125,7 @@ async function loadLogs() {
                     <div class="ar-log-row" onclick="filterByEmail('${esc((rec.email || rec.name || '').replace(/'/g, ''))}')">
                         <div class="ar-av sm" style="background:${avColor(rec.email||rec.name)}">${esc(initials(rec.name))}</div>
                         <div class="ar-log-main">
-                            <div class="ar-log-name">${esc(rec.name)}${rec.manual ? ' <span class="mtag" title="Checked in by staff"><i class="fas fa-user-shield"></i></span>' : ''}${rec.kind === 'varsity' ? (/^JV\b/.test(rec.reason || '') ? ' <span class="log-tag jv"><i class="fas fa-shield-halved"></i> JV</span>' : ' <span class="log-tag varsity"><i class="fas fa-medal"></i> Varsity</span>') : (rec.returning ? ' <span class="log-tag return"><i class="fas fa-rotate-left"></i> Returning</span>' : ' <span class="log-tag new">New</span>')}</div>
+                            <div class="ar-log-name">${esc(rec.name)}${rec.manual ? ' <span class="mtag" title="Checked in by staff"><i class="fas fa-user-shield"></i></span>' : ''}${rec.method === 'scan' ? ' <span class="ctag" title="Checked in with a Pride Card scan"><i class="fas fa-id-card"></i></span>' : ''}${rec.kind === 'varsity' ? (/^JV\b/.test(rec.reason || '') ? ' <span class="log-tag jv"><i class="fas fa-shield-halved"></i> JV</span>' : ' <span class="log-tag varsity"><i class="fas fa-medal"></i> Varsity</span>') : (rec.returning ? ' <span class="log-tag return"><i class="fas fa-rotate-left"></i> Returning</span>' : ' <span class="log-tag new">New</span>')}</div>
                             <div class="ar-log-email"><i class="fas fa-envelope"></i> ${esc(rec.email) || '—'}${rec.reason ? ` <span style="color:#22d3ee;">· <i class="fas fa-comment-dots"></i> ${esc(rec.reason)}</span>` : ''}${(rec.manual && rec.checked_in_by) ? ` <span style="color:var(--text-muted);">· <i class="fas fa-user-shield"></i> by ${esc(rec.checked_in_by)}</span>` : ''}</div>
                         </div>
                         <div class="ar-log-kiosk"><div class="kb">${esc(rec.kiosk_label || rec.kiosk_id || '')}</div><div class="rm">${esc(rec.room || '')}</div></div>
@@ -5308,11 +5339,12 @@ async function loadActivity() {
             const have = new Set([...msel.options].map(o => o.value));
             d.stations.forEach(st => { if (!have.has(st)) msel.add(new Option(st, st)); });
         }
-        const vn = document.getElementById('act-view-n'); if (vn) vn.textContent = ((d.totals && d.totals.total) || 0).toLocaleString();
+        const vn = document.getElementById('act-view-n'); if (vn) vn.textContent = (((d.totals && d.totals.total) || 0) - ((d.totals && d.totals.uncounted) || 0)).toLocaleString();
         renderActChips();
         const rv = document.getElementById('act-range').value;
         const tot = (d.totals && d.totals.total) || 0;
-        document.getElementById('act-sub').textContent = `${ACT_RANGE_LABEL[rv] || 'Selected range'} · ${tot.toLocaleString()} sign-in${tot === 1 ? '' : 's'} · updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+        const allT = rv !== 'all' && typeof d.all_time_total === 'number' ? ` · ${d.all_time_total.toLocaleString()} all time` : '';
+        document.getElementById('act-sub').textContent = `${ACT_RANGE_LABEL[rv] || 'Selected range'} · ${tot.toLocaleString()} sign-in${tot === 1 ? '' : 's'}${allT} · updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
         renderActivityKpis(d.totals, d.trend);
         renderInsights(d);
         const empty = !d.totals || d.totals.total === 0;
@@ -5427,7 +5459,7 @@ function renderActivityKpis(t, trend) {
     let tr = '';
     if (trend && typeof trend.pct === 'number') tr = `<em class="${trend.pct > 0 ? 'up' : trend.pct < 0 ? 'down' : ''}" title="Previous period: ${trend.prev_total} sign-ins">${trend.pct > 0 ? '▲' : trend.pct < 0 ? '▼' : '±'} ${Math.abs(trend.pct)}%</em>`;
     const st = [
-        ['fa-arrow-right-to-bracket', '#22d3ee', (t.total || 0).toLocaleString(), 'sign-ins', tr],
+        ['fa-arrow-right-to-bracket', '#22d3ee', (t.total || 0).toLocaleString(), t.uncounted ? `sign-ins (${t.uncounted.toLocaleString()} before Nova)` : 'sign-ins', tr],
         ['fa-users', '#a78bfa', (t.unique || 0).toLocaleString(), 'unique people'],
         ['fa-chart-simple', '#34d399', t.avg_per_day || 0, 'per open day'],
         ['fa-repeat', '#f472b6', (t.per_person || 0), 'visits / person'],
@@ -5499,8 +5531,8 @@ function _ovxSeries(d) {
     d.by_day.forEach(x => {
         const dt = new Date(x.date + 'T00:00'); dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
         const k = dt.toISOString().slice(0, 10);
-        const w = wk.get(k) || { label: 'Wk of ' + dt.toLocaleDateString([], { month: 'short', day: 'numeric' }), full: 'Week of ' + dt.toLocaleDateString([], { month: 'long', day: 'numeric' }), count: 0, guest: 0, varsity: 0, staff: 0 };
-        ['count', 'guest', 'varsity', 'staff'].forEach(f => w[f] += x[f] || 0);
+        const w = wk.get(k) || { label: 'Wk of ' + dt.toLocaleDateString([], { month: 'short', day: 'numeric' }), full: 'Week of ' + dt.toLocaleDateString([], { month: 'long', day: 'numeric' }), count: 0, guest: 0, varsity: 0, staff: 0, uncounted: 0 };
+        ['count', 'guest', 'varsity', 'staff', 'uncounted'].forEach(f => w[f] += x[f] || 0);
         wk.set(k, w);
     });
     return [...wk.values()];
@@ -5512,15 +5544,20 @@ function renderActivityCharts(d) {
     if (d.trend && typeof d.trend.pct === 'number') { tr.className = 'ovx-trend ' + (d.trend.pct > 0 ? 'up' : d.trend.pct < 0 ? 'down' : 'flat'); tr.textContent = `${d.trend.pct > 0 ? '▲' : d.trend.pct < 0 ? '▼' : '±'} ${Math.abs(d.trend.pct)}% vs previous`; }
     else { tr.className = 'ovx-trend'; tr.textContent = ''; }
     const open = d.by_day.filter(x => x.count).length;
-    document.getElementById('act-daily-sub').textContent = `${(t.unique || 0).toLocaleString()} people · ${t.avg_per_day || 0} per open day · ${open} open day${open === 1 ? '' : 's'}`;
+    document.getElementById('act-daily-sub').textContent = `${(t.unique || 0).toLocaleString()} people · ${t.avg_per_day || 0} per open day · ${open} open day${open === 1 ? '' : 's'}`
+        + (t.uncounted ? ` · includes ${t.uncounted.toLocaleString()} counted before Nova` : '');
     const ser = _ovxSeries(d);
     // 7-day (or 4-week) rolling average, so the trend reads through the weekday spikes.
     const win = _ovxGran === 'day' ? 7 : 4;
     const avg = ser.map((x, i) => { const sl = ser.slice(Math.max(0, i - win + 1), i + 1); return Math.round(sl.reduce((a, b) => a + b.count, 0) / sl.length * 10) / 10; });
-    document.getElementById('ovx-legend').innerHTML = Object.values(ACT_TYPE).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('') + `<span><i class="line" style="background:#f472b6"></i>${win}-${_ovxGran === 'day' ? 'day' : 'week'} average</span>`;
+    const hasUnc = ser.some(x => x.uncounted);
+    document.getElementById('ovx-legend').innerHTML = Object.values(ACT_TYPE).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')
+        + (hasUnc ? `<span title="Check-ins that happened before Nova recorded them, entered as a daily count"><i style="background:#64748b"></i>Counted before Nova</span>` : '')
+        + `<span><i class="line" style="background:#f472b6"></i>${win}-${_ovxGran === 'day' ? 'day' : 'week'} average</span>`;
     const base = actChartBase();
     base.plugins.tooltip.callbacks = { title: items => ser[items[0].dataIndex].full, footer: items => 'Total: ' + ser[items[0].dataIndex].count };
-    const bars = Object.entries(ACT_TYPE).map(([k, [n, c]], i) => ({ type: 'bar', label: n, data: ser.map(x => x[k] || 0), backgroundColor: c, borderRadius: i === 2 ? { topLeft: 5, topRight: 5 } : 0, borderSkipped: false, maxBarThickness: 26, stack: 's', order: 2 }));
+    const bars = Object.entries(ACT_TYPE).map(([k, [n, c]], i) => ({ type: 'bar', label: n, data: ser.map(x => x[k] || 0), backgroundColor: c, borderRadius: i === 2 && !hasUnc ? { topLeft: 5, topRight: 5 } : 0, borderSkipped: false, maxBarThickness: 26, stack: 's', order: 2 }));
+    if (hasUnc) bars.push({ type: 'bar', label: 'Counted before Nova', data: ser.map(x => x.uncounted || 0), backgroundColor: '#64748b', borderRadius: { topLeft: 5, topRight: 5 }, borderSkipped: false, maxBarThickness: 26, stack: 's', order: 2 });
     actMakeChart('chart-daily', {
         type: 'bar',
         data: { labels: ser.map(x => x.label), datasets: [...bars, { type: 'line', label: 'Average', data: avg, borderColor: '#f472b6', borderWidth: 2.5, tension: .4, pointRadius: 0, pointHoverRadius: 4, fill: false, stack: 'avg', order: 1 }] },
@@ -5636,9 +5673,12 @@ function initReplayDate() {
     const el = document.getElementById('replay-date');
     if (!el) return;
     if (!el.value) {
-        // default to the busiest day in range, else today
+        // default to the busiest day in range by recorded sign-ins (a replay can't show "counted before Nova" check-ins), else today
         let day = '';
-        if (_actData && _actData.totals && _actData.totals.busiest_day && _actData.totals.busiest_day.date) day = _actData.totals.busiest_day.date;
+        if (_actData && Array.isArray(_actData.by_day)) {
+            let best = 0;
+            _actData.by_day.forEach(x => { const n = (x.count || 0) - (x.uncounted || 0); if (n > best) { best = n; day = x.date; } });
+        }
         if (!day) { const n = new Date(); day = `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`; }
         el.value = day;
     }
@@ -5736,7 +5776,7 @@ function replaySeek(val) {
     renderReplayFrame(Math.round(parseInt(val, 10) / 5));
 }
 function resetActivity() {
-    document.getElementById('act-range').value = '30';
+    document.getElementById('act-range').value = 'year';
     document.getElementById('act-kiosk').value = '';
     ['act-q', 'act-type', 'act-machine'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     _ent.page = 1;
@@ -6960,7 +7000,18 @@ document.addEventListener('keydown', e => {
 function pfMoreToggle(e) {
     if (e) e.stopPropagation();
     const m = document.getElementById('pf-more-menu');
-    if (m) m.classList.toggle('show');
+    if (!m) return;
+    m.classList.toggle('show');
+    if (m.classList.contains('show')) {
+        // Fit inside the profile box (it clips anything that sticks out): scroll the menu if there isn't room above the button.
+        const box = document.getElementById('pf-box').getBoundingClientRect();
+        const btn = m.parentElement.getBoundingClientRect();
+        m.style.maxHeight = Math.max(160, Math.floor(btn.top - Math.max(box.top, 0) - 14)) + 'px';
+        m.style.overflowY = 'auto';
+        // Opens to the left of the button; if that runs past the box's left edge (phones), open to the right instead.
+        m.style.left = ''; m.style.right = '';
+        if (m.getBoundingClientRect().left < box.left + 4) { m.style.left = '0'; m.style.right = 'auto'; }
+    }
 }
 function pfMoreClose() { const m = document.getElementById('pf-more-menu'); if (m) m.classList.remove('show'); }
 document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('.pf-more')) pfMoreClose(); });
@@ -7015,10 +7066,10 @@ async function submitEditStudent() {
 async function resetStudentAccount() {
     if (!_profileEmail) return;
     const name = document.getElementById('pf-name').textContent;
-    if (!confirm('Reset ' + name + '\'s account?\n\nThis clears their saved card registration — they\'ll be asked for their details again on their next scan. Their visit history is kept.')) return;
+    if (!confirm('Reset ' + name + '\'s saved Pride Card?\n\nThe kiosk will forget their card. On their next scan it asks for their name and email once, then remembers the card again. Their visit history is kept.')) return;
     try {
         const d = await (await fetch('/api/arena/student/reset', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email:_profileEmail }) })).json();
-        if (d.success) { toast(d.reset ? 'Account reset — they\'ll re-register on next scan' : 'No saved card on file for this student', d.reset ? 'success' : 'info'); }
+        if (d.success) { toast(d.reset ? 'Saved card removed. They\'ll enter their details once on their next scan' : 'No saved card on file for this student', d.reset ? 'success' : 'info'); }
         else toast(d.error || 'Could not reset', 'error');
     } catch (e) { toast('Network error', 'error'); }
 }

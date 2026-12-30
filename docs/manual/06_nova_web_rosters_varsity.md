@@ -99,6 +99,9 @@ worth reading both halves together if you're the one sending these out.
    size/name, in-game name, rank, primary role, a stats-tracker link, and an optional
    free-text notes field. See [Chapter 4 §4.5.3](04_lionbytegg_bot.md#453-steps-24--the-three-modals-every-default-question-in-order)
    for the complete question-by-question list with the exact wording shown to the recruit.
+   The website form (`/join/<token>`, the recommended way) asks the same questions plus
+   **When do you expect to graduate?** (semester and year, saved as "Expected Graduation").
+   The Discord pop-ups are full (5 questions each), so that question is website-only.
 3. **There's one more step after the forms that's easy to forget about:** the recruit is
    asked to DM the bot a photo of their class schedule, with a strict 3-minute window to do
    so. If they miss that window, the registration silently never completes — nothing shows
@@ -181,7 +184,7 @@ the fastest way to answer "who changed this roster and when."
 ## 6.8 Personal Data Is Always Encrypted
 
 Every PII field on a player — Purdue email, personal email, PUID, phone, hometown, year in
-school, GPA, major, jersey details, extra notes, uploaded schedule images — is Fernet
+school, expected graduation, GPA, major, jersey details, extra notes, uploaded schedule images — is Fernet
 encrypted into a single `encrypted_pii` blob before it's ever written to `data/rosters.json`.
 `load_rosters()`/`save_rosters()` handle the decrypt/encrypt transparently, so the rest of
 the codebase just works with plain dictionaries — but if you ever `cat` the raw JSON file on
@@ -225,7 +228,7 @@ The PII fields you'd see if you decrypted `encrypted_pii` for the record above:
 {
   "purdue_email": "asmith@purdue.edu", "personal_email": "alexsmith@gmail.com",
   "puid": "0012345678", "phone": "123-456-7890",
-  "hometown": "Hammond, IN", "year_in_school": "Sophomore",
+  "hometown": "Hammond, IN", "year_in_school": "Sophomore", "expected_graduation": "Spring 2029",
   "major": "Computer Science", "gpa": "3.4",
   "jersey_details": "Large - SMITH"
 }

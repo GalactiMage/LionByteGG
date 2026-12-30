@@ -43,7 +43,22 @@ This README is the quick-start. For everything else, read the docs:
 
 ---
 
-## ✨ What's New — Nova v26.12 (November – December 2026)
+## ✨ What's New — Nova v27.3.1 (March 2027)
+
+Everything since 26.12.9. The full list is in **[CHANGELOG.md](CHANGELOG.md)**. Highlights:
+
+| Area | What changed |
+|---|---|
+| **Arena TVs** | Student leaderboards, Most Popular Games (one GGLeap request a day), QR codes for booking and Discord, a closing countdown and check-in steps, Feels Like weather, burn-in protection, and music that stays on |
+| **Arena kiosks** | "Is this you?" email autofill, visit milestones, "All PCs are full", nightly power-off, and a redesigned Admin Panel (restart, shut down, admin log, auto-lock) |
+| **My Shift** | Equipment still out at closing becomes a required task for the closers 30 minutes before close |
+| **LionShift** | Drag-and-drop schedule builder, publish preview, Requests inbox and Timesheets |
+| **Arena Staff** | Activity & Logs opens on This year with an all-time total; student profiles fit on any screen |
+| **Varsity & teams** | Website sign-up form (now asks expected graduation), Team Manager redesign with printable profiles |
+| **Discord & music** | Server Members and Analytics redesigned, Reaction Roles from Nova, LionBeatsGG music dashboard with YouTube auto-fix |
+| **Nova Guide** | Rewritten and checked, new student worker pages, Show me buttons, pictures and videos, pop-out window, worker-only folders |
+
+## ✨ Nova v26.12 (November – December 2026)
 
 The full list is in **[CHANGELOG.md](CHANGELOG.md)**. Highlights:
 

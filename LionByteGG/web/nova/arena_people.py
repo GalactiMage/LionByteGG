@@ -155,6 +155,10 @@ def api_arena_student_delete():
     if not email or "@" not in email:
         return jsonify({"success": False, "error": "A valid email is required."}), 400
     visits, notes = arena_db.delete_student(email)
+    try:
+        puid_db.delete_by_email(email)      # their saved Pride Card goes with the record
+    except Exception as e:
+        logger.warning(f"[STUDENT DELETE] Card delete failed: {e}")
     log_activity("arena_student_delete", "arena", f"{_arena_staff_name()} deleted {email} ({visits} visits, {notes} notes)")
     arena_db.log_staff_action(_arena_staff_name(), "student_delete", email, f"Deleted student record ({visits} visits, {notes} notes)")
     return jsonify({"success": True, "deleted_visits": visits, "deleted_notes": notes})

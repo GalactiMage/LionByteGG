@@ -102,10 +102,16 @@
       '<div class="qr-body"><div class="qr-glow"></div><div class="qr-box"><div class="qr-tile">' + bits + '<img alt="" src="' + E(l.src) + '"><div class="qr-line"></div></div>' +
       '<i class="qr-c a"></i><i class="qr-c b"></i><i class="qr-c c"></i><i class="qr-c d"></i></div>' +
       '<div class="qr-txt">' + PHONE + '<div><div class="qr-h">' + F.h + '</div><div class="qr-s">' + F.s + '</div></div></div><div class="qr-u">' + E(l.text) + '</div></div>';
-    // As big as the card allows: the bigger the code, the farther away a phone can read it.
-    const room = el.querySelector('.qr-body').clientHeight - 168;
-    el.style.setProperty('--q', Math.max(150, Math.min(264, room)) + 'px');
+    fit();
   }
+  // As big as the card allows: the bigger the code, the farther away a phone can read it. Again when the card
+  // changes height (Wide slides), so the code and its address always fit.
+  function fit() {
+    const body = el && el.querySelector('.qr-body');
+    const tall = !!document.querySelector('#main.sg-tall');     // Wide slides: a taller card, bigger code (fits its width)
+    if (body) el.style.setProperty('--q', Math.max(150, Math.min(tall ? 300 : 264, body.clientHeight - (tall ? 196 : 168))) + 'px');
+  }
+  window.addEventListener('sig-relayout', fit);
   function put(k) { face = k; if (k === 'weather') { el.className = 'qr-face'; el.innerHTML = ''; } else draw(k); }
   function go(k) {
     clearTimeout(timer);
@@ -147,5 +153,6 @@
     if (face !== 'weather' && link(face)) draw(face);
     plan();
   };
+  window.sigShowQr = function (k) { if (el && !busy && k !== face && faces().indexOf(k) >= 0) go(k); };   // preview
 })();
 </script>

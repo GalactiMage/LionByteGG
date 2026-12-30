@@ -326,7 +326,8 @@ stays until its report is filed.</p>
   <li><b>Copy email address</b> and <b>Email student</b>.</li>
   <li><b>Edit name or email:</b> fixes their details on every record at once. This is how you fix a wrong name for the
       {link("arena-staff/name-check", "name check")}.</li>
-  <li><b>Reset saved card:</b> for the Pride Card scanner test on the Demo Kiosk.</li>
+  <li><b>Reset saved card:</b> makes the kiosks forget the student's Pride Card. Use it when a card was saved to the wrong person
+      or a student got a new card. On their next scan they enter their name and email once. See {link("arena-staff/pride-card", "Pride Card Check-In")}.</li>
   <li><b>Clear incident reports</b>, <b>Clear suspension history</b>, <b>Clear wellness checks</b> (admins and directors only).</li>
   <li><b>Delete record</b> (staff who manage students).</li>
 </ul>
@@ -372,11 +373,28 @@ back. Every suspension stays in the profile's <b>Suspension History</b>.</p>
   <li><b>Varsity</b> players can pick any Island <b>or Stage</b> station.</li>
   <li><b>JV</b> players can pick any Island station, but <b>not the Stage</b>.</li>
 </ul>
-<p>The Team Check-In screen explains what each tier can use and the three steps to check in. Access comes from the team rosters
-in Team Manager: a player removed from a roster loses access the next time roles sync.</p>
+<h3>Scan first, or sign in manually</h3>
+{steps("The player taps <b>Team Check-In</b>. The kiosk asks them to <b>Scan your Pride Card</b> (the barcode in the PNW Life app).",
+       "Nova matches the card to the <b>PUID on their Varsity registration</b> (it's copied onto their roster entry). If they've "
+       "saved their card at a normal check-in before, that works too.",
+       "The kiosk says <b>Welcome back, NAME!</b> with their roster details: Varsity or JV, their game, their team and a Captain tag, "
+       "and <b>PCs you can use</b> (Varsity: Stage and Island; JV: Island, with Stage shown as Varsity only). "
+       "<b>Not you? Start over</b> is right there.",
+       "<b>Continue</b> (or wait a few seconds): on a PC kiosk they pick a station; on the console kiosk they're checked in.")}
+<p><b>Arena closed?</b> Players can also just scan at the closed screen: a short welcome plays (name, team and PCs they can use),
+then the station picker opens. <b>Arena open?</b> A team player's normal scan shows the same PCs line on the options screen,
+with a <b>Team Check-In</b> button for a Stage PC.</p>
+<p><b>Sign in manually</b> under the scanner opens the old form (first name, last name, Purdue email), and <b>Scan my Pride Card
+instead</b> goes back. Check-ins made with a card show the gold card icon on the Live Feed.</p>
+<p>Access comes from the team rosters in Team Manager: a player removed from a roster, or marked inactive, loses access.</p>
 {tip("<b>A player can't check in?</b> Their details probably don't match the roster, or they aren't on it. Ask them to contact the "
      "director to fix their roster info, or to complete a new Varsity registration.", "fa-user-check")}
-{warn("A suspended player can't use Team Check-In either, even if they're on a roster.", "fa-user-lock")}
+{fix("The scan says \"We couldn't find this Pride Card on a team roster\".",
+     "The PUID on their roster is missing or different (the PUID question on the Varsity form is optional). They can sign in manually "
+     "now; a director can add or fix the PUID on their roster profile in Team Manager.")}
+{fix("The scan says \"Your spot on the team roster isn't active\".", "Their roster entry is set to inactive. A director can change it in Team Manager.")}
+{warn("A suspended or kiosk-banned player can't use Team Check-In either, scanned or typed, even if they're on a roster. "
+      "The kiosk says their access is on hold, and the attempt shows on the Live Feed.", "fa-user-lock")}
 """),
 
     page("manual-checkin", "Manual Check-In (When a Kiosk Is Down)", "fa-user-plus", f"""
@@ -419,18 +437,31 @@ anything <b>missing</b>. Click a card to jump to that list.</p>
 <p>Every checkout and arena-use card has a <b>notes thread</b>. Type in <b>Add a note</b> and press Enter. Every worker sees it with your
 name and the time. Notes also appear in the Activity Log, and the search box searches them.</p>
 <h3>At closing time</h3>
-<p>Ten minutes after the arena closes, if anything is still out, Nova puts a notification in the <i class="fas fa-bell"></i> bell listing
+<p>From <b>30 minutes before closing</b>, every item still checked out or pulled for arena use goes on the closer's <b>My Shift</b> list
+under <b>Before you clock out</b>, one task each, tagged <b>Equipment</b>. The closer can't clock out in Nova until each one is dealt with:</p>
+<ul>
+  <li><b>It comes back:</b> check it in here as usual. The closer's task ticks itself off.</li>
+  <li><b>It isn't coming back tonight</b> (the student already left): keep their ID at the desk if you have it, and check the task off. Nova adds a note
+      to the checkout, <i>Still out at closing</i>, with the closer's name, so a director can follow up.</li>
+</ul>
+<p>Nova never emails the student about it. Following up is done by hand. If two closers are on, checking it off for one checks it off for both.</p>
+<p>Ten minutes after the arena closes, if anything is still out, Nova also puts a notification in the <i class="fas fa-bell"></i> bell listing
 what's out, who has it, and how many IDs are still at the desk. Click it to go straight to Checked Out.</p>
 {tip("An item can't be removed from inventory while any of it is checked out.", "fa-box")}
 """),
 
     page("activity-logs", "Activity & Sign-in Logs", "fa-chart-line", f"""
 <h2>Activity &amp; Sign-in Logs</h2>
-{lead("<b>Arena Staff → Activity &amp; Logs</b> has two views. Use the date range at the top (7, 30 or 90 days, or custom) and the kiosk filter for both.")}
+{lead("<b>Arena Staff → Activity &amp; Logs</b> has two views. Use the date range at the top (today, 7, 30 or 90 days, this year, all time, or custom) and the kiosk filter for both. It opens on <b>This year</b>.")}
 <h3>Overview</h3>
 <ul>
-  <li><b>Stat strip:</b> total sign-ins (with the change from the previous period), unique people, sign-ins per open day, visits per person, busiest day and peak hour.</li>
+  <li><b>Stat strip:</b> total sign-ins (with the change from the previous period), unique people, sign-ins per open day, visits per person, busiest day and peak hour.
+    The line under the page title also shows the <b>all-time</b> total.</li>
   <li><b>Sign-ins chart:</b> Guests, Varsity and Staff, with a 7-day average line and a Daily/Weekly switch.</li>
+  <li><b>Counted before Nova:</b> some days at the start of the fall 2026 semester (Aug 23 and Aug 25–28) had more check-ins than the kiosk recorded.
+    Those extra check-ins were added as day totals and show as a gray part of the bar. They count in the totals and the busiest day, but they aren't tied
+    to anyone, so they don't appear in All entries, profiles, leaderboards or exports, and they drop out when you search or filter by kiosk, type or station.</li>
+  <li><b>New year:</b> <b>This year</b> starts over on January 1. Nothing is deleted: pick <b>All time</b>, or a custom range, to see earlier years.</li>
   <li><b>Who's coming:</b> visit types, new vs. returning, repeat rate and rules accepted.</li>
   <li><b>When it's busy:</b> a day-by-hour heatmap with the peak times.</li>
   <li><b>Arena floor:</b> a map of the islands and Stage colored by use. Click a seat for its history.</li>
@@ -479,6 +510,8 @@ Signage Editor, so leave the TV's own volume where it is.</p>
 <ul>
   <li><b>Most Visits</b> and <b>Longest Sessions</b> come from kiosk check-ins. Names are shortened (for example \"Alex R.\").</li>
   <li>Banned and suspended students never appear. Several check-ins on the same day count as one visit.</li>
+  <li>The boards <b>start over each semester</b>: Spring from Jan 1, Summer from Jun 1 and Fall from Aug 1 (the same dates as the
+      kiosk ranks). Until 3 students have checked in, the visit and session boards stay hidden and Most Popular Games still shows.</li>
   <li><b>Most Popular Games</b> is the top 5 from GGLeap, refreshed once a day.</li>
 </ul>
 {tip("<b>A student doesn't want to be on the TV?</b> Tell a supervisor or admin. They can hide that student in the Signage Editor "

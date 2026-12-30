@@ -99,8 +99,9 @@ PAGES = [
        "Make sure every non-Varsity student has left. Approved Varsity and JV players may stay for after-hours practice through " +
        link("arena-staff/team-checkin", "Team Check-In") + ".",
        "Log every student off their machine from <b>PC Manager</b>.",
-       "Check the <b>Equipment</b> page. Anything still checked out? Collect it, or leave a handoff note and keep the ID at the desk. "
-       "Nova also posts a reminder in the bell 10 minutes after close.",
+       "Deal with equipment still out. From 30 minutes before closing, each item still checked out is on your <b>My Shift</b> list. "
+       "Collect it and check it in (the task ticks itself off), or, if the student has gone, keep their ID at the desk if you have it, and check the "
+       "task off: Nova notes it on the checkout for a director. Nova never emails the student about it.",
        "Close the blinds, then close and lock the arena door.",
        "Power off the machines. The kiosk PCs turn themselves off at 8:00 PM, or you can shut one down from its "
        + link("arena-staff/kiosk-admin-panel", "Admin Panel") + ".",
@@ -159,7 +160,8 @@ PAGES = [
 <h3>Your tasks</h3>
 {legend(("<b>Assigned to you</b>", "One-off tasks from your director, for example \"Restock the water fridge\". Always at the top."),
         ("<b>Start of shift</b>", "Your role's opening tasks (Opener, Mid-Shift or Closer)."),
-        ("<b>Before you clock out</b>", "Your role's end-of-shift tasks."), cols=1)}
+        ("<b>Before you clock out</b>", "Your role's end-of-shift tasks. Closers also get one task per item still checked out, "
+                                        "tagged <b>Equipment</b> (below)."), cols=1)}
 {steps("<b>Clock in.</b> Before that, you can see your tasks but can't check them off.",
        "Do each task, then <b>click it</b> to check it off. It turns green and saves straight away with the time. Click again to undo a mistake.",
        "Watch the progress ring. At <b>100%</b> you'll see <b>You're all set</b>.",
@@ -167,6 +169,11 @@ PAGES = [
 {warn("<b>You can't clock out until every task is checked off.</b> The Clock out button stays locked and says how many are left, "
       "and the clock button in the top bar is locked the same way. Only check off a task once you've done it: your director can see "
       "every task and when it was checked.", "fa-lock")}
+{tip("<b>Closers: equipment still out.</b> From 30 minutes before closing, everything still checked out (or pulled for arena use) "
+     "shows up under <b>Before you clock out</b>, one task each, tagged <b>Equipment</b>. Get it back and check it in on the Equipment "
+     "page, and the task ticks itself off. If you can't (the student already left), check it off yourself: Nova adds a note to the "
+     "checkout saying it was still out at closing, so a director can follow up. Students are never emailed about it automatically.",
+     "fa-headset")}
 {tip("Your director can add a task while you're on shift. It appears at the top of your list within a minute, and it has to be "
      "done before you clock out too.", "fa-user-tag")}
 
@@ -285,10 +292,11 @@ timesheets and late alerts.</p>
        ("<b>Demo Kiosk</b>", "Not on the floor", "For admins to test new kiosk features."))}
 
 <h3>What a visitor sees</h3>
-{steps("The start screen shows whether the arena is <b>Open now</b> or <b>Closing soon</b>, a three-step hint, and links for "
-       "<b>Have a booking?</b> and <b>Want a PC later?</b>. They tap anywhere to start.",
+{steps("The start screen shows whether the arena is <b>Open now</b> or <b>Closing soon</b> and asks them to <b>Scan your Pride Card</b>. "
+       "Scanning skips the typing (see " + link("arena-staff/pride-card", "Pride Card Check-In") + "). Anyone without the app taps "
+       "<b>Sign in manually</b>.",
        "The kiosk asks <b>What brings you in today?</b><ul><li><b>Visiting</b>: just checking in.</li><li><b>Play on a PC</b> (PC room): pick an open station from a live map.</li><li><b>Play on a Station</b> (console room).</li><li><b>I have a booking</b>: enter their 6-digit booking code.</li><li><b>Book a visit</b>: scan a QR code to reserve a station on their phone.</li></ul>",
-       "They enter their <b>full name</b> and <b>school email</b> and accept the arena rules. <b>Back</b> and <b>Start over</b> are always there.",
+       "Signing in manually, they enter their <b>full name</b> and <b>school email</b> and accept the arena rules. <b>Back</b> and <b>Start over</b> are always there.",
        "Any <b>sign-in disclaimers</b> appear, then a welcome screen with their visit number. Picked a PC? It unlocks for them. They appear on the <b>Live Feed</b> straight away.")}
 <p>The kiosk has an <b>English / Español</b> switch at the top.</p>
 
@@ -299,7 +307,9 @@ timesheets and late alerts.</p>
       suspended or banned students never get the hint. Admins can turn it off with <b>Fill in the email from the name</b>.</li>
   <li><b>Names are tidied</b> automatically: "alex rivera" is saved as "Alex Rivera".</li>
   <li><b>Visit milestones:</b> the welcome screen shows their visit number, rank and progress, with a celebration at visits
-      1, 5, 10, 25, 50, 75, 100 and every 50 after that. Several check-ins on the same day count as one visit.</li>
+      1, 5, 10, 25, 50, 75, 100 and every 50 after that. Several check-ins on the same day count as one visit.
+      Visits and ranks <b>start over each semester</b> (Spring from Jan 1, Summer from Jun 1, Fall from Aug 1), so everyone can earn their
+      rank again. A returning student's first visit of the semester says <b>Welcome back</b>.</li>
   <li><b>Need help?</b> in the top bar calls a staff member. See {link("arena-staff/help-requests", "When a Kiosk Asks for Help")}.</li>
   <li><b>Friendly notices:</b> a blocked visitor sees <b>Your arena access is on hold</b> and <b>Please see the staff member at the front desk</b>.
       The kiosk never shows the reason; you'll see it on the Live Feed.</li>
@@ -328,7 +338,8 @@ requests we can make, so during a rush a PC unlock can take a few extra seconds.
 {warn("<b>If GGLeap is down or very slow</b>, Nova can't unlock PCs. Use GGLeap directly, and have everyone check in under <b>Visiting</b> "
       "on the kiosk so we still record who came in.", "fa-cloud-bolt")}
 {related(("arena-staff/starting-a-kiosk", "Starting Up a Kiosk"), ("arena-staff/kiosk-admin-panel", "The Kiosk Admin Panel"),
-         ("arena-staff/kiosk-troubleshooting", "Troubleshooting the Kiosk"), ("admins/kiosk-architecture-deep-dive", "Kiosk Architecture (admins)"))}
+         ("arena-staff/kiosk-troubleshooting", "Troubleshooting the Kiosk"), ("arena-staff/pride-card", "Pride Card Check-In"),
+         ("admins/kiosk-architecture-deep-dive", "Kiosk Architecture (admins)"))}
 """),
 
     page("starting-a-kiosk", "Starting Up a Kiosk (Step-by-Step)", "fa-power-off", """
@@ -393,6 +404,7 @@ created in Nova by an admin (<b>Settings → Arena → Kiosks → Add kiosk</b>)
 <div class="ng-steps">
     <div class="ng-step"><div class="ng-step-n">4</div><div>This downloads <code>Launch-&lt;Label&gt;.bat</code> with the server's address built in. Nothing to configure.</div></div>
     <div class="ng-step"><div class="ng-step-n">5</div><div><b>Open the downloaded file on the kiosk PC and click "Yes, set up this kiosk".</b> Save any open work first. It adds itself to Windows startup and restarts the PC after 10 seconds. <b>No</b> closes it and changes nothing.</div></div>
+    <div class="ng-step"><div class="ng-step-n">5b</div><div><b>Windows asks "Do you want to allow this app to make changes?"</b> Click <b>Yes</b> (an admin may need to type their password). It's asked once, so staff can use <b>Reset scanner</b> from Nova and the kiosk later. Saying <b>No</b> still sets up the kiosk; only Reset scanner won't work.</div></div>
     <div class="ng-step"><div class="ng-step-n">6</div><div><b>The PC comes back on as the kiosk</b>, and does the same every time it turns on. No desktop, taskbar, address bar or exit button.</div></div>
     <div class="ng-step"><div class="ng-step-n">7</div><div><b>Confirm it's online</b> in the Live Feed's <b>Kiosks</b> card (admins: <b>Settings → Arena → Kiosks</b>).</div></div>
     <div class="ng-step"><div class="ng-step-n">8</div><div><b>Do a real test check-in</b>, then check the Live Feed. It should appear within a few seconds.</div></div>
@@ -409,6 +421,7 @@ created in Nova by an admin (<b>Settings → Arena → Kiosks → Add kiosk</b>)
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-triangle-exclamation"></i> The launcher says it couldn't find Chrome or Edge</div><div class="ng-fix-answer">Install Google Chrome (preferred) or Microsoft Edge, then run the launcher again.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-link-slash"></i> The kiosk page won't load</div><div class="ng-fix-answer">The device can't reach the Nova server. Make sure it's on the arena network (not guest Wi-Fi) and the server is running.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-circle-question"></i> It loads but still shows Offline</div><div class="ng-fix-answer">Give it a minute. Still offline? Restart the PC and check the network.</div></div>
+<div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-plug-circle-xmark"></i> Setup says "Skipped" next to Reset scanner</div><div class="ng-fix-answer">Windows didn't get the admin OK (No was clicked, or the prompt timed out). The kiosk works. To add Reset scanner, run the same file again and click <b>Yes</b> on the Windows prompt.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-rotate-left"></i> Downloaded the wrong kiosk's launcher</div><div class="ng-fix-answer">No harm done. Delete it and download the right one from Launch Kiosk → Select a Kiosk.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-lock"></i> "This Kiosk Isn't Started"</div><div class="ng-fix-answer">The page was opened without its launcher (typed by hand, a bookmark or an old shortcut). Restart the PC so the launcher runs, or download a fresh launcher.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-mobile-screen"></i> "Please Rotate to Portrait"</div><div class="ng-fix-answer">Kiosks run in portrait. Rotate the screen, or set the Windows display orientation to portrait.</div></div>
@@ -419,10 +432,19 @@ created in Nova by an admin (<b>Settings → Arena → Kiosks → Add kiosk</b>)
 {lead("Every kiosk has a staff-only Admin Panel for fixing things right at the kiosk: unlocking a station, clearing a lockout, "
       "reloading a stuck screen, or restarting the kiosk PC.")}
 
-<h3>Opening it</h3>
-{steps("Tap the <b>shield button</b> on the kiosk screen.",
+<h3>Opening it with your staff card</h3>
+{steps("Hold your <b>Kiosk Staff Key</b> card under the kiosk's barcode scanner, the same scanner students use for their Pride Card.",
+       "The kiosk beeps and the Admin Panel opens. The admin log shows which card opened it (for example <b>Staff Key 1</b>).",
+       "The panel <b>locks itself after 2 minutes</b> without a touch (the timer in the corner says <b>Locks in 2:00</b>). Press <b>Done</b> when you're finished. To open it again, scan the card again.")}
+{tip("Once staff cards are set up, the kiosks no longer show the shield button. Students have nothing to tap.", "fa-id-card")}
+
+<h3>Opening it with the passcode (no card)</h3>
+{steps("<b>Press and hold the clock</b> in the top-left corner of the kiosk for 3 seconds. A gold line fills in under it. (If no staff cards are set up yet, tap the <b>shield button</b> instead.)",
        "<b>Staff Access</b> opens. Enter the 4-digit staff passcode. Shield the keypad with your hand.",
-       "The Admin Panel opens. It <b>locks itself after 2 minutes</b> without a touch (the timer in the corner says <b>Locks in 2:00</b>). Press <b>Done</b> when you're finished.")}
+       "The Admin Panel opens, just like with a card.")}
+{warn("Treat your staff card like a key. Keep it in its sleeve, don't let anyone photograph or copy it, and never leave it on the desk. "
+      "<b>Lost or misplaced your card?</b> Tell a director straight away, even if you think it'll turn up. They switch it off and delete it, "
+      "so it can never open a kiosk again, and make you a new one.", "fa-key")}
 {warn("Never open the Admin Panel with a student watching, and never leave it open and walk away. Everything you do in it is "
       "written to the kiosk's admin log.", "fa-eye-slash")}
 
@@ -435,10 +457,25 @@ created in Nova by an admin (<b>Settings → Arena → Kiosks → Add kiosk</b>)
        ("<b>Reload screen</b>", "Reloads the kiosk page", "The screen looks frozen or odd"),
        ("<b>Restart PC</b>", "Turns the kiosk PC off and on again", "Reload didn't help"),
        ("<b>Shut down PC</b>", "Turns the kiosk PC off (asks <b>Are you sure?</b> first)", "Closing time, or taking the kiosk out of use"),
+       ("<b>Card scanner</b>", "Shows if the scanner is plugged in: <b>Connected</b>, <b>Not found</b> or <b>Which one is the scanner?</b>", "Scans aren't working"),
+       ("<b>Test scanner</b>", "Scan any barcode: it says <b>The scanner works</b> or <b>Nothing came through</b>. Nothing is saved.", "Checking the scanner after plugging it back in"),
+       ("<b>Reset scanner</b>", "Turns the scanner off and on again, like unplugging it (about 10 seconds)", "The scanner is plugged in but scans do nothing"),
        ("<b>Keep it on tonight</b>", "Stops the 8:00 PM automatic shutdown for tonight only", "An evening event that needs the kiosk"),
        ("<b>Admin log</b>", "Recent admin actions on this kiosk (<b>Show more</b> for older ones)", "Checking what was changed and when"),
        ("<b>Release kiosk</b>", "Unlocks kiosk mode so you can leave it", "Maintenance only. See " + link("arena-staff/starting-a-kiosk", "Starting Up a Kiosk") + "."))}
 {tip("Station unlocks done from a kiosk show up on the Live Feed as <b>Station unlocked: Bypass admin from a kiosk</b>, so other staff know why a PC opened.", "fa-signal")}
+
+<h3>The card scanner</h3>
+<p>The scanner is a plain USB device (Windows sees it as a keyboard, no driver). The kiosk checks every 20 seconds that it's still
+plugged in. If it isn't, the scan screens say <b>The card scanner isn't connected right now</b> so students use <b>Sign in manually</b>.</p>
+{table(("The panel says", "What to do"),
+       ("<b>Connected</b>", "All good. If scans still do nothing, press <b>Test scanner</b>, then <b>Reset scanner</b>."),
+       ("<b>Not found</b>", "Check the scanner's USB cable at both ends and that its light comes on. Then <b>Reset scanner</b>, or plug it into another USB port."),
+       ("<b>Which one is the scanner?</b>", "The kiosk can see more than one USB keyboard and can't tell which is the scanner. Press "
+        "<b>This is the scanner</b> next to it (the one that isn't the keyboard). You only do this once per kiosk."),
+       ("<b>Needs the new kiosk program</b>", "That PC has the old launcher. Install the new one (see " + link("arena-staff/starting-a-kiosk", "Starting Up a Kiosk") + ")."))}
+{tip("<b>Reset scanner</b> needs the one-time Windows admin <b>Yes</b> from when the kiosk program was installed. If it says it isn't set up "
+     "on this PC, run the kiosk program again and click <b>Yes</b> when Windows asks.", "fa-plug-circle-bolt")}
 <p class="ng-small">Admins can also reload, unlock, restart or shut down any kiosk remotely from <b>Settings → Arena → Kiosks</b>.
 See {link("setup/setup-kiosk-power", "Kiosk PCs: Power Schedule, Restart &amp; Shut Down")}.</p>
 """),
@@ -475,6 +512,10 @@ See {link("setup/setup-kiosk-power", "Kiosk PCs: Power Schedule, Restart &amp; S
 {fix("The kiosk is frozen", "Open the " + link("arena-staff/kiosk-admin-panel", "Admin Panel") + " and press <b>Reload screen</b>. If you can't open the panel, restart the PC; the kiosk starts by itself.", "fa-snowflake")}
 {fix("Kiosk shows <b>Locked</b>", "Too many failed attempts in a row. Unlock it from the lock alert in Nova, or open the Admin Panel and press <b>Clear failed attempts</b>. Admins can also unlock it in <b>Settings → Arena → Kiosks</b>.", "fa-lock")}
 {fix("Kiosk shows <b>Offline</b>", "Check it's on the network and hasn't gone to sleep. An admin can press <b>Reload</b> for it in <b>Settings → Arena → Kiosks</b>, or restart the PC.", "fa-wifi")}
+{fix("My staff card doesn't open the Admin Panel", "<b>That staff card isn't active</b> means the card was switched off, deleted, or printed again "
+     "(only the newest print works); ask a director for a new one. "
+     "If nothing happens at all, check the scanner is plugged in and that no text box on the kiosk is selected, then scan again. "
+     "You can always hold the clock for 3 seconds and use the passcode instead.", "fa-id-card")}
 {fix("Stuck on a loading spinner", "Reload the screen. Still stuck? Restart the PC.", "fa-spinner")}
 {fix("The kiosk turned itself off", "It's past its shutdown time (8:00 PM). Press the PC's power button to turn it back on. For an evening event, use <b>Keep it on tonight</b> in the Admin Panel before 8:00.", "fa-power-off")}
 {fix("A visitor says their name \"doesn't match our records\"", "That's the name check. Follow " + link("arena-staff/name-check", "When a Visitor's Name Doesn't Match") + ".", "fa-id-card")}
@@ -487,6 +528,76 @@ See {link("setup/setup-kiosk-power", "Kiosk PCs: Power Schedule, Restart &amp; S
 {fix("Team Check-In button is missing or greyed out", "The feature is switched off. An admin can turn it on (Settings → Overview → Team check-in).", "fa-medal")}
 {fix("Announcement banner isn't showing or updating", "Make sure it's switched on (Settings → Arena → Kiosk Announcement), then reload the kiosk.", "fa-bullhorn")}
 {fix("\"This Kiosk Isn't Started\"", "The page was opened without its own launcher. That's a security feature. Restart the PC so the launcher runs.", "fa-key")}
+"""),
+
+    page("pride-card", "Pride Card Check-In (Scanning)", "fa-barcode", f"""
+<h2>Pride Card Check-In (Scanning)</h2>
+{lead("Students can check in by scanning the <b>Pride Card barcode in the PNW Life app</b> at any kiosk. "
+      "There's a USB scanner on each kiosk. Typing a name and email still works for anyone without the app.")}
+
+<h3>What a student sees</h3>
+{steps("The start screen says <b>Scan your Pride Card</b>. Under it are <b>Sign in manually</b> (the normal form) and "
+       "<b>Get the PNW Life app</b>, which shows QR codes for the App Store (iPhone) and Google Play (Android).",
+       "<b>First scan of a card:</b> the kiosk says <b>We don't have your card on file yet</b> and asks for their name and school email "
+       "one time (the <b>Is this you?</b> email hint works here too). Then it says <b>Thank you … We won't ask you to do that again.</b>",
+       "<b>Every scan after that:</b> <b>Welcome back, Alex!</b> (or <b>Welcome, Alex!</b> on their first visit) and straight to "
+       "<b>What brings you in today?</b>: Visiting, Play on a PC or Play on a Station, a booking, and so on. No typing.",
+       "The rest is the same as a typed check-in: disclaimers, the welcome screen with their visit number, a PC unlock if they picked one.")}
+<ul>
+  <li><b>Not you? Start over</b> is on the options screen, in case someone scanned the wrong phone. <b>Back</b> also starts over.</li>
+  <li><b>Scanned again within 10 minutes?</b> The kiosk says <b>You're already checked in</b>. <b>I need something else</b> takes
+      them to the options (for example, to grab a PC after checking in at the console room).</li>
+  <li><b>Wrong barcode</b> (a drink, a library book, a QR code): <b>That isn't a Pride Card barcode</b>. Nothing is recorded.</li>
+  <li><b>Arena closed:</b> team members can still scan in for team practice (when Team Check-In is on), matched by the PUID on their
+      roster. They get a short welcome (their name, Varsity or JV, game, and <b>PCs you can use</b>), then the station picker.
+      Everyone else sees today's hours. The <b>Team Check-In</b> button also starts with a scan; see
+      {link("arena-staff/team-checkin", "Team Check-In")}.</li>
+  <li><b>Their usual PC:</b> on the PC kiosk, a student who keeps picking the same station (at least 3 times, and more than any other)
+      sees <b>Your usual spot is free</b> on Play on a PC, then a gold card in the station picker: <b>Island 2 &middot; Seat 3 is free! Want it again?</b>
+      with <b>Grab it</b> (reserves it straight away) or <b>Pick another</b>. That seat has a gold star on the map. It only shows when the PC is
+      free and they're allowed to use it (JV never gets a Stage PC offered).</li>
+  <li><b>Arena open, and the card is a Varsity or JV player's:</b> the options screen also shows their team and the
+      <b>PCs you can use</b> (Varsity: Stage and Island; JV: Island only), with a <b>Team Check-In</b> button for a Stage PC.</li>
+  <li>A suspended or banned student is stopped right at the scan (open or closed, and in Team Check-In): the kiosk shows
+      <b>Your arena access is on hold</b> with a <b>Get a staff member</b> button, and it shows up on the Live Feed.
+      The watch list and the sign-in limits work exactly as they do for a typed check-in.</li>
+</ul>
+
+<h3>What you'll see in Nova</h3>
+<p>A check-in made with a card has a small gold <i class="fas fa-id-card"></i> card icon next to the name on the
+{link("arena-staff/live-feed", "Live Feed")} and in the Activity log. {link("arena-staff/activity-logs", "Activity &amp; Logs")} has a
+<b>Card Scans</b> count beside the other totals.</p>
+
+<h3>Fixing a saved card</h3>
+{table(("Problem", "What to do"),
+       ("A card was saved to the wrong person, or a student has a new card",
+        "Open their profile → <b>More</b> → <b>Reset saved card</b>. On their next scan they enter their name and email once."),
+       ("Their name or email is wrong", "<b>More</b> → <b>Edit name or email</b>. Their card stays linked to them."),
+       ("They scan and the kiosk says <b>We couldn't verify your name</b>",
+        "This only happens on the first scan, when they type a name that doesn't match the one on file. See "
+        + link("arena-staff/name-check", "When a Visitor's Name Doesn't Match") + "."))}
+<p>Each email can have only one saved card. Saving a new card to an email replaces the old one. Deleting a student's record also
+removes their saved card.</p>
+
+<h3>When the scanner doesn't work</h3>
+{fix("I scan and nothing happens.",
+     "Open the kiosk's " + link("arena-staff/kiosk-admin-panel", "Admin Panel") + " and look at <b>Card scanner</b>. <b>Not found</b>: check the "
+     "USB cable and that the scanner lights up. <b>Connected</b>: press <b>Test scanner</b>, and if nothing comes through press <b>Reset scanner</b>. "
+     "Scans only count on the start, closed, options and welcome screens, not while someone is typing in a box. "
+     "If it still does nothing, use <b>Sign in manually</b> and tell Jay (Mage).")}
+{fix("It keeps saying “That didn’t scan right”.",
+     "Have them turn up their phone's brightness, hold it flat about 4 to 6 inches under the scanner, and close any pop-ups in the app.")}
+{fix("The kiosk says “That took a little too long”.",
+     "The first-scan form has 5 minutes. They just scan again.")}
+{fix("The student doesn't have the app or their phone is dead.", "Tap <b>Sign in manually</b>. It works exactly like before.")}
+
+{tip("<b>Privacy:</b> Nova never stores a Pride Card number. It keeps a one-way fingerprint of it that can't be turned back into "
+     "the number, even by someone with the database file. The kiosk never gets the student's email or card number back. "
+     "Never write a student's card number or ID down anywhere.", "fa-lock")}
+<p class="ng-small">Admins turn the scanner on or off for each kiosk in Settings → Kiosks → <b>Pride Card scanner</b>.
+With it off, the kiosk shows the normal tap-to-start screen.</p>
+{related(("arena-staff/how-kiosk-works", "How the Kiosk System Works"), ("arena-staff/name-check", "When a Visitor's Name Doesn't Match"),
+         ("arena-staff/kiosk-troubleshooting", "Troubleshooting the Kiosk"))}
 """),
 
     page("name-check", "When a Visitor's Name Doesn't Match", "fa-id-card", f"""

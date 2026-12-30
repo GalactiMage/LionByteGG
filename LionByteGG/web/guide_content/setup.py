@@ -156,6 +156,19 @@ Start Watchdog</b>, then open the downloaded file on the kiosk PC and click <b>Y
        ("<b>still has the older launcher</b>", "On that PC, open Nova, click <b>Launch Kiosk</b>, and run the new launcher file."),
        ("<b>is running on the Nova server</b>", "That kiosk page is open on the server itself, which Nova will never restart or shut down."))}
 {warn("Restart and Shut down act on the whole PC. Use them on kiosk PCs only. Nova refuses to send them to the server.", "fa-triangle-exclamation")}
+
+<h3>Card scanner</h3>
+<p>Each kiosk row also has <b>Card scanner</b>: whether the scanner is plugged into that PC, and <b>Reset scanner</b>, which turns it
+off and on again (like unplugging it). The kiosk's launcher lists the USB keyboards on the PC (the scanner is one) and Nova works
+out which is the scanner from its name. If it can't tell, pick it with <b>This is the scanner</b> (or <b>Change</b> to pick a different one).</p>
+{table(("It says", "Meaning"),
+       ("<b>Connected</b>", "The scanner is plugged in."),
+       ("<b>Not found</b>", "The scanner this kiosk uses isn't plugged in. The kiosk tells students to sign in manually until it's back."),
+       ("<b>Can't tell which USB keyboard is the scanner</b>", "Pick it from the list. Nova remembers it."),
+       ("<b>Reset scanner isn't set up on that PC yet</b>", "Install the new kiosk program on it and click <b>Yes</b> when Windows asks for permission."),
+       ("<b>Needs the new kiosk program</b>", "That PC's launcher is older than the scanner check. Install the new one."))}
+<p class="ng-small">Reset scanner works through a Windows task the kiosk program makes once, with the admin <b>Yes</b> at install. It can
+only turn USB keyboards off and on; staff at the kiosk have the same button in its Admin Panel.</p>
 """),
     page("setup-ggleap-bios", "GGLeap PC BIOS Requirements", "fa-microchip", f"""
 <h2>GGLeap PC BIOS Requirements</h2>
@@ -218,7 +231,70 @@ Then confirm the PC appears in PC Manager and responds to lock/unlock.</p>
 </ul>
 {tip("Everything the passcode does can also be done remotely: Settings → Arena → Kiosks (Unlock / Reload) or the Master Terminal (<code>kiosk unlock all</code>). "
      "What staff see after entering it: " + link("arena-staff/kiosk-admin-panel", "The Kiosk Admin Panel") + ".", "fa-wifi")}
+<h3>Staff cards</h3>
+<p>Staff cards are ID-card-size barcode cards that open a kiosk's Admin Panel when scanned. Once any card is active, the kiosks hide the shield button;
+staff without a card hold the clock for 3 seconds and use the passcode. Making, printing (and printing again), switching off and deleting them,
+and what to do when one is lost: {link('setup/setup-staff-cards', 'Kiosk Staff Cards')}.</p>
+{warn("<b>Lost or misplaced card:</b> switch it off, delete it, and make a new one, straight away. " + link("setup/setup-staff-cards", "How to"), "fa-key")}
 <p>The arena hours also drive the TVs' closing countdown and closing screens, and the end of wellness checks for the day.</p>
+"""),
+
+    page("setup-staff-cards", "Kiosk Staff Cards: Make, Print, Replace & Delete", "fa-id-badge", f"""
+<h2>Kiosk Staff Cards</h2>
+{lead("Staff cards are ID-card-size barcode cards that open a kiosk's Admin Panel when they're scanned. They work like keys, "
+      "so they're handled like keys: if one goes missing, it's switched off, deleted and replaced with a new one.")}
+
+<h3>How they keep the arena safe</h3>
+<ul>
+  <li>Each card holds a random 39-digit number. <b>Nova never stores the number</b>, only a one-way fingerprint of it, so nobody can
+      read a card back out of Nova or its files.</li>
+  <li>Because of that, the barcode can only be printed when it's made. <b>Print again</b> doesn't copy the old card: it gives the card a
+      <b>new</b> barcode, and the old printed copy stops working.</li>
+  <li>A card only opens the panel on a real kiosk (started from its launcher). Scanning unknown cards again and again locks scanning
+      for a while, like wrong passcodes.</li>
+  <li>Once any card is on, the kiosks hide the shield button. Staff without a card hold the kiosk's clock for 3 seconds and use the passcode.</li>
+</ul>
+
+<h3>Make a card</h3>
+{steps("Open <b>Settings → Arena → Kiosks</b> and scroll down to <b>Staff cards</b>.",
+       "Click <b>Make a card</b> and give it a name, such as <b>Staff Key 3</b> or the staff member's name. Leave it empty for the next "
+       "<b>Staff Key</b> number. The name is printed on the card.",
+       "A print page opens in a new tab. Print it at <b>100% / Actual size</b> with <b>Background graphics</b> turned on.",
+       "Cut the card out on the corner marks and put it in a badge sleeve.",
+       "Scan it at a kiosk to check it opens the Admin Panel, then close the print tab.")}
+{tip("Closed the print tab before printing, or the printer jammed? No problem: click <b>Print again</b> next to the card (see below).", "fa-print")}
+
+<h3>The buttons next to each card</h3>
+{table(("Button", "What it does", "Use it when"),
+       ("<i class='fas fa-print'></i> <b>Print again</b>", "Gives the card a <b>new barcode</b> and opens its print page. Any copy printed "
+        "before stops working straight away.", "The print tab was closed before printing, the print came out wrong, or the card is worn out"),
+       ("<i class='fas fa-pen'></i> <b>Rename</b>", "Changes the card's name in Nova and in the admin log. The printed card keeps its old name.",
+        "The card moves to a different staff member"),
+       ("<i class='fas fa-ban'></i> <b>Switch off</b>", "The card stops opening the Admin Panel on every kiosk at once, and any panel it has open "
+        "right now locks. It stays in the list, greyed out, so you can see its history.", "A card is lost, misplaced or someone left"),
+       ("<i class='fas fa-trash'></i> <b>Delete</b>", "Removes the card from Nova completely: its fingerprint, name and use history. "
+        "Only a line in the admin log remains saying it was deleted. Can't be undone.", "After switching off a lost card, or to tidy up old cards"))}
+
+<h3>A card is lost or misplaced</h3>
+{warn("Treat a missing card as lost, even if it'll \"probably turn up\". Don't wait: anyone who finds it could open a kiosk's Admin Panel.", "fa-key")}
+{steps("Open <b>Settings → Arena → Kiosks → Staff cards</b> and find the card by its name.",
+       "Click <b>Switch off</b> and confirm. It stops working on every kiosk straight away.",
+       "Click <b>Delete</b> (the trash button) and confirm. Nova removes it completely.",
+       "Click <b>Make a card</b> to make the staff member a new one, and print it.",
+       "If the old card turns up later, cut it up and throw it away. It will never work again.")}
+{tip("Every card shows when and where it was last used. If a lost card shows a use after it went missing, tell a director.", "fa-clock-rotate-left")}
+
+<h3>Fixes</h3>
+{fix("The print page didn't open", "Your browser blocked the pop-up. Allow pop-ups for Nova (the icon at the right of the address bar), "
+     "then click <b>Print again</b> on the card.", "fa-window-restore")}
+{fix("The printed barcode won't scan", "Check it was printed at <b>100% / Actual size</b> (not \"Fit to page\") with background graphics on. "
+     "Click <b>Print again</b> and reprint it. The bad copy stops working by itself.", "fa-barcode")}
+{fix("A card says <b>That staff card isn't active</b> at the kiosk", "It was switched off, deleted or printed again (an older copy). "
+     "Use the newest print of the card, or make a new card.", "fa-id-card")}
+{fix("<b>Print again</b> isn't there", "The card is switched off. A switched-off card can't come back. Delete it and make a new one.", "fa-ban")}
+
+{related(("arena-staff/kiosk-admin-panel", "The Kiosk Admin Panel"), ("setup/setup-hours-access", "Configuring Arena Hours &amp; Access"),
+         ("setup/setup-new-kiosk", "Setting Up a New Kiosk (Start to Finish)"))}
 """),
 
     page("setup-announcement", "Setting Up the Kiosk Announcement Banner", "fa-bullhorn", f"""

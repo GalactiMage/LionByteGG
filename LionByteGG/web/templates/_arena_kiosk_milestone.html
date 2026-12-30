@@ -1,8 +1,9 @@
 {# Kiosk visit milestones (both kiosks).
    After a check-in the success screen shows the student's visit number, rank and progress to
-   the next rank. Reaching a rank (visit 1, 5, 10, 25, 50, 75, 100, then every 50) plays a
+   the next rank. Visits and ranks count this semester only, so everyone starts over each semester
+   (returning students get "Welcome back" on their first visit). Reaching a rank (visit 1, 5, 10, 25, 50, 75, 100, then every 50) plays a
    full-screen celebration first. One day counts as one visit, however many times they sign in.
-   The server sends `visit: {n, first_today}` with the check-in (nova/arena_public.py _kiosk_visit).
+   The server sends `visit: {n, first_today, returning, season}` with the check-in (nova/arena_public.py _kiosk_visit).
      await KioskMilestone.show(visit, firstName)   // always resolves; never blocks a check-in
    No visit info (or any error) just means nothing extra is shown. #}
 <style>
@@ -102,11 +103,14 @@ window.KioskMilestone = (function () {
   const TXT = {
     en: { visit: 'Visit', visits: 'visits', eye: 'New rank unlocked', eyeFirst: 'First visit', eyeMore: 'Visit milestone', first: 'Welcome to the arena',
           line: (n, who) => `${n} visits${who ? `! Nice work, ${who}.` : '!'}`, lineFirst: who => `Great to meet you${who ? ', ' + who : ''}!`,
+          eyeBack: 'New semester', back: 'Welcome back', lineBack: (s, who) => `${s} starts now${who ? ', ' + who : ''}. Earn your rank again!`,
           next: (k, r) => `<b>${k}</b> more ${k === 1 ? 'visit' : 'visits'} to <b>${r}</b>`, top: 'Top rank in the arena', skip: 'Click anywhere to continue' },
     es: { visit: 'Visita', visits: 'visitas', eye: 'Nuevo rango', eyeFirst: 'Primera visita', eyeMore: 'Meta de visitas', first: 'Bienvenido al arena',
           line: (n, who) => `¡${n} visitas! ${who ? `Bien hecho, ${who}.` : ''}`, lineFirst: who => `¡Mucho gusto${who ? ', ' + who : ''}!`,
+          eyeBack: 'Nuevo semestre', back: 'Bienvenido de nuevo', lineBack: (s, who) => `¡${s} empieza ahora${who ? ', ' + who : ''}! Gana tu rango otra vez.`,
           next: (k, r) => `${k === 1 ? 'Falta' : 'Faltan'} <b>${k}</b> ${k === 1 ? 'visita' : 'visitas'} para <b>${r}</b>`, top: 'El rango más alto del arena', skip: 'Haz clic para continuar' }
   };
+  const seasonL = s => lang() === 'es' ? String(s || '').replace('Spring', 'Primavera').replace('Summer', 'Verano').replace('Fall', 'Otoño') : String(s || '');
   const lang = () => { try { return typeof LANG !== 'undefined' && LANG === 'es' ? 'es' : 'en'; } catch (e) { return 'en'; } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rankOf = n => { let r = RANKS[0]; for (const x of RANKS) if (n >= x.at) r = x; return r; };
@@ -160,7 +164,7 @@ window.KioskMilestone = (function () {
       const base = n >= 100 ? Math.floor(n / 50) * 50 : r.at, pct = Math.max(4, Math.round((n - base) * 100 / (at - base)));
       colors(el, r);
       el.innerHTML = `<div class="ms-mini">${medal(n, r, true)}</div><div class="tx"><div class="top"><b>${L.visit} #${n}</b><span>${r[lang()]}</span></div>
-        <div class="bar"><i style="width:${pct}%"></i></div><small>${nr ? L.next(at - n, nr[lang()]).replace(/<\/?b>/g, '') : L.next(at - n, at + ' ' + L.visits).replace(/<\/?b>/g, '')}</small></div>`;
+        <div class="bar"><i style="width:${pct}%"></i></div><small>${nr ? L.next(at - n, nr[lang()]).replace(/<\/?b>/g, '') : L.next(at - n, at + ' ' + L.visits).replace(/<\/?b>/g, '')}${visit.season ? ' · ' + esc(seasonL(visit.season)) : ''}</small></div>`;
     });
   }
 
@@ -211,13 +215,14 @@ window.KioskMilestone = (function () {
   function celebrate(visit, who) {
     const n = visit.n, r = rankOf(n), at = nextAt(n), nr = RANKS.find(x => x.at === at), L = TXT[lang()], lg = lang();
     const named = RANKS.some(x => x.at === n), idx = RANKS.indexOf(r);
-    const title = n === 1 ? L.first : named ? r[lg] : `${n} ${L.visits}`;
+    const back = n === 1 && visit.returning;      // first visit this semester, but they've been here before
+    const title = back ? L.back : n === 1 ? L.first : named ? r[lg] : `${n} ${L.visits}`;
     colors(ov, r); ov.style.setProperty('--ms-t', SHOW_MS + 'ms');
     const ladder = RANKS.map((x, i) => `<div class="ms-node${n >= x.at ? ' on' : ''}${i === idx ? ' now' : ''}" style="--n1:${x.c[0]};--n2:${x.c[1]}"><span class="dot">${x.at}</span><span>${x[lg]}</span></div>`).join('');
     body.innerHTML = `<div class="ms-medal"><span class="ms-ring"></span><span class="ms-ring r2"></span>${medal(n, r)}</div>
-      <div class="ms-eye">${n === 1 ? L.eyeFirst : named ? L.eye : L.eyeMore}</div>
+      <div class="ms-eye">${back ? L.eyeBack : n === 1 ? L.eyeFirst : named ? L.eye : L.eyeMore}</div>
       <div class="ms-title${title.length > 9 ? ' long' : ''}">${title}</div>
-      <div class="ms-line">${n === 1 ? L.lineFirst(esc(who)) : L.line(n, esc(who))}</div>
+      <div class="ms-line">${back ? L.lineBack(esc(seasonL(visit.season)), esc(who)) : n === 1 ? L.lineFirst(esc(who)) : L.line(n, esc(who))}</div>
       <div class="ms-next">${n >= 100 ? L.top : L.next(at - n, nr[lg])}</div>
       <div class="ms-ladder" style="--p:${(idx / (RANKS.length - 1)).toFixed(3)}"><i class="fill"></i>${ladder}</div>`;
     document.getElementById('msSkip').textContent = L.skip;
@@ -246,7 +251,8 @@ window.KioskMilestone = (function () {
     isMilestone, rankOf, nextAt,
     async show(visit, firstName) {
       try {
-        const v = visit && Number(visit.n) > 0 ? { n: Math.floor(Number(visit.n)), first: !!visit.first_today } : null;
+        const v = visit && Number(visit.n) > 0 ? { n: Math.floor(Number(visit.n)), first: !!visit.first_today,
+                                                   returning: !!visit.returning, season: String(visit.season || '') } : null;
         paintStrip(v);
         if (v && v.first && isMilestone(v.n)) await celebrate(v, String(firstName || '').trim().split(/\s+/)[0]);
       } catch (e) { console.warn('[kiosk milestone]', e); }

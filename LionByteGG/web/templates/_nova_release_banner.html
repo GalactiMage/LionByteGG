@@ -1,10 +1,12 @@
 {# Nova release banner: one slim line at the top of the LionByteGG dashboard and Arena Staff.
    "What's new" folds the release notes open underneath. Staff can dismiss it ("Got it"); it comes
    back for the next version, and the About Nova window (bottom-left logo) can always show it again. #}
-{% set _rel = (NOVA_VERSION or 'v26.12.9').lstrip('v') %}
+{% set _rel = (NOVA_VERSION or 'v27.3.1').lstrip('v') %}
 <style>
 .nrb { margin-bottom:16px; border:1px solid var(--border, #24242b); border-radius:12px; background:var(--surface, #131317); overflow:hidden; animation:nrbIn .3s ease; }
 .nrb[hidden] { display:none; }
+.nrb { position:relative; }
+.nrb::before { content:''; position:absolute; left:0; right:0; top:0; height:2px; background:linear-gradient(90deg, #7c6cf2, #2fb67c 55%, #e0a13a); opacity:.85; }
 @keyframes nrbIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
 .nrb-bar { display:flex; align-items:center; gap:12px; padding:9px 10px 9px 12px; min-height:52px; }
 .nrb-logo { width:30px; height:30px; border-radius:8px; overflow:hidden; flex-shrink:0; border:1px solid rgba(255,255,255,.08); }
@@ -41,36 +43,38 @@
   <div class="nrb-bar">
     <span class="nrb-logo"><img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt=""></span>
     <span class="nrb-ver">Nova {{ _rel }}</span>
-    <span class="nrb-txt"><b>Meet the new and improved Nova engine.</b><span class="hide-s"> My Shift, a faster and more reliable Nova, and a lot more.</span></span>
+    <span class="nrb-txt"><b>The March 2027 update is here.</b><span class="hide-s"> Livelier arena TVs, smarter kiosks, a rewritten Nova Guide, and closing made easier.</span></span>
     <button type="button" class="nrb-btn" onclick="novaReleaseToggle()" aria-expanded="false" id="nrb-toggle"><i class="fas fa-wand-magic-sparkles"></i><span class="lbl">What's new</span> <i class="fas fa-chevron-down chev"></i></button>
     <button type="button" class="nrb-x" onclick="novaReleaseDismiss()" aria-label="Dismiss" title="Got it"><i class="fas fa-xmark"></i></button>
   </div>
   <div class="nrb-more">
-    <p class="nrb-lead">As we talked about in our last meeting, Nova is running on a brand-new engine. It looks familiar, but a lot has changed underneath. Here's what that means for you.</p>
+    <p class="nrb-lead">Nova {{ _rel }} brings together everything we've built since the new engine went live in December. Most of it is in the places you already use every shift: the TVs, the kiosks, My Shift and the guide.</p>
     <div class="nrb-cards">
-      <div class="nrb-card" style="--c:#e0a13a"><b><i class="fas fa-user-clock"></i> My Shift</b>
-        <p>Your own tab in Arena Staff, separate from everything else. Your shift, a big clock in/out button, your tasks and your hours, all in one place. Check off tasks as you go; once they're all done, you can clock out.</p></div>
-      <div class="nrb-card" style="--c:#2fb67c"><b><i class="fas fa-bolt"></i> Faster and more reliable</b>
-        <p>Nova keeps working through updates and restarts, PC session timers are never lost when it restarts, and when something goes wrong it gets found and fixed much faster.</p></div>
-      <div class="nrb-card" style="--c:#9a8ef7"><b><i class="fas fa-gears"></i> Redesigned from the inside</b>
-        <p>Nova's engine went from one giant 20,000-line file to 24 focused parts, one for each area. Every update is safer, and every part can be tested on its own.</p></div>
+      <div class="nrb-card" style="--c:#e0a13a"><b><i class="fas fa-tv"></i> Arena TVs</b>
+        <p>Student leaderboards, the arena's most popular games, QR codes to book a PC or join the Discord, and a closing countdown. The music now stays on by itself.</p></div>
+      <div class="nrb-card" style="--c:#2fb67c"><b><i class="fas fa-tablet-screen-button"></i> Kiosks</b>
+        <p>Students scan their Pride Card from the PNW Life app to check in, "Is this you?" fills in a returning student's email, visit milestones celebrate regulars, and a Need help button beeps on every staff screen. The kiosk PCs also turn themselves off at night.</p></div>
+      <div class="nrb-card" style="--c:#9a8ef7"><b><i class="fas fa-book-open"></i> The Nova Guide</b>
+        <p>Rewritten and checked page by page, with new pages for student workers, Show me buttons that point at the real thing, pictures and videos, and its own window.</p></div>
     </div>
     <ul class="nrb-list">
-      <li><i class="fas fa-calendar-check"></i><span><b>LionShift, redesigned:</b> an Overview of today, one Workers page, every task in one place, and Requests for offers, trades and time off.</span></li>
-      <li><i class="fas fa-user-plus"></i><span><b>New student workers in 3 steps,</b> and directors can assign one-off tasks that show up on My Shift.</span></li>
-      <li><i class="fas fa-signal"></i><span><b>Live Feed upgrade:</b> summary cards, search, filters, a compact list view, and panels for today's arrivals, bookings and kiosks.</span></li>
-      <li><i class="fas fa-sliders"></i><span><b>Settings by service:</b> pick Arena, Booking or a bot and see just its pages.</span></li>
-      <li><i class="fas fa-headset"></i><span><b>Equipment:</b> hold a student ID to check out, notes everyone on shift can see, and an alert for anything still out after closing.</span></li>
-      <li><i class="fas fa-tablet-screen-button"></i><span><b>New kiosk start screen</b> with live PC availability and clear steps.</span></li>
-      <li><i class="fas fa-user-shield"></i><span><b>Clearer, more secure login notice</b> that works on phones too.</span></li>
-      <li><i class="fas fa-compass"></i><span><b>Smoother sidebar:</b> Settings keeps you where you came from, and Arena Manager's tools now live in Settings.</span></li>
-      <li><i class="fas fa-book"></i><span><b>The Nova Guide, rewritten</b> to cover every new feature.</span></li>
+      <li><i class="fas fa-id-card"></i><span><b>Pride Card check-in:</b> scan the barcode in the PNW Life app at any kiosk. The first scan asks for name and email once; card numbers are never stored.</span></li>
+      <li><i class="fas fa-box-open"></i><span><b>Closing equipment on My Shift:</b> anything still checked out shows up on the closer's tasks 30 minutes before close.</span></li>
+      <li><i class="fas fa-calendar-week"></i><span><b>LionShift schedule builder:</b> drag and drop by person and day, a publish preview that catches clashes, Requests and Timesheets.</span></li>
+      <li><i class="fas fa-screwdriver-wrench"></i><span><b>Kiosk Admin Panel:</b> restart or shut down a kiosk PC, an admin log, and auto-lock.</span></li>
+      <li><i class="fas fa-chart-line"></i><span><b>Activity &amp; Logs</b> opens on This year and shows the all-time total.</span></li>
+      <li><i class="fas fa-id-card"></i><span><b>Student profiles</b> fit on any screen, no full screen needed.</span></li>
+      <li><i class="fas fa-graduation-cap"></i><span><b>Varsity sign-up</b> on the website, now asking when each player expects to graduate.</span></li>
+      <li><i class="fas fa-users"></i><span><b>Team Manager</b> has a new look and printable player profiles.</span></li>
+      <li><i class="fas fa-chart-pie"></i><span><b>Server Members and Analytics</b> were redesigned, with one member window across Nova.</span></li>
+      <li><i class="fas fa-headphones"></i><span><b>Voice channels</b> get a control panel: lock, limit, rename and transfer.</span></li>
+      <li><i class="fas fa-music"></i><span><b>LionBeatsGG</b> has a music dashboard and fixes YouTube by itself.</span></li>
     </ul>
     <div class="nrb-foot">
       {% if has_perm('arena.webclock') %}<a class="nrb-btn" href="/arena/my-shift"><i class="fas fa-user-clock"></i> Open My Shift</a>{% endif %}
       <button type="button" class="nrb-btn" onclick="novaOpenWhatsNew()"><i class="fas fa-book-open"></i> What's new in the Guide</button>
       <button type="button" class="nrb-btn" onclick="novaReleaseDismiss()"><i class="fas fa-check"></i> Got it</button>
-      <span class="nrb-sig">Nova {{ _rel }} · Created by Jay Moon</span>
+      <span class="nrb-sig">Nova {{ _rel }} · March 2027 · Created by Jay Moon</span>
     </div>
   </div>
 </section>

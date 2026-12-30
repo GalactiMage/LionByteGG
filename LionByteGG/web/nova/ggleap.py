@@ -12,7 +12,6 @@ import uuid
 
 from equipment_db import get_active_checkouts, get_after_close_flag, set_after_close_flag
 import arena_db
-import puid_db
 
 from .core import (
     api_auth_required, api_perm_required, app, _APP_FILE, DATA_DIR, ENV_FILE_PATH, get_moderator_name,
@@ -2190,6 +2189,24 @@ def _reconcile_equipment_after_close():
     logger.info(f"[EQUIPMENT] after-close reminder: {len(out)} open checkout(s)")
 
 
+_closing_equip_at = 0.0
+
+def _closing_equipment_tick():
+    """From 30 minutes before closing, equipment still out goes on the closer's task list,
+    and returned items tick themselves off (closing_equipment.py). No GGLeap calls."""
+    global _closing_equip_at
+    if time.monotonic() - _closing_equip_at < 15:
+        return
+    _closing_equip_at = time.monotonic()
+    import closing_equipment
+    from .arena_kiosk import load_arena_config
+    from .signage import _signage_hours_ms
+    now = datetime.now()
+    r = closing_equipment.sync(now.timestamp() * 1000, _signage_hours_ms(load_arena_config()).get("close"), now.strftime("%Y-%m-%d"))
+    if r["added"] or r["returned"]:
+        logger.info(f"[EQUIPMENT] closer tasks: {r['added']} added, {r['returned']} ticked off as returned")
+
+
 _pc_lock_thread_started = False
 
 def _weekly_report_tick():
@@ -2213,7 +2230,8 @@ def _start_pc_lock_thread():
         while True:
             for fn, tag in ((_reconcile_occupants, "OCCUPANTS"), (_reconcile_wellness_checks, "WELLNESS"),
                             (_reconcile_session_times, "SESSIONTIME"), (_reconcile_bookings, "BOOKINGS"),
-                            (_reconcile_equipment_after_close, "EQUIPMENT"), (_weekly_report_tick, "WEEKLY REPORT")):
+                            (_reconcile_equipment_after_close, "EQUIPMENT"), (_closing_equipment_tick, "EQUIPMENT TASKS"),
+                            (_weekly_report_tick, "WEEKLY REPORT")):
                 try:
                     fn()
                 except Exception as e:
@@ -2244,7 +2262,8 @@ def api_arena_kiosk_book():
     from .arena_kiosk import _arena_kiosk_cfg, _clean_str, load_arena_config
     from .bookings import _booking_kiosk_overlay, _booking_upcoming_today
     from .arena_public import (_arena_name_check, _arena_name_mismatch_response, _signin_guard, _blocked_reason,
-                               _af_mask, _kiosk_email, _kiosk_pick_used, _kiosk_visit, _pick_expired_response)
+                               _af_mask, _kiosk_card_pick, _kiosk_email, _kiosk_pick_used, _kiosk_visit,
+                               _pick_expired_response)
     cfg = load_arena_config()
     data = request.get_json(silent=True) or {}
     kid = _clean_str(data.get("kioskId") or data.get("kiosk_id") or "kiosk-1", 40)
@@ -2254,6 +2273,10 @@ def api_arena_kiosk_book():
     first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
     last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
     name = arena_db.tidy_name(_clean_str(data.get("name"), 120)) or (first + " " + last).strip()
+    scan = _kiosk_card_pick(data, kid)
+    if scan:        # Pride Card check-in: the name comes from the card's record
+        first, last = scan["first"], scan["last"]
+        name = (first + " " + last).strip() or name
     email = _kiosk_email(data, kid)
     picked = _kiosk_pick_used(data)
 
@@ -2272,7 +2295,7 @@ def api_arena_kiosk_book():
     guard_ok, guard_msg = _signin_guard(cfg, email, name, kid, is_pc=True)
     if not guard_ok:
         return jsonify({"success": False, "error": guard_msg, "blocked": True, "reason": _blocked_reason(cfg, email)}), 403
-    if _arena_name_check(cfg, email, name, kid):
+    if not scan and _arena_name_check(cfg, email, name, kid):
         return _arena_name_mismatch_response()
 
     # Confirm the machine is still free and not already held by someone else.
@@ -2323,6 +2346,8 @@ def api_arena_kiosk_book():
         "machine_uuid": machine_uuid,
         "signed_in_at": datetime.now().isoformat(timespec="seconds"),
     }
+    if scan:
+        record["method"] = "scan"
     arena_db.add_signin(record)
     log_activity("arena_pc_reserve", "arena",
                  f"{name} reserved {machine_name} via {kcfg.get('label') or kid}")
@@ -3016,13 +3041,14 @@ def _arena_name_matches(first, last, full_name):
     return full_n.startswith(first_n + " ") and full_n.endswith(" " + last_n)
 
 
-def _arena_find_varsity(first, last, email):
+def _arena_find_varsity(first, last, email, check_name=True):
     """Match a kiosk Team Check-In login against the roster. Returns (player, error_code).
     A player qualifies if their Purdue/PNW email matches (either domain accepted for
     the same mailbox name), they're a varsity or JV player, active, and the first/last
     name they entered matches their roster full name (multi-word last names supported).
     Callers should check `player.get("player_type")` for "jv" to enforce the
-    Stage-machine restriction (JV can check in on Island PCs, not Stage)."""
+    Stage-machine restriction (JV can check in on Island PCs, not Stage).
+    check_name=False skips the name match (a Pride Card scan already proved who it is)."""
     from .rosters import load_rosters
     email = (email or "").strip().lower()
     if not email:
@@ -3044,91 +3070,9 @@ def _arena_find_varsity(first, last, email):
         return None, "not_varsity"
     if (match.get("status") or "active").lower() != "active":
         return None, "inactive"
-    if not _arena_name_matches(first, last, match.get("full_name")):
+    if check_name and not _arena_name_matches(first, last, match.get("full_name")):
         return None, "name_mismatch"
     return match, None
-
-
-def _arena_varsity_by_email(email):
-    """Return the active varsity roster player for an email, or None."""
-    from .rosters import load_rosters
-    email = (email or "").strip().lower()
-    if not email:
-        return None
-    try:
-        players = load_rosters().get("players", [])
-    except Exception:
-        players = []
-    for p in players:
-        pe = p.get("purdue_email") or ""
-        if pe and _arena_email_matches(email, pe) and "varsity" in (p.get("player_type") or "").lower() \
-                and (p.get("status") or "active").lower() == "active":
-            return p
-    return None
-
-
-@app.route('/api/arena/puid-scan', methods=['POST'])
-@api_auth_required
-def api_arena_puid_scan():
-    """Demo kiosk: identify a scanned PUID. The PUID is never echoed back."""
-    from .arena_kiosk import _arena_is_open_now, _arena_kiosk_cfg, _clean_str, load_arena_config
-    cfg = load_arena_config()
-    data = request.get_json(silent=True) or {}
-    kid = _clean_str(data.get("kioskId") or data.get("kiosk_id") or "kiosk-demo", 40)
-    raw = data.get("puid", "")
-    if not puid_db.is_valid_puid(raw):
-        return jsonify({"success": False, "error": "That card didn't scan correctly — please try again."}), 400
-    kcfg = _arena_kiosk_cfg(cfg, kid)
-    arena_open = _arena_is_open_now(cfg, kcfg)
-    profile = puid_db.lookup(raw)
-    known = bool(profile)
-    varsity = bool(_arena_varsity_by_email(profile.get("email"))) if known else False
-
-    if arena_open:
-        if known:
-            puid_db.touch(raw)
-            return jsonify({"success": True, "known": True, "arena_open": True, "allowed": True,
-                            "reason": "ok", "varsity": varsity, "name": profile.get("name"),
-                            "first_name": profile.get("first_name"), "email": profile.get("email")})
-        return jsonify({"success": True, "known": False, "arena_open": True, "allowed": True,
-                        "reason": "register", "varsity": False})
-
-    # Arena is closed — only approved varsity members get in.
-    if known and varsity:
-        puid_db.touch(raw)
-        return jsonify({"success": True, "known": True, "arena_open": False, "allowed": True,
-                        "reason": "varsity_after_hours", "varsity": True, "name": profile.get("name"),
-                        "first_name": profile.get("first_name"), "email": profile.get("email")})
-    return jsonify({"success": True, "known": known, "arena_open": False, "allowed": False,
-                    "reason": "closed_students", "varsity": False,
-                    "name": profile.get("name") if known else "",
-                    "first_name": profile.get("first_name") if known else ""})
-
-
-@app.route('/api/arena/puid-register', methods=['POST'])
-@api_auth_required
-def api_arena_puid_register():
-    """Demo kiosk: first-time student registration, linked to a PUID (encrypted)."""
-    from .arena_kiosk import _clean_str, load_arena_config
-    cfg = load_arena_config()
-    data = request.get_json(silent=True) or {}
-    raw = data.get("puid", "")
-    if not puid_db.is_valid_puid(raw):
-        return jsonify({"success": False, "error": "That card didn't scan correctly — please try again."}), 400
-    first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
-    last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
-    name = arena_db.tidy_name(_clean_str(data.get("name"), 120)) or (first + " " + last).strip()
-    if not first or not last:
-        return jsonify({"success": False, "error": "Please enter your first and last name."}), 400
-    email = _clean_str(data.get("email"), 120).lower()
-    if cfg.get("require_email", True):
-        domains = [d.lower().lstrip("@") for d in (cfg.get("email_domains") or [])]
-        if not email or (domains and not any(email.endswith("@" + d) for d in domains)):
-            allowed = " or ".join("@" + d for d in domains) if domains else "a valid email"
-            return jsonify({"success": False, "error": f"Please use {allowed}."}), 400
-    puid_db.register(raw, first_name=first, last_name=last, name=name, email=email)
-    varsity = bool(_arena_varsity_by_email(email))
-    return jsonify({"success": True, "name": name, "first_name": first, "email": email, "varsity": varsity})
 
 
 @app.route('/api/arena/varsity-checkin', methods=['POST'])
@@ -3138,7 +3082,8 @@ def api_arena_varsity_checkin():
     to unlock — JV can pick any Island station but not Stage (Stage stays
     Varsity-only, enforced below)."""
     from .arena_kiosk import _arena_kiosk_cfg, _clean_str, load_arena_config
-    from .arena_public import _kiosk_visit
+    from .arena_public import (_af_mask, _kiosk_card_pick, _kiosk_email, _kiosk_pick_used, _kiosk_visit,
+                               _pick_expired_response, _team_blocked, TEAM_ON_HOLD_MESSAGE)
     cfg = load_arena_config()
     if not cfg.get("varsity_checkin", False):
         return jsonify({"success": False, "error": "Team Check-In is not available right now."}), 403
@@ -3147,15 +3092,21 @@ def api_arena_varsity_checkin():
     kcfg = _arena_kiosk_cfg(cfg, kid)
     first = arena_db.tidy_name(_clean_str(data.get("firstName") or data.get("first_name"), 60))
     last = arena_db.tidy_name(_clean_str(data.get("lastName") or data.get("last_name"), 60))
-    email = _clean_str(data.get("email"), 120).lower()
+    scan = _kiosk_card_pick(data, kid)
+    if scan:        # Pride Card: names from the card's record, roster matched by email
+        first, last = scan["first"], scan["last"]
+    email = _kiosk_email(data, kid)
+    picked = _kiosk_pick_used(data)
+    if picked and not email:
+        return _pick_expired_response()
     machine_uuid = _clean_str(data.get("machineUuid") or data.get("machine_uuid"), 60)
 
-    if not first or not last:
+    if not first or (not last and not scan):
         return jsonify({"success": False, "error": "Please enter your first and last name."}), 400
     if not email:
         return jsonify({"success": False, "error": "Please enter your Purdue or PNW email."}), 400
 
-    player, err = _arena_find_varsity(first, last, email)
+    player, err = _arena_find_varsity(first, last, email, check_name=not scan)
     if not player:
         msg = ("We couldn't match your details to an approved team roster entry. "
                "Double-check your first name, last name, and Purdue/PNW email exactly as they "
@@ -3165,6 +3116,9 @@ def api_arena_varsity_checkin():
     name = player.get("full_name") or (first + " " + last).strip()
     is_jv = "varsity" not in (player.get("player_type") or "").lower()
     tier = "jv" if is_jv else "varsity"
+    # Suspended or kiosk-banned team members can't use Team Check-In either (typed or scanned).
+    if _team_blocked(cfg, email, name, kid, kcfg):
+        return jsonify({"success": False, "blocked": True, "error": TEAM_ON_HOLD_MESSAGE}), 403
 
     # Validate-only: PC kiosk checks the roster match before showing the station
     # picker. No sign-in is recorded and no DM is sent until the final check-in.
@@ -3201,6 +3155,8 @@ def api_arena_varsity_checkin():
         "machine": machine_name, "machine_uuid": machine_uuid or None,
         "signed_in_at": datetime.now().isoformat(timespec="seconds"),
     }
+    if scan:
+        record["method"] = "scan"
     arena_db.add_signin(record)
     log_activity("arena_varsity_checkin", "arena",
                  f"Varsity check-in: {name}" + (f" on {machine_name}" if machine_name else ""))
@@ -3220,11 +3176,14 @@ def api_arena_varsity_checkin():
             logger.warning(f"[VARSITY] DM queue failed: {e}")
 
     record["returning"] = returning
+    visit = _kiosk_visit(email)
+    if picked:      # the kiosk never gets the real address back
+        record["email"] = _af_mask(email)
     return jsonify({
         "success": True,
         "record": record,
         "returning": returning,
-        "visit": _kiosk_visit(email),
+        "visit": visit,
         "name": name,
         "first_name": first,
         "tier": tier,

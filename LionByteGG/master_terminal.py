@@ -41,7 +41,7 @@ BASE_DIR       = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR       = os.path.join(BASE_DIR, "data")
 ACTIVITY_PATH  = os.path.join(DATA_DIR, "activity_log.json")
 WORKSPACE_ROOT = os.path.dirname(BASE_DIR)
-VERSION        = "26.12.9"
+VERSION        = "27.3.1"
 
 # ---------------------------------------------------------------------------
 # Palette

@@ -491,7 +491,7 @@ function applyConfig(c) {
   vis('lofi-card', shown('radio')); vis('events-card', shown('events') || shown('leaderboard'));
   const left = shown('hours') || shown('weather') || shown('qr'), right = shown('radio') || shown('events') || shown('leaderboard');
   vis('colLeft', left); vis('colRight', right);
-  document.getElementById('main').style.gridTemplateColumns = [left ? '360px' : '', '1fr', right ? '420px' : ''].filter(Boolean).join(' ');
+  sigGrid(left, right);   // sets the grid; Wide slides change it (see _signage_shared.html)
   vis('sponsors', shown('sponsors')); vis('ftr', shown('ticker'));
   root.setProperty('--sponsors-h', shown('sponsors') ? '60px' : '0px');
   root.setProperty('--ticker-h', shown('ticker') ? '46px' : '0px');
@@ -532,11 +532,14 @@ function renderWeather(w) {
   setText('wt', w.tempF + '°F'); setText('wc', w.cond);
   setText('wh', w.high + '°'); setText('wlo', w.low + '°');
   setText('wfl', w.feels == null ? '--°' : w.feels + '°'); setText('ww', w.wind);
+  if (window.sigWeatherMore) sigWeatherMore(w);   // sunrise/sunset and the next hours
 }
 
 /* ─── UPCOMING EVENTS — "scroll" mode shows every event, gliding through them when
    they don't all fit; "limit" mode shows only the first N. ─── */
 let evSig = '', evAnim = null;
+// Wide slides change the card's height: measure again whether the list needs to scroll.
+window.addEventListener('sig-relayout', () => { evSig = ''; if (DATA) renderEvents(DATA.events); });
 function renderEvents(list) {
   const box = document.getElementById('evList');
   const now = new Date(nowMs()), dayKey = d => dateStr(d, { year: 'numeric', month: 'numeric', day: 'numeric' });
@@ -665,7 +668,7 @@ function buildSlideshow(list) {
   const isVid = s => !!(s && s.video && window.sigSafeVideo && sigSafeVideo(s.video));
   slideSig = sig; slides = (list || []).filter(s => s && (String(s.h || '').trim() || isVid(s))); sIdx = 0;
   const ss = document.getElementById('slideshow');
-  ss.querySelectorAll('.slide').forEach(el => el.remove());
+  ss.querySelectorAll('.slide').forEach(el => { if (window.sigFreeSlideVideo) sigFreeSlideVideo(el); el.remove(); });   // let go of any video first
   const dots = document.getElementById('slide-dots');
   slides.forEach((sl, i) => {
     const d = document.createElement('div');
@@ -677,9 +680,11 @@ function buildSlideshow(list) {
         ${sl.p ? `<div class="slide-p">${esc(sl.p)}</div>` : ''}</div>`;
     if (sl.bg && SAFE_BG.test(sl.bg)) d.querySelector('.slide-bg').style.backgroundImage = `url("${sl.bg}")`;
     if (isVid(sl)) sigAddVideo(d, sl.video, slides.length === 1);
+    sigSlideShape(d, sl);
     ss.insertBefore(d, dots);
   });
   dots.innerHTML = slides.map((_, i) => `<div class="sdot${i === 0 ? ' active' : ''}" data-si="${i}"></div>`).join('');
+  sigSlideShown(null, ss.querySelector('.slide.active'), false);
   scheduleSlide();
 }
 function slideMs(i) {
@@ -708,9 +713,11 @@ function gotoSlide(i) {
   const all = document.querySelectorAll('.slide'), dots = document.querySelectorAll('.sdot');
   if (!all.length) return;
   if (window.sigStopSlideVideo) sigStopSlideVideo(all[sIdx]);
+  const prev = all[sIdx];
   all[sIdx].classList.remove('active'); dots[sIdx].classList.remove('active');
   sIdx = i % all.length;
   all[sIdx].classList.add('active'); dots[sIdx].classList.add('active');
+  sigSlideShown(prev, all[sIdx], true);
 }
 
 /* ─── DATA LOAD ─── */
@@ -832,7 +839,7 @@ function fitScreen() {
   document.body.style.transform = (dx || dy ? `translate(${dx}px, ${dy}px) ` : '') + (s > 0 && Math.abs(s - 1) > 0.01 ? `scale(${s})` : '');
 }
 window.addEventListener('resize', fitScreen);
-setInterval(fitScreen, 5000);   // burn-in protection: moves 1 px every 45 s (see _signage_shared.html)
+setInterval(fitScreen, 5000);   // burn-in protection: 1 px steps at slide changes, never during a video (see _signage_shared.html)
 
 /* ══════════════════════════════════════════════════════════════
    MANUAL CLOSING TRIGGERS & 3X LOUD AUDIO  (Alt+3 / Alt+1 / Alt+C)

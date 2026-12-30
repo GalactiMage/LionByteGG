@@ -52,10 +52,15 @@ RESEND_COOLDOWN_S = 20
 MAX_FILES = 5
 MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_BYTES = 15 * 1024 * 1024
+# The Common Sense Agreement at the end of the form (varsity_join.html). Change this label when its wording changes,
+# so each registration records which version the student agreed to.
+AGREEMENT_VERSION = "Common Sense Agreement, Dec 2026"
 
 PLAYER_TYPES = {"varsity": "Varsity", "jv": "JV", "sub_varsity": "Substitute Varsity", "sub_jv": "Substitute JV"}
 YEARS = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth year or more", "Graduate student"]
 JERSEY_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"]
+GRAD_TERMS = ["Spring", "Summer", "Fall"]
+GRAD_YEARS_AHEAD = 8          # graduation years offered: this year through 8 years out
 DEFAULT_GAMES = ["Valorant", "Overwatch 2", "League of Legends", "Rocket League", "Super Smash Bros", "Counter-Strike 2",
                  "Apex Legends", "Call of Duty", "Fortnite", "Rainbow Six Siege", "Marvel Rivals", "iRacing"]
 
@@ -381,6 +386,7 @@ def varsity_join_page(token):
             ctx = dict(team=PLAYER_TYPES.get(inv["player_type"], "Varsity"), player_type=inv["player_type"],
                        name=inv.get("user_name") or "", expires=_parse(inv["expires_at"]),
                        games=_games(), years=YEARS, sizes=JERSEY_SIZES, max_files=MAX_FILES,
+                       grad_terms=GRAD_TERMS, grad_years=_grad_years(),
                        max_mb=MAX_FILE_BYTES // (1024 * 1024))
         return _public(_page("form", **ctx))
     except Exception as e:
@@ -398,6 +404,11 @@ def _sniff_image(head):
     if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
         return ".webp"
     return None
+
+
+def _grad_years():
+    y = datetime.now().year
+    return [str(y + i) for i in range(GRAD_YEARS_AHEAD + 1)]
 
 
 def _clean(v, n):
@@ -428,7 +439,8 @@ def varsity_join_submit(token):
             errors[fld] = "That doesn't look like an email address."
     if vals.get("phone") and len(re.sub(r"\D", "", vals["phone"])) < 10:
         errors["phone"] = "Enter a full phone number with area code."
-    if vals.get("puid") and not re.fullmatch(r"\d{8,10}", vals["puid"].replace(" ", "")):
+    if vals.get("puid") and (not re.fullmatch(r"\d{8,10}", vals["puid"].replace(" ", ""))
+                             or not vals["puid"].replace(" ", "").strip("0")):
         errors["puid"] = "Your PUID is the 8 to 10 digit number on your student ID."
     if vals.get("gpa"):
         try:
@@ -439,6 +451,11 @@ def varsity_join_submit(token):
             errors["gpa"] = "Enter your GPA as a number from 0 to 4.0, like 3.2."
     if vals.get("year") and vals["year"] not in YEARS:
         errors["year"] = "Pick your year in school."
+    grad_term = _clean(f.get("grad_term"), 10)
+    grad_year = _clean(f.get("grad_year"), 4)
+    # last year still accepted, so a form opened before New Year can be sent after it
+    if grad_term not in GRAD_TERMS or grad_year not in [str(datetime.now().year - 1)] + _grad_years():
+        errors["graduation"] = "Pick the semester and year you expect to graduate."
     if size not in JERSEY_SIZES:
         errors["jersey_size"] = "Pick a jersey size."
     if not jname:
@@ -463,6 +480,8 @@ def varsity_join_submit(token):
             pics.append((blob, ext))
         if total > MAX_TOTAL_BYTES:
             errors["schedule"] = "Those pictures are too big together. Try fewer or smaller ones."
+    if (f.get("agree") or "") != "yes":
+        errors["agree"] = "Tick the box to agree to the Common Sense Agreement before you submit."
     if errors:
         return _public(jsonify({"ok": False, "errors": errors, "message": "Please fix the highlighted answers."}), 400)
 
@@ -492,8 +511,10 @@ def varsity_join_submit(token):
             for field, key, _label, _n in TEXT_FIELDS:
                 reg[key] = vals[field]
             reg["PUID"] = vals["puid"].replace(" ", "")
+            reg["Expected Graduation"] = f"{grad_term} {grad_year}"     # e.g. "Spring 2029"
             reg["Jersey Details"] = jersey
             reg["Anything Else"] = vals["notes"]
+            reg["Common Sense Agreement"] = f"Agreed {_iso(_now())} ({AGREEMENT_VERSION})"
             reg["admin_user"] = {"id": (inv.get("created_by") or {}).get("id") or "", "name": (inv.get("created_by") or {}).get("name") or "Nova"}
             reg["player_type"] = inv["player_type"]
             reg["attachments"] = saved_files

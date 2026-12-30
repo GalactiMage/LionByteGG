@@ -3,6 +3,7 @@
 #  - keeps the kiosk locked: no Windows key, no desktop, kiosk screen always open
 #  - turns the PC off at the time set in Nova (Settings > Arena > Kiosks), even if Nova is down
 #  - restarts or turns off the PC when staff press the buttons in Nova's Settings
+#  - tells Nova which USB keyboards it can see (the card scanner is one), and resets the scanner when staff ask
 #  - shows the start-up screen (kiosk_show.cs, also added by Nova) the first time it runs
 #  - or, in a launcher someone just downloaded, asks before turning the PC into a kiosk (kiosk_setup.ps1)
 # Keep it plain ASCII (symbols come from character codes), and never start a line with a colon.
@@ -26,6 +27,17 @@ $S = @{
   Order = $null; LastOrder = ''; Busy = $false; Armed = $null; Ends = $null; EndsFor = $null; Sent = ''
   NextPoll = [DateTime]::MinValue; NextLook = [DateTime]::MinValue; NextKeys = [DateTime]::MinValue
   Log = New-Object System.Collections.ArrayList; Tick = 0; Boot = @(); BootAt = 0
+}
+
+# The card scanner. To Windows it is just a USB keyboard ("HID Keyboard Device", no driver), so every
+# 20 seconds we list the USB keyboards (vendor:product id and the name the device gives itself) and
+# send that to Nova, which works out which one is the scanner. Reset scanner runs a Windows task that
+# was made when this kiosk was set up (kiosk_setup.ps1): only Windows itself (SYSTEM) may restart a device.
+$SC = @{
+  Task = 'LionByteGG Scanner Reset'; Ask = (Join-Path $env:ProgramData 'LionByteGG\scanner-ask.txt')
+  Result = (Join-Path $env:ProgramFiles 'LionByteGG\scanner-result.txt')
+  Names = @{}; List = ''; Bad = $false; Next = [DateTime]::MinValue; HasTask = $null; NextTask = [DateTime]::MinValue
+  Run = $null; Said = ''; Done = ''; State = ''; Name = ''
 }
 
 function Add-Log([string]$text) {
@@ -70,7 +82,10 @@ function Stop-ThisPC([string]$how = '/s') {
 
 # ------------------------------------------------------------------ the shutdown timer
 function Get-Reply([string]$state, [double]$left) {
-  $u = '{0}/api/arena/kiosk/{1}/launcher?v=3&pc={2}&state={3}&left={4}' -f $K.Base, $K.Id, [Uri]::EscapeDataString([string]$K.Pc), $state, [int][Math]::Ceiling($left)
+  $u = '{0}/api/arena/kiosk/{1}/launcher?v=4&pc={2}&state={3}&left={4}' -f $K.Base, $K.Id, [Uri]::EscapeDataString([string]$K.Pc), $state, [int][Math]::Ceiling($left)
+  if ($state -ne 'setup') {
+    $u += '&kb={0}&kbx={1}&rs={2}&sc={3}' -f [Uri]::EscapeDataString($SC.List), $(if ($SC.Bad) { 1 } else { 0 }), $(if ($null -eq $SC.HasTask) { '' } elseif ($SC.HasTask) { 1 } else { 0 }), [Uri]::EscapeDataString($SC.Said)
+  }
   $resp = $null
   try {
     $r = [Net.HttpWebRequest][Net.WebRequest]::Create($u)
@@ -110,6 +125,7 @@ function Sync-Nova([string]$state, [double]$left) {
   $S.On = [bool]$d.on; $S.Week = @($d.week); $S.Skip = [string]$d.skip
   if ($was -ne ('{0}|{1}|{2}' -f $S.On, ($S.Week -join ','), $S.Skip)) { Save-Plan }
   Read-Order $d.order
+  Read-Scanner $d.scanner $d.reset
 }
 # Staff pressed Restart or Shut down in Nova's Settings (or called it off).
 function Read-Order($ask) {
@@ -122,6 +138,80 @@ function Read-Order($ask) {
   $S.Order = @{ Id = [string]$ask.id; Do = [string]$ask.do; Ends = (Get-Date).AddSeconds($wait) }
   Add-Log $(if ($ask.do -eq 'restart') { 'Staff asked for a restart' } else { 'Staff asked this PC to shut down' })
 }
+# ------------------------------------------------------------------ the card scanner
+function Get-Keyboards {
+  $out = @{}
+  foreach ($d in @(Get-CimInstance -ClassName Win32_PnPEntity -Filter "PNPClass='Keyboard'" -ErrorAction Stop)) {
+    if ($d.Present -eq $false -or $d.ConfigManagerErrorCode -eq 45) { continue }       # remembered, but not plugged in
+    if ([string]$d.DeviceID -notmatch '^HID\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})') { continue }  # USB keyboards only
+    $id = '{0}:{1}' -f $Matches[1].ToUpper(), $Matches[2].ToUpper()
+    if (-not $out.ContainsKey($id) -or -not $out[$id]) { $out[$id] = Get-KeyboardName ([string]$d.DeviceID) }
+  }
+  return $out
+}
+# The name the device gives itself (e.g. "Barcode Scanner"), from it or the USB device above it. Looked up once.
+function Get-KeyboardName([string]$iid) {
+  if ($SC.Names.ContainsKey($iid)) { return $SC.Names[$iid] }
+  $name = ''; $at = $iid
+  try {
+    for ($i = 0; $i -lt 3 -and -not $name -and $at; $i++) {
+      $p = @(Get-PnpDeviceProperty -InstanceId $at -KeyName 'DEVPKEY_Device_BusReportedDeviceDesc', 'DEVPKEY_Device_Parent' -ErrorAction Stop)
+      $name = [string](($p | Where-Object { $_.KeyName -eq 'DEVPKEY_Device_BusReportedDeviceDesc' }).Data)
+      $at = [string](($p | Where-Object { $_.KeyName -eq 'DEVPKEY_Device_Parent' }).Data)
+      if ($at -notmatch '^USB\\') { $at = '' }
+    }
+  } catch { }
+  $name = (($name -replace '[^A-Za-z0-9 ._()+-]', ' ') -replace '\s+', ' ').Trim()
+  if ($name.Length -gt 40) { $name = $name.Substring(0, 40) }
+  $SC.Names[$iid] = $name
+  return $name
+}
+function Update-Keyboards {
+  $SC.Next = (Get-Date).AddSeconds(20)
+  try { $seen = Get-Keyboards; $SC.Bad = $false } catch { $SC.Bad = $true; return }
+  $SC.List = (@($seen.Keys | Sort-Object | Select-Object -First 10 | ForEach-Object { '{0}~{1}' -f $_, $seen[$_] }) -join '|')
+}
+function Test-ResetTask {
+  $SC.NextTask = (Get-Date).AddMinutes(5)
+  & schtasks.exe /query /tn $SC.Task 2>&1 | Out-Null
+  $SC.HasTask = ($LASTEXITCODE -eq 0)
+  return $SC.HasTask
+}
+function Read-Scanner($info, $ask) {
+  if ($info) { $SC.State = [string]$info.state }
+  if ($S.Server -or -not $ask -or -not $ask.id) { return }
+  if ($ask.id -eq $SC.Done -or ($SC.Run -and $SC.Run.Id -eq $ask.id)) { return }
+  Start-ScannerReset ([string]$ask.id) ([string]$ask.target)
+}
+# Staff pressed Reset scanner: hand the scanner's id to the task, start it, and wait for its answer.
+function Start-ScannerReset([string]$id, [string]$target) {
+  $SC.Done = $id; $S.NextPoll = Get-Date
+  Add-Log 'Staff asked to reset the card scanner'
+  if ($target -notmatch '^([0-9A-F]{4}:[0-9A-F]{4}|ALL)$') { $target = 'ALL' }
+  if (-not (Test-ResetTask)) { $SC.Said = "$id.none"; Add-Log 'Scanner reset is not set up on this PC'; return }
+  $before = $null
+  try { if ([IO.File]::Exists($SC.Result)) { $before = [IO.File]::GetLastWriteTimeUtc($SC.Result) } } catch { }
+  try { [void][IO.Directory]::CreateDirectory((Split-Path $SC.Ask)); [IO.File]::WriteAllText($SC.Ask, $target) } catch { }
+  & schtasks.exe /run /tn $SC.Task 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { $SC.Said = "$id.deny"; Add-Log 'Windows would not start the scanner reset'; return }
+  $SC.Run = @{ Id = $id; Until = (Get-Date).AddSeconds(40); Before = $before }
+  $SC.Said = "$id.run"
+}
+function Step-ScannerReset {
+  $r = $SC.Run; $stamp = $null
+  try { if ([IO.File]::Exists($SC.Result)) { $stamp = [IO.File]::GetLastWriteTimeUtc($SC.Result) } } catch { }
+  if ($stamp -and $stamp -ne $r.Before) {
+    $txt = ''; try { $txt = [IO.File]::ReadAllText($SC.Result).Trim() } catch { }
+    Complete-ScannerReset $(if ($txt -match '^ok') { 'ok' } elseif ($txt -match '^missing') { 'missing' } else { 'fail' })
+  }
+  elseif ((Get-Date) -gt $r.Until) { Complete-ScannerReset 'fail' }
+}
+function Complete-ScannerReset([string]$how) {
+  $SC.Said = '{0}.{1}' -f $SC.Run.Id, $how; $SC.Run = $null
+  $S.NextPoll = Get-Date; $SC.Next = (Get-Date).AddSeconds(3)       # tell Nova, and look at the keyboards again soon
+  Add-Log $(if ($how -eq 'ok') { 'Card scanner reset' } elseif ($how -eq 'missing') { 'Scanner reset: no scanner plugged in' } else { 'Scanner reset did not work' })
+}
+
 # The next shutdown after $now, or the one happening right now. A shutdown missed by 30 minutes
 # (the PC was asleep) is left for the next day.
 function Get-NextOff([DateTime]$now) {
@@ -238,13 +328,16 @@ function Get-TimerRows($p, [DateTime]$now) {
   Row ('   ' + (Paint $(if ($col -eq 'Amber') { 'Amber' } else { 'Gold' }) ($Full * $fill)) + (Paint Line ($Shade * ($width - $fill)))); Row
 }
 function Get-Rows($p, [DateTime]$now, [int]$h) {
-  if ($h -ge 28) { ''; Get-Logo; ''; Middle (Paint Dim 'K I O S K   W A T C H D O G') $W; '' }
+  if ($h -ge 29) { ''; Get-Logo; ''; Middle (Paint Dim 'K I O S K   W A T C H D O G') $W; '' }
   $live = $(if ($p.State -eq 'count') { (Paint Amber "$Dot TURNING OFF") } elseif ($S.Screen) { (Paint Green "$Dot LIVE") } else { (Paint Red "$Dot STARTING") })
   Rule $Box.TL $Box.TR ([string]$K.Label).ToUpper() $live 'Bright'
   Row
   Two (Pair 'Kiosk screen' $(if ($S.Screen) { 'Green' } else { 'Red' }) $(if ($S.Screen) { 'Running' } else { 'Opening' })) (Pair 'Windows key' 'Green' 'Blocked')
   Two (Pair 'Nova' $(if ($S.Nova) { 'Green' } else { 'Red' }) $(if ($S.Nova) { 'Connected' } else { 'No answer' })) (Pair 'Desktop' 'Green' 'Hidden')
   Two (Pair 'Time' 'Gold' (Show-Time $now)) (Pair 'Running for' 'Gold' (Show-Span ((Get-Date) - $S.Started)))
+  $look = switch ($SC.State) { 'ok' { 'Green', 'Connected' } 'guess' { 'Green', 'Connected' } 'missing' { 'Red', 'Not found' } 'unknown' { 'Amber', 'Pick it in Nova' } default { 'Dim', $(if ($SC.Bad) { "Can't check" } else { 'Checking' }) } }
+  $rset = $(if ($SC.Run) { 'Amber', 'Resetting' } elseif ($SC.HasTask) { 'Green', 'Ready' } elseif ($SC.HasTask -eq $false) { 'Amber', 'Not set up' } else { 'Dim', 'Checking' })
+  Two (Pair 'Card scanner' $look[0] $look[1]) (Pair 'Scanner reset' $rset[0] $rset[1])
   Row
   Rule $Box.L $Box.R 'SHUTDOWN TIMER'
   Get-TimerRows $p $now
@@ -348,7 +441,7 @@ function Start-Kiosk {
   $steps = @(
     @('Windows key', 'Locking the Windows key', { Set-KeyPolicy; Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30); @{ Text = 'Locked'; Mood = 0 } }),
     @('Windows desktop', 'Hiding the Windows desktop', { Stop-Desktop; if (Test-Desktop) { @{ Text = 'Still open'; Mood = 1 } } else { @{ Text = 'Hidden'; Mood = 0 } } }),
-    @('Nova', 'Connecting to Nova', { Read-Plan; Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10); if ($S.Nova) { @{ Text = 'Connected'; Mood = 0 } } else { @{ Text = 'No answer'; Mood = 1 } } }),
+    @('Nova', 'Connecting to Nova', { Read-Plan; Update-Keyboards; [void](Test-ResetTask); Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10); if ($S.Nova) { @{ Text = 'Connected'; Mood = 0 } } else { @{ Text = 'No answer'; Mood = 1 } } }),
     @('Shutdown timer', 'Checking the shutdown timer', {
       $n = (Get-Date) + $S.Offset; $p = Step-Power $n
       if (-not $p.At) { Add-Log 'No shutdown time set'; @{ Text = 'Off'; Mood = 0 } }
@@ -386,6 +479,9 @@ function Step-Watchdog {
   $t = Get-Date
   if ($t -ge $S.NextLook) { Watch-Kiosk; $S.NextLook = (Get-Date).AddSeconds(3) }
   if ($t -ge $S.NextKeys) { Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30) }
+  if ($SC.Run) { Step-ScannerReset }
+  elseif ($t -ge $SC.Next) { Update-Keyboards }
+  elseif ($t -ge $SC.NextTask) { [void](Test-ResetTask) }
   if ($S.Order) { Step-Order; return }
   $now = (Get-Date) + $S.Offset
   $p = Step-Power $now

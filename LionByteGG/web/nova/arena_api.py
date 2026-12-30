@@ -28,6 +28,7 @@ from .arena_kiosk import (
 from .bookings import _bk_time_label
 from .arena_pages import _arena_normalize_kid
 from .kiosk_power import clean_power_off, kiosk_power_public
+from .kiosk_scanner import scanner_public
 from .signage import _clean_signage_cfg
 
 
@@ -59,6 +60,7 @@ def api_arena_stats():
             "online": online, "last_seen": last_seen,
             "locked": bool((state.get(kid) or {}).get("locked")),
             "power": kiosk_power_public(cfg, kid),
+            "scanner": scanner_public(cfg, kid),
         })
     return jsonify({
         "success": True,
@@ -246,6 +248,7 @@ def api_arena_logs():
         "success": True,
         "logs": logs,
         "summary": {"total": len(filtered), "unique": unique, "all_time": len(records),
+                    "scans": sum(1 for r in filtered if r.get("method") == "scan"),
                     "retention_days": ARENA_LOG_RETENTION_DAYS},
     })
 
@@ -334,6 +337,37 @@ def _rec_machine(r):
     if re.match(r"(Island\s+\d+\s+S\d+|Stage\s+S\d+)$", room, re.IGNORECASE):
         return room
     return ""
+
+
+def _arena_apply_adjustments(data, adj):
+    """Adds check-ins that were counted but never recorded in Nova ({day: n}) to the
+    totals and the daily chart. Nothing about people, stations or hours changes."""
+    if not adj:
+        data["totals"]["uncounted"] = 0
+        return data
+    rows = {d["date"]: d for d in data["by_day"]}
+    for day, n in adj.items():
+        r = rows.setdefault(day, {"date": day, "count": 0, "guest": 0, "varsity": 0, "staff": 0})
+        r["count"] += n
+        r["uncounted"] = r.get("uncounted", 0) + n
+    days = sorted(rows)
+    d0 = datetime.strptime(days[0], "%Y-%m-%d").date()
+    d1 = datetime.strptime(days[-1], "%Y-%m-%d").date()
+    by_day, cur = [], d0
+    while cur <= d1:
+        k = cur.strftime("%Y-%m-%d")
+        by_day.append(rows.get(k) or {"date": k, "count": 0, "guest": 0, "varsity": 0, "staff": 0})
+        cur += timedelta(days=1)
+    t = data["totals"]
+    extra = sum(adj.values())
+    t["total"] += extra
+    t["uncounted"] = extra
+    t["active_days"] = sum(1 for d in by_day if d["count"] > 0)
+    t["avg_per_day"] = round(t["total"] / t["active_days"], 1) if t["active_days"] else 0
+    t["busiest_day"] = max(by_day, key=lambda x: x["count"]) if by_day else {"date": None, "count": 0}
+    data["by_day"] = by_day
+    data["top_days"] = sorted([d for d in by_day if d["count"]], key=lambda x: -x["count"])[:5]
+    return data
 
 
 def _arena_build_analytics(records):
@@ -511,6 +545,13 @@ def api_arena_analytics():
     kiosks = [{"id": kid, "label": _arena_kiosk_cfg(cfg, kid).get("label") or kid}
               for kid in cfg.get("kiosks", {})]
     data = _arena_build_analytics(filtered)
+    # Uncounted check-ins have no person, kiosk, station or type, so they only count when none of those filters are on.
+    plain = not any(_clean_str(request.args.get(k, ''), 80) for k in ('q', 'kiosk', 'type', 'machine'))
+    adj_all = arena_db.signin_adjustments() if plain else {}
+    _arena_apply_adjustments(data, {d: n for d, n in adj_all.items()
+                                    if (not request.args.get('from') or d >= request.args.get('from'))
+                                    and (not request.args.get('to') or d <= request.args.get('to'))})
+    data["all_time_total"] = len(records) + sum(adj_all.values()) if plain else None
     data["stations"] = sorted({m for m in (_rec_machine(r) for r in records) if m},
                               key=lambda n: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", n.lower())])
 
@@ -528,6 +569,8 @@ def api_arena_analytics():
             pf, pt = f - timedelta(days=length), f - timedelta(days=1)
             prev = _arena_filter_logs(records, {"from": pf.isoformat(), "to": pt.isoformat(), "kiosk": kiosk})
             pv, cur = len(prev), data["totals"]["total"]
+            if plain:
+                pv += sum(arena_db.signin_adjustments(pf.isoformat(), pt.isoformat()).values())
             # No sign-ins in the previous period (e.g. older than the retention window)
             # means there's nothing honest to compare against — show no trend.
             trend = {"prev_total": pv, "pct": round((cur - pv) / pv * 100), "up": cur >= pv} if pv else None
@@ -1372,11 +1415,107 @@ def api_arena_save_config():
                 k["bypass"] = bool(kv["bypass"])
             if kv.get("type") in ("pc", "console"):
                 k["type"] = kv["type"]
+            if "card_scan" in kv:
+                k["card_scan"] = bool(kv["card_scan"])
             if isinstance(kv.get("power_off"), dict):
                 k["power_off"] = clean_power_off(kv["power_off"])
     save_arena_config(cfg)
     log_activity("arena_settings", "settings", "Updated arena kiosk settings")
     return jsonify({"success": True, "config": cfg})
+
+
+# -- Kiosk staff cards (staff_cards.py): printed barcodes that open a kiosk's staff menu --
+@app.route('/api/arena/staff-cards', methods=['GET'])
+@api_perm_required('arena.settings')
+def api_arena_staff_cards():
+    import staff_cards
+    return jsonify({"success": True, "cards": staff_cards.list_cards()})
+
+
+@app.route('/api/arena/staff-cards', methods=['POST'])
+@api_perm_required('arena.settings')
+def api_arena_staff_card_make():
+    """Make a new staff card and return its printable page. The number is in that page only:
+    Nova keeps a fingerprint, so this is the one time it can be printed."""
+    import staff_cards
+    from flask import render_template, url_for
+    from .arena_people import _arena_staff_name
+    label = _clean_str((request.get_json(silent=True) or {}).get("label"), 40) or staff_cards.next_label()
+    who = _arena_staff_name()
+    card, code = staff_cards.make_card(label, created_by=who)
+    html = render_template("kiosk_staff_cards_print.html", cards=[staff_cards.print_card(code, card["label"])],
+                           logo_src=url_for("static", filename="images/pnw-logo.png", _external=True))
+    log_activity("arena_staff_card_made", "arena", f"{who} made kiosk staff card \"{card['label']}\"")
+    arena_db.log_staff_action(who, "staff_card_made", "", f"Made kiosk staff card \"{card['label']}\"")
+    resp = jsonify({"success": True, "card": card, "html": html})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route('/api/arena/staff-cards/<cid>/revoke', methods=['POST'])
+@api_perm_required('arena.settings')
+def api_arena_staff_card_revoke(cid):
+    import staff_cards
+    from .arena_people import _arena_staff_name
+    card = staff_cards.revoke(_clean_str(cid, 20))
+    if not card:
+        return jsonify({"success": False, "error": "That card was not found or is already switched off."}), 404
+    from .arena_kiosk import staff_card_passes_end
+    staff_card_passes_end(card["id"])
+    who = _arena_staff_name()
+    log_activity("arena_staff_card_revoked", "arena", f"{who} switched off kiosk staff card \"{card['label']}\"")
+    arena_db.log_staff_action(who, "staff_card_revoked", "", f"Switched off kiosk staff card \"{card['label']}\"")
+    return jsonify({"success": True, "card": card})
+
+
+@app.route('/api/arena/staff-cards/<cid>/reprint', methods=['POST'])
+@api_perm_required('arena.settings')
+def api_arena_staff_card_reprint(cid):
+    """Print again: the card gets a new number and its printable page comes back. Any copy
+    printed before stops working right away (Nova never kept the old number)."""
+    import staff_cards
+    from flask import render_template, url_for
+    from .arena_people import _arena_staff_name
+    from .arena_kiosk import staff_card_passes_end
+    card, code = staff_cards.reissue(_clean_str(cid, 20))
+    if not card:
+        return jsonify({"success": False, "error": "That card was not found or is switched off. Make a new card instead."}), 404
+    staff_card_passes_end(card["id"])
+    html = render_template("kiosk_staff_cards_print.html", cards=[staff_cards.print_card(code, card["label"])],
+                           logo_src=url_for("static", filename="images/pnw-logo.png", _external=True))
+    who = _arena_staff_name()
+    log_activity("arena_staff_card_reprinted", "arena", f"{who} printed kiosk staff card \"{card['label']}\" again (new barcode)")
+    arena_db.log_staff_action(who, "staff_card_reprinted", "", f"Printed kiosk staff card \"{card['label']}\" again (new barcode)")
+    resp = jsonify({"success": True, "card": card, "html": html})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route('/api/arena/staff-cards/<cid>', methods=['DELETE'])
+@api_perm_required('arena.settings')
+def api_arena_staff_card_delete(cid):
+    """Delete a card: it stops working and is removed from Nova's card file completely."""
+    import staff_cards
+    from .arena_people import _arena_staff_name
+    from .arena_kiosk import staff_card_passes_end
+    card = staff_cards.delete(_clean_str(cid, 20))
+    if not card:
+        return jsonify({"success": False, "error": "That card was not found. It may already be deleted."}), 404
+    staff_card_passes_end(card["id"])
+    who = _arena_staff_name()
+    log_activity("arena_staff_card_deleted", "arena", f"{who} deleted kiosk staff card \"{card['label']}\"")
+    arena_db.log_staff_action(who, "staff_card_deleted", "", f"Deleted kiosk staff card \"{card['label']}\"")
+    return jsonify({"success": True, "card": card})
+
+
+@app.route('/api/arena/staff-cards/<cid>/rename', methods=['POST'])
+@api_perm_required('arena.settings')
+def api_arena_staff_card_rename(cid):
+    import staff_cards
+    card = staff_cards.rename(_clean_str(cid, 20), _clean_str((request.get_json(silent=True) or {}).get("label"), 40))
+    if not card:
+        return jsonify({"success": False, "error": "Enter a name for the card."}), 400
+    return jsonify({"success": True, "card": card})
 
 
 @app.route('/api/arena/kiosks', methods=['POST'])

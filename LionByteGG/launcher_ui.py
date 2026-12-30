@@ -17,7 +17,7 @@ DEMO = "--demo" in sys.argv
 BASE = os.path.dirname(os.path.abspath(__file__))          # ...\LionByteGG\LionByteGG
 ROOT = os.path.dirname(BASE)                                # ...\LionByteGG
 DATA = os.path.join(BASE, "data")
-VERSION = "26.12.9"
+VERSION = "27.3.1"
 
 try:
     import psutil
