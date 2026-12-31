@@ -50,7 +50,7 @@ START_SCRIPT = "LionByteGG/Start LionServices.bat"
 TITLE = "LionByteGG Suite Update Manager"
 
 DEFAULTS = {"enabled": True, "branch": "main", "remote": "origin", "fetch_timeout_seconds": 45,
-            "max_minutes": 2, "health_wait_seconds": 300,
+            "max_minutes": 2, "health_wait_seconds": 300, "min_seconds": 60,
             "health_url": "http://127.0.0.1:5000/health"}
 
 
@@ -229,11 +229,119 @@ class Step:
             pass
 
 
+# When this run started (kept across the self-update restart, so the hold isn't doubled).
+START = float(os.environ.get("LIONBYTE_UM_T0") or time.time())
+
+
+def _verify():
+    """Extra checks before handing over, so the window stays up and everything is double-checked."""
+    section("Final checks")
+    s = Step("Checking all the code")
+    try:
+        _, names, _ = git("ls-files", "*.py")
+        files = [n for n in names.splitlines() if n]
+        bad = compile_check(files)
+        if bad:
+            s.done(f"{len(bad)} of {len(files)} Python files have errors (they were like this before)", "warn")
+            for b in bad[:4]:
+                line("• " + b, WARN, 9)
+            ulog("verify_code", bad=len(bad), files=bad[:10])
+        else:
+            s.done(f"all {len(files)} Python files OK")
+    except Exception as e:
+        s.done(f"couldn't check ({type(e).__name__})", "warn")
+
+    s = Step("Checking settings files")
+    try:
+        _, names, _ = git("ls-files", "*.json")
+        files = [n for n in names.splitlines() if n and "node_modules/" not in n]
+        bad = compile_check(files)
+        s.done(f"{len(bad)} of {len(files)} have errors" if bad else f"all {len(files)} OK", "warn" if bad else "ok")
+        for b in bad[:4]:
+            line("• " + b, WARN, 9)
+    except Exception as e:
+        s.done(f"couldn't check ({type(e).__name__})", "warn")
+
+    s = Step("Checking the newest backup")
+    try:
+        items = lg.list_backups()
+        if not items:
+            s.done("no backups yet (Nova makes one tonight)", "warn")
+        else:
+            import zipfile
+            with zipfile.ZipFile(os.path.join(lg.BACKUP_DIR, items[0]["name"])) as z:
+                broken = z.testzip()
+                count = len(z.namelist())
+            age = lg.last_backup_age_hours() or 0
+            when = f"{int(age * 60)} min ago" if age < 1 else f"{age:.0f} h ago"
+            s.done(f"{items[0]['name']} opens fine, {count} files, made {when}" if broken is None
+                   else f"{items[0]['name']} is damaged", "ok" if broken is None else "bad")
+    except Exception as e:
+        s.done(f"couldn't open it ({type(e).__name__})", "warn")
+
+    s = Step("LionGuardGG data check (again)")
+    try:
+        problems, snap = lg.check(save=True, where="final check")
+        s.done(f"{len(problems)} warning(s): Directors were alerted" if problems else f"{len(snap):,} protected files still look normal",
+               "warn" if problems else "ok")
+    except Exception as e:
+        s.done(f"couldn't run ({type(e).__name__})", "warn")
+
+    s = Step("Checking the git copy")
+    try:
+        rc, _, err = git("fsck", "--connectivity-only", "--no-progress", timeout=90)
+        s.done("healthy" if rc == 0 else "git reported a problem (logged)", "ok" if rc == 0 else "warn")
+        if rc != 0:
+            ulog("verify_git", error=(err or "")[-300:])
+    except Exception as e:
+        s.done(f"couldn't check ({type(e).__name__})", "warn")
+
+    s = Step("Disk space")
+    try:
+        free = lg._free_gb(lg.REPO)
+        used = sum(b["size"] for b in lg.list_backups()) / 1e6
+        s.done(f"{free:.0f} GB free · backups use {used:.0f} MB", "ok" if free > 20 else "warn")
+    except Exception as e:
+        s.done(f"couldn't check ({type(e).__name__})", "warn")
+
+
+def _key_pressed():
+    if sys.platform != "win32":
+        return False
+    try:
+        import msvcrt
+        if msvcrt.kbhit():
+            while msvcrt.kbhit():
+                msvcrt.getwch()
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def finish(msg, color=OK, hold=3.0):
+    try:
+        _verify()
+    except Exception:
+        ulog("verify_error", error=traceback.format_exc()[-300:])
     section("Starting the suite")
     line(msg, color)
-    out(SHW)
-    time.sleep(hold)
+    end = max(time.time() + hold, START + float(config().get("min_seconds", 60)))
+    tty = sys.stdin is not None and sys.stdin.isatty()
+    while True:
+        left = end - time.time()
+        if left <= 0:
+            break
+        if tty and _key_pressed():
+            break
+        try:
+            sys.stdout.write(f"\r    {rgb(DIM)}Starting in {int(left) + 1}s"
+                             + ("  ·  press any key to start now" if tty else "") + f"{RST}\033[K")
+            sys.stdout.flush()
+        except Exception:
+            pass
+        time.sleep(0.25)
+    out("\r\033[K" + SHW)
 
 
 # ── Steps ─────────────────────────────────────────────────────────────────────
@@ -501,7 +609,8 @@ def run(check_only=False, resume_from=None):
     if SELF_FILES & {p for _, p in files}:
         line("The Update Manager itself was updated: restarting it to finish.", DIM)
         out(SHW)
-        r = subprocess.call([sys.executable, os.path.join(HERE, "update_manager.py"), "--resume", old])
+        r = subprocess.call([sys.executable, os.path.join(HERE, "update_manager.py"), "--resume", old],
+                            env=dict(os.environ, LIONBYTE_UM_T0=str(START)))
         return r
     return after_merge(cfg, old, new, t0)
 
@@ -535,7 +644,9 @@ def after_merge(cfg, old, new, t0):
 
     _save(PENDING, {"status": "checking", "old": old, "new": new, "at": datetime.now().isoformat(timespec="seconds"),
                     "version_from": nova_version(old), "version_to": nova_version(new),
-                    "parts": sorted({part_of(p) for _, p in files})})
+                    "parts": sorted({part_of(p) for _, p in files}),
+                    "subject": git("log", "-1", "--format=%s", new)[1][:120],
+                    "commits": int((git("rev-list", "--count", f"{old}..{new}")[1] or "1").strip() or 1)})
     spawn_healthcheck()
     ulog("applied", old=short(old), new=short(new), secs=int(time.time() - t0))
     finish(f"Updated to {nova_version(new)}. Starting the suite, then watching Nova start up.  ({int(time.time() - t0)}s)")
@@ -583,11 +694,27 @@ def _restart_services(parts):
     return hit
 
 
+def update_title(pending):
+    """Bell title: the new version, or, when the version number didn't change, the commit."""
+    v_from, v_to = pending.get("version_from"), pending.get("version_to")
+    if v_from and v_to and v_from != v_to:
+        return f"LionByteGG updated to {v_to} (was {v_from})"
+    subject = (pending.get("subject") or "").strip()
+    more = int(pending.get("commits") or 1) - 1
+    title = f"LionByteGG updated to {v_to} ({short(pending.get('new'))})"
+    if subject:
+        title += ": " + (subject if len(subject) <= 70 else subject[:67].rstrip() + "...")
+    if more > 0:
+        title += f" (+{more} more)"
+    return title
+
+
 def healthcheck():
     pending = lg._read_json(PENDING, None)
     if not pending or pending.get("status") != "checking":
         return 0
-    wait = float(config()["health_wait_seconds"])
+    cfg = config()
+    wait = float(cfg["health_wait_seconds"]) + float(cfg.get("min_seconds", 60))   # Nova starts after the window closes
     stopped_flag = os.path.join(SUITE, "data", ".services_stopped")
     end, good = time.time() + wait, 0
     while time.time() < end:
@@ -601,9 +728,10 @@ def healthcheck():
             _save(PENDING, pending)
             _save(LAST, pending)
             ulog("healthy", new=short(pending["new"]), version=pending.get("version_to"))
-            lg.alert("info", f"LionByteGG updated to {pending.get('version_to')}",
-                     "The update from GitHub was applied and Nova started up fine. Parts updated: "
-                     + ", ".join(pending.get("parts") or []) + ". Student data was backed up first.")
+            lg.alert("info", update_title(pending),
+                     "The update from GitHub was applied and Nova started up fine. "
+                     + ("Parts updated: " + ", ".join(pending["parts"]) + ". " if pending.get("parts") else "No files changed overall. ")
+                     + "Student data was backed up first.")
             return 0
         time.sleep(10)
     head = git("rev-parse", "HEAD")[1]

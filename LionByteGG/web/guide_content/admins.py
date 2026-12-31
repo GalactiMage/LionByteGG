@@ -856,8 +856,9 @@ stop script) doesn't trigger a restart.</p>
 <ul>
   <li>Whenever <code>Start LionServices.bat</code> runs: when the server boots, after <b>Restart Server</b> in Nova, or when someone starts it by hand.</li>
   <li>It does <b>not</b> run when one bot crashes and its supervisor brings it back. Only a full suite start checks for updates.</li>
-  <li>It shows in its own window, <b>LionByteGG Suite Update Manager</b>, after the intro. When nothing's new it takes a few seconds.
-      After a reboot it keeps trying for up to about 2 minutes while the network comes up.</li>
+  <li>It shows in its own window, <b>LionByteGG Suite Update Manager</b>, after the intro, and stays open for about a minute every time,
+      even when nothing's new, while it runs its final checks. Press any key in the window to start the suite straight away.
+      After a reboot it keeps trying GitHub for up to about 2 minutes while the network comes up.</li>
 </ul>
 
 <h3>What it does, step by step</h3>
@@ -872,9 +873,12 @@ stop script) doesn't trigger a restart.</p>
        "<b>Downloading the update.</b> Applied only if it fits cleanly on top of this server's version.",
        "<b>Installing new requirements</b> (only if they changed) and <b>Checking the new code</b>: every changed Python and JSON file "
        "is tested. If anything is wrong the update is <b>undone by itself</b>.",
+       "<b>Final checks.</b> Every Python and settings file in the suite, the newest backup (it must open), the student data again, "
+       "the git copy and the free disk space.",
        "<b>Starting the suite</b> as normal. In the background it then watches Nova start. If Nova doesn't come up healthy "
        "within 5 minutes, the update is undone and Nova restarts on the old version.")}
-{tip("Directors get a bell notification for every update that's applied, blocked or undone.", "fa-bell")}
+{tip("Directors get a bell notification for every update that's applied, blocked or undone. It names the new version, or, if the "
+     "version number didn't change, the update itself, like <b>LionByteGG updated to v27.3.1 (b51537f): Fix kiosk</b>.", "fa-bell")}
 
 <h3>When it doesn't update (and that's fine)</h3>
 {table(("It says", "Why", "What to do"),
