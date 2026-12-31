@@ -27,6 +27,7 @@ so the launcher must restart itself to run the new copy.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -433,8 +434,79 @@ def install_requirements(files):
     return problems
 
 
+SAVED_DIR = os.path.join(STATE_DIR, "saved_server_changes")
+SAVED_NOTE = os.path.join(STATE_DIR, "saved_for_rollback.json")
+
+
+def make_room(old, new, ahead, files):
+    """GitHub's version wins, but nothing on the server is lost:
+    - commits made only on the server are kept on a branch named server-saved/<time>;
+    - the server's own unsaved edits (and stray new files) that the update needs to replace
+      are copied to backups/update_manager/saved_server_changes/<time>/ first.
+    If the update is later undone, the edits are put back."""
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    notes = []
+    if ahead:
+        branch = f"server-saved/{stamp}"
+        git("branch", branch, old)
+        _, subjects, _ = git("log", "--format=%s", f"{new}..{old}")
+        s = Step("Server-only changes")
+        s.done(f"{ahead} commit(s) only on this server kept on branch {branch}", "warn")
+        for subj in subjects.splitlines()[:3]:
+            line("• " + subj[:90], DIM, 9)
+        ulog("saved_commits", branch=branch, commits=ahead)
+        notes.append(f"{ahead} commit(s) that were only on the server are kept on the branch {branch}")
+    upd = {p for _, p in files}
+    _, dirty, _ = git("diff", "--name-only", "HEAD")
+    _, untracked, _ = git("ls-files", "--others", "--exclude-standard")
+    clash = sorted((set(dirty.splitlines()) | set(untracked.splitlines())) & upd)
+    clash = [p for p in clash if p and not lg.is_private(p)]      # private files are never in an update anyway
+    if clash:
+        d = os.path.join(SAVED_DIR, stamp)
+        saved = []
+        for p in clash:
+            src = os.path.join(REPO, p)
+            if os.path.isfile(src):
+                dst = os.path.join(d, p)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(src, dst)
+                saved.append(p)
+        tracked = [p for p in saved if p in set(dirty.splitlines())]
+        if tracked:
+            git("checkout", "HEAD", "--", *tracked)
+        for p in saved:
+            if p not in tracked:
+                os.remove(os.path.join(REPO, p))
+        _save(SAVED_NOTE, {"old": old, "dir": d, "files": saved})
+        s = Step("Server's own edits")
+        s.done(f"{len(saved)} file(s) copied to backups\\update_manager\\saved_server_changes\\{stamp}", "warn")
+        for p in saved[:4]:
+            line("• " + p, DIM, 9)
+        ulog("saved_edits", dir=stamp, files=saved[:30])
+        notes.append(f"the server's own edits to {', '.join(saved[:3])}{' and more' if len(saved) > 3 else ''} were copied to "
+                     f"backups\\update_manager\\saved_server_changes\\{stamp}")
+    if notes:
+        lg.alert("normal", "Update: server-only changes saved",
+                 "GitHub's version was used. Nothing was lost: " + "; ".join(notes) + ".")
+
+
+def put_back_saved(old):
+    """After undoing an update: put the server's own edits back where they were."""
+    note = lg._read_json(SAVED_NOTE, None)
+    if not note or note.get("old") != old:
+        return
+    for p in note.get("files", []):
+        try:
+            shutil.copy2(os.path.join(note["dir"], p), os.path.join(REPO, p))
+        except Exception:
+            pass
+    os.remove(SAVED_NOTE)
+    ulog("restored_edits", files=len(note.get("files", [])))
+
+
 def rollback(old, why):
     rc, _, err = git("reset", "--keep", old)
+    put_back_saved(old)
     ulog("rolled_back", to=short(old), why=why, ok=rc == 0)
     lg.alert("high", "Update rolled back",
              f"A LionByteGG update was undone because {why}. The server is back on {nova_version(old)}.")
@@ -539,14 +611,6 @@ def run(check_only=False, resume_from=None):
             b.done(info if ok else "skipped: " + info, "ok" if ok else "warn")
         finish(f"Everything is up to date. Starting LionByteGG {nova_version(old)}.  ({int(time.time() - t0)}s)")
         return 0
-    if ahead:
-        s.done(f"this server has {ahead} change(s) GitHub doesn't: not updating", "warn")
-        ulog("skipped", why="diverged", ahead=ahead, behind=behind)
-        lg.alert("normal", "Update skipped",
-                 f"The server has {ahead} saved change(s) that aren't on GitHub, so the {behind} new update(s) weren't applied. "
-                 "Push or undo the server's changes, then restart the suite.")
-        finish("Starting the current version.", WARN)
-        return 0
     s.done(f"{behind} new update{'s' if behind != 1 else ''} found: {nova_version(new)}", "ok")
 
     rc, names, _ = git("diff", "--name-status", "--no-renames", old, new)
@@ -568,20 +632,6 @@ def run(check_only=False, resume_from=None):
         return 0
     s.done("approved: no student data or keys are touched")
 
-    rc, dirty, _ = git("diff", "--name-only", "HEAD")
-    local = set(dirty.splitlines())
-    clash = sorted(local & {p for _, p in files})
-    if clash:
-        s = Step("Local changes")
-        s.done("this server has its own edits to files the update changes: skipped", "warn")
-        for p in clash[:5]:
-            line("• " + p, WARN, 9)
-        ulog("skipped", why="local changes", files=clash[:20])
-        lg.alert("normal", "Update skipped", "The server has its own unsaved edits to "
-                 + ", ".join(clash[:3]) + ", which the update also changes. Ask for help to sort it out, then restart the suite.")
-        finish("Starting the current version.", WARN, 5)
-        return 0
-
     if check_only:
         finish("Check only: nothing was changed.", DIM, 1)
         return 0
@@ -595,12 +645,19 @@ def run(check_only=False, resume_from=None):
         return 0
     s.done(info)
 
+    # GitHub always wins. Anything that was only on this server is saved first, never thrown away.
+    make_room(old, new, ahead, files)
+
     s = Step("Downloading the update")
-    rc, _, err = git("merge", "--ff-only", "--quiet", remote_ref, timeout=120)
+    if ahead:                                           # the server had its own commits: move to GitHub's version
+        rc, _, err = git("reset", "--keep", new, timeout=120)
+    else:
+        rc, _, err = git("merge", "--ff-only", "--quiet", remote_ref, timeout=120)
     if rc != 0:
         s.done("couldn't apply it cleanly: starting the current version", "bad")
         ulog("merge_failed", error=(err or "")[-300:])
         git("reset", "--keep", old)
+        put_back_saved(old)
         finish("Starting the current version.", WARN, 5)
         return 0
     s.done(f"{short(old)} → {short(new)}")
@@ -728,6 +785,10 @@ def healthcheck():
             _save(PENDING, pending)
             _save(LAST, pending)
             ulog("healthy", new=short(pending["new"]), version=pending.get("version_to"))
+            try:
+                os.remove(SAVED_NOTE)                   # the update stays: the saved copies stay in the backups folder
+            except OSError:
+                pass
             lg.alert("info", update_title(pending),
                      "The update from GitHub was applied and Nova started up fine. "
                      + ("Parts updated: " + ", ".join(pending["parts"]) + ". " if pending.get("parts") else "No files changed overall. ")

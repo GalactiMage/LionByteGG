@@ -886,10 +886,18 @@ stop script) doesn't trigger a restart.</p>
        ("<b>Couldn't reach GitHub</b>", "No internet yet, or GitHub is down.", "Nothing: the suite starts on the version it has. It checks again next start."),
        ("<b>Blocked: this update would touch private data</b>", "Someone's change tried to put data or keys in git, or remove a privacy rule.",
         "Fix the change on GitHub (remove the file or rule change), then restart the suite."),
-       ("<b>This server has its own edits to files the update changes</b>", "A file was edited directly on the server, and the update changes it too.",
-        "Ask whoever edited the server to save that change to GitHub or undo it. Nothing is lost while it waits."),
-       ("<b>This server has change(s) GitHub doesn't</b>", "Something was committed on the server and not pushed.", "Push it to GitHub, then restart the suite."),
        ("<b>Updates come from 'main': skipped</b>", "The server is on a test branch.", "Switch the server back to <b>main</b>."))}
+
+<h3>GitHub always wins (and nothing is lost)</h3>
+<p>GitHub's <b>main</b> is the real copy of the suite. If something was changed directly on the server, the update still goes in, and the
+server's own change is saved first, never thrown away:</p>
+<ul>
+  <li><b>An edited file the update also changes</b>: copied to <code>C:\\LionByteGG\\backups\\update_manager\\saved_server_changes</code>, then replaced with GitHub's version.</li>
+  <li><b>A commit made only on the server</b>: kept on a git branch named <code>server-saved/&lt;date&gt;</code>.</li>
+  <li>If the update is then undone (broken code, or Nova doesn't start), the server's edits are put back.</li>
+</ul>
+{tip("Directors get a bell notification saying exactly what was saved and where. To keep a server change for good, copy it into the "
+     "laptop's copy and push it to GitHub.", "fa-floppy-disk")}
 
 <h3>LionGuardGG: what it protects</h3>
 <ul>
