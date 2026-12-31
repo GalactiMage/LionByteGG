@@ -15,6 +15,7 @@ import time
 
 import arena_db
 import booking_db
+from suite import restart_notice
 
 from .core import (
     ACTIVITY_LOG_FILE, admin_required, api_auth_required, app, _APP_FILE, BOT_STATUS_FILE, DATA_DIR,
@@ -117,12 +118,13 @@ def _console_restart_service(sid):
         supervised = os.environ.get("LIONBYTE_SUPERVISED") == "1"
 
         def _bounce():
-            time.sleep(1.5)                     # let this response reach the browser first
+            time.sleep(restart_notice.SHORT_LEAD_S)   # let this response, and the notice to open pages and TVs, go out first
             if supervised:
                 os._exit(3)                     # run_forever.bat starts a fresh Nova in ~5s
             _console_launch("nova")             # unsupervised: a new Nova replaces this one
+        restart_notice.announce("nova", restart_notice.SHORT_LEAD_S)
         threading.Thread(target=_bounce, daemon=True).start()
-        return True, "Nova is restarting — the console reconnects by itself in about 10 seconds."
+        return True, "Nova is restarting — the console reconnects by itself in about 20 seconds."
     if not proc:
         ok, err = _console_launch(sid)
         return (True, f"{svc['name']} wasn't running — started it.") if ok else (False, f"Couldn't start {svc['name']}: {err}")
@@ -148,6 +150,7 @@ def _console_power_cmd(action, seconds, who):
     if r.returncode != 0:
         return False, (r.stderr or r.stdout or f"exit code {r.returncode}").strip()
     _console_power.update(action=action, at=time.time() + seconds, by=who)
+    restart_notice.announce(action, seconds)
     return True, None
 
 
@@ -741,6 +744,7 @@ def _console_cmd(line):
         pending = _console_power.get("action")
         _console_power.update(action=None, at=0, by="")
         if r.returncode == 0:
+            restart_notice.clear()
             add(f"✓ Cancelled the scheduled {pending or 'reboot/shutdown'}.", "ok")
             log_activity(action="console_power_cancel", category="admin", details=f"{who} cancelled a scheduled server {pending}", success=True)
         else:

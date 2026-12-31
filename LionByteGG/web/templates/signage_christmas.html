@@ -558,6 +558,7 @@ body {
 </div>
 
 {% include '_signage_shared.html' %}
+{% set brb_theme = 'christmas' %}{% include '_signage_brb.html' %}
 {% include '_signage_leaderboard.html' %}
 {% include '_signage_qr.html' %}
 {% include '_signage_hours.html' %}
@@ -893,10 +894,20 @@ function gotoSlide(i) {
   sigSlideShown(prev, all[sIdx], true);
 }
 
+/* Server restarting: "Be right back" and stuck videos (_signage_brb.html). The editor's preview stays as it is. */
+if (!PREVIEW) sigNet.init({
+  hold: () => {                                  // stop the rotation and let go of the video
+    clearTimeout(sTimer); if (vidWait) { vidWait(); vidWait = null; }
+    const el = document.querySelector('.slide.active'); if (el && window.sigFreeSlideVideo) sigFreeSlideVideo(el);
+  },
+  resume: () => { if (slides.length) scheduleSlide(); },
+  next: () => { gotoSlide(sIdx + 1); scheduleSlide(); }
+});
+
 /* ─── DATA LOAD ─── */
 function render(d) {
   // "Refresh all TVs" from the editor bumps this token → every TV fully reloads.
-  if (!PREVIEW && (d.reload_now || (reloadToken !== null && d.reload_token !== reloadToken))) { location.reload(); return; }
+  if (!PREVIEW && (d.reload_now || (reloadToken !== null && d.reload_token !== reloadToken))) { sigNet.reload(); return; }
   reloadToken = d.reload_token;
   setPoll(d.poll_seconds);
   if (d.server_ms) {
@@ -935,7 +946,14 @@ function load() {
     : `&screen=${encodeURIComponent(SCREEN_ID)}${SCREEN_NAME ? '&name=' + encodeURIComponent(SCREEN_NAME) : ''}`;
   const x = new XMLHttpRequest();
   x.open('GET', API + '?_=' + Date.now() + q, true);
-  x.onload = () => { try { const d = JSON.parse(x.responseText); if (d.success) render(d); } catch (e) {} };
+  x.timeout = 8000;
+  x.onload = () => {
+    let d = null;
+    try { d = JSON.parse(x.responseText); } catch (e) {}          // Cloudflare's error page isn't JSON
+    if (!d || !d.success) { sigNet.missed(); return; }
+    if (sigNet.answered(d)) { try { render(d); } catch (e) {} }
+  };
+  x.onerror = x.ontimeout = () => sigNet.missed();
   x.send();
 }
 

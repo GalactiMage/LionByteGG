@@ -1013,7 +1013,7 @@
             if (cmd === 'restart' || nova) {
                 var ok2 = await ask({ icon: 'fa-rotate', title: (cmd === 'restart' ? 'Restart ' : 'Start ') + who + '?', ok: cmd === 'restart' ? 'Restart' : 'Start',
                     html: (cmd === 'restart' ? 'It goes offline for a few seconds and comes straight back.' : 'It starts in its own window on the server.') +
-                        (nova ? '<br><br><b>Nova itself restarts.</b> This page loses its connection for about 10 seconds and reconnects by itself.' : '') });
+                        (nova ? '<br><br><b>Nova itself restarts.</b> This page loses its connection for about 20 seconds and reconnects by itself.' : '') });
                 if (!ok2) { addBlock(line, [{ text: 'Cancelled. Nothing happened.', cls: 'dim' }]); return false; }
             }
         } else if (cmd === 'arena' && /^(close|off)$/i.test(parts[1] || '')) {

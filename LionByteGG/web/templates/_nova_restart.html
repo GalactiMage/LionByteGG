@@ -1,0 +1,159 @@
+{# "Be right back" for Nova's own pages (in base.html, the login page and the guide window).
+   Every 5 seconds the open page asks /pulse if Nova is there (nova/restart_screen.py). When a restart is
+   coming, or 3 checks in a row fail, this covers the page until Nova answers twice, then goes away by
+   itself. The page underneath is never reloaded, so anything half typed is still there afterwards.
+   While it's up, F5 / Ctrl+R and Nova's shortcuts are held back: a refresh would only load Cloudflare's
+   error page. Stands on its own: no other script or stylesheet needed. #}
+<style>
+#nova-brb { position:fixed; inset:0; z-index:2147483000; display:none; align-items:center; justify-content:center; padding:24px; overflow:auto; outline:none;
+  font-family:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; color:#f3efe6; text-align:center;
+  background:radial-gradient(60% 50% at 50% 30%, rgba(207,185,145,.16), transparent 70%), radial-gradient(50% 45% at 80% 100%, rgba(124,108,242,.14), transparent 70%), #08080c; }
+#nova-brb.on { display:flex; animation:nbrIn .45s ease; }
+#nova-brb.out { opacity:0; transition:opacity .45s ease; }
+@keyframes nbrIn { from { opacity:0; } to { opacity:1; } }
+.nbr-box { width:min(600px,100%); margin:auto; }
+.nbr-logo { position:relative; width:148px; height:148px; margin:0 auto 30px; display:grid; place-items:center; }
+.nbr-logo img { width:92px; height:92px; border-radius:24px; object-fit:cover; }
+.nbr-ring { position:absolute; inset:0; border-radius:50%; border:3px solid rgba(207,185,145,.16); border-top-color:#cfb991; animation:nbrSpin 1.8s linear infinite; }
+@keyframes nbrSpin { to { transform:rotate(360deg); } }
+#nova-brb h2 { margin:0; font-size:clamp(34px,7vw,54px); font-weight:800; letter-spacing:-.03em; line-height:1.05; color:#fff; }
+.nbr-why { margin:14px auto 0; max-width:480px; font-size:16.5px; line-height:1.55; color:#b9b4a9; }
+.nbr-stop { margin:28px 0 0; padding:18px 20px; border-radius:16px; border:1.5px solid rgba(245,166,35,.55); background:rgba(245,166,35,.1); }
+.nbr-stop b { display:flex; align-items:center; justify-content:center; gap:11px; font-size:clamp(17px,3.6vw,21px); font-weight:800; letter-spacing:.03em; color:#ffc266; }
+.nbr-stop svg { width:24px; height:24px; flex:none; }
+.nbr-stop p { margin:8px 0 0; font-size:15.5px; line-height:1.5; color:#f3e3c8; }
+.nbr-stop.nudge { animation:nbrNudge .45s ease; }
+@keyframes nbrNudge { 0%,100% { transform:none; } 20%,60% { transform:translateX(-9px); } 40%,80% { transform:translateX(9px); } }
+.nbr-live { margin-top:24px; display:inline-flex; align-items:center; gap:10px; font-size:14px; color:#918c82; font-variant-numeric:tabular-nums; }
+.nbr-live i { width:9px; height:9px; border-radius:50%; background:#f5a623; animation:nbrBlink 1.6s ease-in-out infinite; }
+@keyframes nbrBlink { 50% { opacity:.25; } }
+#nova-brb.back .nbr-ring { border-color:#34d399; animation:none; }
+#nova-brb.back .nbr-stop { display:none; }
+#nova-brb.back .nbr-live i { background:#34d399; animation:none; }
+#nova-brb-pill { position:fixed; left:50%; top:14px; transform:translateX(-50%); z-index:2147482000; display:none; align-items:center; gap:12px; max-width:calc(100vw - 24px); padding:11px 14px 11px 18px; border-radius:14px;
+  font:600 14px/1.4 'Inter', system-ui, sans-serif; color:#ffe2b0; background:#2a1f0c; border:1.5px solid rgba(245,166,35,.6); box-shadow:0 18px 44px rgba(0,0,0,.55); font-variant-numeric:tabular-nums; }
+#nova-brb-pill.on { display:flex; animation:nbrIn .25s ease; }
+#nova-brb-pill.new { color:#d9f7ea; background:#0d241b; border-color:rgba(52,211,153,.5); }
+#nova-brb-pill button { flex:none; height:32px; padding:0 13px; border-radius:9px; border:0; font:700 13px/1 'Inter', system-ui, sans-serif; cursor:pointer; color:#04241a; background:#34d399; }
+#nova-brb-pill button.q { color:inherit; background:rgba(255,255,255,.1); }
+@media (max-height:640px) { .nbr-logo { width:96px; height:96px; margin-bottom:18px; } .nbr-logo img { width:60px; height:60px; border-radius:16px; } .nbr-stop, .nbr-live { margin-top:16px; } }
+@media (prefers-reduced-motion:reduce) { .nbr-ring, .nbr-live i { animation-duration:6s; } .nbr-stop.nudge { animation:none; } }
+</style>
+<div id="nova-brb-pill" role="status"><span id="nbr-pill-t"></span></div>
+<div id="nova-brb" role="alertdialog" aria-modal="true" aria-labelledby="nbr-t" aria-describedby="nbr-w nbr-s" tabindex="-1">
+  <div class="nbr-box">
+    <div class="nbr-logo"><div class="nbr-ring"></div><img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt=""></div>
+    <h2 id="nbr-t">Be right back</h2>
+    <p class="nbr-why" id="nbr-w"></p>
+    <div class="nbr-stop" id="nbr-stop">
+      <b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20.5h20z"/><path d="M12 10v4.5M12 17.6h.01"/></svg>DO NOT REFRESH THE PAGE</b>
+      <p id="nbr-s"></p>
+    </div>
+    <div class="nbr-live"><i></i><span id="nbr-l"></span></div>
+  </div>
+</div>
+<script>
+(function () {
+  var BUILD = {{ nova_build()|tojson }}, EVERY = 5000, MISSES = 3, GOODS = 2;
+  var $ = function (id) { return document.getElementById(id); }, box = $('nova-brb'), pill = $('nova-brb-pill');
+  if (!box || window.__novaBrb) return;
+  window.__novaBrb = true;
+  var TEXT = {
+    reboot:   ['Be right back', 'Nova and the server are rebooting.', 'The page will be back by itself in about 3 to 4 minutes.'],
+    nova:     ['Be right back', 'Nova is restarting.', 'The page will be back by itself in under a minute.'],
+    down:     ['Be right back', 'Nova\'s server went offline. It\'s most likely restarting.', 'The page comes back by itself. A restart takes about 3 to 4 minutes.'],
+    net:      ['Can\'t reach Nova', 'This computer may have lost its internet, or the server is restarting. Check the Wi-Fi or network cable.', 'The page comes back by itself as soon as Nova can be reached.'],
+    stop:     ['Nova is turned off', 'Someone used Stop Server, so Nova stays off until the server is started again.', 'The page comes back by itself once Nova is started.'],
+    shutdown: ['Nova is turned off', 'The server was shut down. Someone has to turn it on with its power button.', 'The page comes back by itself once the server is on.']
+  };
+  var SLOW = { reboot: 600, down: 600, nova: 180 };       // seconds before "taking longer than usual"
+  var mode = null, since = 0, misses = 0, goods = 0, due = null, timer = null, busy = false, hadFocus = null, seenBuild = BUILD, leaving = false;
+
+  function ping() {                                       // resolves to Nova's answer; rejects with 'down' or 'net'
+    var c = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (c) c.abort(); }, 6000);
+    return fetch('/pulse?_=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', signal: c ? c.signal : undefined })
+      .then(function (r) { return r.text().then(function (x) {
+        var d = null; try { d = JSON.parse(x); } catch (e) {}
+        if (!r.ok || !d || d.app !== 'nova') throw 'down';                 // Cloudflare answered, Nova didn't
+        return d; }); }, function () { throw 'net'; })
+      .then(function (d) { clearTimeout(t); return d; }, function (e) { clearTimeout(t); throw e === 'down' ? 'down' : 'net'; });
+  }
+  function clock(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function paint() {
+    if (!mode || mode === 'back') return;
+    var s = (Date.now() - since) / 1000, t = TEXT[mode], slow = SLOW[mode] && s > SLOW[mode];
+    $('nbr-t').textContent = t[0]; $('nbr-w').textContent = t[1];
+    $('nbr-s').textContent = slow ? 'This is taking longer than usual, so let a director know. The page still comes back by itself.' : t[2];
+    $('nbr-l').textContent = 'Checking for Nova every few seconds · ' + clock(s);
+  }
+  function show(kind) {
+    if (!mode) {
+      since = Date.now(); hadFocus = document.activeElement;
+      box.classList.remove('out', 'back'); box.classList.add('on');
+      try { box.focus({ preventScroll: true }); } catch (e) {}
+    }
+    mode = kind; goods = 0; hidePill(); paint();
+  }
+  function back(d) {
+    mode = 'back'; due = null;
+    box.classList.add('back');
+    $('nbr-t').textContent = 'We\'re back!'; $('nbr-w').textContent = 'Everything is right where you left it.'; $('nbr-l').textContent = 'Connected to Nova';
+    setTimeout(function () { box.classList.add('out'); }, 1300);
+    setTimeout(function () {
+      box.classList.remove('on', 'out', 'back'); mode = null; misses = 0;
+      try { if (hadFocus && hadFocus !== document.body && hadFocus.focus) hadFocus.focus({ preventScroll: true }); } catch (e) {}
+      if (d.build !== seenBuild) { seenBuild = d.build; offerRefresh(); }
+    }, 1800);
+  }
+  function hidePill() { pill.classList.remove('on', 'new'); }
+  function setPill(text) { $('nbr-pill-t').textContent = text; pill.querySelectorAll('button').forEach(function (b) { b.remove(); }); pill.classList.remove('new'); pill.classList.add('on'); }
+  function offerRefresh() {                               // the server is up again, so refreshing is safe now
+    setPill('Nova was updated. Refresh when you\'re ready to get the new version.');
+    pill.classList.add('new');
+    [['Refresh', '', function () { leaving = true; location.reload(); }], ['Later', 'q', hidePill]].forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; b.className = x[1]; b.addEventListener('click', x[2]); pill.appendChild(b); });
+  }
+  function countdown() {
+    if (!due || mode) return;
+    var left = (due.at - Date.now()) / 1000, off = due.kind === 'stop' || due.kind === 'shutdown';
+    if (left <= 4) { show(due.kind); return; }
+    setPill((due.kind === 'nova' ? 'Nova restarts' : off ? 'Nova turns off' : 'The server restarts') + ' in ' + clock(left) + '. Finish what you\'re doing, and don\'t refresh.');
+  }
+  function answered(d) {
+    misses = 0;
+    if (d.notice) { due = { kind: d.notice.kind, at: Date.now() + d.notice.in_s * 1000 }; goods = 0; if (mode && mode !== 'back') { mode = due.kind; paint(); } else countdown(); return; }
+    if (due && !mode) hidePill();                         // cancelled
+    due = null;
+    if (mode && mode !== 'back' && ++goods >= GOODS) back(d);
+  }
+  function missed(why) {
+    goods = 0; misses++;
+    if (mode === 'back') return;
+    if (mode) { if ((mode === 'net' || mode === 'down') && mode !== why) { mode = why; paint(); } return; }
+    if (due) show(due.kind);
+    else if (misses >= MISSES) show(why);
+  }
+  function tick() {
+    clearTimeout(timer);
+    if (busy) return;
+    if (document.hidden && !mode && !due) { timer = setTimeout(tick, EVERY); return; }
+    busy = true;
+    ping().then(answered, missed).then(function () { busy = false; timer = setTimeout(tick, misses && !mode ? 2000 : mode ? 3000 : EVERY); });
+  }
+  setInterval(function () { paint(); countdown(); }, 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+
+  // Nothing on the page underneath reacts to keys while this is up, and refresh keys only point at the warning.
+  var up = function () { return mode && mode !== 'back'; };
+  function nudge() { var s = $('nbr-stop'); s.classList.remove('nudge'); void s.offsetWidth; s.classList.add('nudge'); }
+  window.addEventListener('keydown', function (e) {
+    if (!up()) return;
+    var k = (e.key || '').toLowerCase(), refresh = k === 'f5' || k === 'browserrefresh' || ((e.ctrlKey || e.metaKey) && k === 'r');
+    e.stopImmediatePropagation();
+    if (refresh) nudge();
+    if (refresh || k === 'tab' || k === 'enter' || k === ' ') e.preventDefault();
+  }, true);
+  window.addEventListener('beforeunload', function (e) { if (up() && !leaving) { e.preventDefault(); e.returnValue = ''; } });
+  timer = setTimeout(tick, 1500);
+})();
+</script>

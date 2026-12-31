@@ -747,8 +747,15 @@ no longer let a non-admin change settings.</p>
 <h2>Server Control</h2>
 {lead("<b>Settings → LionByteGG → Server Control</b> can restart or fully stop the server that runs Nova and every bot.")}
 <ul>
-  <li><b>Restart the server</b> reboots the machine. Everything goes offline until it's back, then the services start automatically.</li>
-  <li><b>Stop everything</b> is destructive: Nova and every bot stop immediately, and only a physical restart brings them back. You'll be asked to type STOP.</li>
+  <li><b>Restart the server</b> reboots the machine. It waits 15 seconds first, so the TVs and everyone on Nova get a warning. Everything goes offline until it's back, then the services start automatically.</li>
+  <li><b>Stop everything</b> is destructive: Nova and every bot stop within seconds, and only a physical restart brings them back. You'll be asked to type STOP.</li>
+</ul>
+<h3>What everyone sees during a restart</h3>
+<ul>
+  <li><b>Open Nova pages</b> count down, then show <b>Be right back</b> with <b>DO NOT REFRESH THE PAGE</b>. When Nova is back (about 3 to 4 minutes) the
+      page returns by itself with anything half typed still there. Refreshing early only loads an error page.</li>
+  <li><b>The arena TVs</b> show the logo and <b>Be right back</b>, then carry on with their slides.</li>
+  <li>After a crash or power cut there's no countdown: the screens come up within about 30 seconds.</li>
 </ul>
 {tip("Need to restart just one bot? Use the Master Terminal: <code>restart shift</code>, <code>restart music</code>, <code>restart bot</code>, or the restart button next to the service. "
      "For a reboot with a countdown you can cancel, use <code>reboot</code>.", "fa-terminal")}

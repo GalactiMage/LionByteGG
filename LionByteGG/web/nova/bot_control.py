@@ -11,6 +11,7 @@ import time
 
 from utils import db as user_db
 from utils.constants import GUEST_TIMES_DIR, VARSITY_REG_DIR
+from suite import restart_notice
 import arena_db
 
 from .core import (
@@ -119,8 +120,9 @@ def api_server_stop():
     log_activity(action="stop_server", category="admin",
                  details=f"{get_moderator_name()} triggered STOP SERVER — killing LionByteGG bot + web dashboard",
                  success=True)
+    restart_notice.announce("stop", restart_notice.SHORT_LEAD_S)
     def _delayed_kill():
-        time.sleep(1.0)   # give the HTTP response time to reach the browser first
+        time.sleep(restart_notice.SHORT_LEAD_S)   # let the response, and the notice to open pages and TVs, go out first
         # Tell run_forever.bat not to bring these back (Start LionServices clears this flag).
         try:
             with open(os.path.join(DATA_DIR, ".services_stopped"), "w") as f:
@@ -129,7 +131,7 @@ def api_server_stop():
             logger.error(f"Could not write the stop flag: {e}")
         _kill_lionbyte_services()
     threading.Thread(target=_delayed_kill, daemon=True).start()
-    return jsonify({"success": True, "message": "Stopping LionByteGG and its services now — this page will go offline in a moment."})
+    return jsonify({"success": True, "message": f"Stopping LionByteGG and its services in {restart_notice.SHORT_LEAD_S} seconds."})
 
 @app.route('/api/server/control/restart', methods=['POST'])
 @api_auth_required
@@ -140,10 +142,12 @@ def api_server_restart():
                  details=f"{get_moderator_name()} triggered RESTART SERVER — rebooting the host machine",
                  success=True)
     try:
-        subprocess.Popen(['shutdown', '/r', '/t', '5', '/c', 'LionByteGG Nova: server restart requested from the dashboard'])
+        # The wait gives every TV and open Nova page time to put up "Be right back" first.
+        subprocess.Popen(['shutdown', '/r', '/t', str(restart_notice.LEAD_S), '/c', 'LionByteGG Nova: server restart requested from the dashboard'])
+        restart_notice.announce("reboot", restart_notice.LEAD_S)
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
-    return jsonify({"success": True, "message": "Restarting the server in 5 seconds. Everything will need to come back up once it reboots."})
+    return jsonify({"success": True, "message": f"Restarting the server in {restart_notice.LEAD_S} seconds. This page comes back by itself, so don't refresh it."})
 
 
 @app.route('/api/logs')

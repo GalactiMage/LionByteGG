@@ -14,6 +14,7 @@ import uuid
 
 import arena_db
 from equipment_db import get_all_items
+from suite import restart_notice
 
 from .core import (
     api_perm_required, app, DATA_DIR, has_perm, load_json_file, logger, login_required,
@@ -683,7 +684,7 @@ def _signage_page_version():
     global _signage_page_ver
     if not _signage_page_ver:
         h = hashlib.sha256()
-        for name in sorted([*SIGNAGE_TEMPLATES.values(), "_signage_shared.html", "_signage_radio.js", "_signage_leaderboard.html", "_signage_qr.html", "_signage_hours.html"]):
+        for name in sorted([*SIGNAGE_TEMPLATES.values(), "_signage_shared.html", "_signage_brb.html", "_signage_radio.js", "_signage_leaderboard.html", "_signage_qr.html", "_signage_hours.html"]):
             with open(os.path.join(app.root_path, app.template_folder, name), "rb") as f:
                 h.update(f.read())
         _signage_page_ver = h.hexdigest()[:12]
@@ -756,6 +757,7 @@ def api_signage_data():
                 "total": total, "consoles": _signage_consoles_available()},
         "reload_token": int(cfg.get("signage_reload_token") or 0),
         "reload_now": reload_now,
+        "notice": restart_notice.current(),       # a restart is coming: the TVs show "Be right back" first
         "page_version": _signage_page_version(),
         "poll_seconds": _pc_poll_seconds(),
         "hours_ms": _signage_hours_ms(cfg),

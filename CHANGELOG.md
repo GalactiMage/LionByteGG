@@ -71,6 +71,10 @@ Each system has its own section — update only what you need.
 
 ### [27.3.1] - 2027-03-01 (changes from 2026-12-08 on)
 **Added**
+- Be right back on Nova: when the server is about to restart, open Nova pages count down, then show "Be right back", "DO NOT REFRESH THE PAGE" and about how long it takes. Refresh keys and shortcuts are held back while it's up, and the page returns by itself with anything half typed still there. It also comes up after a crash (3 missed checks), says so when only this computer lost its internet, and offers a Refresh button if Nova was updated. Stop Server and a shutdown say Nova is turned off instead.
+- Be right back on the arena TVs (all three designs): the logo and "Be right back" replace a frozen video while the server is down, and the slides carry on by themselves afterwards. A video that stops moving is skipped. A TV only refreshes itself after checking that the page loads, so it can't end up on Cloudflare's error page.
+- Restart Server waits 15 seconds (was 5), and Stop Server and a Nova-only restart wait 6, so every screen hears about it first (suite/restart_notice.py, /pulse). The Master Terminal's Restart and Shut down do the same.
+- Notifications show the whole title and message in the bell list and the pop-up, never cut off. Update notices list every change in the update.
 - Student profiles: a gold card with a green check next to the name shows that Nova has the student's Pride Card on file. Hover over it (or tap it) for what it means, and when the card was saved and last scanned. It goes away when the saved card is reset.
 - Kiosks: "Is this you?" email autofill from the full name, auto-tidied student names, visit milestones, "All PCs are full" on the start screen, kiosk PCs that turn themselves off at a set time, a start-up screen, and a redesigned Admin Panel (restart, shut down, admin log, auto-lock).
 - LionShift: a drag-and-drop schedule builder (people by days), required shift types, an "Add a worker" walkthrough, a publish preview that checks for clashes and gaps, a Requests inbox and Timesheets.

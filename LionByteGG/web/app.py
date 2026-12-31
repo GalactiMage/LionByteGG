@@ -34,6 +34,7 @@ from nova import (  # noqa: E402,F401  - order matters, see above
     kiosk_admin,    # Kiosk Admin Panel: per-kiosk admin log, Restart / Shut down from the kiosk.
     kiosk_scanner,  # Kiosk card scanners: is it plugged in, and Reset scanner (kiosk + Settings).
     signage,        # Digital signage for the arena TVs.
+    restart_screen, # /pulse: tells Nova pages and the TVs when the server is restarting (Be right back).
     arena_api,      # Arena Staff API: live feed, PCs, kiosks, stats and controls.
     arena_people,   # Student profiles, incident reports (+ email notices), wellness checks.
     arena_public,   # Public kiosk endpoints and sign-in protection (guards, ban/watch list, flags).

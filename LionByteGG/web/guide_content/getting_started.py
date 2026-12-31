@@ -56,6 +56,9 @@ BoilerCraftGG).</p>
   <li><b>Card scanner check.</b> Kiosks say when their scanner is unplugged, and staff can reset it from the Admin Panel.
       {link("arena-staff/kiosk-admin-panel", "The Kiosk Admin Panel")}</li>
   <li><b>Kiosk staff cards.</b> Scan a staff card to open a kiosk's Admin Panel. {link("setup/setup-staff-cards", "Kiosk Staff Cards")}</li>
+  <li><b>Be right back.</b> While the server restarts, Nova pages and the arena TVs show a Be right back screen instead of freezing, and come back by
+      themselves. Don't refresh. {link("admins/server-control", "Server Control")}</li>
+  <li><b>Full notifications.</b> The bell shows the whole message, and update notices list every change.</li>
   <li><b>Safer updates.</b> Nova updates itself when the server restarts, and LionGuardGG backs up and watches over student data.
       {link("admins/suite-updates-lionguard", "Updates &amp; LionGuardGG")}</li>
 </ul>

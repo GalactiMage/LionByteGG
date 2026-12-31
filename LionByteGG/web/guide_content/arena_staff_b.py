@@ -519,6 +519,8 @@ Signage Editor, so leave the TV's own volume where it is.</p>
      "(Leaderboard → Hide a Student), and it takes effect within a minute.", "fa-user-slash")}
 
 <h3>When a TV misbehaves</h3>
+{fix("A TV says Be right back", "The server is restarting. Leave the TV alone: it carries on by itself when the server is back, usually in 3 to 4 minutes. "
+     "Refreshing it or turning it off and on early only shows an error page.", "fa-hourglass-half")}
 {fix("A TV is frozen or showing an old version", "Ask a supervisor or admin to reload it from the <b>Screens</b> list in the Signage Editor "
      "(or <b>Reload All</b>). You can also turn the TV off and on again.", "fa-rotate")}
 {fix("No music", "Press any button on the remote once. Still silent? Check the TV isn't muted, then tell a supervisor.", "fa-volume-xmark")}

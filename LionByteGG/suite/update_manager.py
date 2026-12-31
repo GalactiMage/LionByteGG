@@ -702,7 +702,7 @@ def after_merge(cfg, old, new, t0):
     _save(PENDING, {"status": "checking", "old": old, "new": new, "at": datetime.now().isoformat(timespec="seconds"),
                     "version_from": nova_version(old), "version_to": nova_version(new),
                     "parts": sorted({part_of(p) for _, p in files}),
-                    "subject": git("log", "-1", "--format=%s", new)[1][:120],
+                    "subject": git("log", "-1", "--format=%s", new)[1],
                     "commits": int((git("rev-list", "--count", f"{old}..{new}")[1] or "1").strip() or 1)})
     spawn_healthcheck()
     ulog("applied", old=short(old), new=short(new), secs=int(time.time() - t0))
@@ -760,10 +760,24 @@ def update_title(pending):
     more = int(pending.get("commits") or 1) - 1
     title = f"LionByteGG updated to {v_to} ({short(pending.get('new'))})"
     if subject:
-        title += ": " + (subject if len(subject) <= 70 else subject[:67].rstrip() + "...")
+        title += ": " + subject
     if more > 0:
         title += f" (+{more} more)"
     return title
+
+
+def update_message(pending):
+    """Bell message: every change in the update, in full (Nova shows line breaks and never cuts it)."""
+    old, new = pending.get("old"), pending.get("new")
+    rc, log, _ = git("log", "--no-merges", "--format=%s", f"{old}..{new}") if old and new else (1, "", "")
+    changes = [x.strip() for x in log.splitlines() if x.strip()] if rc == 0 else []
+    if not changes and pending.get("subject"):
+        changes = [pending["subject"].strip()]
+    msg = "The update from GitHub was applied and Nova started up fine."
+    if changes:
+        msg += "\n\nWhat changed:\n" + "\n".join("• " + c for c in changes)
+    msg += "\n\n" + ("Parts updated: " + ", ".join(pending["parts"]) + ". " if pending.get("parts") else "No files changed overall. ")
+    return msg + "Student data was backed up first."
 
 
 def healthcheck():
@@ -789,10 +803,7 @@ def healthcheck():
                 os.remove(SAVED_NOTE)                   # the update stays: the saved copies stay in the backups folder
             except OSError:
                 pass
-            lg.alert("info", update_title(pending),
-                     "The update from GitHub was applied and Nova started up fine. "
-                     + ("Parts updated: " + ", ".join(pending["parts"]) + ". " if pending.get("parts") else "No files changed overall. ")
-                     + "Student data was backed up first.")
+            lg.alert("info", update_title(pending), update_message(pending))
             return 0
         time.sleep(10)
     head = git("rev-parse", "HEAD")[1]

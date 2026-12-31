@@ -133,6 +133,6 @@ if (!PREVIEW) setInterval(() => {
   if (Date.now() - PAGE_OPENED < 6 * 3600 * 1000) return;
   const updated = !!(DATA && DATA.page_version && DATA.page_version !== PAGE_VERSION);
   const closed = !!(HOURS && HOURS.is_open === false);
-  if (!radioHasSound() || (updated && closed)) location.reload();
+  if (!radioHasSound() || (updated && closed)) sigNet.reload();   // only once the page is sure to load
 }, 10 * 60 * 1000);
 

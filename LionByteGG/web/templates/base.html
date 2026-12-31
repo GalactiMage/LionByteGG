@@ -781,8 +781,8 @@
         @keyframes nvPopOut { to { opacity: 0; transform: translateX(10px); } }
         .nv-pop .ic { width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; }
         .nv-pop .bd { min-width: 0; flex: 1; }
-        .nv-pop .tt { font-size: 13.5px; font-weight: 600; color: var(--text-primary, #fff); }
-        .nv-pop .ms { font-size: 12.5px; line-height: 1.45; color: var(--text-secondary, #b4b4bf); margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .nv-pop .tt { font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--text-primary, #fff); overflow-wrap: anywhere; }
+        .nv-pop .ms { font-size: 12.5px; line-height: 1.45; color: var(--text-secondary, #b4b4bf); margin-top: 2px; overflow-wrap: anywhere; white-space: pre-line; max-height: 42vh; overflow-y: auto; }
         .nv-pop .ac { display: flex; gap: 8px; margin-top: 9px; align-items: center; }
         .nv-pop .ac a, .nv-pop .ac button { font: 500 12.5px 'Inter', sans-serif; padding: 5px 11px; border-radius: 7px; cursor: pointer; text-decoration: none; border: 1px solid var(--border-light, rgba(255,255,255,.12)); background: var(--surface-light, #1d1d24); color: var(--text-primary, #fff); }
         .nv-pop .ac a.go { background: var(--primary, #7c3aed); border-color: var(--primary, #7c3aed); color: var(--on-primary, #fff); }
@@ -852,20 +852,17 @@
             font-weight: 600;
             color: var(--text-primary);
             margin-bottom: 3px;
-            display: -webkit-box;
-            -webkit-line-clamp: 1;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
         }
 
+        /* Always the whole message: the list scrolls, the text is never cut off. */
         .notification-message {
             font-size: 12px;
             color: var(--text-secondary);
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-            line-height: 1.4;
+            line-height: 1.5;
+            white-space: pre-line;
+            overflow-wrap: anywhere;
         }
 
         .notification-time {
@@ -6161,6 +6158,7 @@
         function toggleNotificationDropdown() {
             const dropdown = document.getElementById('notification-dropdown');
             dropdown.classList.toggle('show');
+            document.querySelectorAll('.nv-pop').forEach(p => p.remove());   // the list shows the same messages, so don't cover it
             
             // Close when clicking outside
             if (dropdown.classList.contains('show')) {
@@ -8111,5 +8109,6 @@ function aboutNovaReleaseNotes() {
 }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAboutNova(); });
 </script>
+{% include '_nova_restart.html' %}
 </body>
 </html>

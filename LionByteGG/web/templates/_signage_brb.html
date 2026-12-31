@@ -1,0 +1,116 @@
+{# "Be right back" for the arena TVs, shared by every signage theme (include after _signage_shared.html).
+   The page is already open on the TV, so it can show this while the server is off:
+     - a restart someone started: Nova says so in its answers (suite/restart_notice.py) and the screen
+       comes up before the server drops;
+     - a crash or power cut: 3 missed checks in a row, and /pulse doesn't answer either.
+   Slides and videos stop behind it. After 2 good answers in a row it fades away and the slide it was on
+   starts again. It never refreshes the page: with the server off, that would load Cloudflare's error.
+   sigNet.reload() is the only way the signage pages refresh themselves: it first makes sure the page loads.
+   Also here: a video that stops moving (weak Wi-Fi) is skipped instead of sitting frozen.
+   Each theme calls sigNet.init({hold, resume, next, slide}) and reports each check with answered() / missed(). #}
+<style>
+  .brb { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 450; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    opacity: 0; visibility: hidden; transition: opacity .9s ease, visibility 0s linear .9s; background: var(--bg);
+    background-image: radial-gradient(ellipse 70% 60% at 50% 42%, var(--gold-dim), transparent 70%); }
+  .brb.on { opacity: 1; visibility: visible; transition: opacity .9s ease; }
+  .brb-logo { position: relative; width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; }
+  .brb-logo img { width: 196px; height: 196px; border-radius: 44px; object-fit: cover; }
+  .brb-ring { position: absolute; left: 0; top: 0; width: 300px; height: 300px; border-radius: 50%; border: 5px solid var(--gold-dim); border-top-color: var(--gold); }
+  .brb.on .brb-ring { animation: brbSpin 2.6s linear infinite; }
+  .brb-t { margin-top: 44px; font-size: 118px; font-weight: 800; line-height: 1; letter-spacing: -.03em; color: var(--ink); }
+  /* themes with their own lettering */
+  .brb-t { {% if brb_theme == 'halloween' %}font-family: var(--horror); font-weight: 400; font-size: 132px; letter-spacing: .04em;{% elif brb_theme == 'christmas' %}font-family: var(--festive); font-weight: 700; font-size: 136px; letter-spacing: .01em; line-height: 1.2;{% endif %} }
+  .brb-s { margin-top: 26px; font-size: 32px; font-weight: 500; color: var(--sub); }
+  .brb-d { margin-top: 44px; display: flex; }
+  .brb-d i { width: 14px; height: 14px; margin: 0 9px; border-radius: 50%; background: var(--gold); opacity: .25; }
+  .brb.on .brb-d i { animation: brbDot 1.8s ease-in-out infinite; }
+  .brb-d i:nth-child(2) { animation-delay: .3s !important; } .brb-d i:nth-child(3) { animation-delay: .6s !important; }
+  @keyframes brbSpin { to { transform: rotate(360deg); } }
+  @keyframes brbDot { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+</style>
+<div class="brb" id="sigBrb" aria-live="polite">
+  <div class="brb-logo"><div class="brb-ring"></div><img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt=""></div>
+  <div class="brb-t">Be right back</div>
+  <div class="brb-s">Our screens are restarting. The arena is still here for you.</div>
+  <div class="brb-d"><i></i><i></i><i></i></div>
+</div>
+<script>
+window.sigNet = (function () {
+  const MISSES = 3, GOODS = 2, SOON_S = 20;
+  let opt = null, down = false, misses = 0, goods = 0, wantReload = false, goTo = '', checking = false;
+  const get = (url, cb) => {                       // cb(body or null). Never touches the page itself.
+    const x = new XMLHttpRequest();
+    x.open('GET', url, true); x.timeout = 8000;
+    x.onload = () => cb(x.status === 200 ? x.responseText : null);
+    x.onerror = x.ontimeout = () => cb(null);
+    x.send();
+  };
+  const pulse = cb => get('/pulse?_=' + Date.now(), t => {
+    try { const d = JSON.parse(t); cb(d && d.app === 'nova' ? d : null); } catch (e) { cb(null); }
+  });
+  function show() {
+    goods = 0;
+    if (down || !opt) return;
+    down = true;
+    document.getElementById('sigBrb').classList.add('on');
+    try { opt.hold(); } catch (e) {}
+  }
+  function hide() {
+    down = false; misses = 0;
+    try { opt.resume(); } catch (e) {}             // the slide starts loading behind the screen as it fades
+    document.getElementById('sigBrb').classList.remove('on');
+  }
+  // Nova answered. True = the page can carry on as usual with this answer.
+  function alive(notice) {
+    misses = 0;
+    if (notice && Number(notice.in_s) <= SOON_S) { show(); return false; }
+    if (!down) { goods++; return true; }
+    if (++goods < GOODS) return false;
+    hide();
+    return true;
+  }
+  function reload(url) {                           // url: somewhere else to go (Halloween's effects setting)
+    if (url) goTo = url;
+    wantReload = true;
+    if (checking || down) return;
+    checking = true;
+    get(goTo || location.href, t => {
+      checking = false;
+      if (t && t.indexOf('id="sigBrb"') > 0 && !down) goTo ? location.replace(goTo) : location.reload();   // the real page, not an error page
+    });
+  }
+  // Skip a video that has stopped moving. Loading gets longer than playing, so slow Wi-Fi still gets a chance.
+  let wv = null, wt = -1, still = 0, tries = 0;
+  setInterval(() => {
+    const el = !down && opt && document.querySelector('.slide.active'), v = el && el.querySelector('video.slide-video');
+    if (!v || v.ended || document.hidden) { wv = null; still = 0; return; }
+    if (v !== wv || v.currentTime !== wt) { if (v === wv && v.currentTime > 0) tries = 0; wv = v; wt = v.currentTime; still = 0; return; }
+    still += 2;
+    const wait = (v.currentTime > 0 ? 8 : 20) * Math.pow(2, Math.min(tries, 3));
+    if (still < wait) return;
+    still = 0; wv = null;
+    if (document.querySelectorAll('.slide').length > 1) { opt.next(); return; }
+    tries++;                                       // the only slide: load it again, less often each time
+    opt.hold(); opt.resume();
+  }, 2000);
+  return {
+    init: o => { opt = o; },
+    down: () => down,
+    // Every check with Nova ends in one of these two.
+    answered: d => {
+      if (!opt) return true;
+      if (d.reload_now && (down || goods < GOODS)) wantReload = true;       // sent once, so don't lose it
+      const ok = alive(d.notice);
+      if (ok && wantReload && goods >= GOODS) reload();
+      return ok;
+    },
+    missed: () => {
+      if (!opt) return;
+      goods = down ? goods : 0; misses++;
+      if (!down && misses < MISSES) return;
+      pulse(d => { if (d) alive(d.notice); else { goods = 0; show(); } });  // only the TV data failed? Then Nova is up.
+    },
+    reload: reload
+  };
+})();
+</script>

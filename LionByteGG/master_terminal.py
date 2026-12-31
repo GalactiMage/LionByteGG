@@ -934,17 +934,17 @@ class MasterTerminal(QWidget):
         rb = self._btn("Restart server", C["orange"])
         rb.clicked.connect(lambda: self._power_prompt(
             "Restart server",
-            "Restarting the server immediately stops every service. All the bots and Nova go offline "
+            "Restarting the server stops every service in 15 seconds. All the bots and Nova go offline "
             "until the computer has fully restarted.",
             "Restart now", C["orange"],
-            lambda: os.system("shutdown /r /t 3"),
+            lambda: self._power("reboot"),
         ))
         sb = self._btn("Shut down PC", C["red"])
         sb.clicked.connect(lambda: self._power_prompt(
             "Shut down PC",
-            "This powers off the computer. Every service stops until someone turns it back on.",
+            "This powers off the computer in 15 seconds. Every service stops until someone turns it back on.",
             "Shut down", C["red"],
-            lambda: os.system("shutdown /s /t 3"),
+            lambda: self._power("shutdown"),
         ))
         pl.addWidget(rb)
         pl.addWidget(sb)
@@ -1139,6 +1139,18 @@ class MasterTerminal(QWidget):
         dlg = ConfirmDialog(self, title, body, ok_text, ok_color, icon="⏻")
         if self._modal(dlg):
             action()
+
+    def _power(self, kind):
+        """Restart or turn off this PC. Open Nova pages and the TVs hear about it first, so they
+        show "Be right back" instead of freezing (suite/restart_notice.py)."""
+        wait = 3
+        try:
+            from suite import restart_notice
+            wait = restart_notice.LEAD_S
+            restart_notice.announce(kind, wait)
+        except Exception:
+            pass                       # the restart still goes ahead without the notice
+        os.system(f"shutdown {'/r' if kind == 'reboot' else '/s'} /t {wait}")
 
     def _quit(self):
         self._timer.stop()
