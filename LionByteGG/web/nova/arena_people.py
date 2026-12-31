@@ -91,6 +91,11 @@ def api_arena_student():
     equipment_checkouts = []
     if has_perm('page.arena_inventory'):
         equipment_checkouts = get_checkouts_for_student(email, name)
+    try:
+        pride_card = puid_db.card_info(email)
+    except Exception as e:                   # the profile still opens without the badge
+        logger.warning(f"[STUDENT] Pride Card check failed: {type(e).__name__}")
+        pride_card = None
     return jsonify({
         "success": True,
         "profile": {
@@ -117,6 +122,7 @@ def api_arena_student():
             "can_suspend": _is_full_access_user(),
             "can_clear": can_clear,
             "standing": arena_db.standing_for_email(email),
+            "pride_card": pride_card,        # {saved_at, last_scan} when a card is on file, else None
         },
     })
 

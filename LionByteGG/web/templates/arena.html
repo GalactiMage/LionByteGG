@@ -768,6 +768,16 @@ body.arena-modal-open { overflow:hidden; }
 .st-pill.st-warned { color:#fbbf24; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.32); }
 .st-pill.st-hold { color:#f87171; background:rgba(239,68,68,.13); border:1px solid rgba(239,68,68,.35); }
 #pf-status-badge .st-pill { margin-left:0; margin-right:6px; }
+/* Pride Card on file: gold card with a green check, next to the student's name */
+#pf-card-badge:empty { display:none; }
+#pf-card-badge { display:inline-flex; flex-shrink:0; }
+.pf-card-ok { display:inline-flex; cursor:help; }
+.pf-card-ok svg { width:32px; height:24px; display:block; overflow:visible; }
+.pf-card-ok .c-body { fill:#cfb991; }
+.pf-card-ok .c-stripe { fill:#3b3222; }
+.pf-card-ok .c-line { fill:#8e6f3e; }
+.pf-card-ok .c-dot { fill:#22c55e; stroke:var(--surface); stroke-width:2; }
+.pf-card-ok .c-tick { fill:none; stroke:#fff; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .pf-email-row { display:flex; align-items:center; gap:8px; min-width:0; }
 .pf-email-row #pf-email { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pf-mail-btn { flex-shrink:0; width:26px; height:26px; border-radius:7px; display:inline-grid; place-items:center; cursor:pointer; font-size:11.5px;
@@ -3689,7 +3699,7 @@ window.bkExport = function(){
                 <div class="mico pf-avatar" id="pf-avatar">—</div>
             </div>
             <div class="pf-id">
-                <div class="pf-name-row"><h3 id="pf-name">—</h3><span id="pf-status-badge"></span></div>
+                <div class="pf-name-row"><h3 id="pf-name">—</h3><span id="pf-card-badge"></span><span id="pf-status-badge"></span></div>
                 <div class="pf-email-row"><div class="msub" id="pf-email"></div>{% if has_perm('arena.email_students') %}<button type="button" class="pf-mail-btn" onclick="openStudentEmail()" title="Email this student" aria-label="Email this student"><i class="fas fa-envelope"></i></button>{% endif %}</div>
                 <div class="pf-meta" id="pf-meta"></div>
             </div>
@@ -6323,6 +6333,7 @@ async function openProfile(emailEnc) {
     const fsb = document.getElementById('pf-fs-btn'); if (fsb) fsb.innerHTML = '<i class="fas fa-expand"></i>';
     showProfileTab('overview');
     document.getElementById('pf-name').textContent = 'Loading…';
+    document.getElementById('pf-card-badge').innerHTML = '';
     document.getElementById('pf-email').textContent = email;
     document.getElementById('pf-notes').innerHTML = '';
     document.getElementById('pf-visits-list').innerHTML = '';
@@ -6330,6 +6341,17 @@ async function openProfile(emailEnc) {
         const d = await (await fetch('/api/arena/student?email=' + encodeURIComponent(email))).json();
         if (d.success) renderProfile(d.profile);
     } catch (e) { document.getElementById('pf-name').textContent = 'Error loading profile'; }
+}
+// Gold card + green check when Nova has the student's Pride Card saved (nothing when it doesn't).
+function prideCardHTML(c) {
+    if (!c) return '';
+    const day = iso => new Date(iso).toLocaleDateString([], { month:'short', day:'numeric', year:'numeric' });
+    const tip = 'Pride Card on file' + (c.saved_at ? ' \u00b7 Saved ' + day(c.saved_at) : '')
+        + (c.last_scan ? ' \u00b7 Last scanned ' + day(c.last_scan) : '');
+    return `<span class="pf-card-ok" role="img" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 32 24" aria-hidden="true">
+        <rect class="c-body" x="1" y="2" width="26" height="18" rx="3"/><rect class="c-stripe" x="1" y="6" width="26" height="4"/>
+        <rect class="c-line" x="4" y="13" width="9" height="1.6" rx=".8"/><rect class="c-line" x="4" y="16" width="6" height="1.6" rx=".8"/>
+        <circle class="c-dot" cx="25" cy="17" r="6.5"/><path class="c-tick" d="M22.2 17.2l2 2 3.6-4"/></svg></span>`;
 }
 function closeProfile() { document.getElementById('profile-modal').classList.remove('show'); _profileEmail = ''; }
 
@@ -6358,6 +6380,7 @@ function toggleProfileFullscreen() {
 function renderProfile(p) {
     _profileData = p;
     document.getElementById('pf-name').textContent = p.name || 'Unknown';
+    document.getElementById('pf-card-badge').innerHTML = prideCardHTML(p.pride_card);
     document.getElementById('pf-email').textContent = p.email || '';
     const av = document.getElementById('pf-avatar');
     av.textContent = pfInitials(p.name); av.style.background = avColor(p.email || p.name);
@@ -7069,7 +7092,7 @@ async function resetStudentAccount() {
     if (!confirm('Reset ' + name + '\'s saved Pride Card?\n\nThe kiosk will forget their card. On their next scan it asks for their name and email once, then remembers the card again. Their visit history is kept.')) return;
     try {
         const d = await (await fetch('/api/arena/student/reset', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email:_profileEmail }) })).json();
-        if (d.success) { toast(d.reset ? 'Saved card removed. They\'ll enter their details once on their next scan' : 'No saved card on file for this student', d.reset ? 'success' : 'info'); }
+        if (d.success) { toast(d.reset ? 'Saved card removed. They\'ll enter their details once on their next scan' : 'No saved card on file for this student', d.reset ? 'success' : 'info'); document.getElementById('pf-card-badge').innerHTML = ''; }
         else toast(d.error || 'Could not reset', 'error');
     } catch (e) { toast('Network error', 'error'); }
 }

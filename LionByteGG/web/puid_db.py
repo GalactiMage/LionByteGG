@@ -256,6 +256,17 @@ def has_card(email):
         return bool(conn.execute("SELECT 1 FROM puids WHERE email_hash=?", (eh,)).fetchone())
 
 
+def card_info(email):
+    """When this student's card was saved and last scanned, or None if no card is on file.
+    Dates only: never the card key or anything about the PUID."""
+    eh = _email_hash(email)
+    if not eh:
+        return None
+    with get_db() as conn:
+        r = conn.execute("SELECT created_at, last_seen FROM puids WHERE email_hash=?", (eh,)).fetchone()
+    return {"saved_at": r["created_at"], "last_scan": r["last_seen"]} if r else None
+
+
 def delete_by_email(email):
     """Remove the card linked to an email (staff "Reset saved card"), so the
     student links their card again on their next scan. Returns rows removed."""
