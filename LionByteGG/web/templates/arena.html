@@ -771,8 +771,19 @@ body.arena-modal-open { overflow:hidden; }
 /* Pride Card on file: gold card with a green check, next to the student's name */
 #pf-card-badge:empty { display:none; }
 #pf-card-badge { display:inline-flex; flex-shrink:0; }
-.pf-card-ok { display:inline-flex; cursor:help; }
-.pf-card-ok svg { width:32px; height:24px; display:block; overflow:visible; }
+.pf-card-ok { display:inline-flex; position:relative; cursor:default; border-radius:6px; outline:none; }
+.pf-card-ok:focus-visible { box-shadow:0 0 0 2px #cfb991; }
+.pf-card-ok > svg { transition:transform .15s; }
+.pf-card-ok:hover > svg { transform:translateY(-1px) scale(1.06); }
+.pf-card-tip { position:absolute; top:calc(100% + 9px); left:-14px; z-index:30; width:256px; box-sizing:border-box; padding:12px 14px; border-radius:12px; text-align:left;
+  background:#1c1c22; border:1px solid rgba(207,185,145,.4); box-shadow:0 14px 34px rgba(0,0,0,.55); color:#e5e7eb; font-size:12.5px; font-weight:400; line-height:1.45;
+  transform:translateX(var(--tip-x, 0px)); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .14s, visibility .14s; }
+.pf-card-ok:hover .pf-card-tip, .pf-card-ok:focus .pf-card-tip { opacity:1; visibility:visible; }
+.pf-card-tip b { display:block; margin-bottom:3px; color:#e3cfa6; font-size:13.5px; font-weight:700; }
+.pf-card-tip .r { display:flex; justify-content:space-between; gap:12px; color:#9ca3af; }
+.pf-card-tip .r:first-of-type { margin-top:9px; padding-top:8px; border-top:1px solid rgba(255,255,255,.09); }
+.pf-card-tip .r em { font-style:normal; font-weight:600; color:#f3f4f6; }
+.pf-card-ok > svg { width:32px; height:24px; display:block; overflow:visible; }
 .pf-card-ok .c-body { fill:#cfb991; }
 .pf-card-ok .c-stripe { fill:#3b3222; }
 .pf-card-ok .c-line { fill:#8e6f3e; }
@@ -6346,12 +6357,20 @@ async function openProfile(emailEnc) {
 function prideCardHTML(c) {
     if (!c) return '';
     const day = iso => new Date(iso).toLocaleDateString([], { month:'short', day:'numeric', year:'numeric' });
-    const tip = 'Pride Card on file' + (c.saved_at ? ' \u00b7 Saved ' + day(c.saved_at) : '')
-        + (c.last_scan ? ' \u00b7 Last scanned ' + day(c.last_scan) : '');
-    return `<span class="pf-card-ok" role="img" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 32 24" aria-hidden="true">
+    const why = 'Nova remembers this student\u2019s card, so they can scan it at a kiosk to check in.';
+    const rows = [['Saved', c.saved_at], ['Last scanned', c.last_scan]].filter(r => r[1]).map(r => [r[0], day(r[1])]);
+    const label = ['Pride Card on file. ' + why, ...rows.map(r => r[0] + ' ' + r[1])].join(' ');
+    return `<span class="pf-card-ok" role="img" tabindex="0" aria-label="${esc(label)}" onmouseenter="prideCardTip(this)" onfocus="prideCardTip(this)"><svg viewBox="0 0 32 24" aria-hidden="true">
         <rect class="c-body" x="1" y="2" width="26" height="18" rx="3"/><rect class="c-stripe" x="1" y="6" width="26" height="4"/>
         <rect class="c-line" x="4" y="13" width="9" height="1.6" rx=".8"/><rect class="c-line" x="4" y="16" width="6" height="1.6" rx=".8"/>
-        <circle class="c-dot" cx="25" cy="17" r="6.5"/><path class="c-tick" d="M22.2 17.2l2 2 3.6-4"/></svg></span>`;
+        <circle class="c-dot" cx="25" cy="17" r="6.5"/><path class="c-tick" d="M22.2 17.2l2 2 3.6-4"/></svg><span class="pf-card-tip" aria-hidden="true"><b>Pride Card on file</b>${esc(why)}${rows.map(r => `<div class="r">${esc(r[0])}<em>${esc(r[1])}</em></div>`).join('')}</span></span>`;
+}
+// Slide the pop-up left when it would run off the edge of the profile window.
+function prideCardTip(el) {
+    const tip = el.querySelector('.pf-card-tip'), box = document.getElementById('pf-box');
+    if (!tip || !box) return;
+    const over = el.getBoundingClientRect().left - 14 + tip.offsetWidth + 18 - box.getBoundingClientRect().right;
+    tip.style.setProperty('--tip-x', (over > 0 ? -Math.ceil(over) : 0) + 'px');
 }
 function closeProfile() { document.getElementById('profile-modal').classList.remove('show'); _profileEmail = ''; }
 
@@ -9322,7 +9341,7 @@ if (CAN_VIEW_STUDENTS) {
 }
 
 // Expose only the handlers referenced by inline HTML (keeps everything else off the global scope)
-Object.assign(window, { exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, pfMoreToggle, pfMoreClose, clearProfileRecords, dismissHelp, pfCopyEmail, openStudentEmail, closeStudentEmail, semSetTab, semUseTemplate, sendStudentEmail, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
+Object.assign(window, { prideCardTip, exportLogs, loadWellness, loadActivity, resetFilters, reloadKiosk, unlockKiosk, filterByEmail, openLockModal, closeLockModal, dismissAlert, unlockFromModal, unlockFromAlert, openCheckin, closeCheckin, submitCheckin, clearLive, exportActivity, exportEntriesCsv, actRefresh, setActView, resetActivity, renderActivityStudents, toggleReplay, replaySeek, openMachineHistory, closeMachineHistory, pcLockAll, pcUnlockAll, refreshPcLockStatus, refreshApiUsage, addWatch, removeWatch, clearFlags, loadFlags, loadSessions, pcSetFilter, pcSetView, pcToggleSelectMode, pcmSelectAllVisible, pcBulk, pcmLockIdle, pcmWellnessComplete, pcAction, cancelSession, restartAdminMachine, shutdownAdminMachine, openSessionDetail, closeSessionDetail, openCheckinForm, submitSessionCheckin, unlockSession, lockSession, disableSeat, enableSeat, enableAdminMode, loadStudents, filterStudents, setStudentFilter, openProfile, closeProfile, showProfileTab, toggleProfileFullscreen, printProfile, toggleProfilePrintMenu, addStudentNote, deleteStudentNote, banFromProfile, pfMoreToggle, pfMoreClose, clearProfileRecords, dismissHelp, pfCopyEmail, openStudentEmail, closeStudentEmail, semSetTab, semUseTemplate, sendStudentEmail, openSuspend, closeSuspend, submitSuspend, previewSuspendEmail, fileReportForProfile, deleteStudentRecord, openEditStudent, closeEditStudent, submitEditStudent, resetStudentAccount, openIncident, closeIncident, submitIncident, resolveIncident, deleteIncident, printIncident, printIncidentNotice, printAllIncidents, toggleIncPrintMenu, viewIncidentEvidence, removeEvidence, toggleWellnessExpand, goToWellnessCheck, submitWellnessComplete, submitWellnessPushback, submitWellnessRefuse, submitWellnessUnable, submitWellnessWriteup, _wcType, _wcFocus, _wcPickReason, resetStudentWellness, loadStaffLog, renderStaffLog, sortStaffLog, reloadSignage, openStaffLogDetail, closeStaffLogDetail, showSettingsGroup, fileIncidentFromWellness, toast, _amDirty, openIncidentViewer, closeIncidentViewer });
 
 // Refresh immediately when the tab regains focus (polling pauses while hidden to save resources)
 document.addEventListener('visibilitychange', () => {

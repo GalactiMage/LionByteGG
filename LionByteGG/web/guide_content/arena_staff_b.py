@@ -306,7 +306,7 @@ stays until its report is filed.</p>
 
 <h3>What's on a profile</h3>
 <p>The header shows their name, email and <b>standing</b> (Good standing, Warned or On hold; hover to see why).
-A gold card with a green check next to the name means Nova has their Pride Card saved; hover to see when it was saved and last scanned. Below it, a stat strip
+A gold card with a green check next to the name means Nova has their Pride Card saved, so they can scan it to check in. Hover over it (or tap it) to see when it was saved and last scanned. Below it, a stat strip
 (visits, total play time, sessions, average session, top station, first and last seen) and tabs:</p>
 <ul>
   <li><b>Overview:</b> most-used station, latest note and recent sessions.</li>

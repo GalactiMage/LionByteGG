@@ -71,7 +71,7 @@ Each system has its own section — update only what you need.
 
 ### [27.3.1] - 2027-03-01 (changes from 2026-12-08 on)
 **Added**
-- Student profiles: a gold card with a green check next to the name shows that Nova has the student's Pride Card on file. Hover to see when it was saved and last scanned. It goes away when the saved card is reset.
+- Student profiles: a gold card with a green check next to the name shows that Nova has the student's Pride Card on file. Hover over it (or tap it) for what it means, and when the card was saved and last scanned. It goes away when the saved card is reset.
 - Kiosks: "Is this you?" email autofill from the full name, auto-tidied student names, visit milestones, "All PCs are full" on the start screen, kiosk PCs that turn themselves off at a set time, a start-up screen, and a redesigned Admin Panel (restart, shut down, admin log, auto-lock).
 - LionShift: a drag-and-drop schedule builder (people by days), required shift types, an "Add a worker" walkthrough, a publish preview that checks for clashes and gaps, a Requests inbox and Timesheets.
 - Team Manager: new look for players, profiles and teams, and a printable player profile. Server Members: new look and one member window across Nova with a Send Message box. Analytics: redesigned with much more detail. Reaction Roles: managed from Nova.
