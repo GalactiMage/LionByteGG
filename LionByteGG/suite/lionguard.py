@@ -81,7 +81,17 @@ WATCH_COUNTS = ["*/arena.db", "*/puid.db", "*/auth.db", "*/settings_history.db",
 NOT_WATCHED = BACKUP_SKIP + ["*cache*.json", "*/live_notifications.json", "*/discord_notification_queue.json",
                              "*/lionshift_notification_queue.json", "*/job_progress.json", "*/bot_status.json",
                              "*/arena_kiosk_state.json", "*/arena_pc_occupants.json", "*.db-wal", "*.db-shm",
-                             "*.db-journal", "*/activity_archive/*"]
+                             "*.db-journal", "*/activity_archive/*", "*.pid", "*.lock"]
+SETTLE_HOURS = 1           # a file must have been there this long before "deleted" / "emptied" alerts (temp files come and go)
+
+
+def _watched(rel):
+    """Files the watcher fingerprints. Hidden files (.restart_notice.json, .launch_started...) are
+    short-lived flags, except the secret key files, which are always watched."""
+    if _match(rel, NOT_WATCHED):
+        return False
+    name = os.path.basename(rel)
+    return not name.startswith(".") or name in SECRET_NAMES
 DROP_SHARE = 0.25          # alert when a watched count falls by a quarter or more...
 DROP_MIN = 20              # ...and by at least this many records
 
@@ -259,7 +269,7 @@ def snapshot():
     """Size and record counts of every protected file (never the contents)."""
     snap = {}
     for rel in protected_files():
-        if _match(rel, NOT_WATCHED):
+        if not _watched(rel):
             continue
         full = os.path.join(REPO, rel)
         try:
@@ -309,13 +319,17 @@ def _expected_drop(expected, rel, table):
 def compare(old, new, expected=()):
     """Problems between two fingerprints: list of (level, message)."""
     problems = []
+    settled = (datetime.now() - timedelta(hours=SETTLE_HOURS)).isoformat(timespec="seconds")
     for rel, o in (old or {}).items():
+        if not _watched(rel):
+            continue
         n = new.get(rel)
+        young = (o.get("since") or "") > settled           # only just appeared: a temp file, not data
         if n is None:
-            if o.get("size", 0) > 0 and not os.path.exists(os.path.join(REPO, rel)):
+            if o.get("size", 0) > 0 and not young and not os.path.exists(os.path.join(REPO, rel)):
                 problems.append(("high", f"{rel} was deleted"))
             continue
-        if o.get("size", 0) > 64 and n.get("size", 0) == 0:
+        if o.get("size", 0) > 64 and n.get("size", 0) == 0 and not young:
             problems.append(("high", f"{rel} was emptied"))
             continue
         oc, nc = o.get("counts") or {}, n.get("counts") or {}
@@ -338,6 +352,9 @@ def check(save=True, where="check"):
         state = _read_json(STATE_FILE, {})
         old = state.get("files")
         new = snapshot()
+        now = datetime.now().isoformat(timespec="seconds")
+        for rel, entry in new.items():                    # remember when each file was first seen
+            entry["since"] = ((old or {}).get(rel) or {}).get("since") or ("2000-01-01T00:00:00" if rel in (old or {}) else now)
         # Nova's deletes since the last check (plus a 2-minute overlap) explain drops; older ones don't
         since = state.get("at") or ""
         if since:
