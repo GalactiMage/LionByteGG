@@ -76,7 +76,11 @@ Each system has its own section — update only what you need.
 - Kiosk lockdown: Ctrl+Alt+Del only offers Cancel (Task Manager, Lock, Sign out, Switch user and Change password are hidden), and Alt+Tab, Alt+F4, Alt+Esc and Ctrl+Esc are blocked. If the kiosk can't reach Nova for 10 minutes it opens Ctrl+Alt+Del again so staff are never locked out, and locks it once Nova is back.
 
 **Changed**
-- Kiosk start-up screen: "Starting the card scanner" (was "Starting scanner reset"), and a Ctrl+Alt+Del line.
+- Kiosk start-up screen: "Starting the card scanner" (was "Starting scanner reset"), and Ctrl+Alt+Del and Alt+Tab lines.
+
+**Fixed**
+- Kiosks: Ctrl+Alt+Del still showed Task Manager, Lock, Sign out and the rest. Windows lets an account only read its own policy keys, so the kiosk could never lock them. The Windows "Yes" in kiosk setup now gives the kiosk's account permission to change just those two keys (Uninstall kiosk takes it back), and the Windows key policy works for the same reason. Run kiosk setup again on each kiosk and click Yes.
+- Kiosks: Alt+Tab (and Alt+F4, Alt+Esc, Ctrl+Esc, the Windows key) could get through. Windows quietly drops a key blocker that is ever slow to answer, for example on a busy PC at start-up. The blocker now re-attaches every 5 seconds and runs at high priority, and the kiosk status screen shows "Alt+Tab: Blocked".
 
 ### [27.3.1] - 2027-03-01 (changes from 2026-12-08 on)
 **Added**

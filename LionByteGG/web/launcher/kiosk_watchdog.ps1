@@ -68,6 +68,8 @@ function Start-KeyBlock {
     try { Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $env:WINKEY_PS } catch { }
   }
 }
+# Is the key blocker (Windows key, Alt+Tab, Alt+F4, Alt+Esc, Ctrl+Esc) running? It holds this name while it is.
+function Test-KeyBlock { try { $x = [Threading.Mutex]::OpenExisting('Local\LionByteGGKioskKeys2'); $x.Dispose(); return $true } catch { return $false } }
 function Set-KeyPolicy { & reg.exe add 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' /v NoWinKeys /t REG_DWORD /d 1 /f 2>&1 | Out-Null }
 # In Maintenance Mode the Windows-key blocker goes too. It has no window: find it by what it runs.
 function Stop-KeyBlock {
@@ -416,7 +418,8 @@ function Get-Rows($p, [DateTime]$now, [int]$h) {
   $rset = $(if ($SC.Run) { 'Amber', 'Resetting' } elseif ($SC.HasTask) { 'Green', 'Ready' } elseif ($SC.HasTask -eq $false) { 'Amber', 'Not set up' } else { 'Dim', 'Checking' })
   Two (Pair 'Card scanner' $look[0] $look[1]) (Pair 'Scanner reset' $rset[0] $rset[1])
   $cad = $(if ($S.Server) { 'Dim', 'Open (Nova PC)' } elseif ($Lock.Relaxed) { 'Amber', 'Open (no Nova)' } elseif ($Lock.On) { 'Green', 'Locked' } else { 'Amber', 'Not locked' })
-  Two (Pair 'Ctrl+Alt+Del' $cad[0] $cad[1]) (Pair 'Task Manager' $cad[0] $(if ($cad[1] -eq 'Locked') { 'Blocked' } else { $cad[1] }))
+  $alt = $(if ($S.Server) { 'Dim', 'Open (Nova PC)' } elseif ($Maint.On) { 'Amber', 'Open' } elseif (Test-KeyBlock) { 'Green', 'Blocked' } else { 'Amber', 'Not blocked' })
+  Two (Pair 'Ctrl+Alt+Del' $cad[0] $cad[1]) (Pair 'Alt+Tab' $alt[0] $alt[1])
   Row
   Rule $Box.L $Box.R 'SHUTDOWN TIMER'
   Get-TimerRows $p $now
@@ -523,7 +526,7 @@ function Start-Kiosk {
     @('Nova', 'Connecting to Nova', { Read-Plan; Update-Keyboards; [void](Test-ResetTask); Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10); if ($S.Nova) { @{ Text = 'Connected'; Mood = 0 } } else { @{ Text = 'No answer'; Mood = 1 } } }),
     @('Ctrl+Alt+Del', 'Locking Ctrl+Alt+Del', {
       if ($S.Server) { Add-Log 'This PC runs Nova, so Ctrl+Alt+Del stays open'; return @{ Text = 'Open (Nova PC)'; Mood = 1 } }
-      if ((Set-Lockdown $true) -and (Test-Lockdown)) { @{ Text = 'Locked'; Mood = 0 } } else { Add-Log 'Windows would not lock Ctrl+Alt+Del'; @{ Text = 'Not locked'; Mood = 1 } } }),
+      if ((Set-Lockdown $true) -and (Test-Lockdown)) { @{ Text = 'Locked'; Mood = 0 } } else { Add-Log 'Windows would not lock Ctrl+Alt+Del: run the kiosk setup again and click Yes on the Windows prompt'; @{ Text = 'Not locked'; Mood = 1 } } }),
     @('Card scanner', 'Starting the card scanner', {
       if ($SC.State -in 'ok', 'guess') { return @{ Text = 'Ready'; Mood = 0 } }
       if ($SC.State -eq 'missing') { Add-Log 'Card scanner not found: check its cable'; return @{ Text = 'Not found'; Mood = 1 } }

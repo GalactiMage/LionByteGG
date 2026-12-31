@@ -190,7 +190,7 @@ def _arena_kiosk_locked_response():
 # Ctrl+Esc / Ctrl+Shift+Esc do nothing. Ctrl+Alt+Del can't be caught by any program; the watchdog takes
 # everything but Cancel off its screen instead. Maintenance Mode stops this process (kiosk_maint.ps1).
 _KIOSK_WINKEY_BLOCKER_PS = r"""
-$m=New-Object System.Threading.Mutex($false,'Local\LionByteGGKioskWinKey')
+$m=New-Object System.Threading.Mutex($false,'Local\LionByteGGKioskKeys2')
 if(-not $m.WaitOne(0)){exit}
 Add-Type -TypeDefinition @'
 using System;using System.Runtime.InteropServices;
@@ -198,10 +198,12 @@ public static class LbgKeyBlock{
  public delegate IntPtr P(int n,IntPtr w,IntPtr l);
  static P p=H;static IntPtr h=IntPtr.Zero;
  [DllImport("user32.dll")]static extern IntPtr SetWindowsHookEx(int i,P f,IntPtr m,uint t);
+ [DllImport("user32.dll")]static extern bool UnhookWindowsHookEx(IntPtr k);
  [DllImport("user32.dll")]static extern IntPtr CallNextHookEx(IntPtr k,int n,IntPtr w,IntPtr l);
  [DllImport("kernel32.dll")]static extern IntPtr GetModuleHandle(string n);
  [DllImport("user32.dll")]static extern short GetAsyncKeyState(int k);
- public static void Start(){h=SetWindowsHookEx(13,p,GetModuleHandle(null),0);}
+ public static void Start(){IntPtr o=h;h=SetWindowsHookEx(13,p,GetModuleHandle(null),0);if(o!=IntPtr.Zero)UnhookWindowsHookEx(o);}
+ public static void Warm(){H(-1,IntPtr.Zero,IntPtr.Zero);GetAsyncKeyState(0x11);}
  static IntPtr H(int n,IntPtr w,IntPtr l){if(n>=0){int v=Marshal.ReadInt32(l);bool alt=(Marshal.ReadInt32(l,8)&0x20)!=0;bool ctl=(GetAsyncKeyState(0x11)&0x8000)!=0;
   if(v==0x5B||v==0x5C)return (IntPtr)1;
   if(alt&&(v==0x09||v==0x1B||v==0x73))return (IntPtr)1;
@@ -210,7 +212,13 @@ public static class LbgKeyBlock{
 }
 '@
 Add-Type -AssemblyName System.Windows.Forms
+try{[Diagnostics.Process]::GetCurrentProcess().PriorityClass='High'}catch{}
+[LbgKeyBlock]::Warm()
 [LbgKeyBlock]::Start()
+$t=New-Object System.Windows.Forms.Timer
+$t.Interval=5000
+$t.add_Tick({[LbgKeyBlock]::Start()})
+$t.Start()
 [System.Windows.Forms.Application]::Run()
 """
 

@@ -214,7 +214,7 @@ $ErrorActionPreference = 'Continue'
 $bad = 0
 $lm = [Microsoft.Win32.Registry]::LocalMachine
 $file = Join-Path $env:ProgramData 'LionByteGG\kiosk-restore-admin.json'
-$list = @()
+$list = @(); $acls = @()
 try { if ([IO.File]::Exists($file)) { $j = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($file)); foreach ($e in $j) { $list += $e } } } catch { $bad++ }
 [array]::Reverse($list)
 foreach ($e in $list) {
@@ -228,9 +228,30 @@ foreach ($e in $list) {
     } elseif ($e.k -eq 'power') {
       & powercfg.exe /setacvalueindex SCHEME_CURRENT ([string]$e.sub) ([string]$e.set) ([string][int64]$e.ac) 2>&1 | Out-Null
       & powercfg.exe /setdcvalueindex SCHEME_CURRENT ([string]$e.sub) ([string]$e.set) ([string][int64]$e.dc) 2>&1 | Out-Null
+    } elseif ($e.k -eq 'acl') { $acls += $e }
+  } catch { $bad++ }
+}
+# -- policy keys
+# Ctrl+Alt+Del and the Windows key: clear the kiosk's values (in case the account couldn't), then take back the
+# permission setup gave the account to change them. Only what was added goes: it can still read them.
+foreach ($e in $acls) {
+  try {
+    $who = New-Object System.Security.Principal.SecurityIdentifier([string]$e.sid)
+    foreach ($s in @('System', 'Explorer')) {
+      $path = [string]$e.sid + '\Software\Microsoft\Windows\CurrentVersion\Policies\' + $s
+      $key = [Microsoft.Win32.Registry]::Users.OpenSubKey($path, $true)
+      if (-not $key) { continue }
+      try { foreach ($n in @('DisableTaskMgr', 'DisableLockWorkstation', 'DisableChangePassword', 'NoLogoff', 'NoClose', 'NoWinKeys')) { $key.DeleteValue($n, $false) } } finally { $key.Close() }
+      $key = [Microsoft.Win32.Registry]::Users.OpenSubKey($path, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [System.Security.AccessControl.RegistryRights]'ReadKey, ChangePermissions')
+      try {
+        $acl = $key.GetAccessControl([System.Security.AccessControl.AccessControlSections]::Access)
+        [void]$acl.RemoveAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($who, [System.Security.AccessControl.RegistryRights]'SetValue, CreateSubKey', 'Allow')))
+        $key.SetAccessControl($acl)
+      } finally { $key.Close() }
     }
   } catch { $bad++ }
 }
+# -- end policy keys
 & powercfg.exe /setactive SCHEME_CURRENT 2>&1 | Out-Null
 & schtasks.exe /delete /tn 'LionByteGG Scanner Reset' /f 2>&1 | Out-Null
 foreach ($d in @((Join-Path $env:ProgramFiles 'LionByteGG'), (Join-Path $env:ProgramData 'LionByteGG'))) {

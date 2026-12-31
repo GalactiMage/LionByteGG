@@ -214,11 +214,12 @@ Save-Result $(if ($ok -gt 0 -and $bad -eq 0) { "ok $ok" } else { "fail $ok/$($ok
 #     and the screen turning off or the PC sleeping. How each one was is written down first, in
 #     C:\ProgramData\LionByteGG\kiosk-restore-admin.json, and only the first time, so running setup again never
 #     loses the real "before". Uninstall kiosk puts them back from there.
+#  3. permission for this Windows account to change its own Ctrl+Alt+Del and Windows key policies (below)
 # What it did goes in setup-result.json next to it. @@DRY@@ = 1 (tests) changes nothing and lists what it would do.
 $Z.AdminCode = @'
 $ErrorActionPreference = 'Stop'
 $dry = '@@DRY@@' -eq '1'
-$res = @{ scanner = $false; svc = 0; reg = 0; power = 0; plan = @() }
+$res = @{ scanner = $false; svc = 0; reg = 0; power = 0; keys = 0; plan = @() }
 $share = Join-Path $env:ProgramData 'LionByteGG'
 if (-not $dry) {
   try { [void][IO.Directory]::CreateDirectory($share); & icacls.exe $share /grant '*S-1-5-32-545:(OI)(CI)M' 2>&1 | Out-Null } catch { }
@@ -303,6 +304,34 @@ foreach ($p in @(@('SUB_VIDEO', 'VIDEOIDLE'), @('SUB_SLEEP', 'STANDBYIDLE'), @('
   } catch { }
 }
 if ($res.power -gt 0) { & powercfg.exe /setactive SCHEME_CURRENT 2>&1 | Out-Null }
+# -- policy keys
+# Ctrl+Alt+Del and the Windows key are this Windows account's own policies, but Windows only lets the account
+# READ those two keys, so the kiosk could never lock them by itself. Give the account (@@SID@@, sent in by the
+# set-up window) permission to change just these two keys, so the kiosk can lock them, and open them again for
+# Pause watchdog or when Nova is gone, without asking for admin. Uninstall kiosk takes back only what was added.
+$sid = '@@SID@@'
+if ($sid -match '^S-1-5-[0-9-]+$') {
+  $res.plan += 'policy keys'
+  if (-not $dry) {
+    Write-Down @{ id = "acl|$sid"; k = 'acl'; sid = $sid }
+    Save-Down
+    $who = New-Object System.Security.Principal.SecurityIdentifier($sid)
+    foreach ($s in @('System', 'Explorer')) {
+      try {
+        $path = $sid + '\Software\Microsoft\Windows\CurrentVersion\Policies\' + $s
+        $key = [Microsoft.Win32.Registry]::Users.OpenSubKey($path); if (-not $key) { $key = [Microsoft.Win32.Registry]::Users.CreateSubKey($path) }; $key.Close()
+        $key = [Microsoft.Win32.Registry]::Users.OpenSubKey($path, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [System.Security.AccessControl.RegistryRights]'ReadKey, ChangePermissions')
+        try {
+          $acl = $key.GetAccessControl([System.Security.AccessControl.AccessControlSections]::Access)
+          $acl.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($who, [System.Security.AccessControl.RegistryRights]'ReadKey, SetValue, CreateSubKey', 'Allow')))
+          $key.SetAccessControl($acl)
+        } finally { $key.Close() }
+        $res.keys++
+      } catch { }
+    }
+  }
+}
+# -- end policy keys
 $out = ConvertTo-Json -InputObject $res -Compress
 if ($dry) { $out } else { try { [IO.File]::WriteAllText((Join-Path $share 'setup-result.json'), $out) } catch { } }
 exit 0
@@ -500,6 +529,7 @@ function Step-Quiet {
 }
 function Start-AdminSetup {
   $code = $Z.AdminCode.Replace('@@DRY@@', '0').Replace('@@CODE@@', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Z.ResetCode)))
+  $code = $code.Replace('@@SID@@', [Security.Principal.WindowsIdentity]::GetCurrent().User.Value)   # this account: see "policy keys"
   $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
   try { return Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', $enc }
   catch { return $null }
@@ -521,7 +551,7 @@ function Step-SetupPart([int]$i) {
     return @{ How = 'warn'; Note = "Skipped: Windows didn't get the admin OK. The kiosk works; only Reset scanner won't. Run this file again to add it." }
   }
   if ($i -eq 6) {
-    if (-not $Z.Preview -and -not (Set-Lockdown $true)) { return @{ How = 'warn'; Note = "Windows wouldn't lock all of it. The kiosk tries again every time it starts." } }
+    if (-not $Z.Preview -and -not ((Set-Lockdown $true) -and (Test-Lockdown))) { return @{ How = 'warn'; Note = "Not locked: Windows didn't get the admin OK. Run this file again and click Yes on the Windows prompt." } }
     return @{ How = 'done'; Note = 'Only Cancel is left on its screen. Staff open it up with Pause watchdog.' }
   }
   return @{ How = 'done' }
