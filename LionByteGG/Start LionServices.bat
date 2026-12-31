@@ -35,7 +35,21 @@ color 0F
 title  LionByte  --  Booting
 cls
 
-python "%~dp0intro_animation.py"
+REM --updated: this copy of the script was just updated and restarted itself (intro already shown).
+if not "%~2"=="--updated" python "%~dp0intro_animation.py"
+
+REM ===== LionByteGG Suite Update Manager: LionGuardGG check, then pull any new version from GitHub.
+REM ===== See suite\update_manager.py. It never stops the suite starting. Exit code 3 = it updated
+REM ===== this very script, so start the new copy (the block below is read in one go, so it's safe).
+if not "%~2"=="--updated" (
+    cls
+    title  LionByteGG Suite Update Manager
+    python "%~dp0suite\update_manager.py"
+    if errorlevel 3 if not errorlevel 4 (
+        start "LionByte" /max cmd /c ""%~f0" --max --updated"
+        exit
+    )
+)
 
 cls
 color 0F

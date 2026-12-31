@@ -1,0 +1,9 @@
+#!/bin/sh
+# LionGuardGG: checks this commit for student data, keys and private files.
+root="$(git rev-parse --show-toplevel)"
+py="$(command -v python || command -v python3 || command -v py)"
+if [ -z "$py" ]; then
+  echo "LionGuardGG: Python not found, so this commit was not checked." >&2
+  exit 0
+fi
+exec "$py" "$root/LionByteGG/suite/lionguard.py" --pre-commit

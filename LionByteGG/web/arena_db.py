@@ -29,6 +29,15 @@ KEY_FILE = os.path.join(DB_DIR, ".roster_encrypt_key")
 _fernet = None
 
 
+def _guard(table, n, reason):
+    """Tell LionGuardGG this delete was Nova's own (so its data watcher doesn't alert)."""
+    try:
+        from suite import lionguard
+        lionguard.note_delete("arena.db", table, n, reason)
+    except Exception:
+        pass
+
+
 def _key():
     """Load (or create) the shared Fernet PII key."""
     global _fernet
@@ -441,6 +450,8 @@ def get_all():
 def replace_all(records):
     """Replace the whole table with the given list (used by retention prune)."""
     with get_db() as conn:
+        before = conn.execute("SELECT COUNT(*) FROM signins").fetchone()[0]
+        _guard("signins", max(0, before - len(records)), "retention prune")
         conn.execute("DELETE FROM signins")
         for rec in records:
             _insert(conn, rec)
@@ -451,11 +462,13 @@ def prune(days=30):
     cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
     with get_db() as conn:
         cur = conn.execute("DELETE FROM signins WHERE day < ?", (cutoff,))
+        _guard("signins", cur.rowcount, f"older than {days} days")
         return cur.rowcount
 
 
 def clear_all():
     """Wipe every sign-in (irreversible)."""
+    _guard("signins", "all", "clear all sign-ins")
     with get_db() as conn:
         conn.execute("DELETE FROM signins")
 
@@ -771,6 +784,8 @@ def delete_student(email):
     with get_db() as conn:
         v = conn.execute("DELETE FROM signins WHERE email_hash=?", (h,)).rowcount
         n = conn.execute("DELETE FROM student_notes WHERE email_hash=?", (h,)).rowcount
+    _guard("signins", v, "student deleted")
+    _guard("student_notes", n, "student deleted")
     return (v, n)
 
 
@@ -803,6 +818,8 @@ def update_student(email, new_name=None, new_email=None):
 
 def clear_students():
     """Wipe ALL sign-in history and student notes (fresh start)."""
+    for t in ("signins", "student_notes", "signin_flags"):
+        _guard(t, "all", "clear all students")
     with get_db() as conn:
         conn.execute("DELETE FROM signins")
         conn.execute("DELETE FROM student_notes")
@@ -1370,6 +1387,7 @@ def recent_flags(limit=60, since_minutes=None):
 
 
 def clear_flags():
+    _guard("signin_flags", "all", "clear flags")
     with get_db() as conn:
         conn.execute("DELETE FROM signin_flags")
 
@@ -1542,8 +1560,11 @@ def delete_wellness_checks(ids):
         if not done:
             return 0
         dq = ",".join("?" * len(done))
-        conn.execute(f"DELETE FROM wellness_events WHERE check_id IN ({dq})", done)
-        return conn.execute(f"DELETE FROM wellness_checks WHERE id IN ({dq})", done).rowcount
+        ev = conn.execute(f"DELETE FROM wellness_events WHERE check_id IN ({dq})", done).rowcount
+        n = conn.execute(f"DELETE FROM wellness_checks WHERE id IN ({dq})", done).rowcount
+        _guard("wellness_events", ev, "wellness cleanup")
+        _guard("wellness_checks", n, "wellness cleanup")
+        return n
 
 
 def mark_wellness_auto_locked(wid):
@@ -1771,6 +1792,7 @@ def purge_old_session_times(days):
     cutoff = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
     with get_db() as conn:
         cur = conn.execute("DELETE FROM session_times WHERE started_at < ?", (cutoff,))
+        _guard("session_times", cur.rowcount or 0, f"older than {days} days")
         return cur.rowcount or 0
 
 

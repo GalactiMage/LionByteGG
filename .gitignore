@@ -165,3 +165,6 @@ node_modules/
 **/lavalink/plugin-sets/
 **/lavalink/youtube-guard.yml
 **/lavalink/youtube-guard-state.json*
+
+# LionGuardGG backups and Update Manager logs: this PC only, never in git
+backups/
