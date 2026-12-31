@@ -51,7 +51,7 @@ START_SCRIPT = "LionByteGG/Start LionServices.bat"
 TITLE = "LionByteGG Suite Update Manager"
 
 DEFAULTS = {"enabled": True, "branch": "main", "remote": "origin", "fetch_timeout_seconds": 45,
-            "max_minutes": 2, "health_wait_seconds": 300, "min_seconds": 60,
+            "max_minutes": 2, "health_wait_seconds": 300, "countdown_seconds": 5,
             "health_url": "http://127.0.0.1:5000/health"}
 
 
@@ -327,7 +327,7 @@ def finish(msg, color=OK, hold=3.0):
         ulog("verify_error", error=traceback.format_exc()[-300:])
     section("Starting the suite")
     line(msg, color)
-    end = max(time.time() + hold, START + float(config().get("min_seconds", 60)))
+    end = time.time() + max(hold, float(config().get("countdown_seconds", 5)))     # after the final checks
     tty = sys.stdin is not None and sys.stdin.isatty()
     while True:
         left = end - time.time()
@@ -771,7 +771,7 @@ def healthcheck():
     if not pending or pending.get("status") != "checking":
         return 0
     cfg = config()
-    wait = float(cfg["health_wait_seconds"]) + float(cfg.get("min_seconds", 60))   # Nova starts after the window closes
+    wait = float(cfg["health_wait_seconds"]) + float(cfg.get("countdown_seconds", 5)) + 30   # Nova starts after the final checks + countdown
     stopped_flag = os.path.join(SUITE, "data", ".services_stopped")
     end, good = time.time() + wait, 0
     while time.time() < end:

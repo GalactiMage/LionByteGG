@@ -856,8 +856,8 @@ stop script) doesn't trigger a restart.</p>
 <ul>
   <li>Whenever <code>Start LionServices.bat</code> runs: when the server boots, after <b>Restart Server</b> in Nova, or when someone starts it by hand.</li>
   <li>It does <b>not</b> run when one bot crashes and its supervisor brings it back. Only a full suite start checks for updates.</li>
-  <li>It shows in its own window, <b>LionByteGG Suite Update Manager</b>, after the intro, and stays open for about a minute every time,
-      even when nothing's new, while it runs its final checks. Press any key in the window to start the suite straight away.
+  <li>It shows in its own window, <b>LionByteGG Suite Update Manager</b>, after the intro. Every time, even when nothing's new, it runs its
+      final checks, then counts down 5 seconds and starts the suite. Press any key in the window to skip the countdown.
       After a reboot it keeps trying GitHub for up to about 2 minutes while the network comes up.</li>
 </ul>
 
