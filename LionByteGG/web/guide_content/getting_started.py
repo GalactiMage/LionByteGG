@@ -43,6 +43,23 @@ BoilerCraftGG).</p>
 {lead("The biggest changes since November 2026, newest first. Each item links to the page that explains it in full. "
       "Everything down to the November sections is part of <b>Nova 27.3.1</b> (March 2027).")}
 
+<h3>Nova 27.3.1: just added</h3>
+<ul>
+  <li><b>Pride Card check-in.</b> Students scan the barcode in the PNW Life app at any kiosk. The first scan asks for their name and
+      email once; the card number is never stored. {link("arena-staff/pride-card", "Pride Card Check-In")}</li>
+  <li><b>Pride Card badge.</b> A gold card with a green check next to a student's name on their profile means Nova has their card
+      saved. Hover over it (or tap it) for details. {link("arena-staff/student-profiles", "Student Profiles")}</li>
+  <li><b>Their usual spot.</b> When a regular scans in and their favorite PC is free, the PC kiosk offers it to them right away.</li>
+  <li><b>Holds caught at the scan.</b> A suspended or banned student is stopped as soon as they scan, and it's flagged on the Live Feed.</li>
+  <li><b>Team welcome.</b> Varsity and JV players see their team and the PCs they can use when they scan.
+      {link("arena-staff/team-checkin", "Team Check-In")}</li>
+  <li><b>Card scanner check.</b> Kiosks say when their scanner is unplugged, and staff can reset it from the Admin Panel.
+      {link("arena-staff/kiosk-admin-panel", "The Kiosk Admin Panel")}</li>
+  <li><b>Kiosk staff cards.</b> Scan a staff card to open a kiosk's Admin Panel. {link("setup/setup-staff-cards", "Kiosk Staff Cards")}</li>
+  <li><b>Safer updates.</b> Nova updates itself when the server restarts, and LionGuardGG backs up and watches over student data.
+      {link("admins/suite-updates-lionguard", "Updates &amp; LionGuardGG")}</li>
+</ul>
+
 <h3>Nova 27.3.1: closing, activity and sign-ups</h3>
 <ul>
   <li><b>Closing equipment on My Shift.</b> From 30 minutes before closing, anything still checked out shows up as a required task

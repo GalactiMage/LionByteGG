@@ -1,7 +1,10 @@
 {# Nova release banner: one slim line at the top of the LionByteGG dashboard and Arena Staff.
    "What's new" folds the release notes open underneath. Staff can dismiss it ("Got it"); it comes
-   back for the next version, and the About Nova window (bottom-left logo) can always show it again. #}
+   back for the next version, and the About Nova window (bottom-left logo) can always show it again.
+   Added notes without a new version? Raise _rev by 1 and everyone sees the banner once more.
+   Set it back to 1 when the version changes. #}
 {% set _rel = (NOVA_VERSION or 'v27.3.1').lstrip('v') %}
+{% set _rev = 2 %}
 <style>
 .nrb { margin-bottom:16px; border:1px solid var(--border, #24242b); border-radius:12px; background:var(--surface, #131317); overflow:hidden; animation:nrbIn .3s ease; }
 .nrb[hidden] { display:none; }
@@ -25,6 +28,13 @@
 .nrb-more { display:none; padding:4px 14px 14px; border-top:1px solid var(--border, #24242b); }
 .nrb.open .nrb-more { display:block; animation:nrbIn .2s ease; }
 .nrb-lead { margin:12px 2px 12px; font-size:13.5px; line-height:1.6; color:var(--text-secondary, #a0a0ab); max-width:860px; }
+.nrb-new { margin:0 0 10px; padding:13px 14px 14px; border-radius:10px; border:1px solid rgba(207,185,145,.32); background:linear-gradient(135deg, rgba(207,185,145,.10), rgba(207,185,145,.02)); }
+.nrb-newhead { display:flex; align-items:center; gap:8px; margin-bottom:11px; font-size:12.5px; font-weight:600; color:#e3cfa6; }
+.nrb-newgrid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:13px 20px; }
+.nrb-newitem { display:flex; gap:10px; min-width:0; }
+.nrb-newitem > i { flex-shrink:0; width:28px; height:28px; border-radius:8px; display:grid; place-items:center; font-size:12px; color:#e3cfa6; background:rgba(207,185,145,.15); }
+.nrb-newitem b { display:block; font-size:13px; font-weight:600; color:var(--text-primary, #ededf0); }
+.nrb-newitem p { margin:2px 0 0; font-size:12.8px; line-height:1.5; color:var(--text-secondary, #a0a0ab); }
 .nrb-cards { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; }
 .nrb-card { padding:13px 14px; border-radius:10px; background:var(--background-secondary, rgba(0,0,0,.18)); border:1px solid var(--border, #24242b); }
 .nrb-card b { display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; color:var(--text-primary, #ededf0); margin-bottom:4px; }
@@ -36,19 +46,30 @@
 .nrb-list li b { color:var(--text-primary, #ededf0); font-weight:600; }
 .nrb-foot { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:14px; }
 .nrb-sig { margin-left:auto; font-size:12px; color:var(--text-muted, #6b6b76); }
-@media (max-width:900px) { .nrb-cards { grid-template-columns:1fr; } .nrb-list { grid-template-columns:1fr; } }
+@media (max-width:900px) { .nrb-cards, .nrb-newgrid { grid-template-columns:1fr; } .nrb-list { grid-template-columns:1fr; } }
 @media (max-width:640px) { .nrb-txt .hide-s { display:none; } .nrb-btn .lbl { display:none; } .nrb-sig { margin-left:0; width:100%; } }
 </style>
-<section class="nrb" id="nova-release-banner" data-version="{{ _rel }}" hidden aria-label="What's new in Nova {{ _rel }}">
+<section class="nrb" id="nova-release-banner" data-version="{{ _rel }}" data-rev="{{ _rev }}" hidden aria-label="What's new in Nova {{ _rel }}">
   <div class="nrb-bar">
     <span class="nrb-logo"><img src="{{ url_for('static', filename='images/LionByteGGLogo.png') }}" alt=""></span>
     <span class="nrb-ver">Nova {{ _rel }}</span>
-    <span class="nrb-txt"><b>The March 2027 update is here.</b><span class="hide-s"> Livelier arena TVs, smarter kiosks, a rewritten Nova Guide, and closing made easier.</span></span>
+    <span class="nrb-txt"><b>Nova just got bigger.</b><span class="hide-s"> New: Pride Card badges on student profiles, usual spots at the kiosk, and safer updates.</span></span>
     <button type="button" class="nrb-btn" onclick="novaReleaseToggle()" aria-expanded="false" id="nrb-toggle"><i class="fas fa-wand-magic-sparkles"></i><span class="lbl">What's new</span> <i class="fas fa-chevron-down chev"></i></button>
     <button type="button" class="nrb-x" onclick="novaReleaseDismiss()" aria-label="Dismiss" title="Got it"><i class="fas fa-xmark"></i></button>
   </div>
   <div class="nrb-more">
     <p class="nrb-lead">Nova {{ _rel }} brings together everything we've built since the new engine went live in December. Most of it is in the places you already use every shift: the TVs, the kiosks, My Shift and the guide.</p>
+    <div class="nrb-new">
+      <div class="nrb-newhead"><i class="fas fa-star"></i> Just added</div>
+      <div class="nrb-newgrid">
+        <div class="nrb-newitem"><i class="fas fa-id-card"></i><div><b>Pride Card badge</b><p>A gold card with a green check next to a student's name means Nova has their Pride Card saved. Hover over it or tap it for details.</p></div></div>
+        <div class="nrb-newitem"><i class="fas fa-chair"></i><div><b>Their usual spot</b><p>When a regular scans in and their favorite PC is free, the PC kiosk offers it to them right away.</p></div></div>
+        <div class="nrb-newitem"><i class="fas fa-hand"></i><div><b>Holds caught at the scan</b><p>A suspended or banned student is stopped as soon as they scan, and it's flagged on the Live Feed.</p></div></div>
+        <div class="nrb-newitem"><i class="fas fa-medal"></i><div><b>Team welcome</b><p>Varsity and JV players see their team and the PCs they can use when they scan.</p></div></div>
+        <div class="nrb-newitem"><i class="fas fa-barcode"></i><div><b>Card scanner check</b><p>Kiosks say when their scanner is unplugged, and staff can reset it from the Admin Panel.</p></div></div>
+        <div class="nrb-newitem"><i class="fas fa-shield-halved"></i><div><b>Safer updates</b><p>Nova updates itself when the server restarts, and LionGuardGG backs up and watches over student data.</p></div></div>
+      </div>
+    </div>
     <div class="nrb-cards">
       <div class="nrb-card" style="--c:#e0a13a"><b><i class="fas fa-tv"></i> Arena TVs</b>
         <p>Student leaderboards, the arena's most popular games, QR codes to book a PC or join the Discord, and a closing countdown. The music now stays on by itself.</p></div>
@@ -61,9 +82,9 @@
       <li><i class="fas fa-id-card"></i><span><b>Pride Card check-in:</b> scan the barcode in the PNW Life app at any kiosk. The first scan asks for name and email once; card numbers are never stored.</span></li>
       <li><i class="fas fa-box-open"></i><span><b>Closing equipment on My Shift:</b> anything still checked out shows up on the closer's tasks 30 minutes before close.</span></li>
       <li><i class="fas fa-calendar-week"></i><span><b>LionShift schedule builder:</b> drag and drop by person and day, a publish preview that catches clashes, Requests and Timesheets.</span></li>
-      <li><i class="fas fa-screwdriver-wrench"></i><span><b>Kiosk Admin Panel:</b> restart or shut down a kiosk PC, an admin log, and auto-lock.</span></li>
+      <li><i class="fas fa-screwdriver-wrench"></i><span><b>Kiosk Admin Panel:</b> open it with a staff card, restart or shut down a kiosk PC, plus an admin log and auto-lock.</span></li>
       <li><i class="fas fa-chart-line"></i><span><b>Activity &amp; Logs</b> opens on This year and shows the all-time total.</span></li>
-      <li><i class="fas fa-id-card"></i><span><b>Student profiles</b> fit on any screen, no full screen needed.</span></li>
+      <li><i class="fas fa-address-card"></i><span><b>Student profiles</b> fit on any screen, no full screen needed.</span></li>
       <li><i class="fas fa-graduation-cap"></i><span><b>Varsity sign-up</b> on the website, now asking when each player expects to graduate.</span></li>
       <li><i class="fas fa-users"></i><span><b>Team Manager</b> has a new look and printable player profiles.</span></li>
       <li><i class="fas fa-chart-pie"></i><span><b>Server Members and Analytics</b> were redesigned, with one member window across Nova.</span></li>
@@ -82,7 +103,8 @@
 (function () {
   var b = document.getElementById('nova-release-banner');
   if (!b) return;
-  var key = 'nova-release-seen-' + b.getAttribute('data-version'), seen = false;
+  var rev = parseInt(b.getAttribute('data-rev'), 10) || 1, seen = false;
+  var key = 'nova-release-seen-' + b.getAttribute('data-version') + (rev > 1 ? '-r' + rev : '');
   try { seen = localStorage.getItem(key) === '1'; } catch (e) {}
   if (!seen) b.hidden = false;
   var tg = document.getElementById('nrb-toggle');
