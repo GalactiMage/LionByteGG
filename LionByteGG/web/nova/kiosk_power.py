@@ -9,6 +9,11 @@ The Restart / Shut down buttons leave an order here. The launcher picks it up th
 checks in (every 5 seconds), shows a short countdown on the kiosk, and does it. An order nobody
 picks up in a minute is dropped, so a PC that was off doesn't restart when someone turns it on.
 
+Pause watchdog (the kiosk's own Admin Panel, kiosk_admin.py) is an order too: "maintenance". The launcher
+does it straight away, with no countdown: Maintenance Mode, where staff get the Windows desktop and can start
+the watchdog again, restart, shut down or uninstall the kiosk (launcher/kiosk_maint.ps1). While it is in
+Maintenance Mode it checks in with state "maint"; when it is uninstalled it says "uninstalled" one last time.
+
 A PC that says it is this server is never given a shutdown time or an order."""
 
 from datetime import datetime, timedelta
@@ -33,7 +38,9 @@ BUSY_SECONDS = 9             # the kiosk page reports every 5 s while a student 
 ORDER_SECONDS = 60           # a Restart / Shut down nobody picks up in this long is dropped
 ORDER_COUNT = 15             # length of the countdown on the kiosk before it restarts / shuts down
 ORDER_VERSION = 3            # launchers older than this don't know about orders
-_STATES = ("idle", "hold", "count", "off", "skip", "failed", "order", "going")
+MAINT_VERSION = 5            # ...or about Maintenance Mode (Pause watchdog)
+MAINT_MAX = 4 * 3600         # Maintenance Mode ends by itself after at most this long
+_STATES = ("idle", "hold", "count", "off", "skip", "failed", "order", "going", "maint", "uninstalled")
 
 _launchers = {}              # kiosk id -> {"seen", "pc", "server", "state", "end"}; memory only
 _busy_at = {}                # kiosk id -> when its page last said a student was using it
@@ -102,11 +109,21 @@ def _order_public(kid, live, run):
     return {"do": o["do"], "state": "sent", "left": None}
 
 
-def why_no_order(kid):
-    """Why this kiosk's PC can't be restarted or shut down from Nova right now ("" = it can)."""
+def why_no_order(kid, do=None):
+    """Why this kiosk's PC can't be restarted or shut down (or, with do="maintenance", have its watchdog
+    paused) from Nova right now ("" = it can)."""
     run = _launchers.get(kid) or {}
     if time.time() - run.get("seen", 0) >= LIVE_SECONDS:
         return "can't be reached. The PC is off, or its launcher isn't running."
+    if do == "maintenance":
+        if run.get("server"):
+            return "is running on the Nova server, which has no watchdog to pause."
+        if run.get("v", 0) < MAINT_VERSION:
+            return ("still has the older launcher, which can't pause its watchdog. Restart the PC to get the "
+                    "desktop, or install the new launcher: open Nova on that PC, click Launch Kiosk and run the new file.")
+        if run.get("state") == "maint":
+            return "is already in Maintenance Mode."
+        return ""
     if run.get("server"):
         return "is running on the Nova server, so it can't be restarted or shut down from here."
     if run.get("v", 0) < ORDER_VERSION:
@@ -127,6 +144,8 @@ def kiosk_power_public(cfg, kid, now=None):
            "turned_off": not live and run.get("state") == "off" and ago < 16 * 3600}
     out["busy"] = kiosk_busy(kid)
     out["old"] = live and run.get("v", 0) < ORDER_VERSION
+    out["maint"] = {"left": max(0, round(run.get("end", 0) - time.time()))} if live and run.get("state") == "maint" else None
+    out["uninstalled"] = not live and run.get("state") == "uninstalled"
     out["order"] = _order_public(kid, live, run)
     gone = _went.get(kid)
     out["went"] = {"do": gone["do"], "ago": round(time.time() - gone["at"])} if gone and time.time() - gone["at"] < 16 * 3600 else None
@@ -161,7 +180,7 @@ def api_arena_kiosk_launcher(kid):
         return jsonify({"success": True, "server": server, "label": kcfg.get("label") or kid})
     state = state if state in _STATES else "idle"
     try:
-        left = max(0.0, min(600.0, float(request.args.get("left", 0))))
+        left = max(0.0, min(MAINT_MAX if state == "maint" else 600.0, float(request.args.get("left", 0))))
     except (ValueError, TypeError):
         left = 0.0
     try:
@@ -171,6 +190,18 @@ def api_arena_kiosk_launcher(kid):
     before = (_launchers.get(kid) or {}).get("state")
     _launchers[kid] = {"seen": time.time(), "pc": pc, "server": server, "state": state, "end": time.time() + left, "v": version}
     order = _order(kid)
+    label = kcfg.get('label') or kid
+    if state == "maint" and order and order["do"] == "maintenance":
+        _orders.pop(kid, None)                # it's in Maintenance Mode: that order is done
+        order = None
+    if state != before and state == "maint":
+        log_activity("kiosk_pc", "arena", f"{label} is in Maintenance Mode (watchdog paused, Windows desktop open)")
+    elif before == "maint" and state not in ("maint", "going", "uninstalled"):
+        log_activity("kiosk_pc", "arena", f"{label}: watchdog started again (Maintenance Mode over)")
+        kiosk_admin_note(kid, "maint_off", "Watchdog started again (Maintenance Mode over)", who="Kiosk PC")
+    if state != before and state == "uninstalled":
+        log_activity("kiosk_pc", "arena", f"{label} was uninstalled from {pc or 'its PC'} (it's a normal PC again)")
+        kiosk_admin_note(kid, "uninstalled", "Uninstalled the kiosk from this PC (Maintenance Mode)", who="Kiosk PC")
     if state == "going":                      # it is restarting / shutting down this second
         _orders.pop(kid, None)
         _went[kid] = {"do": order["do"] if order else (_went.get(kid) or {}).get("do", "restart"), "at": time.time()}
@@ -192,14 +223,15 @@ def api_arena_kiosk_launcher(kid):
            "week": power_week(p), "skip": kcfg.get("power_skip") or "", "busy": kiosk_busy(kid),
            "warn": WARN_SECONDS, "server": server, "label": kcfg.get("label") or kid,
            "order": {"id": order["id"], "do": order["do"], "wait": ORDER_COUNT}
-                    if order and pc and not server and version >= ORDER_VERSION else None}
+                    if order and pc and not server and version >= (MAINT_VERSION if order["do"] == "maintenance" else ORDER_VERSION)
+                    else None}
     out.update(launcher_check_in(cfg, kid, request.args, version, server or not pc))   # the card scanner (kiosk_scanner.py)
     return jsonify(out)
 
 
 # -- The Restart / Shut down buttons (Settings > Arena > Kiosks) -----------
 
-_ORDER_WORDS = {"restart": ("restart", "Restart"), "shutdown": ("shut down", "Shutdown")}
+_ORDER_WORDS = {"restart": ("restart", "Restart"), "shutdown": ("shut down", "Shutdown"), "maintenance": ("pause its watchdog", "Pause watchdog")}
 
 
 @app.route('/api/arena/kiosk/<kid>/pc', methods=['POST'])

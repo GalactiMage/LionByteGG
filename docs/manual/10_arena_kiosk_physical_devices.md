@@ -52,8 +52,10 @@ checking connectivity to the server, loading its configuration, confirming input
 and finally **arming the trap**. The trap is what keeps the kiosk from being casually backed
 out of — it requests fullscreen, blocks the browser's back/reload navigation, and requests a
 wake lock so the screen doesn't dim mid-use. It can only be released through the
-passcode-gated Admin Panel's "Release Kiosk" button, which also flips the kiosk back into a
-full re-boot sequence when re-locked.
+passcode-gated Admin Panel's "Pause watchdog" button, which puts the kiosk PC into
+**Maintenance Mode**: the kiosk screen closes, the Windows desktop opens, and a Maintenance
+Mode window offers Start watchdog, Restart kiosk, Shut down kiosk and Uninstall kiosk. The
+watchdog starts again by itself after an hour (staff can add time, up to 4 hours).
 
 Separately, a **lockout screen** appears after 5 failed sign-in attempts, backed by both
 `localStorage` and a cookie specifically so a simple page refresh can't be used to bypass it.

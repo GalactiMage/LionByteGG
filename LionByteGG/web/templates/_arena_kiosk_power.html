@@ -122,7 +122,7 @@ window.KioskPower = (function () {
   }
   // What to show right now: none | pill | soon | hold | count | bye
   function mode() {
-    if (p && p.order && p.live && !p.server) {               // staff pressed Restart / Shut down
+    if (p && p.order && p.order.do !== 'maintenance' && p.live && !p.server) {   // staff pressed Restart / Shut down
       const o = p.order.do === 'shutdown' ? 'shutdown' : 'restart', ago = (Date.now() - gotAt) / 1000;
       if (ago < 60 && p.order.state === 'going') return { m: 'bye', o };
       if (ago < 60 && p.order.state === 'count') { const s = p.order.left - ago; return s > 0 ? { m: 'count', s, o } : { m: 'bye', o }; }

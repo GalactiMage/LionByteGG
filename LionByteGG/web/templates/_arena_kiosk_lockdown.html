@@ -40,6 +40,24 @@
   .boot-shield.rotate svg{ stroke:#e8776b; }
   @keyframes rotateHint{ 0%,100%{ transform:rotate(0deg); } 50%{ transform:rotate(-90deg); } }
   #orientationOverlay{ z-index:900; }
+  /* Pause watchdog: "Maintenance Mode" while the launcher closes this screen */
+  .maint-ov{ z-index:950; }
+  .maint-band{ position:absolute; left:0; right:0; top:0; height:9px; opacity:.9;
+    background:repeating-linear-gradient(135deg, #F5B83D 0 11px, #17130A 11px 22px); background-size:31px 100%; animation:maintBand 1.4s linear infinite; }
+  @keyframes maintBand{ to{ background-position:31px 0; } }
+  .boot-shield.maint{ width:92px; height:92px; border-radius:50%; background:radial-gradient(circle at 50% 35%, rgba(245,184,61,0.24), rgba(245,184,61,0.03) 70%); border-color:rgba(245,184,61,0.5); box-shadow:0 0 50px -8px rgba(245,184,61,0.45); }
+  .boot-shield.maint svg{ width:42px; height:42px; stroke:#F5B83D; }
+  .maint-pill{ display:inline-flex; align-items:center; gap:9px; padding:6px 14px; border-radius:20px; background:rgba(245,184,61,.12); border:1px solid rgba(245,184,61,.4);
+    font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:#F5C866; }
+  .maint-pill i{ width:8px; height:8px; border-radius:50%; background:#F5B83D; animation:maintBlink .9s ease-in-out infinite alternate; }
+  @keyframes maintBlink{ to{ opacity:.25; } }
+  .boot-title.maint-title{ margin-top:16px; font-size:34px; letter-spacing:.02em; text-transform:uppercase;
+    background:linear-gradient(90deg, #F5B83D 30%, #FFF6DA 50%, #F5B83D 70%); background-size:250% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:maintShine 3.2s linear infinite; }
+  @keyframes maintShine{ from{ background-position:100% 0; } to{ background-position:-150% 0; } }
+  .maint-wait{ margin-top:24px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:var(--text-secondary); font-size:15px; line-height:1.5; max-width:420px; margin-left:auto; margin-right:auto; }
+  .maint-wait.late{ color:#F5C866; }
+  .maint-wait.late .bs-spin{ display:none !important; }
+  @media (prefers-reduced-motion:reduce){ .maint-band, .maint-pill i, .boot-title.maint-title{ animation:none; } }
   .boot-title{ font-family:'Space Grotesk',sans-serif; font-size:24px; font-weight:700; color:var(--text-primary); letter-spacing:-0.01em; }
   .boot-kiosk{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--gold); letter-spacing:.14em; text-transform:uppercase; margin-top:8px; }
   .boot-proto{ margin-top:26px; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--text-muted); }
@@ -111,18 +129,20 @@
   <div class="boot-foot">Secure Kiosk · Trap Armed</div>
 </div>
 
-<!-- RELEASED (trap disarmed by staff) -->
-<div class="boot-overlay" id="releasedOverlay">
+<!-- PAUSE WATCHDOG (staff, Admin Panel): the kiosk's launcher closes this screen and opens Maintenance Mode -->
+<div class="boot-overlay maint-ov" id="releasedOverlay">
+  <div class="maint-band" aria-hidden="true"></div>
   <div class="boot-box">
-    <div class="boot-shield released">
-      <svg viewBox="0 0 24 24"><path d="M6 11V8a6 6 0 0110.9-3.5M5 11h14a1 1 0 011 1v8a1 1 0 01-1 1H5a1 1 0 01-1-1v-8a1 1 0 011-1z"/></svg>
+    <div class="boot-shield maint">
+      <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
     </div>
-    <div class="boot-title">Kiosk Released</div>
-    <div class="boot-kiosk">Trap disarmed · Safe to exit</div>
-    <div class="boot-status" style="margin-top:20px;">You can press Alt+Tab or Esc and tab out of the kiosk without interruption now.</div>
-    <button type="button" class="boot-retry" id="relockBtn" style="margin-top:26px;">Re-Lock Kiosk to Arm Watchdog</button>
+    <div class="maint-pill"><i></i>Watchdog pausing</div>
+    <div class="boot-title maint-title">Maintenance Mode</div>
+    <div class="boot-kiosk" id="maintKiosk"></div>
+    <div class="maint-wait" id="maintWait"><span class="bs-spin" style="display:inline-block"></span><span id="maintSay">Closing the kiosk. The Windows desktop opens in a few seconds.</span></div>
+    <button type="button" class="boot-retry" id="relockBtn" style="margin-top:26px;display:none;">Back to the kiosk</button>
   </div>
-  <div class="boot-foot">Trap Disarmed</div>
+  <div class="boot-foot">Staff only</div>
 </div>
 
 <!-- ROTATE-TO-PORTRAIT — every kiosk (PC room, console room, demo) runs portrait -->
@@ -448,12 +468,29 @@
 
   bootRetryBtn.addEventListener('click', () => { if (!_bootRunning) runBootSequence(); });
 
-  document.getElementById('releaseKioskBtn').addEventListener('click', async () => {
+  // Pause watchdog (Admin Panel, _arena_kiosk_admin.html): Nova told the launcher, which closes this browser in a
+  // few seconds and opens Maintenance Mode on the desktop. Until then, say so (and stop guarding the screen, so
+  // nothing beeps or pulls it back full screen). If the PC hasn't done it in 25 s, offer the way back.
+  let _maintTimer = null;
+  window.showMaintenancePending = async function(late){
     await releaseTrap();
     currentState = null;
+    try { document.getElementById('adminPanel').classList.remove('show'); } catch(e){}
+    document.getElementById('maintKiosk').textContent = KIOSK_CONFIG.label + ' \u00b7 ' + KIOSK_CONFIG.room;
+    document.getElementById('maintWait').classList.remove('late');
+    document.getElementById('maintSay').textContent = 'Closing the kiosk. The Windows desktop opens in a few seconds.';
+    document.getElementById('relockBtn').style.display = 'none';
     releasedOverlay.classList.add('show');
-  });
+    clearTimeout(_maintTimer);
+    _maintTimer = setTimeout(() => {
+      document.getElementById('maintWait').classList.add('late');
+      document.getElementById('maintSay').textContent = 'The kiosk PC hasn\u2019t answered. Its launcher may be an older one: restart the PC, or go back to the kiosk.';
+      document.getElementById('relockBtn').style.display = '';
+      if (typeof late === 'function') late();
+    }, 25000);
+  };
   document.getElementById('relockBtn').addEventListener('click', () => {
+    clearTimeout(_maintTimer);
     releasedOverlay.classList.remove('show');
     runBootSequence();
   });

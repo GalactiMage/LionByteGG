@@ -186,6 +186,9 @@ def _arena_kiosk_locked_response():
     return (html, 403)
 
 
+# The kiosk's key blocker (a low-level keyboard hook): the Windows keys, Alt+Tab, Alt+Esc, Alt+F4 and
+# Ctrl+Esc / Ctrl+Shift+Esc do nothing. Ctrl+Alt+Del can't be caught by any program; the watchdog takes
+# everything but Cancel off its screen instead. Maintenance Mode stops this process (kiosk_maint.ps1).
 _KIOSK_WINKEY_BLOCKER_PS = r"""
 $m=New-Object System.Threading.Mutex($false,'Local\LionByteGGKioskWinKey')
 if(-not $m.WaitOne(0)){exit}
@@ -197,8 +200,13 @@ public static class LbgKeyBlock{
  [DllImport("user32.dll")]static extern IntPtr SetWindowsHookEx(int i,P f,IntPtr m,uint t);
  [DllImport("user32.dll")]static extern IntPtr CallNextHookEx(IntPtr k,int n,IntPtr w,IntPtr l);
  [DllImport("kernel32.dll")]static extern IntPtr GetModuleHandle(string n);
+ [DllImport("user32.dll")]static extern short GetAsyncKeyState(int k);
  public static void Start(){h=SetWindowsHookEx(13,p,GetModuleHandle(null),0);}
- static IntPtr H(int n,IntPtr w,IntPtr l){if(n>=0){int v=Marshal.ReadInt32(l);if(v==0x5B||v==0x5C)return (IntPtr)1;}return CallNextHookEx(h,n,w,l);}
+ static IntPtr H(int n,IntPtr w,IntPtr l){if(n>=0){int v=Marshal.ReadInt32(l);bool alt=(Marshal.ReadInt32(l,8)&0x20)!=0;bool ctl=(GetAsyncKeyState(0x11)&0x8000)!=0;
+  if(v==0x5B||v==0x5C)return (IntPtr)1;
+  if(alt&&(v==0x09||v==0x1B||v==0x73))return (IntPtr)1;
+  if(ctl&&v==0x1B)return (IntPtr)1;}
+  return CallNextHookEx(h,n,w,l);}
 }
 '@
 Add-Type -AssemblyName System.Windows.Forms
@@ -210,6 +218,7 @@ Add-Type -AssemblyName System.Windows.Forms
 _KIOSK_WATCHDOG_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "launcher", "kiosk_watchdog.ps1")
 _KIOSK_SHOW_FILE = os.path.join(os.path.dirname(_KIOSK_WATCHDOG_FILE), "kiosk_show.cs")
 _KIOSK_SETUP_FILE = os.path.join(os.path.dirname(_KIOSK_WATCHDOG_FILE), "kiosk_setup.ps1")
+_KIOSK_MAINT_FILE = os.path.join(os.path.dirname(_KIOSK_WATCHDOG_FILE), "kiosk_maint.ps1")
 
 
 def _arena_kiosk_launcher_bat(setup_lines):
@@ -238,6 +247,10 @@ def _arena_kiosk_launcher_bat(setup_lines):
         setup = f.read().splitlines()
     at = watchdog.index("#KIOSK-SETUP-CODE#")
     watchdog[at:at + 1] = setup
+    with open(_KIOSK_MAINT_FILE, encoding="ascii") as f:     # and Maintenance Mode (Pause watchdog)
+        maint = f.read().splitlines()
+    at = watchdog.index("#KIOSK-MAINT-CODE#")
+    watchdog[at:at + 1] = maint
     lines = [
         "@echo off",
         "setlocal EnableExtensions EnableDelayedExpansion",
@@ -248,9 +261,11 @@ def _arena_kiosk_launcher_bat(setup_lines):
         "REM  4) Stays open as a WATCHDOG: re-kills Explorer, relaunches the browser",
         "REM     and keeps the Windows-key blocker alive for the whole session.",
         "REM  5) Turns this PC off at the time set in Nova (Settings - Arena - Kiosks).",
+        "REM  6) Leaves only Cancel on the Ctrl+Alt+Del screen (no Task Manager, Lock, Sign out...).",
         "REM  Run the file you downloaded and click Yes: it puts itself in the Startup folder (shell:startup)",
         "REM  and restarts the PC. From then on the kiosk starts every time the PC turns on.",
-        "REM  Reboot the PC to get the normal desktop back.",
+        "REM  To get the desktop: Pause watchdog in the kiosk's Admin Panel (Maintenance Mode).",
+        "REM  Maintenance Mode also has Uninstall kiosk, which turns this back into a normal PC.",
         "REM ==========================================================================",
         "",
         'set "KIOSK_INSTALL="',
@@ -330,6 +345,9 @@ def _arena_kiosk_launcher_bat(setup_lines):
         "echo     DO NOT CLOSE THIS WINDOW.",
         "echo.",
         'reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer" /v NoWinKeys /t REG_DWORD /d 1 /f >nul 2>&1',
+        "REM This backup has no Maintenance Mode, so Ctrl+Alt+Del opens back up: staff can always get to Task Manager.",
+        "for %%V in (DisableTaskMgr DisableLockWorkstation DisableChangePassword) do reg delete \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System\" /v %%V /f >nul 2>&1",
+        "for %%V in (NoLogoff NoClose) do reg delete \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\" /v %%V /f >nul 2>&1",
         "call :start_winkey",
         "call :kill_explorer",
         'tasklist /FI "IMAGENAME eq %BROWSER_EXE%" 2>nul | find /i "%BROWSER_EXE%" >nul',

@@ -1,4 +1,4 @@
-"""Kiosk Admin Panel extras: the per-kiosk admin log, and Restart / Shut down from the kiosk itself.
+"""Kiosk Admin Panel extras: the per-kiosk admin log, and Restart / Shut down / Pause watchdog from the kiosk itself.
 
 Part of Nova (see app.py). Everything here needs the kiosk staff passcode (or a Nova staff
 session), exactly like the other on-kiosk admin actions."""
@@ -24,7 +24,8 @@ _PAGE_ACTIONS = {
     "auto_closed": "Admin Panel closed itself (no one touched it)",
     "cleared_attempts": "Cleared failed sign-in attempts",
     "reloaded": "Reloaded the kiosk screen",
-    "released": "Released the kiosk (left kiosk mode)",
+    "released": "Released the kiosk (left kiosk mode)",        # older kiosk pages; Pause watchdog replaced it
+    "maint_late": "Pause watchdog: the kiosk PC didn't answer",
 }
 
 
@@ -112,8 +113,9 @@ def api_kiosk_admin_log(kid):
 
 @app.route('/api/arena/kiosk/<kid>/admin/pc', methods=['POST'])
 def api_kiosk_admin_pc(kid):
-    """Restart or shut down THIS kiosk's PC from its own Admin Panel: {"do": "restart" | "shutdown" | "cancel"}.
-    Uses the same order system as Settings > Arena > Kiosks (the kiosk's launcher does the real work)."""
+    """Restart or shut down THIS kiosk's PC from its own Admin Panel, or pause its watchdog (Maintenance Mode):
+    {"do": "restart" | "shutdown" | "maintenance" | "cancel"}. Uses the same order system as Settings > Arena >
+    Kiosks (the kiosk's launcher does the real work)."""
     from . import kiosk_power as KP   # imported here: kiosk_power imports this module
     cfg = load_arena_config()
     data = request.get_json(silent=True) or {}
@@ -123,7 +125,7 @@ def api_kiosk_admin_pc(kid):
     if not _known(cfg, kid):
         return jsonify({"success": False, "error": "Unknown kiosk"}), 404
     do = data.get("do")
-    if do not in ("restart", "shutdown", "cancel"):
+    if do not in ("restart", "shutdown", "maintenance", "cancel"):
         return jsonify({"success": False, "error": "Unknown action"}), 400
     label = _arena_kiosk_cfg(cfg, kid).get("label") or kid
     if do == "cancel":
@@ -131,9 +133,12 @@ def api_kiosk_admin_pc(kid):
             kiosk_admin_note(kid, "pc_cancel", "Called off the restart / shut down")
             return jsonify({"success": True})
         return jsonify({"success": False, "error": "It's too late to call it off."}), 409
-    why = KP.why_no_order(kid)
+    why = KP.why_no_order(kid, do)
     if why:
         return jsonify({"success": False, "error": f"This kiosk's PC {why}"}), 409
     KP._orders[kid] = {"id": secrets.token_hex(6), "do": do, "until": time.time() + KP.ORDER_SECONDS}
+    if do == "maintenance":
+        kiosk_admin_note(kid, "maint_on", "Paused the watchdog (Maintenance Mode)")
+        return jsonify({"success": True, "do": do, "label": label})
     kiosk_admin_note(kid, "pc_" + do, "Restarted the kiosk PC" if do == "restart" else "Shut down the kiosk PC")
     return jsonify({"success": True, "do": do, "label": label, "countdown": KP.ORDER_COUNT})

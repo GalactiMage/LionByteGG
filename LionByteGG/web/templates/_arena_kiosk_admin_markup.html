@@ -1,7 +1,7 @@
 {# The staff Admin Panel on a kiosk (opened with the staff passcode). Shared by every kiosk.
    Keeps the element ids the kiosk page and other partials use: adminRoomLine, bypassToggle,
    clearAttemptsBtn, unlockSystemBtn (kiosks with a floor map: set ka_unlock), adminStatusLine,
-   releaseKioskBtn, adminExitBtn, and .admin-panel-body (the "Keep it on tonight" row goes there).
+   pauseWatchdogBtn (Maintenance Mode), adminExitBtn, and .admin-panel-body (the "Keep it on tonight" row goes there).
    Look and behaviour: _arena_kiosk_admin.html. #}
     <div class="overlay" id="adminPanel" role="dialog" aria-modal="true" aria-labelledby="kaTitle">
       <div class="ka-shell">
@@ -106,8 +106,8 @@
         </div>
 
         <footer class="admin-actions">
-          <button type="button" class="ghost-btn danger-btn" id="releaseKioskBtn">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Release kiosk
+          <button type="button" class="ghost-btn ka-pause" id="pauseWatchdogBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Pause watchdog
           </button>
           <button type="button" class="ghost-btn ka-done" id="adminExitBtn">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Done

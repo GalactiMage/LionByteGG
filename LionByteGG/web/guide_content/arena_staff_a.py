@@ -403,28 +403,31 @@ created in Nova by an admin (<b>Settings → Arena → Kiosks → Add kiosk</b>)
 
 <div class="ng-steps">
     <div class="ng-step"><div class="ng-step-n">4</div><div>This downloads <code>Launch-&lt;Label&gt;.bat</code> with the server's address built in. Nothing to configure.</div></div>
-    <div class="ng-step"><div class="ng-step-n">5</div><div><b>Open the downloaded file on the kiosk PC and click "Yes, set up this kiosk".</b> Save any open work first. It adds itself to Windows startup and restarts the PC after 10 seconds. <b>No</b> closes it and changes nothing.</div></div>
-    <div class="ng-step"><div class="ng-step-n">5b</div><div><b>Windows asks "Do you want to allow this app to make changes?"</b> Click <b>Yes</b> (an admin may need to type their password). It's asked once, so staff can use <b>Reset scanner</b> from Nova and the kiosk later. Saying <b>No</b> still sets up the kiosk; only Reset scanner won't work.</div></div>
+    <div class="ng-step"><div class="ng-step-n">5</div><div><b>Open the downloaded file on the kiosk PC and click "Yes, set up this kiosk".</b> Save any open work first. <b>No</b> closes it and changes nothing.</div></div>
+    <div class="ng-step"><div class="ng-step-n">5b</div><div><b>Test the keyboard and mouse.</b> Press any key, then click the gold dot 3 times. A card scan is optional (nothing typed is saved). <b>Continue</b> lights up once the keyboard and mouse both work; <b>Skip</b> is there if you need it.</div></div>
+    <div class="ng-step"><div class="ng-step-n">5c</div><div><b>Setup runs by itself.</b> It adds the kiosk to Windows startup, turns the screen to portrait (flipped), sets a medium mouse speed with acceleration off, turns off Windows extras the kiosk doesn't need (tips, pop-ups, Xbox and search services, sleep and screen off), sets up the card scanner and locks Ctrl+Alt+Del. Then it restarts the PC after 10 seconds.</div></div>
+    <div class="ng-step"><div class="ng-step-n">5d</div><div><b>Windows asks "Do you want to allow this app to make changes?"</b> Click <b>Yes</b> (an admin may need to type their password). It's asked once, for the Windows services, sleep settings and <b>Reset scanner</b>. Saying <b>No</b> still sets up the kiosk; only those parts are skipped.</div></div>
     <div class="ng-step"><div class="ng-step-n">6</div><div><b>The PC comes back on as the kiosk</b>, and does the same every time it turns on. No desktop, taskbar, address bar or exit button.</div></div>
     <div class="ng-step"><div class="ng-step-n">7</div><div><b>Confirm it's online</b> in the Live Feed's <b>Kiosks</b> card (admins: <b>Settings → Arena → Kiosks</b>).</div></div>
     <div class="ng-step"><div class="ng-step-n">8</div><div><b>Do a real test check-in</b>, then check the Live Feed. It should appear within a few seconds.</div></div>
     <div class="ng-step"><div class="ng-step-n">9</div><div><b>PC room only:</b> check the station picker lists the right machines. An empty or wrong list is a GGLeap grouping problem, not Nova.</div></div>
 </div>
 
-<h3>Leaving kiosk mode for maintenance</h3>
-<p>Open the <a data-ng-link="arena-staff/kiosk-admin-panel">Admin Panel</a> and press <b>Release kiosk</b>. The screen says
-<b>Kiosk Released</b>, and you can then use <kbd>Alt</kbd> <kbd>Tab</kbd> or <kbd>Esc</kbd> to get out. Press
-<b>Re-Lock Kiosk to Arm Watchdog</b> when you're done, or restart the PC.</p>
-<div class="ng-callout ng-callout-info"><i class="fas fa-lightbulb"></i><div><b>To turn the PC back into a normal computer</b>, delete <code>Launch-&lt;Label&gt;.bat</code> from its Windows Startup folder (type <code>shell:startup</code> in the Run box) and restart.</div></div>
+<h3>Maintenance Mode (Pause watchdog)</h3>
+<p>Open the <a data-ng-link="arena-staff/kiosk-admin-panel">Admin Panel</a>, press <b>Pause watchdog</b> and confirm. The kiosk
+screen closes, the Windows desktop opens with Ctrl+Alt+Del and Task Manager unlocked, and a <b>MAINTENANCE MODE</b> window shows
+how long until the watchdog starts again by itself (1 hour; <b>+30 min</b> adds time, up to 4 hours). Its buttons:</p>
+<div class="ng-table-wrap"><table class="ng-table"><thead><tr><th>Button</th><th>What it does</th></tr></thead><tbody><tr><td><b>Start watchdog</b></td><td>Locks everything again and brings the kiosk back. Use it when you're done.</td></tr><tr><td><b>Restart kiosk</b></td><td>Restarts the PC (asks first). It comes back as the kiosk.</td></tr><tr><td><b>Shut down kiosk</b></td><td>Turns the PC off (asks first).</td></tr><tr><td><b>Uninstall kiosk</b></td><td>Turns the PC back into a normal computer: takes the kiosk out of Windows startup, unlocks Ctrl+Alt+Del and the Windows key, puts the screen, mouse and Windows settings back the way they were, removes Reset scanner and the kiosk files, then restarts. It warns you first, and the red button waits 3 seconds.</td></tr></tbody></table></div>
+<div class="ng-callout ng-callout-info"><i class="fas fa-lightbulb"></i><div><b>Uninstall needs the Windows admin "Yes"</b> to put the Windows services and sleep settings back. To use the kiosk again later, download its launcher from Nova and run setup again.</div></div>
 
 <h3>Setup problems</h3>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-triangle-exclamation"></i> The launcher says it couldn't find Chrome or Edge</div><div class="ng-fix-answer">Install Google Chrome (preferred) or Microsoft Edge, then run the launcher again.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-link-slash"></i> The kiosk page won't load</div><div class="ng-fix-answer">The device can't reach the Nova server. Make sure it's on the arena network (not guest Wi-Fi) and the server is running.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-circle-question"></i> It loads but still shows Offline</div><div class="ng-fix-answer">Give it a minute. Still offline? Restart the PC and check the network.</div></div>
-<div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-plug-circle-xmark"></i> Setup says "Skipped" next to Reset scanner</div><div class="ng-fix-answer">Windows didn't get the admin OK (No was clicked, or the prompt timed out). The kiosk works. To add Reset scanner, run the same file again and click <b>Yes</b> on the Windows prompt.</div></div>
+<div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-plug-circle-xmark"></i> Setup says "Skipped" next to the card scanner</div><div class="ng-fix-answer">Windows didn't get the admin OK (No was clicked, or the prompt timed out). The kiosk works. To add Reset scanner, run the same file again and click <b>Yes</b> on the Windows prompt.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-rotate-left"></i> Downloaded the wrong kiosk's launcher</div><div class="ng-fix-answer">No harm done. Delete it and download the right one from Launch Kiosk → Select a Kiosk.</div></div>
 <div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-lock"></i> "This Kiosk Isn't Started"</div><div class="ng-fix-answer">The page was opened without its launcher (typed by hand, a bookmark or an old shortcut). Restart the PC so the launcher runs, or download a fresh launcher.</div></div>
-<div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-mobile-screen"></i> "Please Rotate to Portrait"</div><div class="ng-fix-answer">Kiosks run in portrait. Rotate the screen, or set the Windows display orientation to portrait.</div></div>
+<div class="ng-fix"><div class="ng-fix-problem"><i class="fas fa-mobile-screen"></i> "Please Rotate to Portrait"</div><div class="ng-fix-answer">Kiosks run in portrait. Setup turns the screen to portrait (flipped) by itself; if it was changed later, set the Windows display orientation to <b>Portrait (flipped)</b>.</div></div>
 """),
 
     page("kiosk-admin-panel", "The Kiosk Admin Panel", "fa-shield-halved", f"""
@@ -462,7 +465,7 @@ created in Nova by an admin (<b>Settings → Arena → Kiosks → Add kiosk</b>)
        ("<b>Reset scanner</b>", "Turns the scanner off and on again, like unplugging it (about 10 seconds)", "The scanner is plugged in but scans do nothing"),
        ("<b>Keep it on tonight</b>", "Stops the 8:00 PM automatic shutdown for tonight only", "An evening event that needs the kiosk"),
        ("<b>Admin log</b>", "Recent admin actions on this kiosk (<b>Show more</b> for older ones)", "Checking what was changed and when"),
-       ("<b>Release kiosk</b>", "Unlocks kiosk mode so you can leave it", "Maintenance only. See " + link("arena-staff/starting-a-kiosk", "Starting Up a Kiosk") + "."))}
+       ("<b>Pause watchdog</b>", "Maintenance Mode: closes the kiosk screen and opens the Windows desktop for up to an hour", "Maintenance, or to uninstall the kiosk. See " + link("arena-staff/starting-a-kiosk", "Starting Up a Kiosk") + "."))}
 {tip("Station unlocks done from a kiosk show up on the Live Feed as <b>Station unlocked: Bypass admin from a kiosk</b>, so other staff know why a PC opened.", "fa-signal")}
 
 <h3>The card scanner</h3>

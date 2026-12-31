@@ -69,6 +69,15 @@ Each system has its own section — update only what you need.
 
 ## Nova (Website / Dashboard)
 
+### [Unreleased]
+**Added**
+- Kiosks: Maintenance Mode. The Admin Panel's Release kiosk is now Pause watchdog. It closes the kiosk screen, opens the Windows desktop with Ctrl+Alt+Del and Task Manager unlocked, and shows a MAINTENANCE MODE window with a countdown (1 hour, +30 min up to 4 hours; the watchdog starts again by itself) and Start watchdog, Restart kiosk, Shut down kiosk and Uninstall kiosk. Uninstall warns first, then takes the kiosk out of Windows startup, puts every setting it changed back, removes Reset scanner and the kiosk files, and restarts the PC as a normal computer. A Restart or Shut down from Settings still works during Maintenance Mode. Written to the admin log. Needs the new kiosk program (launcher v5).
+- Kiosk setup: a keyboard and mouse test (press a key, click the dot 3 times, optional card scan; keys are never saved), then the screen is turned to portrait (flipped), the mouse speed is set to the middle with acceleration off, and Windows extras the kiosk doesn't need are turned off (tips and pop-ups, Game Bar, Sticky Keys prompts, telemetry, search, Xbox and other unused services, sleep and screen off). Every original setting is written down first so Uninstall can put it back.
+- Kiosk lockdown: Ctrl+Alt+Del only offers Cancel (Task Manager, Lock, Sign out, Switch user and Change password are hidden), and Alt+Tab, Alt+F4, Alt+Esc and Ctrl+Esc are blocked. If the kiosk can't reach Nova for 10 minutes it opens Ctrl+Alt+Del again so staff are never locked out, and locks it once Nova is back.
+
+**Changed**
+- Kiosk start-up screen: "Starting the card scanner" (was "Starting scanner reset"), and a Ctrl+Alt+Del line.
+
 ### [27.3.1] - 2027-03-01 (changes from 2026-12-08 on)
 **Added**
 - Be right back on Nova: when the server is about to restart, open Nova pages count down, then show "Be right back", "DO NOT REFRESH THE PAGE" and about how long it takes. Refresh keys and shortcuts are held back while it's up, and the page returns by itself with anything half typed still there. It also comes up after a crash (3 missed checks), says so when only this computer lost its internet, and offers a Refresh button if Nova was updated. Stop Server and a shutdown say Nova is turned off instead.

@@ -4,7 +4,10 @@
 #  - turns the PC off at the time set in Nova (Settings > Arena > Kiosks), even if Nova is down
 #  - restarts or turns off the PC when staff press the buttons in Nova's Settings
 #  - tells Nova which USB keyboards it can see (the card scanner is one), and resets the scanner when staff ask
+#  - takes every way out off the Ctrl+Alt+Del screen (no Task Manager, Lock, Sign out...), so only Cancel is left
 #  - shows the start-up screen (kiosk_show.cs, also added by Nova) the first time it runs
+#  - pauses when staff press Pause watchdog in the kiosk's Admin Panel: Maintenance Mode (kiosk_maint.ps1), with
+#    the Windows desktop open and buttons to start the watchdog again, restart, shut down or uninstall the kiosk
 #  - or, in a launcher someone just downloaded, asks before turning the PC into a kiosk (kiosk_setup.ps1)
 # Keep it plain ASCII (symbols come from character codes), and never start a line with a colon.
 $ErrorActionPreference = 'Continue'
@@ -26,7 +29,21 @@ $S = @{
   On = $false; Week = @(-1, -1, -1, -1, -1, -1, -1); Skip = ''; Warn = 60; Offset = [TimeSpan]::Zero
   Order = $null; LastOrder = ''; Busy = $false; Armed = $null; Ends = $null; EndsFor = $null; Sent = ''
   NextPoll = [DateTime]::MinValue; NextLook = [DateTime]::MinValue; NextKeys = [DateTime]::MinValue
-  Log = New-Object System.Collections.ArrayList; Tick = 0; Boot = @(); BootAt = 0
+  Log = New-Object System.Collections.ArrayList; Tick = 0; Boot = @(); BootAt = 0; Timeout = 4000
+}
+
+# Ctrl+Alt+Del. Windows always shows its own screen for it: no program can stop that (only the Keyboard
+# Filter in Windows Enterprise / Education can). What we can do is take every way out off that screen, so
+# only Cancel is left: no Task Manager (Ctrl+Shift+Esc too), Lock, Sign out, Change a password or power
+# button. "Switch user" is a whole-PC setting, set once by kiosk setup. These are this Windows account's own
+# policies, so no admin is needed, and they are put back every 30 seconds if anything took them off.
+# Off in Maintenance Mode and Uninstall. Never on the Nova server. If Nova can't be reached for 10 minutes
+# they come off by themselves, so staff are never locked out of a broken kiosk, and go back on when Nova
+# answers. Tests point Root / Base somewhere harmless.
+$Lock = @{
+  Root = [Microsoft.Win32.Registry]::CurrentUser; Base = 'Software\Microsoft\Windows\CurrentVersion\Policies'
+  Keys = @(@('System', 'DisableTaskMgr'), @('System', 'DisableLockWorkstation'), @('System', 'DisableChangePassword'), @('Explorer', 'NoLogoff'), @('Explorer', 'NoClose'))
+  On = $null; LostAt = $null; Relaxed = $false
 }
 
 # The card scanner. To Windows it is just a USB keyboard ("HID Keyboard Device", no driver), so every
@@ -52,6 +69,49 @@ function Start-KeyBlock {
   }
 }
 function Set-KeyPolicy { & reg.exe add 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' /v NoWinKeys /t REG_DWORD /d 1 /f 2>&1 | Out-Null }
+# In Maintenance Mode the Windows-key blocker goes too. It has no window: find it by what it runs.
+function Stop-KeyBlock {
+  if (-not $env:WINKEY_PS) { return }
+  $bit = $env:WINKEY_PS.Substring(0, [Math]::Min(96, $env:WINKEY_PS.Length))
+  foreach ($p in @(Get-CimInstance -ClassName Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue)) {
+    if ($p.ProcessId -ne $PID -and ([string]$p.CommandLine).Contains($bit)) { try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch { } }
+  }
+}
+# Ctrl+Alt+Del on (only Cancel left) or off. With -WinKey, the Windows key policy goes with it.
+function Set-Lockdown([bool]$on, [switch]$WinKey) {
+  $ok = $true
+  $all = @($Lock.Keys); if ($WinKey) { $all += , @('Explorer', 'NoWinKeys') }
+  foreach ($k in $all) {
+    try {
+      $path = $Lock.Base + '\' + $k[0]
+      $key = $(if ($on) { $Lock.Root.CreateSubKey($path) } else { $Lock.Root.OpenSubKey($path, $true) })
+      if (-not $key) { continue }
+      try { if ($on) { $key.SetValue($k[1], 1, [Microsoft.Win32.RegistryValueKind]::DWord) } else { $key.DeleteValue($k[1], $false) } } finally { $key.Close() }
+    } catch { $ok = $false }
+  }
+  $Lock.On = $on
+  return $ok
+}
+function Test-Lockdown {
+  foreach ($k in $Lock.Keys) {
+    try {
+      $key = $Lock.Root.OpenSubKey($Lock.Base + '\' + $k[0]); if (-not $key) { return $false }
+      try { if ([int]$key.GetValue($k[1], 0) -ne 1) { return $false } } finally { $key.Close() }
+    } catch { return $false }
+  }
+  return $true
+}
+# Every 30 seconds: put it back if anything took it off, or open it up while Nova is gone (see $Lock above).
+function Update-Lockdown {
+  if ($S.Server) { return }
+  $lost = $S.Nova -eq $false -and $Lock.LostAt -and ((Get-Date) - $Lock.LostAt).TotalMinutes -ge 10
+  if ($lost) {
+    if (-not $Lock.Relaxed) { [void](Set-Lockdown $false); $Lock.Relaxed = $true; Add-Log 'No Nova for 10 minutes: Ctrl+Alt+Del opened up' }
+    return
+  }
+  if ($Lock.Relaxed) { $Lock.Relaxed = $false; Add-Log 'Nova is back: Ctrl+Alt+Del locked again' }
+  [void](Set-Lockdown $true)
+}
 function Test-Desktop { [bool](Get-Process -Name explorer -ErrorAction SilentlyContinue) }
 function Test-Screen { [bool](Get-Process -Name $K.Exe -ErrorAction SilentlyContinue) }
 function Stop-Desktop {
@@ -61,6 +121,15 @@ function Stop-Desktop {
     if (-not (Test-Desktop)) { return }
   }
 }
+# The kiosk's own browser closes (Maintenance Mode). -Every closes every copy of that browser, so one that
+# staff opened in Maintenance Mode doesn't stay open behind the kiosk.
+function Stop-Screen([switch]$Every) {
+  foreach ($p in @(Get-CimInstance -ClassName Win32_Process -Filter ("Name='{0}.exe'" -f $K.Exe) -ErrorAction SilentlyContinue)) {
+    if ($Every -or ([string]$p.CommandLine).IndexOf([string]$K.Profile, [StringComparison]::OrdinalIgnoreCase) -ge 0) { & taskkill.exe /F /T /PID $p.ProcessId 2>&1 | Out-Null }
+  }
+  for ($i = 0; $i -lt 10 -and $Every -and (Test-Screen); $i++) { Start-Sleep -Milliseconds 300 }
+}
+function Start-Desktop { if (-not (Test-Desktop)) { try { Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') } catch { } } }
 function Start-Screen {
   $flags = '--kiosk --start-fullscreen --no-first-run --no-default-browser-check --noerrdialogs --disable-infobars ' +
     '--disable-session-crashed-bubble --disable-features=TranslateUI,Translate,AutofillServerCommunication --disable-pinch ' +
@@ -82,14 +151,14 @@ function Stop-ThisPC([string]$how = '/s') {
 
 # ------------------------------------------------------------------ the shutdown timer
 function Get-Reply([string]$state, [double]$left) {
-  $u = '{0}/api/arena/kiosk/{1}/launcher?v=4&pc={2}&state={3}&left={4}' -f $K.Base, $K.Id, [Uri]::EscapeDataString([string]$K.Pc), $state, [int][Math]::Ceiling($left)
+  $u = '{0}/api/arena/kiosk/{1}/launcher?v=5&pc={2}&state={3}&left={4}' -f $K.Base, $K.Id, [Uri]::EscapeDataString([string]$K.Pc), $state, [int][Math]::Ceiling($left)
   if ($state -ne 'setup') {
     $u += '&kb={0}&kbx={1}&rs={2}&sc={3}' -f [Uri]::EscapeDataString($SC.List), $(if ($SC.Bad) { 1 } else { 0 }), $(if ($null -eq $SC.HasTask) { '' } elseif ($SC.HasTask) { 1 } else { 0 }), [Uri]::EscapeDataString($SC.Said)
   }
   $resp = $null
   try {
     $r = [Net.HttpWebRequest][Net.WebRequest]::Create($u)
-    $r.Timeout = 4000; $r.ReadWriteTimeout = 4000; $r.Proxy = $null; $r.UserAgent = 'LionByteGG-Kiosk'
+    $r.Timeout = $S.Timeout; $r.ReadWriteTimeout = $S.Timeout; $r.Proxy = $null; $r.UserAgent = 'LionByteGG-Kiosk'
     $r.Headers.Add('X-Kiosk-Key', $K.Key)
     $resp = $r.GetResponse()
     $read = New-Object IO.StreamReader($resp.GetResponseStream())
@@ -115,6 +184,7 @@ function Sync-Nova([string]$state, [double]$left) {
     elseif (-not $up -and $S.Nova) { Add-Log 'Lost Nova, using the saved shutdown time' }
     $S.Nova = $up
   }
+  if ($up) { $Lock.LostAt = $null } elseif (-not $Lock.LostAt) { $Lock.LostAt = Get-Date }
   if (-not $up) { $S.Busy = $false; return }
   if ($d.server) { $S.Server = $true }
   if ($d.label) { $K.Label = [string]$d.label }
@@ -127,13 +197,20 @@ function Sync-Nova([string]$state, [double]$left) {
   Read-Order $d.order
   Read-Scanner $d.scanner $d.reset
 }
-# Staff pressed Restart or Shut down in Nova's Settings (or called it off).
+# Staff pressed Restart or Shut down in Nova's Settings (or called it off), or Pause watchdog in the
+# kiosk's Admin Panel: Maintenance Mode, straight away (whoever pressed it is standing at the kiosk).
 function Read-Order($ask) {
-  if ($S.Server -or -not $ask -or -not $ask.id -or $ask.do -notin 'restart', 'shutdown') {
-    if ($S.Order) { $S.Order = $null; Add-Log 'Staff called it off' }
+  if ($S.Server -or -not $ask -or -not $ask.id -or $ask.do -notin 'restart', 'shutdown', 'maintenance') {
+    if ($S.Order -and $S.Order.Do -ne 'maintenance') { $S.Order = $null; Add-Log 'Staff called it off' }
     return
   }
   if ($ask.id -eq $S.LastOrder -or ($S.Order -and $S.Order.Id -eq $ask.id)) { return }
+  if ($ask.do -eq 'maintenance') {
+    if ($Maint.On) { $S.LastOrder = [string]$ask.id; return }           # already in it
+    $S.Order = @{ Id = [string]$ask.id; Do = 'maintenance'; Ends = Get-Date }
+    Add-Log 'Staff paused the watchdog'
+    return
+  }
   $wait = [int]$ask.wait; if ($wait -lt 3 -or $wait -gt 60) { $wait = 15 }
   $S.Order = @{ Id = [string]$ask.id; Do = [string]$ask.do; Ends = (Get-Date).AddSeconds($wait) }
   Add-Log $(if ($ask.do -eq 'restart') { 'Staff asked for a restart' } else { 'Staff asked this PC to shut down' })
@@ -338,6 +415,8 @@ function Get-Rows($p, [DateTime]$now, [int]$h) {
   $look = switch ($SC.State) { 'ok' { 'Green', 'Connected' } 'guess' { 'Green', 'Connected' } 'missing' { 'Red', 'Not found' } 'unknown' { 'Amber', 'Pick it in Nova' } default { 'Dim', $(if ($SC.Bad) { "Can't check" } else { 'Checking' }) } }
   $rset = $(if ($SC.Run) { 'Amber', 'Resetting' } elseif ($SC.HasTask) { 'Green', 'Ready' } elseif ($SC.HasTask -eq $false) { 'Amber', 'Not set up' } else { 'Dim', 'Checking' })
   Two (Pair 'Card scanner' $look[0] $look[1]) (Pair 'Scanner reset' $rset[0] $rset[1])
+  $cad = $(if ($S.Server) { 'Dim', 'Open (Nova PC)' } elseif ($Lock.Relaxed) { 'Amber', 'Open (no Nova)' } elseif ($Lock.On) { 'Green', 'Locked' } else { 'Amber', 'Not locked' })
+  Two (Pair 'Ctrl+Alt+Del' $cad[0] $cad[1]) (Pair 'Task Manager' $cad[0] $(if ($cad[1] -eq 'Locked') { 'Blocked' } else { $cad[1] }))
   Row
   Rule $Box.L $Box.R 'SHUTDOWN TIMER'
   Get-TimerRows $p $now
@@ -348,7 +427,7 @@ function Get-Rows($p, [DateTime]$now, [int]$h) {
     }
   }
   Paint Line ($Box.BL + $Box.H * ($W - 2) + $Box.BR)
-  Middle (Paint Dim 'Leave this window open. Restart the PC to get the desktop back.') $W
+  Middle (Paint Dim 'Leave this window open. Staff: Pause watchdog in the Admin Panel.') $W
 }
 function Get-BootRows([int]$lit) {
   ''; ''; ''; ''; Get-Logo $lit; ''; Middle (Paint Dim 'K I O S K   W A T C H D O G') $W; ''; ''
@@ -442,6 +521,15 @@ function Start-Kiosk {
     @('Windows key', 'Locking the Windows key', { Set-KeyPolicy; Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30); @{ Text = 'Locked'; Mood = 0 } }),
     @('Windows desktop', 'Hiding the Windows desktop', { Stop-Desktop; if (Test-Desktop) { @{ Text = 'Still open'; Mood = 1 } } else { @{ Text = 'Hidden'; Mood = 0 } } }),
     @('Nova', 'Connecting to Nova', { Read-Plan; Update-Keyboards; [void](Test-ResetTask); Sync-Nova 'idle' 0; $S.NextPoll = (Get-Date).AddSeconds(10); if ($S.Nova) { @{ Text = 'Connected'; Mood = 0 } } else { @{ Text = 'No answer'; Mood = 1 } } }),
+    @('Ctrl+Alt+Del', 'Locking Ctrl+Alt+Del', {
+      if ($S.Server) { Add-Log 'This PC runs Nova, so Ctrl+Alt+Del stays open'; return @{ Text = 'Open (Nova PC)'; Mood = 1 } }
+      if ((Set-Lockdown $true) -and (Test-Lockdown)) { @{ Text = 'Locked'; Mood = 0 } } else { Add-Log 'Windows would not lock Ctrl+Alt+Del'; @{ Text = 'Not locked'; Mood = 1 } } }),
+    @('Card scanner', 'Starting the card scanner', {
+      if ($SC.State -in 'ok', 'guess') { return @{ Text = 'Ready'; Mood = 0 } }
+      if ($SC.State -eq 'missing') { Add-Log 'Card scanner not found: check its cable'; return @{ Text = 'Not found'; Mood = 1 } }
+      if ($SC.State -eq 'unknown') { return @{ Text = 'Pick it in Nova'; Mood = 1 } }
+      if ($SC.Bad) { return @{ Text = "Can't check"; Mood = 1 } }
+      if ($S.Nova) { @{ Text = 'Ready'; Mood = 0 } } else { @{ Text = 'Waiting for Nova'; Mood = 1 } } }),
     @('Shutdown timer', 'Checking the shutdown timer', {
       $n = (Get-Date) + $S.Offset; $p = Step-Power $n
       if (-not $p.At) { Add-Log 'No shutdown time set'; @{ Text = 'Off'; Mood = 0 } }
@@ -478,7 +566,7 @@ function Start-Kiosk {
 function Step-Watchdog {
   $t = Get-Date
   if ($t -ge $S.NextLook) { Watch-Kiosk; $S.NextLook = (Get-Date).AddSeconds(3) }
-  if ($t -ge $S.NextKeys) { Start-KeyBlock; $S.NextKeys = (Get-Date).AddSeconds(30) }
+  if ($t -ge $S.NextKeys) { Start-KeyBlock; Update-Lockdown; $S.NextKeys = (Get-Date).AddSeconds(30) }
   if ($SC.Run) { Step-ScannerReset }
   elseif ($t -ge $SC.Next) { Update-Keyboards }
   elseif ($t -ge $SC.NextTask) { [void](Test-ResetTask) }
@@ -497,7 +585,9 @@ function Step-Watchdog {
   Show-Rows (Get-Rows $p $now (Get-Height))
 }
 # A Restart / Shut down from Nova: count down where the student can see it, then do it.
+# Pause watchdog goes straight into Maintenance Mode (kiosk_maint.ps1).
 function Step-Order {
+  if ($S.Order.Do -eq 'maintenance') { Enter-Maintenance; return }
   $left = ($S.Order.Ends - (Get-Date)).TotalSeconds
   if ($left -le 0) { Complete-Order; return }
   if ((Get-Date) -ge $S.NextPoll -or $S.Sent -ne 'order') {
@@ -538,6 +628,7 @@ function Stop-Kiosk {
 }
 
 #KIOSK-SETUP-CODE#
+#KIOSK-MAINT-CODE#
 # --- main ---
 if ($env:KIOSK_SETUP) { Start-Setup; exit 0 }
 Start-Kiosk

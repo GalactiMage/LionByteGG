@@ -1737,6 +1737,7 @@ function paintKioskLive(){
         if (w.server) return box('bad', 'fa-server', 'That kiosk is running on the Nova server, so it will never be turned off.');
         if (w.state === 'failed') return box('bad', 'fa-triangle-exclamation', 'Windows on that PC would not turn off. Try restarting it.');
         if (w.state === 'count' || w.state === 'hold') return box('warn', 'fa-power-off', w.state === 'hold' ? 'Turning off as soon as a student finishes.' : 'Turning off now…', skipBtn(id, true));
+        if (w.maint) return box('warn', 'fa-screwdriver-wrench', 'In Maintenance Mode right now, so it won\'t turn itself off until its watchdog starts again.');
         if (w.live) return w.skip ? box('ok', 'fa-mug-hot', 'Staying on ' + (w.today ? 'tonight.' : 'on ' + esc(w.day) + '.'), skipBtn(id, false))
             : box('ok', 'fa-circle-check', w.in == null ? 'Ready.' : 'Turns off ' + (w.today ? 'today' : esc(w.day || '')) + ' at ' + esc(w.time) + '.', w.today ? skipBtn(id, true) : '');
         if (w.turned_off) return box('', 'fa-moon', 'Turned itself off for the night.');
@@ -1749,8 +1750,10 @@ let KPC_TIMER = null;
 function kpcState(id){
     const k = (EXTRA.kioskLive || {})[id], w = k && k.power;
     if (!w) return { txt: 'Checking the PC…', icon: 'fa-circle-notch' };
-    const o = w.order, again = o && o.do === 'restart', stop = `<button class="sh-btn sm" type="button" data-kpc="cancel" data-kid="${esc(id)}">Cancel</button>`;
+    const o = w.order && w.order.do !== 'maintenance' ? w.order : null, again = o && o.do === 'restart', stop = `<button class="sh-btn sm" type="button" data-kpc="cancel" data-kid="${esc(id)}">Cancel</button>`;
     if (w.server) return { txt: 'Running on the Nova server, so it can\'t be restarted or shut down from here.', icon: 'fa-server' };
+    if (w.maint && !o) return { cls: 'warn', icon: 'fa-screwdriver-wrench', txt: 'Maintenance Mode: staff paused its watchdog, so the Windows desktop is open. It locks again by itself in ' + Math.max(1, Math.ceil(w.maint.left / 60)) + ' min.', can: true };
+    if (w.uninstalled) return { icon: 'fa-trash-can', txt: 'The kiosk was uninstalled from that PC. To use it again, run its launcher on the PC.' };
     if (o && o.state === 'sent') return { cls: 'warn', icon: 'fa-paper-plane', txt: again ? 'Restart sent. Waiting for the PC…' : 'Shutdown sent. Waiting for the PC…', btn: stop, busy: true };
     if (o && o.state === 'count') return { cls: 'warn', icon: 'fa-hourglass-half', txt: (again ? 'Restarting in ' : 'Shutting down in ') + Math.ceil(o.left) + ' s…', btn: stop, busy: true };
     if (o) return { cls: 'warn', icon: 'fa-rotate-right', txt: again ? 'Restarting now…' : 'Shutting down now…', busy: true };

@@ -134,6 +134,10 @@
   #adminPanel .admin-actions .ka-done { flex:1.4; color:#1B1706; border-color:transparent; background:linear-gradient(135deg, var(--gold-bright), var(--gold));
     box-shadow:0 12px 30px -12px rgba(207,185,145,.6); }
   #adminPanel .admin-actions .ka-done:active { filter:brightness(.95); }
+  #adminPanel .admin-actions .ka-pause { color:#F5C866; border-color:rgba(245,184,61,.42); background:rgba(245,184,61,.07); }
+  #adminPanel .admin-actions .ka-pause:active { background:rgba(245,184,61,.16); }
+  #adminPanel .ka-sheet-ic.amber { background:rgba(245,184,61,.14); color:#F5B83D; }
+  #adminPanel #kaConfirmYes.amber { color:#1B1706; background:linear-gradient(135deg, #FFE29A, #F5B83D); }
 
   /* confirm sheet + toast */
   #adminPanel > .ka-confirm { zoom:1; position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:24px;
@@ -252,6 +256,8 @@ window.KioskScanner = (function () {
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     scan: '<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 9v6M10 9v6M13.5 9v6M17 9v6"/>',
     check: '<path d="M20 6L9 17l-5-5"/>',
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/>',
     plug: '<path d="M9 2v4M15 2v4M7 6h10v4a5 5 0 0 1-10 0z"/><path d="M12 15v3a3 3 0 0 0 3 3h1"/><path d="M19 15.5a3 3 0 1 1-1.2 2.4"/>'
   };
   const LOOK = {
@@ -259,6 +265,7 @@ window.KioskScanner = (function () {
     reloaded: ['restart', 'blue'], released: ['door', 'red'], bypass_on: ['clock', 'gold'], bypass_off: ['clock', ''],
     unlock: ['unlock', 'green'], pc_restart: ['restart', 'red'], pc_shutdown: ['power', 'red'], pc_cancel: ['power', ''],
     keep_on: ['moon', 'gold'], keep_on_off: ['moon', ''],
+    maint_on: ['wrench', 'gold'], maint_off: ['lock', 'green'], maint_late: ['wrench', 'red'], uninstalled: ['trash', 'red'],
     scanner_reset: ['scan', 'blue'], scanner_ok: ['scan', 'green'], scanner_fail: ['scan', 'red'], scanner_pick: ['scan', 'gold']
   };
   function when(iso) {
@@ -365,7 +372,8 @@ window.KioskScanner = (function () {
   });
 
   $('clearAttemptsBtn').addEventListener('click', () => { toast('Failed sign-in attempts cleared'); note('cleared_attempts'); setTimeout(chips, 50); });
-  $('releaseKioskBtn').addEventListener('click', () => { post('note', { action: 'released' }).catch(() => {}); }, true);
+  // Pause watchdog: Maintenance Mode on this kiosk's PC (the launcher closes this screen and opens the desktop).
+  $('pauseWatchdogBtn').addEventListener('click', () => openConfirm('maintenance'));
 
   // ---- this kiosk: reload / restart / shut down ----
   $('kaReloadBtn').addEventListener('click', async () => {
@@ -380,6 +388,8 @@ window.KioskScanner = (function () {
       text: n => n + ' shows a 15-second countdown, then restarts. Nobody can sign in here for about 2 minutes.' },
     shutdown: { title: 'Shut down this kiosk PC?', yes: 'Shut down', red: true, icon: ICONS.power,
       text: n => n + ' shows a 15-second countdown, then turns off. Someone has to press its power button to turn it back on.' },
+    maintenance: { title: 'Pause the watchdog?', yes: 'Pause watchdog', tone: 'amber', icon: ICONS.wrench,
+      text: n => n + ' goes into Maintenance Mode: this screen closes and the Windows desktop opens, with Ctrl+Alt+Del and Task Manager unlocked. Students can\u2019t check in here until you press Start watchdog. It locks again by itself after an hour.' },
     scanner: { title: 'Reset the card scanner?', yes: 'Reset scanner', red: false, icon: ICONS.plug,
       text: n => 'The scanner turns off and on again, like unplugging it and plugging it back in. It takes about 10 seconds. Nothing else on ' + n + ' restarts.' }
   };
@@ -389,9 +399,10 @@ window.KioskScanner = (function () {
     $('kaConfirmTitle').textContent = s.title;
     $('kaConfirmText').textContent = s.text(KIOSK_CONFIG.label || 'This kiosk');
     $('kaConfirmErr').textContent = '';
-    $('kaConfirmIc').className = 'ka-sheet-ic' + (s.red ? ' red' : '');
+    const tone = s.tone || (s.red ? 'red' : '');
+    $('kaConfirmIc').className = 'ka-sheet-ic' + (tone ? ' ' + tone : '');
     $('kaConfirmIc').innerHTML = '<svg viewBox="0 0 24 24">' + s.icon + '</svg>';
-    const y = $('kaConfirmYes'); y.textContent = s.yes; y.className = 'ghost-btn' + (s.red ? ' red' : ''); y.disabled = false; y.style.display = '';
+    const y = $('kaConfirmYes'); y.textContent = s.yes; y.className = 'ghost-btn' + (tone ? ' ' + tone : ''); y.disabled = false; y.style.display = '';
     $('kaConfirmNo').textContent = 'Cancel';
     $('kaConfirm').classList.add('show'); $('kaConfirm').setAttribute('aria-hidden', 'false');
     setTimeout(() => $('kaConfirmNo').focus(), 50);
@@ -414,6 +425,13 @@ window.KioskScanner = (function () {
       return;
     }
     try { d = await post('pc', { do: what }); } catch (e) { d = { success: false, error: 'No connection to Nova.' }; }
+    if (d.success && what === 'maintenance') {
+      closeConfirm();
+      // The kiosk page shows "Opening Maintenance Mode…" until the launcher closes it (_arena_kiosk_lockdown.html).
+      if (typeof window.showMaintenancePending === 'function') window.showMaintenancePending(() => note('maint_late'));
+      else toast('Pausing the watchdog. The desktop opens in a few seconds.');
+      return;
+    }
     if (d.success) {
       closeConfirm();
       toast(what === 'restart' ? 'Restart sent. The countdown starts in a moment.' : 'Shut down sent. The countdown starts in a moment.');
