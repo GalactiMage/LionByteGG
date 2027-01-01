@@ -38,7 +38,7 @@ cls
 REM --updated: this copy of the script was just updated and restarted itself (intro already shown).
 if not "%~2"=="--updated" python "%~dp0intro_animation.py"
 
-REM ===== LionByteGG Suite Update Manager: LionGuardGG check, then pull any new version from GitHub.
+REM ===== LionByteGG Suite Update Manager: pull any new version from GitHub.
 REM ===== See suite\update_manager.py. It never stops the suite starting. Exit code 3 = it updated
 REM ===== this very script, so start the new copy (the block below is read in one go, so it's safe).
 if not "%~2"=="--updated" (

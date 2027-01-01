@@ -1,10 +1,4 @@
 {
-  "lionguard": {
-    "backup_keep": 8,
-    "backup_max_gb": 3.0,
-    "min_free_gb": 10.0,
-    "daily_backup_hour": 4
-  },
   "updates": {
     "enabled": true,
     "branch": "main",

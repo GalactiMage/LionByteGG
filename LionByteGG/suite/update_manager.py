@@ -4,17 +4,16 @@
 Runs every time the whole suite starts ("Start LionServices.bat": boot, a Nova server
 restart, or starting it by hand). It never runs when the supervisor relaunches one bot.
 
-  1. LionGuardGG checks the student data and turns on the commit / push guard.
-  2. Connects to GitHub and fetches the latest main (keeps trying for up to ~2 minutes
+  1. Connects to GitHub and fetches the latest main (keeps trying for up to ~2 minutes
      while the network comes up after a reboot).
-  3. If there's a new version: shows what changed, asks LionGuardGG to approve it, backs
-     up the data, applies it (fast-forward only), installs new requirements, checks every
-     changed Python / JSON file, and rolls back by itself if anything is wrong.
-  4. Hands over to the normal launcher. A small background check then waits for Nova to
+  2. If there's a new version: shows what changed, applies it (fast-forward only), installs
+     new requirements, checks every changed Python / JSON file, and rolls back by itself if
+     anything is wrong.
+  3. Hands over to the normal launcher. A small background check then waits for Nova to
      come up on the new version and rolls the update back if it doesn't.
 
-It only ever reads from GitHub: it never pushes, and student data is never part of an
-update (it isn't in git, and LionGuardGG blocks any update that tries to touch it).
+It only ever reads from GitHub: it never pushes. Student data isn't in git, so an update
+never carries any. Directors hear about each update in Nova's bell (alerts.json below).
 If anything goes wrong here the suite still starts normally, on the version it has.
 
     python update_manager.py                 normal use (called by Start LionServices.bat)
@@ -37,16 +36,15 @@ import urllib.request
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import lionguard as lg                                    # noqa: E402
-
-REPO = lg.REPO
+REPO = os.path.dirname(os.path.dirname(HERE))             # C:\LionByteGG (the git repo)
+CONFIG_FILE = os.path.join(HERE, "suite_config.json")
 SUITE = os.path.dirname(HERE)                             # C:\LionByteGG\LionByteGG
 STATE_DIR = os.path.join(REPO, "backups", "update_manager")
 LOG_FILE = os.path.join(STATE_DIR, "update_log.jsonl")
 PENDING = os.path.join(STATE_DIR, "pending_update.json")
 LAST = os.path.join(STATE_DIR, "last_run.json")
-SELF_FILES = {"LionByteGG/suite/update_manager.py", "LionByteGG/suite/lionguard.py"}
+ALERTS_FILE = os.path.join(STATE_DIR, "alerts.json")     # waiting for Nova's bell (nova/suite_alerts.py)
+SELF_FILES = {"LionByteGG/suite/update_manager.py"}
 START_SCRIPT = "LionByteGG/Start LionServices.bat"
 TITLE = "LionByteGG Suite Update Manager"
 
@@ -58,7 +56,7 @@ DEFAULTS = {"enabled": True, "branch": "main", "remote": "origin", "fetch_timeou
 def config():
     cfg = dict(DEFAULTS)
     try:
-        with open(lg.CONFIG_FILE, encoding="utf-8") as f:
+        with open(CONFIG_FILE, encoding="utf-8") as f:
             cfg.update((json.load(f) or {}).get("updates", {}))
     except Exception:
         pass
@@ -88,7 +86,31 @@ def _save(path, data):
     os.replace(path + ".tmp", path)
 
 
-git = lg.git
+def _read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def alert(level, title, message):
+    """Queue a notice for Directors; Nova puts it in the bell within a minute."""
+    ulog("alert", level=level, title=title)
+    try:
+        items = _read_json(ALERTS_FILE, [])
+        items.append({"at": datetime.now().isoformat(timespec="seconds"), "level": level,
+                      "title": title, "message": message})
+        _save(ALERTS_FILE, items[-50:])
+    except Exception:
+        pass
+
+
+def git(*args, timeout=60):
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")   # never wait on a login prompt
+    r = subprocess.run(["git", "-C", REPO] + list(args), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=timeout, env=env)
+    return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
 
 
 def short(sha):
@@ -103,7 +125,7 @@ def nova_version(rev):
 
 PARTS = [  # (label, test)
     ("Kiosks", lambda p: p.startswith("Arena Kiosks/") or "/arena_kiosk" in p or "kiosk_" in p.rsplit("/", 1)[-1]),
-    ("Update Manager / LionGuardGG", lambda p: p.startswith("LionByteGG/suite/")),
+    ("Update Manager", lambda p: p.startswith("LionByteGG/suite/")),
     ("Nova", lambda p: p.startswith("LionByteGG/web/")),
     ("Launcher", lambda p: p.startswith("LionByteGG/") and "/" not in p[len("LionByteGG/"):]
      and (p.endswith(".bat") or p.rsplit("/", 1)[-1] in ("launcher_ui.py", "intro_animation.py", "master_terminal.py"))),
@@ -263,31 +285,6 @@ def _verify():
     except Exception as e:
         s.done(f"couldn't check ({type(e).__name__})", "warn")
 
-    s = Step("Checking the newest backup")
-    try:
-        items = lg.list_backups()
-        if not items:
-            s.done("no backups yet (Nova makes one tonight)", "warn")
-        else:
-            import zipfile
-            with zipfile.ZipFile(os.path.join(lg.BACKUP_DIR, items[0]["name"])) as z:
-                broken = z.testzip()
-                count = len(z.namelist())
-            age = lg.last_backup_age_hours() or 0
-            when = f"{int(age * 60)} min ago" if age < 1 else f"{age:.0f} h ago"
-            s.done(f"{items[0]['name']} opens fine, {count} files, made {when}" if broken is None
-                   else f"{items[0]['name']} is damaged", "ok" if broken is None else "bad")
-    except Exception as e:
-        s.done(f"couldn't open it ({type(e).__name__})", "warn")
-
-    s = Step("LionGuardGG data check (again)")
-    try:
-        problems, snap = lg.check(save=True, where="final check")
-        s.done(f"{len(problems)} warning(s): Directors were alerted" if problems else f"{len(snap):,} protected files still look normal",
-               "warn" if problems else "ok")
-    except Exception as e:
-        s.done(f"couldn't run ({type(e).__name__})", "warn")
-
     s = Step("Checking the git copy")
     try:
         rc, _, err = git("fsck", "--connectivity-only", "--no-progress", timeout=90)
@@ -299,9 +296,8 @@ def _verify():
 
     s = Step("Disk space")
     try:
-        free = lg._free_gb(lg.REPO)
-        used = sum(b["size"] for b in lg.list_backups()) / 1e6
-        s.done(f"{free:.0f} GB free · backups use {used:.0f} MB", "ok" if free > 20 else "warn")
+        free = shutil.disk_usage(REPO).free / 1e9
+        s.done(f"{free:.0f} GB free", "ok" if free > 20 else "warn")
     except Exception as e:
         s.done(f"couldn't check ({type(e).__name__})", "warn")
 
@@ -346,23 +342,6 @@ def finish(msg, color=OK, hold=3.0):
 
 
 # ── Steps ─────────────────────────────────────────────────────────────────────
-def guard_check():
-    s = Step("LionGuardGG data check")
-    try:
-        if not lg.hooks_installed():
-            lg.install_hooks()
-        problems, snap = lg.check(save=True, where="suite start")
-        if problems:
-            s.done(f"{len(problems)} warning(s): Directors were alerted in Nova", "warn")
-            for _, m in problems[:4]:
-                line("• " + m, WARN, 9)
-        else:
-            s.done(f"{len(snap):,} protected files look normal")
-        return True
-    except Exception as e:
-        s.done(f"couldn't run ({type(e).__name__}): carrying on", "warn")
-        ulog("guard_error", error=type(e).__name__)
-        return False
 
 
 def fetch(cfg):
@@ -460,7 +439,7 @@ def make_room(old, new, ahead, files):
     _, dirty, _ = git("diff", "--name-only", "HEAD")
     _, untracked, _ = git("ls-files", "--others", "--exclude-standard")
     clash = sorted((set(dirty.splitlines()) | set(untracked.splitlines())) & upd)
-    clash = [p for p in clash if p and not lg.is_private(p)]      # private files are never in an update anyway
+    clash = [p for p in clash if p]
     if clash:
         d = os.path.join(SAVED_DIR, stamp)
         saved = []
@@ -486,13 +465,13 @@ def make_room(old, new, ahead, files):
         notes.append(f"the server's own edits to {', '.join(saved[:3])}{' and more' if len(saved) > 3 else ''} were copied to "
                      f"backups\\update_manager\\saved_server_changes\\{stamp}")
     if notes:
-        lg.alert("normal", "Update: server-only changes saved",
+        alert("normal", "Update: server-only changes saved",
                  "GitHub's version was used. Nothing was lost: " + "; ".join(notes) + ".")
 
 
 def put_back_saved(old):
     """After undoing an update: put the server's own edits back where they were."""
-    note = lg._read_json(SAVED_NOTE, None)
+    note = _read_json(SAVED_NOTE, None)
     if not note or note.get("old") != old:
         return
     for p in note.get("files", []):
@@ -508,7 +487,7 @@ def rollback(old, why):
     rc, _, err = git("reset", "--keep", old)
     put_back_saved(old)
     ulog("rolled_back", to=short(old), why=why, ok=rc == 0)
-    lg.alert("high", "Update rolled back",
+    alert("high", "Update rolled back",
              f"A LionByteGG update was undone because {why}. The server is back on {nova_version(old)}.")
     return rc == 0
 
@@ -563,7 +542,7 @@ def spawn_healthcheck():
 def run(check_only=False, resume_from=None):
     cfg = config()
     t0 = time.time()
-    header("Checking GitHub for a new version  ·  LionGuardGG is protecting student data")
+    header("Checking GitHub for a new version")
     if not cfg.get("enabled", True) or os.environ.get("LIONBYTE_SKIP_UPDATES") == "1":
         line("Updates are switched off (suite_config.json). Starting the current version.", DIM)
         ulog("disabled")
@@ -576,8 +555,7 @@ def run(check_only=False, resume_from=None):
         return after_merge(cfg, old, git("rev-parse", "HEAD")[1], t0)
 
     section("Checks")
-    guard_check()
-    pending = lg._read_json(PENDING, None)
+    pending = _read_json(PENDING, None)
     if pending and pending.get("status") == "checking":
         spawn_healthcheck()                            # last update wasn't confirmed yet (e.g. reboot mid-check)
 
@@ -605,10 +583,6 @@ def run(check_only=False, resume_from=None):
     if behind == 0:
         s.done(f"up to date ({nova_version(old)})")
         ulog("up_to_date", at=short(old))
-        if (lg.last_backup_age_hours() or 999) > 20:
-            b = Step("Daily LionGuardGG backup")
-            ok, info = lg.backup("daily")
-            b.done(info if ok else "skipped: " + info, "ok" if ok else "warn")
         finish(f"Everything is up to date. Starting LionByteGG {nova_version(old)}.  ({int(time.time() - t0)}s)")
         return 0
     s.done(f"{behind} new update{'s' if behind != 1 else ''} found: {nova_version(new)}", "ok")
@@ -617,33 +591,11 @@ def run(check_only=False, resume_from=None):
     files = [tuple(l.split("\t", 1)) for l in names.splitlines() if "\t" in l]
     show_changes(old, new, files)
 
-    section("Applying")
-    s = Step("LionGuardGG approval")
-    ok, problems = lg.check_update(old, new)
-    if not ok:
-        s.done("blocked: this update would touch private data", "bad")
-        for p in problems[:6]:
-            line("• " + p, BAD, 9)
-        ulog("blocked", new=short(new), problems=problems[:20])
-        lg.alert("high", "LionGuardGG blocked an update",
-                 "An update from GitHub tried to change private data or the privacy rules, so it was not applied: "
-                 + "; ".join(problems[:3]))
-        finish("The update was NOT applied. Starting the current version.", WARN, 6)
-        return 0
-    s.done("approved: no student data or keys are touched")
-
     if check_only:
         finish("Check only: nothing was changed.", DIM, 1)
         return 0
 
-    s = Step("Backing up student data")
-    ok, info = lg.backup("before-update")
-    if not ok:
-        s.done("backup failed, so the update was not applied: " + info, "bad")
-        ulog("skipped", why="backup failed")
-        finish("Starting the current version.", WARN, 5)
-        return 0
-    s.done(info)
+    section("Applying")
 
     # GitHub always wins. Anything that was only on this server is saved first, never thrown away.
     make_room(old, new, ahead, files)
@@ -777,11 +729,11 @@ def update_message(pending):
     if changes:
         msg += "\n\nWhat changed:\n" + "\n".join("• " + c for c in changes)
     msg += "\n\n" + ("Parts updated: " + ", ".join(pending["parts"]) + ". " if pending.get("parts") else "No files changed overall. ")
-    return msg + "Student data was backed up first."
+    return msg.rstrip()
 
 
 def healthcheck():
-    pending = lg._read_json(PENDING, None)
+    pending = _read_json(PENDING, None)
     if not pending or pending.get("status") != "checking":
         return 0
     cfg = config()
@@ -803,7 +755,7 @@ def healthcheck():
                 os.remove(SAVED_NOTE)                   # the update stays: the saved copies stay in the backups folder
             except OSError:
                 pass
-            lg.alert("info", update_title(pending), update_message(pending))
+            alert("info", update_title(pending), update_message(pending))
             return 0
         time.sleep(10)
     head = git("rev-parse", "HEAD")[1]

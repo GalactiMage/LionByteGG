@@ -850,14 +850,13 @@ stop script) doesn't trigger a restart.</p>
   <li>Still broken: a full cold shutdown and boot, re-run <code>set_static_ip.bat</code> as Administrator, check for port conflicts and cabling. As a last resort, power-cycle the router or switch.</li>
 </ol>
 {warn("Nova doesn't pick up code changes while running. After an update, restart it (when the arena is quiet), then hard-refresh your browser "
-      "(<kbd>Ctrl</kbd> <kbd>F5</kbd>) and press <b>Reload All</b> for the TVs. Bots need a restart too after their code changes. Updates from GitHub install themselves at every suite start: " + link("admins/suite-updates-lionguard", "Updates &amp; LionGuardGG") + ".", "fa-rotate")}
+      "(<kbd>Ctrl</kbd> <kbd>F5</kbd>) and press <b>Reload All</b> for the TVs. Bots need a restart too after their code changes. Updates from GitHub install themselves at every suite start: " + link("admins/suite-updates", "Updates from GitHub") + ".", "fa-rotate")}
 """),
 
-    page("suite-updates-lionguard", "Updates from GitHub & LionGuardGG (Student Data Protection)", "fa-shield-heart", f"""
-<h2>Updates from GitHub &amp; LionGuardGG</h2>
+    page("suite-updates", "Updates from GitHub", "fa-cloud-arrow-down", f"""
+<h2>Updates from GitHub</h2>
 {lead("Every time the whole suite starts, the <b>LionByteGG Suite Update Manager</b> checks GitHub for a new version and installs it. "
-      "<b>LionGuardGG</b> stands guard the whole time: student data is never part of an update, is never sent to GitHub, and is "
-      "backed up before anything changes.")}
+      "Student data isn't in git, so an update never carries any.")}
 
 <h3>When it runs</h3>
 <ul>
@@ -869,30 +868,22 @@ stop script) doesn't trigger a restart.</p>
 </ul>
 
 <h3>What it does, step by step</h3>
-{steps("<b>LionGuardGG data check.</b> Checks the student data is all there (file sizes and record counts only, never the contents) "
-       "and turns on the commit / push guard.",
-       "<b>Connecting to GitHub.</b> Downloads the latest <b>main</b>. It only ever reads from GitHub: it never uploads anything.",
-       "<b>What's new.</b> Lists each change, the version (for example <b>v27.3.1 â†’ v27.3.2</b>), the parts updated "
+{steps("<b>Connecting to GitHub.</b> Downloads the latest <b>main</b>. It only ever reads from GitHub: it never uploads anything.",
+       "<b>What's new.</b> Lists each change, the version (for example <b>v27.3.1 to v27.3.2</b>), the parts updated "
        "(Nova, Kiosks, a bot, the launcher) and the new CHANGELOG lines.",
-       "<b>LionGuardGG approval.</b> The update is refused if it would add, change or delete any private file (student data, "
-       "databases, <code>.env</code> keys) or weaken the privacy rules in <code>.gitignore</code>.",
-       "<b>Backing up student data.</b> A fresh backup, made before anything changes. If the backup fails, the update waits.",
        "<b>Downloading the update.</b> Applied only if it fits cleanly on top of this server's version.",
        "<b>Installing new requirements</b> (only if they changed) and <b>Checking the new code</b>: every changed Python and JSON file "
        "is tested. If anything is wrong the update is <b>undone by itself</b>.",
-       "<b>Final checks.</b> Every Python and settings file in the suite, the newest backup (it must open), the student data again, "
-       "the git copy and the free disk space.",
+       "<b>Final checks.</b> Every Python and settings file in the suite, the git copy and the free disk space.",
        "<b>Starting the suite</b> as normal. In the background it then watches Nova start. If Nova doesn't come up healthy "
        "within 5 minutes, the update is undone and Nova restarts on the old version.")}
-{tip("Directors get a bell notification for every update that's applied, blocked or undone. It names the new version, or, if the "
+{tip("Directors get a bell notification for every update that's applied or undone. It names the new version, or, if the "
      "version number didn't change, the update itself, like <b>LionByteGG updated to v27.3.1 (b51537f): Fix kiosk</b>.", "fa-bell")}
 
 <h3>When it doesn't update (and that's fine)</h3>
 {table(("It says", "Why", "What to do"),
        ("<b>Up to date</b>", "Nothing new on GitHub.", "Nothing."),
        ("<b>Couldn't reach GitHub</b>", "No internet yet, or GitHub is down.", "Nothing: the suite starts on the version it has. It checks again next start."),
-       ("<b>Blocked: this update would touch private data</b>", "Someone's change tried to put data or keys in git, or remove a privacy rule.",
-        "Fix the change on GitHub (remove the file or rule change), then restart the suite."),
        ("<b>Updates come from 'main': skipped</b>", "The server is on a test branch.", "Switch the server back to <b>main</b>."))}
 
 <h3>GitHub always wins (and nothing is lost)</h3>
@@ -906,46 +897,16 @@ server's own change is saved first, never thrown away:</p>
 {tip("Directors get a bell notification saying exactly what was saved and where. To keep a server change for good, copy it into the "
      "laptop's copy and push it to GitHub.", "fa-floppy-disk")}
 
-<h3>LionGuardGG: what it protects</h3>
-<ul>
-  <li><b>Student and staff data</b>: check-ins, profiles, notes, incident reports, rosters, Pride Card links, shift records, staff cards.</li>
-  <li><b>Keys and passwords</b>: every <code>.env</code> file, the student-ID pepper and the encryption keys.</li>
-</ul>
-<p>These live only on this server. Git is told never to include them, and LionGuardGG checks every update, commit and push as well.</p>
-{table(("Guard", "What it does"),
-       ("<b>Update guard</b>", "Refuses any update that would touch private files or weaken the privacy rules."),
-       ("<b>Commit &amp; push guard</b>", "Stops a commit or push that holds a data file, a key or token, a staff card number, or a real-looking "
-        "school email or student ID. Made-up examples like <code>you@purdue.edu</code> are fine."),
-       ("<b>Data watcher</b>", "Every 15 minutes, checks no protected file has vanished, been emptied, or lost a big share of its records. "
-        "Deletes done through Nova (deleting a student, the automatic clean-ups, Clear all) are expected and never raise an alert. "
-        "Anything else alerts Directors in the bell."),
-       ("<b>Backups</b>", "Before every update, and once a day around 4 AM. Kept on this server only, in <code>C:\\LionByteGG\\backups</code>, "
-        "never uploaded. Each one is checked after it's made. Only the newest 8 are kept (3 GB at most), and a backup is skipped if the disk is low, "
-        "so they can't fill the drive. TV media isn't included."))}
-{warn("LionGuardGG can't stop a mistake in new code that damages data while it runs. That's what the backups are for: the newest "
-      "one is never more than a day old, and there's always one from just before each update.", "fa-life-ring")}
-
-<h3>Putting a backup back</h3>
-{steps("In Nova, use <b>Stop Server</b> (or close every LionByteGG window). LionGuardGG won't restore while Nova is running.",
-       "On the server, open a terminal in <code>C:\\LionByteGG\\LionByteGG\\suite</code>.",
-       "Run <code>python lionguard.py --status</code> to see the backups, newest first.",
-       "Run <code>python lionguard.py --restore NAME.zip</code> and type <b>RESTORE</b> to confirm.",
-       "Start the suite again with <code>Start LionServices.bat</code>.")}
-{tip("A restore first backs up the data as it is now, so a restore can be undone too. It never overwrites an existing "
-     "<code>.env</code> or key file; it only puts one back if it's missing.", "fa-rotate-left")}
-
 <h3>Sending an update from another computer</h3>
 {steps("Clone the repository and make the change there. Student data isn't in the repository, so the copy has none.",
-       "Once, in the copy, run <code>python LionByteGG/suite/lionguard.py --install-hooks</code> to turn on the commit / push guard there too.",
-       "Commit and push to <b>main</b>.",
+       "Commit and push to <b>main</b>. Never add data files or <code>.env</code> keys: <code>.gitignore</code> keeps them out.",
        "Restart the suite on the server (when the arena is quiet). The Update Manager picks it up.")}
 
 <h3>Switches</h3>
 <ul>
-  <li><code>LionByteGG\\suite\\suite_config.json</code>: <code>"enabled": false</code> under <code>updates</code> stops automatic updates.
-      The <code>lionguard</code> part sets how many backups to keep and the size limit.</li>
+  <li><code>LionByteGG\\suite\\suite_config.json</code>: <code>"enabled": false</code> under <code>updates</code> stops automatic updates.</li>
   <li><code>python update_manager.py --check-only</code> shows if there's an update without changing anything.</li>
-  <li>The logs are in <code>C:\\LionByteGG\\backups\\update_manager</code> and <code>C:\\LionByteGG\\backups\\lionguard</code>. They hold file names and counts only.</li>
+  <li>The log is in <code>C:\\LionByteGG\\backups\\update_manager</code>.</li>
 </ul>
 
 {related(("admins/ops-start-stop-recovery", "Starting, Stopping &amp; Recovery"), ("admins/director-notifications", "Director Notifications (the Bell)"),

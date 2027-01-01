@@ -43,7 +43,7 @@ from nova import (  # noqa: E402,F401  - order matters, see above
     startup,        # Health check and one-time startup work (migrations, permission grants, PC lock thread).
     console,        # Master Terminal (admin-only live server console).
     guide,          # Nova Guide (in-app manual / help drawer).
-    lionguard_web,  # LionGuardGG: student-data watcher, daily backup, update / guard alerts.
+    suite_alerts,   # Update Manager notices (update applied / undone) for the Directors' bell.
 )
 
 

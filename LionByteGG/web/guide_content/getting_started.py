@@ -59,8 +59,8 @@ BoilerCraftGG).</p>
   <li><b>Be right back.</b> While the server restarts, Nova pages and the arena TVs show a Be right back screen instead of freezing, and come back by
       themselves. Don't refresh. {link("admins/server-control", "Server Control")}</li>
   <li><b>Full notifications.</b> The bell shows the whole message, and update notices list every change.</li>
-  <li><b>Safer updates.</b> Nova updates itself when the server restarts, and LionGuardGG backs up and watches over student data.
-      {link("admins/suite-updates-lionguard", "Updates &amp; LionGuardGG")}</li>
+  <li><b>Safer updates.</b> Nova updates itself from GitHub when the server restarts, and undoes an update by itself if anything's wrong.
+      {link("admins/suite-updates", "Updates from GitHub")}</li>
 </ul>
 
 <h3>Nova 27.3.1: closing, activity and sign-ups</h3>
